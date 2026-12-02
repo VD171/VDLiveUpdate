@@ -1,0 +1,9 @@
+# github-linguist language detection.
+#
+# This is the VDLU engine: its substance is the shell update/verify logic; the WebUI
+# widget is first-party JS (kept counted), but the per-language i18n is translation
+# DATA, not code. We exclude the data so GitHub reflects the engine's real nature and
+# JavaScript never masquerades as the primary language. No fake inflation.
+#
+# i18n translation data (localized strings ×21, generated from the base locale):
+webui/i18n/**  linguist-generated
