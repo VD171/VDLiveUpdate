@@ -12,6 +12,7 @@
 
    Site           : https://vd171.ru
    Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
    Source         : https://github.com/VD171/VDLiveUpdate
    GitHub         : @VD171 https://github.com/VD171
    XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
@@ -108,7 +109,7 @@ O engine é controlado inteiramente pela shell (`sh engine/update.sh <check|run|
 - **[VDGoogle](https://github.com/VD171/VD-Google)**: seus serviços Google (RCS, Wallet, atestações do Play Integrity), lidos no seu dispositivo sem internet.
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: um instalador sideload com root e sem atrito para APKs únicos, em lote e divididos, com um interruptor para o verificador do Play Protect e falsificação da origem de instalação.
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: um depurador de métodos do dispositivo: lê cada item por todos os métodos que conseguem lê-lo e os compara lado a lado.
-- **[VD-Modules](https://github.com/VD171/VD-Modules)**: nosso repositório de módulos para MMRL/WebUI-X (instale todos estes pelo seu gerenciador root).
+- **[VD-Modules](https://github.com/VD171/VD-Modules)**: o lar e catálogo do ecossistema Android do VD171.
 - **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: um conjunto de dados de fingerprints `build.prop` de Pixel (fork de @T3SL4).
 - **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: use o Telegram como um object store a partir de uma pequena CLI em Go.
 
@@ -116,6 +117,7 @@ O engine é controlado inteiramente pela shell (`sh engine/update.sh <check|run|
 
 - https://vd171.ru
 - https://vd.priv8.ru
+- https://vd171.github.io/VD-Modules/
 - **Telegram:** @VD_Priv8 https://t.me/VD_Priv8
 - **Channel:** @Priv8_VD https://t.me/Priv8_VD
 - **Discord:** @VD.Priv8 https://discord.com/users/1296831918989639721

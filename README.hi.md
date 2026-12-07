@@ -12,6 +12,7 @@
 
    Site           : https://vd171.ru
    Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
    Source         : https://github.com/VD171/VDLiveUpdate
    GitHub         : @VD171 https://github.com/VD171
    XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
@@ -108,7 +109,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 - **[VDGoogle](https://github.com/VD171/VD-Google)**: आपकी Google सेवाएँ (RCS, Wallet, Play Integrity प्रमाणन), बिना इंटरनेट के आपके डिवाइस पर पढ़ी जाती हैं।
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: एकल, बैच और स्प्लिट APK के लिए एक घर्षण-रहित रूट साइडलोड इंस्टॉलर, जिसमें Play Protect वेरिफायर टॉगल और इंस्टॉल-सोर्स स्पूफिंग शामिल है।
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: एक डिवाइस मेथड डिबगर: हर आइटम को उस हर मेथड से पढ़ता है जो उसे पढ़ सकता है और उनकी साथ-साथ तुलना करता है।
-- **[VD-Modules](https://github.com/VD171/VD-Modules)**: MMRL/WebUI-X के लिए हमारा मॉड्यूल रिपॉज़िटरी (इन सभी को अपने root मैनेजर से इंस्टॉल करें)।
+- **[VD-Modules](https://github.com/VD171/VD-Modules)**: VD171 के Android पारिस्थितिकी तंत्र का घर और कैटलॉग.
 - **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: Pixel `build.prop` fingerprints का एक डेटासेट (@T3SL4 का fork)।
 - **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: एक छोटे Go CLI से Telegram को ऑब्जेक्ट स्टोर की तरह इस्तेमाल करें।
 
@@ -116,6 +117,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 - https://vd171.ru
 - https://vd.priv8.ru
+- https://vd171.github.io/VD-Modules/
 - **Telegram:** @VD_Priv8 https://t.me/VD_Priv8
 - **Channel:** @Priv8_VD https://t.me/Priv8_VD
 - **Discord:** @VD.Priv8 https://discord.com/users/1296831918989639721
