@@ -16,7 +16,7 @@
 #  Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
 #  E-mail         : vd.priv8@pm.me
 # ======================================================================
-"""vdlu-gc - prune orphan blobs from a VDLU feed.
+"""vdlu-gc, prune orphan blobs from a VDLU feed.
 
 VDLU blobs are content-addressed and immutable: the producer only ever ADDS blobs
 (dedup by sha256), so blobs/ grows monotonically across releases. This prunes the
@@ -34,7 +34,7 @@ SAFETY (hard):
   - a blob referenced by ANY retained manifest is NEVER removed (a device on that release
     would break its fetch). The retained set is a UNION; GC removes only the complement.
   - refuses to prune when it finds no retained manifest (fail-safe, never empties a feed).
-Pushing the pruned feed to Pages is a batched WRITE (space it out - rate-guard).
+Pushing the pruned feed to Pages is a batched WRITE (space it out, rate-guard).
 See producer/README.md.
 """
 import argparse
@@ -85,10 +85,9 @@ def main():
 
     retained = []
     cur = os.path.join(feed, "manifest.json")
-    if os.path.isfile(cur):
-        m = load_manifest(cur)
-        if m:
-            retained.append(("current", m))
+    cur_m = load_manifest(cur) if os.path.isfile(cur) else None
+    if cur_m:
+        retained.append(("current", cur_m))
 
     archive = os.path.join(feed, "manifests")
     archived = []
@@ -109,7 +108,7 @@ def main():
             retained.append((kp, m))
 
     if not retained:
-        log("no retained manifest found - refusing to prune (fail-safe)")
+        log("no retained manifest found, refusing to prune (fail-safe)")
         return 2
 
     keep_shas = set()
@@ -130,7 +129,7 @@ def main():
             log("ignore non-blob file in blobs/: " + name)
 
     if not orphans:
-        log("no orphan blobs - feed is tight")
+        log("no orphan blobs, feed is tight")
         return 0
 
     total = 0
@@ -141,6 +140,17 @@ def main():
         (len(orphans), total, "" if a.apply else " (dry-run; pass --apply to delete)"))
 
     if a.apply:
+        # Archive the current manifest before pruning (immutable, never overwrite), so the retained
+        # rollback window self-sustains: GC can never prune a head it did not first persist, even on
+        # a feed whose past releases were never archived by hand.
+        cv = cur_m.get("version") if cur_m else None
+        if isinstance(cv, int):
+            os.makedirs(archive, exist_ok=True)
+            dst = os.path.join(archive, "%d.json" % cv)
+            if not os.path.exists(dst):
+                with open(cur, "rb") as _s, open(dst, "wb") as _d:
+                    _d.write(_s.read())
+                log("archived current manifest -> manifests/%d.json" % cv)
         n = 0
         for name, _ in orphans:
             try:
