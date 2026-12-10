@@ -94,9 +94,9 @@ signed manifest declares via `engine_min`.
 - Path validation also rejects dot-segment (`.`/`..` as a whole segment) and trailing-slash paths (this
   rule shipped under v3 without a version bump; versioned here so `engine_min` can gate it).
 - Hardening (defense in depth): cap the tools-manifest size before reading it (anti-OOM) in both
-  `install-tool` and `vdlu-verify`; bound the `wget` download path with `head -c` (the `--max-filesize`
-  equivalent for curl-less devices); `check` now takes the lock before rebuilding its work dir;
-  `stage_file` gets the same `contained()` containment guard as the other apply primitives; the WebUI
+  `install-tool` and `vdlu-verify`. Bound the `wget` download path with `head -c` (the `--max-filesize`
+  equivalent for curl-less devices). `check` now takes the lock before rebuilding its work dir.
+  `stage_file` gets the same `contained()` containment guard as the other apply primitives. The WebUI
   poller gets an early `diff` journal at run start so a slow manifest fetch no longer shows a false
   "no response".
 - `uname -m` to ABI fallback in `vdlu-verify` now also maps 32-bit x86 (`i686`/`i386`).
