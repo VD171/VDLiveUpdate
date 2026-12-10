@@ -56,7 +56,7 @@
 
 ## كيف يعمل
 
-- **المُنتِج (PC / الإصدار):** يحوّل `vdlu-pack` شجرة وحدة إلى feed معنون بالمحتوى (`manifest.json` + `blobs/<sha256>`، gzip، إزالة التكرار، `delete[]`)؛ و`vdlu-keygen` / `vdlu-sign` (ed25519)؛ ويُقلِّم `vdlu-gc` الكتل اليتيمة بالرجوع إلى آخر N من البيانات (آمن عند الفشل، تشغيل تجريبي افتراضيًا).
+- **المُنتِج (PC / الإصدار):** يحوّل `vdlu-pack` شجرة وحدة إلى feed معنون بالمحتوى (`manifest.json` + `blobs/<sha256>`، gzip، إزالة التكرار، `delete[]`)، و`vdlu-keygen` / `vdlu-sign` (ed25519)، ويُقلِّم `vdlu-gc` الكتل اليتيمة بالرجوع إلى آخر N من البيانات (آمن عند الفشل، تشغيل تجريبي افتراضيًا).
 - **المحرك (الجهاز):** POSIX sh، بلا `jq`. يشغِّل `update.sh` (`check | run | resume | boot | status | cancel`) المسار DIFF -> FETCH -> APPLY -> COMMIT كمعاملة **قابلة للاستئناف** (journal)، مع تراجع وقفل `mkdir`. يُتحقَّق من التوقيع عبر `ed25519-mini` المُضمَّن (بلا `openssl` على الجهاز).
 - **WebUI:** لوحة تحديثات جاهزة للإسقاط (إشعار تقدّم منبثق، إلغاء، لافتة إعادة تشغيل)، بلغة JS صِرفة.
 
@@ -67,14 +67,14 @@
 
 ## اعتمدْه في وحدتك
 
-احتوِ `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` داخل `<module>/vdlu/`، واضمِّن **مفتاحك العام الخام 32 بايت** بوصفه `vdlu/keyring/<id>.pub`، وأضِف ملف `config` (الملف التعريفي + المصدر)، وصِل المُطلِقات (`post-fs-data.sh` قبل zygote للتحديث التلقائي عند الإقلاع؛ ومُطلِق فتح WebUI)، وأضِف `vdlu-pack` + `vdlu-sign` إلى إصدارك. انظر [`docs/QUICKSTART.md`](docs/QUICKSTART.md) للاطّلاع على قالب مُنجَز.
+احتوِ `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` داخل `<module>/vdlu/`، واضمِّن **مفتاحك العام الخام 32 بايت** بوصفه `vdlu/keyring/<id>.pub`، وأضِف ملف `config` (الملف التعريفي + المصدر)، وصِل المُطلِقات (`post-fs-data.sh` قبل zygote للتحديث التلقائي عند الإقلاع، ومُطلِق فتح WebUI)، وأضِف `vdlu-pack` + `vdlu-sign` إلى إصدارك. انظر [`docs/QUICKSTART.md`](docs/QUICKSTART.md) للاطّلاع على قالب مُنجَز.
 
 ## الأمان
 
 - **كل حقل في البيان مُدخَل عدائي.** يرفض `validate_plan()` البيان كاملًا fail-closed عند أي مسار مطلق أو `..`، أو `sha256` ليس 64 خانة سداسية عشرية، أو وضع / صنف / ترميز غير صالح، **قبل** أي جلب أو تطبيق.
-- **مفتاح التوقيع الخاص لا يلمس أبدًا CI ولا جهازًا**؛ يُضمَّن المفتاح العام الخام فقط، والتحقّق يستخدم `ed25519-mini`، لا `openssl`.
+- **مفتاح التوقيع الخاص لا يلمس أبدًا CI ولا جهازًا**، يُضمَّن المفتاح العام الخام فقط، والتحقّق يستخدم `ed25519-mini`، لا `openssl`.
 - `hardened` مغلق عند الفشل بالعكس: أي قيمة غير `trusted` الحرفية تُعامَل كأنها `hardened`، فلا يمكن لقيمة ملف تعريف تالفة أن تقبل بيانًا غير موقَّع بصمت أبدًا.
-- ملفات صنف إعادة التشغيل (`.so`، تراكب `/system`، `sepolicy.rule`) **تُنظَّم، ولا تُكتَب أبدًا فوق inode حيّ**؛ وكل ما عداها يُطبَّق حيًّا. التطبيق الفاشل يُجهِض بدلًا من الكتابة فوق الملف دون نسخة احتياطية.
+- ملفات صنف إعادة التشغيل (`.so`، تراكب `/system`، `sepolicy.rule`) **تُنظَّم، ولا تُكتَب أبدًا فوق inode حيّ**، وكل ما عداها يُطبَّق حيًّا. التطبيق الفاشل يُجهِض بدلًا من الكتابة فوق الملف دون نسخة احتياطية.
 
 ## البناء / الاختبار
 
@@ -95,7 +95,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## التوثيق
 
-- [`INTERFACES.md`](docs/INTERFACES.md): عقد الوصل بين المكوّنات (قانون التقارب؛ عامِله كأنه غير قابل للتغيير).
+- [`INTERFACES.md`](docs/INTERFACES.md): عقد الوصل بين المكوّنات (قانون التقارب، عامِله كأنه غير قابل للتغيير).
 - [`ENGINE.md`](docs/ENGINE.md): محرّك جهة الجهاز (`update.sh`): معاملة DIFF -> FETCH -> APPLY -> COMMIT القابلة للاستئناف.
 - [`PRODUCER.md`](docs/PRODUCER.md): جهة الحاسوب/الإصدار: بناء وتوقيع الخلاصة المعنونة بالمحتوى (`vdlu-pack`، `vdlu-sign`).
 - [`WEBUI.md`](docs/WEBUI.md): أداة لوحة التحديثات الجاهزة (إشعار التقدّم، الإلغاء، شريط إعادة التشغيل).
@@ -103,15 +103,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## انظر أيضًا
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: تزييف fingerprint الجهاز العام / Play Integrity، على مستوى الجهاز كامل مع نطاق لكل تطبيق وواجهة WebUI.
-- **[VDBackup](https://github.com/VD171/VD-Backup)**: نسخ احتياطي واستعادة كاملان للتطبيقات والبيانات كـ root، يُدار بالكامل من واجهة ويب.
-- **[VD-dropbear](https://github.com/VD171/VD-dropbear)**: خادم SSH مستقل يعمل بصلاحيات الجذر (Dropbear).
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: خدمات Google لديك (RCS، Wallet، شهادات Play Integrity)، تُقرأ على جهازك دون إنترنت.
-- **[VDInstaller](https://github.com/VD171/VD-Installer)**: مثبّت تحميل جانبي بصلاحيات الجذر وبلا احتكاك لحزم APK المفردة والمجمّعة والمقسّمة، مع مفتاح لمدقّق Play Protect وانتحال مصدر التثبيت.
-- **[VDInfos](https://github.com/VD171/VD-Infos)**: مُنقِّح طرق الجهاز: يقرأ كل عنصر عبر كل طريقة قادرة على قراءته ويقارنها جنبًا إلى جنب.
-- **[VD-Modules](https://github.com/VD171/VD-Modules)**: موطن وفهرس نظام VD171 البيئي لأندرويد.
-- **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: مجموعة بيانات من fingerprints الخاصة بـ `build.prop` من Pixel (fork من @T3SL4).
-- **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: استخدم Telegram كمخزن كائنات عبر أداة سطر أوامر صغيرة بلغة Go.
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: انتحال شامل لبصمة الجهاز و Play Integrity، للجهاز بأكمله مع نطاق لكل تطبيق و WebUI.
+- **[VDBackup](https://github.com/VD171/VD-Backup)**: نسخ احتياطي واستعادة كاملان للتطبيقات والبيانات بصلاحية root، يُدار بالكامل من WebUI.
+- **[VDdropbear](https://github.com/VD171/VD-dropbear)**: خادم SSH مستقل يعمل بصلاحية root (Dropbear).
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: خدمات Google الخاصة بك (RCS وWallet وشهادات Play Integrity)، تُقرأ على جهازك دون إنترنت.
+- **[VDInstaller](https://github.com/VD171/VD-Installer)**: مثبّت تثبيت جانبي سلس بصلاحية root لملفات APK المفردة والمجمّعة والمقسّمة، مع مفتاح لمدقّق Play Protect وانتحال مصدر التثبيت.
+- **[VDInfos](https://github.com/VD171/VD-Infos)**: مُنقّح لطرق الجهاز يقرأ كل عنصر من خلال كل طريقة قادرة على قراءته ويقارن بينها جنبًا إلى جنب.
+- **[VDModules](https://github.com/VD171/VD-Modules)**: موطن وفهرس نظام VD171 البيئي لأندرويد.
+- **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: مجموعة بيانات من بصمات `build.prop` لأجهزة Pixel (مشتق من [@T3SL4](https://github.com/0x11DFE)).
+- **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: استخدم Telegram كمخزن كائنات من خلال أداة Go CLI صغيرة.
 
 ## جهات الاتصال
 
@@ -127,14 +127,14 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## الرخصة
 
-شيفرة VDLiveUpdate نفسها تحت **Apache-2.0**؛ انظر [LICENSE](LICENSE). وهي تحتوي مُحقِّق `ed25519-mini`
-صغيرًا و`curl` ساكنًا لإقلاع الجلب، كلٌّ تحت رخصته الخاصة؛ انظر
+شيفرة VDLiveUpdate نفسها تحت **Apache-2.0**، انظر [LICENSE](LICENSE). وهي تحتوي مُحقِّق `ed25519-mini`
+صغيرًا و`curl` ساكنًا لإقلاع الجلب، كلٌّ تحت رخصته الخاصة، انظر
 [NOTICE.md](NOTICE.md) وملفات `PROVENANCE.json` المجاورة للملفات الثنائية المُضمَّنة.
 
 ## العلامات التجارية
 
 VDLiveUpdate مشروع مستقل وغير رسمي، غير مرتبط بأي طرف ثالث ولا معتمَد منه.
-"Android" علامة تجارية لـ Google LLC؛ و"KernelSU" و"Magisk" و"APatch" علامات أصحابها
+"Android" علامة تجارية لـ Google LLC، و"KernelSU" و"Magisk" و"APatch" علامات أصحابها
 المعنيّين. يعمل VDLU بالكامل على جهازك وعلى مضيف الإصدار الخاص بك.
 
 ## Tags

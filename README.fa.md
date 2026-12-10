@@ -56,7 +56,7 @@
 
 ## چگونه کار می‌کند
 
-- **تولیدکننده (PC / انتشار):** `vdlu-pack` یک درخت ماژول را به یک feed آدرس‌دهی‌شده بر پایهٔ محتوا تبدیل می‌کند (`manifest.json` + `blobs/<sha256>`، gzip، حذف تکرار، `delete[]`)؛ `vdlu-keygen` / `vdlu-sign` (ed25519)؛ `vdlu-gc` بلاب‌های یتیم را با ارجاع به N مانیفست آخر هرس می‌کند (fail-safe، به‌طور پیش‌فرض dry-run).
+- **تولیدکننده (PC / انتشار):** `vdlu-pack` یک درخت ماژول را به یک feed آدرس‌دهی‌شده بر پایهٔ محتوا تبدیل می‌کند (`manifest.json` + `blobs/<sha256>`، gzip، حذف تکرار، `delete[]`)، `vdlu-keygen` / `vdlu-sign` (ed25519)، `vdlu-gc` بلاب‌های یتیم را با ارجاع به N مانیفست آخر هرس می‌کند (fail-safe، به‌طور پیش‌فرض dry-run).
 - **موتور (دستگاه):** POSIX sh، بدون `jq`. `update.sh` (`check | run | resume | boot | status | cancel`) مراحل DIFF -> FETCH -> APPLY -> COMMIT را به‌صورت یک **تراکنش ازسرگرفتنی** (journal) اجرا می‌کند، همراه با rollback و یک قفل مبتنی بر `mkdir`. امضا توسط `ed25519-mini` تعبیه‌شده راستی‌آزمایی می‌شود (بدون `openssl` روی دستگاه).
 - **WebUI:** یک پنل Updates آمادهٔ استفاده (toast پیشرفت، لغو، بنر راه‌اندازی مجدد)، با JS خالص.
 
@@ -67,14 +67,14 @@
 
 ## در ماژول خود به‌کارش بگیرید
 
-`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` را در `<module>/vdlu/` وندور کنید، **کلید عمومی خام ۳۲ بایتی** خود را به‌عنوان `vdlu/keyring/<id>.pub` جاسازی کنید، یک `config` (پروفایل + منبع) بیفزایید، تریگرها را سیم‌کشی کنید (`post-fs-data.sh` پیش از zygote برای خودبه‌روزرسانی هنگام بوت؛ یک تریگر باز شدن WebUI)، و `vdlu-pack` + `vdlu-sign` را به فرایند انتشار خود اضافه کنید. برای یک قالب کامل به [`docs/QUICKSTART.md`](docs/QUICKSTART.md) مراجعه کنید.
+`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` را در `<module>/vdlu/` وندور کنید، **کلید عمومی خام ۳۲ بایتی** خود را به‌عنوان `vdlu/keyring/<id>.pub` جاسازی کنید، یک `config` (پروفایل + منبع) بیفزایید، تریگرها را سیم‌کشی کنید (`post-fs-data.sh` پیش از zygote برای خودبه‌روزرسانی هنگام بوت، و یک تریگر باز شدن WebUI)، و `vdlu-pack` + `vdlu-sign` را به فرایند انتشار خود اضافه کنید. برای یک قالب کامل به [`docs/QUICKSTART.md`](docs/QUICKSTART.md) مراجعه کنید.
 
 ## امنیت
 
 - **هر فیلد مانیفست یک ورودی خصمانه است.** `validate_plan()` در صورت وجود یک مسیر مطلق یا دارای `..`، یک `sha256` که ۶۴ کاراکتر هگز نباشد، یا یک mode / class / encoding نامعتبر، کل مانیفست را به‌صورت fail-closed **پیش از** هر fetch یا apply رد می‌کند.
-- **کلید خصوصی امضا هرگز به CI یا دستگاه نمی‌رسد**؛ تنها کلید عمومی خام تعبیه می‌شود، و راستی‌آزمایی از `ed25519-mini` استفاده می‌کند، نه `openssl`.
+- **کلید خصوصی امضا هرگز به CI یا دستگاه نمی‌رسد**، تنها کلید عمومی خام تعبیه می‌شود، و راستی‌آزمایی از `ed25519-mini` استفاده می‌کند، نه `openssl`.
 - `hardened` با وارونگی fail-closed است: هر چیزی جز رشتهٔ تحت‌اللفظی `trusted` به‌عنوان `hardened` در نظر گرفته می‌شود، پس یک مقدار پروفایلِ خراب هرگز نمی‌تواند بی‌صدا یک مانیفست امضانشده را بپذیرد.
-- فایل‌های ردهٔ راه‌اندازی مجدد (`.so`، پوشانندهٔ `/system`، `sepolicy.rule`) **آماده می‌شوند و هرگز روی یک inode زنده نوشته نمی‌شوند**؛ هر چیز دیگری به‌صورت زنده اعمال می‌شود. یک apply ناموفق به‌جای بازنویسی بدون پشتیبان، متوقف می‌شود.
+- فایل‌های ردهٔ راه‌اندازی مجدد (`.so`، پوشانندهٔ `/system`، `sepolicy.rule`) **آماده می‌شوند و هرگز روی یک inode زنده نوشته نمی‌شوند**، و هر چیز دیگری به‌صورت زنده اعمال می‌شود. یک apply ناموفق به‌جای بازنویسی بدون پشتیبان، متوقف می‌شود.
 
 ## ساخت / آزمون
 
@@ -95,7 +95,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## مستندات
 
-- [`INTERFACES.md`](docs/INTERFACES.md): قرارداد درز میان مؤلفه‌ها (قانون هم‌گرایی؛ آن را تغییرناپذیر در نظر بگیرید).
+- [`INTERFACES.md`](docs/INTERFACES.md): قرارداد درز میان مؤلفه‌ها (قانون هم‌گرایی، آن را تغییرناپذیر در نظر بگیرید).
 - [`ENGINE.md`](docs/ENGINE.md): موتور سمت دستگاه (`update.sh`): تراکنش قابل‌ازسرگیری DIFF -> FETCH -> APPLY -> COMMIT.
 - [`PRODUCER.md`](docs/PRODUCER.md): سمت رایانه/انتشار: ساخت و امضای فید نشانی‌دهی‌شده با محتوا (`vdlu-pack`، `vdlu-sign`).
 - [`WEBUI.md`](docs/WEBUI.md): ویجت آمادهٔ پنل به‌روزرسانی‌ها (نوتیف پیشرفت، لغو، نوار راه‌اندازی مجدد).
@@ -103,15 +103,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## همچنین ببینید
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: جعل fingerprint سراسری دستگاه / Play Integrity، در کل دستگاه با دامنه‌ی هر برنامه و یک WebUI.
-- **[VDBackup](https://github.com/VD171/VD-Backup)**: پشتیبان‌گیری و بازیابی کامل اپ و داده به‌صورت روت، که به‌طور کامل از یک WebUI رانده می‌شود.
-- **[VD-dropbear](https://github.com/VD171/VD-dropbear)**: یک سرویس SSH مستقل با دسترسی روت (Dropbear).
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: سرویس‌های Google شما (RCS، Wallet، گواهی‌های Play Integrity)، روی دستگاهتان و بدون اینترنت خوانده می‌شوند.
-- **[VDInstaller](https://github.com/VD171/VD-Installer)**: یک نصب‌کنندهٔ ساید‌لود روت‌شدهٔ بدون‌اصطکاک برای APKهای تکی، دسته‌ای و تقسیم‌شده، همراه با کلید تأییدکنندهٔ Play Protect و جعل منبع نصب.
-- **[VDInfos](https://github.com/VD171/VD-Infos)**: یک اشکال‌زدای روش‌های دستگاه: هر مورد را از طریق هر روشی که می‌تواند آن را بخواند می‌خواند و آن‌ها را کنار هم مقایسه می‌کند.
-- **[VD-Modules](https://github.com/VD171/VD-Modules)**: خانه و فهرست اکوسیستم اندروید VD171.
-- **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: یک مجموعه‌داده از fingerprintهای `build.prop` پیکسل (fork از @T3SL4).
-- **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: از Telegram به‌عنوان یک object store از طریق یک CLI کوچک Go استفاده کنید.
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: جعل سراسری اثرانگشت دستگاه و Play Integrity، برای کل دستگاه با دامنهٔ هر اپ و یک WebUI.
+- **[VDBackup](https://github.com/VD171/VD-Backup)**: پشتیبان‌گیری و بازیابی کامل اپ و داده با root، که به‌طور کامل از یک WebUI اداره می‌شود.
+- **[VDdropbear](https://github.com/VD171/VD-dropbear)**: یک دیمون SSH مستقل با root (Dropbear).
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: سرویس‌های Google شما (RCS، Wallet، گواهی‌های Play Integrity)، روی دستگاه‌تان بدون اینترنت خوانده می‌شوند.
+- **[VDInstaller](https://github.com/VD171/VD-Installer)**: نصب‌کنندهٔ نصب جانبی روان با root برای APKهای تکی، دسته‌ای و تکه‌تکه، با کلید فعال‌سازی بررسی‌کنندهٔ Play Protect و جعل منبع نصب.
+- **[VDInfos](https://github.com/VD171/VD-Infos)**: دیباگر روش‌های دستگاه که هر مورد را از طریق هر روشی که می‌تواند آن را بخواند می‌خواند و آن‌ها را کنار هم مقایسه می‌کند.
+- **[VDModules](https://github.com/VD171/VD-Modules)**: خانه و فهرست اکوسیستم اندروید VD171.
+- **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: مجموعه‌داده‌ای از اثرانگشت‌های `build.prop` دستگاه‌های Pixel (فورک از [@T3SL4](https://github.com/0x11DFE)).
+- **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: از Telegram به‌عنوان یک انباره اشیا از طریق یک Go CLI کوچک استفاده کنید.
 
 ## تماس‌ها
 
@@ -127,14 +127,14 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## مجوز
 
-کد خودِ VDLiveUpdate تحت **Apache-2.0** است؛ به [LICENSE](LICENSE) مراجعه کنید. این ابزار یک راستی‌آزمای کوچک
-`ed25519-mini` و یک `curl` ایستا را برای بوت‌استرپ دانلود وندور می‌کند، هر کدام تحت مجوز خودش؛ به
+کد خودِ VDLiveUpdate تحت **Apache-2.0** است، به [LICENSE](LICENSE) مراجعه کنید. این ابزار یک راستی‌آزمای کوچک
+`ed25519-mini` و یک `curl` ایستا را برای بوت‌استرپ دانلود وندور می‌کند، هر کدام تحت مجوز خودش، به
 [NOTICE.md](NOTICE.md) و فایل‌های `PROVENANCE.json` کنار باینری‌های همراه مراجعه کنید.
 
 ## نشان‌های تجاری
 
 VDLiveUpdate یک پروژهٔ مستقل و غیررسمی است که به هیچ شخص ثالثی وابسته نیست و از سوی آن تأیید نشده است.
-«Android» یک نشان تجاری Google LLC است؛ «KernelSU»، «Magisk» و «APatch» نشان‌های نویسندگان مربوط به خودشان
+«Android» یک نشان تجاری Google LLC است، و «KernelSU»، «Magisk» و «APatch» نشان‌های نویسندگان مربوط به خودشان
 هستند. VDLU به‌طور کامل روی دستگاه شما و روی هاست انتشار خودتان اجرا می‌شود.
 
 ## Tags

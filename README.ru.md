@@ -103,15 +103,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # затем 
 
 ## Смотрите также
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: подмена глобального fingerprint устройства / Play Integrity, для всего устройства с областью действия для каждого приложения и WebUI.
-- **[VDBackup](https://github.com/VD171/VD-Backup)**: полное резервное копирование и восстановление приложений и данных с правами root, полностью управляемое из WebUI.
-- **[VD-dropbear](https://github.com/VD171/VD-dropbear)**: автономный SSH-демон с root-правами (Dropbear).
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: ваши сервисы Google (RCS, Wallet, аттестации Play Integrity), читаемые на вашем устройстве без интернета.
-- **[VDInstaller](https://github.com/VD171/VD-Installer)**: беспроблемный root-установщик sideload для одиночных, пакетных и раздельных APK, с переключателем верификатора Play Protect и подменой источника установки.
-- **[VDInfos](https://github.com/VD171/VD-Infos)**: отладчик методов устройства: читает каждый элемент всеми методами, которые могут его прочитать, и сравнивает их бок о бок.
-- **[VD-Modules](https://github.com/VD171/VD-Modules)**: дом и каталог Android-экосистемы VD171.
-- **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: набор данных fingerprint-ов `build.prop` от Pixel (форк @T3SL4).
-- **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: используйте Telegram как объектное хранилище из крошечного CLI на Go.
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: глобальная подмена отпечатка устройства и Play Integrity, для всего устройства с охватом по приложениям и с WebUI.
+- **[VDBackup](https://github.com/VD171/VD-Backup)**: полное резервное копирование и восстановление приложений и данных с root, полностью управляемое из WebUI.
+- **[VDdropbear](https://github.com/VD171/VD-dropbear)**: автономный SSH-демон с root (Dropbear).
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: ваши сервисы Google (RCS, Wallet, аттестации Play Integrity), считываются на устройстве без интернета.
+- **[VDInstaller](https://github.com/VD171/VD-Installer)**: беспроблемный установщик с root для одиночных, пакетных и разделённых APK в обход магазина, с переключателем проверки Play Protect и подменой источника установки.
+- **[VDInfos](https://github.com/VD171/VD-Infos)**: отладчик методов устройства, который читает каждый элемент всеми методами, способными его прочитать, и сравнивает их рядом.
+- **[VDModules](https://github.com/VD171/VD-Modules)**: дом и каталог Android-экосистемы VD171.
+- **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: набор данных отпечатков `build.prop` устройств Pixel (форк [@T3SL4](https://github.com/0x11DFE)).
+- **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: используйте Telegram как объектное хранилище из крошечного Go CLI.
 
 ## Контакты
 

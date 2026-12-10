@@ -56,7 +56,7 @@
 
 ## 工作原理
 
-- **Producer（PC / 发布）:** `vdlu-pack` 将一个模块文件树变成按内容寻址的 feed（`manifest.json` + `blobs/<sha256>`、gzip、去重、`delete[]`）；`vdlu-keygen` / `vdlu-sign`（ed25519）；`vdlu-gc` 按对最近 N 份清单的引用来修剪孤立的 blob（fail-safe，默认 dry-run）。
+- **Producer（PC / 发布）:** `vdlu-pack` 将一个模块文件树变成按内容寻址的 feed（`manifest.json` + `blobs/<sha256>`、gzip、去重、`delete[]`），`vdlu-keygen` / `vdlu-sign`（ed25519），`vdlu-gc` 按对最近 N 份清单的引用来修剪孤立的 blob（fail-safe，默认 dry-run）。
 - **Engine（设备）:** POSIX sh，不用 `jq`。`update.sh`（`check | run | resume | boot | status | cancel`）把 DIFF -> FETCH -> APPLY -> COMMIT 作为一个**可恢复的事务**（日志）来运行，带回滚和一个 `mkdir` 锁。签名由内嵌的 `ed25519-mini` 校验（设备上没有 `openssl`）。
 - **WebUI:** 一个即插即用的 Updates 面板（进度提示、取消、重启横幅），纯 JS。
 
@@ -67,14 +67,14 @@
 
 ## 在你的模块中采用它
 
-将 `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` vendor 进 `<module>/vdlu/`，把你的**原始 32 字节公钥**嵌入为 `vdlu/keyring/<id>.pub`，添加一份 `config`（profile + 源），接好触发器（`post-fs-data.sh` pre-zygote 以便开机自动更新；一个 WebUI 打开时的触发器），并把 `vdlu-pack` + `vdlu-sign` 加入你的发布流程。可运行的模板见 [`docs/QUICKSTART.md`](docs/QUICKSTART.md)。
+将 `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` vendor 进 `<module>/vdlu/`，把你的**原始 32 字节公钥**嵌入为 `vdlu/keyring/<id>.pub`，添加一份 `config`（profile + 源），接好触发器（`post-fs-data.sh` pre-zygote 以便开机自动更新，一个 WebUI 打开时的触发器），并把 `vdlu-pack` + `vdlu-sign` 加入你的发布流程。可运行的模板见 [`docs/QUICKSTART.md`](docs/QUICKSTART.md)。
 
 ## 安全
 
 - **清单的每个字段都是敌对输入。** 当路径为绝对路径或含 `..`、`sha256` 不是 64 个十六进制字符、或 mode / class / encoding 无效时，`validate_plan()` 会在任何 fetch 或 apply **之前**以 fail-closed 方式拒绝整份清单。
-- **私有签名密钥绝不接触 CI 或设备**；只嵌入原始公钥，校验使用 `ed25519-mini`，而非 `openssl`。
+- **私有签名密钥绝不接触 CI 或设备**，只嵌入原始公钥，校验使用 `ed25519-mini`，而非 `openssl`。
 - `hardened` 通过取反实现 fail-closed：除了字面量 `trusted` 之外的任何值都被当作 `hardened`，因此一个被破坏的 profile 值永远无法悄悄接受一份未签名的清单。
-- 重启类文件（`.so`、`/system` overlay、`sepolicy.rule`）会被**暂存，绝不覆盖写入一个活动的 inode**；其余一切都热应用。一次失败的 apply 会中止，而不是在没有备份的情况下覆盖。
+- 重启类文件（`.so`、`/system` overlay、`sepolicy.rule`）会被**暂存，绝不覆盖写入一个活动的 inode**，其余一切都热应用。一次失败的 apply 会中止，而不是在没有备份的情况下覆盖。
 
 ## 构建 / 测试
 
@@ -95,7 +95,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## 文档
 
-- [`INTERFACES.md`](docs/INTERFACES.md): 各组件之间的接缝契约（收敛之法；请将其视为不可变）。
+- [`INTERFACES.md`](docs/INTERFACES.md): 各组件之间的接缝契约（收敛之法，请将其视为不可变）。
 - [`ENGINE.md`](docs/ENGINE.md): 设备端引擎（`update.sh`）：可恢复的 DIFF -> FETCH -> APPLY -> COMMIT 事务。
 - [`PRODUCER.md`](docs/PRODUCER.md): PC/发布端：构建并签名内容寻址的 feed（`vdlu-pack`、`vdlu-sign`）。
 - [`WEBUI.md`](docs/WEBUI.md): 可嵌入的 Updates 面板小部件（进度提示、取消、重启横幅）。
@@ -103,15 +103,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## 另见
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**：全局设备 fingerprint / Play Integrity 伪装，作用于整机并支持按应用划分范围，带 WebUI。
-- **[VDBackup](https://github.com/VD171/VD-Backup)**：以 root 身份对应用和数据进行完整备份与恢复，全程由 WebUI 驱动。
-- **[VD-dropbear](https://github.com/VD171/VD-dropbear)**：一个独立的 root SSH 守护进程 (Dropbear)。
-- **[VDGoogle](https://github.com/VD171/VD-Google)**：在你的设备上无需联网即可读取你的 Google 服务 (RCS、Wallet、Play Integrity 证明)。
-- **[VDInstaller](https://github.com/VD171/VD-Installer)**：一个面向单个、批量和拆分 APK 的无摩擦 root 侧载安装器，带有 Play Protect 验证器开关和安装来源伪装。
-- **[VDInfos](https://github.com/VD171/VD-Infos)**：一个设备方法调试器: 通过每一种能读取某项的方法去读取它，并将结果并排比较。
-- **[VD-Modules](https://github.com/VD171/VD-Modules)**：我们的 MMRL/WebUI-X 模块仓库（从你的 root 管理器安装以上全部）。
-- **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**：一份 Pixel `build.prop` fingerprint 数据集（@T3SL4 的 fork）。
-- **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**：通过一个小巧的 Go CLI 把 Telegram 当作对象存储来使用。
+- **[COPG-VD](https://github.com/VD171/COPG-VD)**: 对整个设备进行全局设备指纹和 Play Integrity 伪装，支持按应用范围和 WebUI。
+- **[VDBackup](https://github.com/VD171/VD-Backup)**: 以 root 权限完整备份和恢复应用与数据，全部通过 WebUI 操作。
+- **[VDdropbear](https://github.com/VD171/VD-dropbear)**: 一个独立的 root SSH 守护进程（Dropbear）。
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: 你的 Google 服务（RCS、Wallet、Play Integrity 认证），在设备上离线读取。
+- **[VDInstaller](https://github.com/VD171/VD-Installer)**: 一款顺畅的 root 侧载安装器，支持单个、批量和分割 APK，带 Play Protect 验证器开关和安装来源伪装。
+- **[VDInfos](https://github.com/VD171/VD-Infos)**: 一款设备方法调试器，用每一种能读取某项数据的方法读取它，并将结果并排比较。
+- **[VDModules](https://github.com/VD171/VD-Modules)**: VD171 的 Android 生态系统的家园与目录。
+- **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: 一个 Pixel `build.prop` 指纹数据集（[@T3SL4](https://github.com/0x11DFE) 的分支）。
+- **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: 通过一个小巧的 Go CLI 把 Telegram 用作对象存储。
 
 ## Contacts
 
@@ -127,14 +127,14 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## 许可证
 
-VDLiveUpdate 自身的代码采用 **Apache-2.0**；见 [LICENSE](LICENSE)。它 vendor 了一个小型的 `ed25519-mini`
-校验器和一个用于获取引导的静态 `curl`，各自遵循其自身的许可证；见
+VDLiveUpdate 自身的代码采用 **Apache-2.0**，见 [LICENSE](LICENSE)。它 vendor 了一个小型的 `ed25519-mini`
+校验器和一个用于获取引导的静态 `curl`，各自遵循其自身的许可证，见
 [NOTICE.md](NOTICE.md) 以及随附二进制文件旁边的 `PROVENANCE.json` 文件。
 
 ## 商标
 
 VDLiveUpdate 是一个独立的、非官方的项目，不隶属于任何第三方，也未获得其认可。
-"Android" 是 Google LLC 的商标；"KernelSU"、"Magisk" 和 "APatch" 是其各自作者的标志。VDLU
+"Android" 是 Google LLC 的商标，"KernelSU"、"Magisk" 和 "APatch" 是其各自作者的标志。VDLU
 完全运行在你的设备上以及你自己的发布主机上。
 
 ## Tags
