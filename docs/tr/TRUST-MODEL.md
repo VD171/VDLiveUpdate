@@ -46,7 +46,10 @@ değil, **yeniden-vendor** edilmesi beklenir.
 
 | ENGINE_VERSION | durum |
 |---|---|
-| 7 (güncel) | destekleniyor - beslemenin önündeki bir modülü asla geri almama (canlı kurulu `versionCode`, "from" sürümüne taban oluşturur), eski bir downgrade planının önyüklemede kendini onarması |
+| 10 (güncel) | destekleniyor - `clear_stale_journal` artık yalnızca boot'ta değil run/resume başında da çalışır, böylece daha yüksek bir `versionCode`'a yeniden flashlanan bir modül yeniden başlatmadan önce eski bir downgrade planını sürdürmez (yeniden başlatma öncesi beslemenin önüne geçme penceresini kapatır) |
+| 9 | yerini aldı - `check` fiili her zaman ayrıştırılabilir JSON döndürür (`busy`/`offline`/`check_failed`, asla boş bir yanıt değil) ve manifest getirme süresini sınırlar, böylece WebUI eşzamanlı bir check sırasında yanıt verir kalır |
+| 8 | yerini aldı - ABI'ye duyarlı plan azaltma (diğer ABI yollarını atar, böylece ABI'ye göre budanmış bir install universal-full ağacını yeniden indirmeyi bırakır, `validate_plan` sonrası saf bir azaltma, cihaz ABI'si saptanamadığında fail-safe) |
+| 7 | yerini aldı - beslemenin önündeki bir modülü asla geri almama (canlı kurulu `versionCode`, "from" sürümüne taban oluşturur), eski bir downgrade planının önyüklemede kendini onarması |
 | 6 | yerini aldı - önyüklemede eski bir `target <= 0` journal'ının kendini onarması (kaldırılmış bir stub'ın bıraktığı baseline 0 artık hiçbir UI veya önyükleme eylemini tetiklemez) |
 | 5 | yerini aldı - engine tarafı güven çıpası hariç tutma (`vdlu/` dizini bir besleme onu taşısa bile yok sayılır), dosya başına 128 MiB / manifest başına 2 MiB tavanları |
 | 4 | yerini aldı - `key_id` allowlist'i, dot-segment/trailing-slash path reddi, boyut sınırları, check-time kilidi |

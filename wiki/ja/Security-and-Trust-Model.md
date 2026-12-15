@@ -43,7 +43,10 @@ VDLU はモジュールを、ネットワーク越しに、root として、そ�
 
 | ENGINE_VERSION | 状態 |
 |---|---|
-| 7 (現行) | サポート対象 - フィードより先行するモジュールを決して差し戻さない (ライブにインストールされた `versionCode` が "from" バージョンの下限となる)、古い downgrade plan の起動時自己修復 |
+| 10 (現行) | サポート対象 - `clear_stale_journal` は起動時だけでなく run/resume の開始時にも走るようになり、より高い `versionCode` に再フラッシュされたモジュールは再起動前に古い downgrade plan を再開しない (再起動前のフィード先行差し戻しの窓を閉じる) |
+| 9 | 置き換え済み - `check` 動詞は常に解析可能な JSON を返し (`busy`/`offline`/`check_failed`、空応答は返さない)、manifest 取得時間を制限するため、同時 check の間も WebUI は応答性を保つ |
+| 8 | 置き換え済み - ABI を考慮した plan 削減 (他 ABI の paths を落とし、ABI 単位で刈り込まれた install が universal-full ツリーを再取得しないようにする、`validate_plan` の後に走る純粋な削減で、デバイスの ABI を検出できない場合は fail-safe) |
+| 7 | 置き換え済み - フィードより先行するモジュールを決して差し戻さない (ライブにインストールされた `versionCode` が "from" バージョンの下限となる)、古い downgrade plan の起動時自己修復 |
 | 6 | 置き換え済み - 起動時の自己修復 - 古い `target <= 0` の journal (削除された stub が残した baseline 0 は UI も起動動作も駆動しない) |
 | 5 | 置き換え済み - エンジン側の信頼アンカー除外 (フィードが運んでも `vdlu/` ディレクトリは無視される)、128 MiB のファイル単位 / 2 MiB の manifest 上限 |
 | 4 | 置き換え済み - `key_id` allowlist、ドットセグメント/末尾スラッシュのパス拒否、サイズ上限、check 時ロック |

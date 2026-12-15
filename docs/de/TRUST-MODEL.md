@@ -48,7 +48,10 @@ sie an Ort und Stelle nachgepatcht werden.
 
 | ENGINE_VERSION | Status |
 |---|---|
-| 7 (aktuell) | unterstützt - ein Modul, das dem Feed voraus ist, nie zurücksetzen (der live installierte `versionCode` bildet die Untergrenze der "from"-Version), Boot-Self-Heal eines veralteten Downgrade-Plans |
+| 10 (aktuell) | unterstützt - `clear_stale_journal` läuft jetzt auch am Anfang von run/resume (nicht nur beim boot), sodass ein auf einen höheren `versionCode` neu geflashtes Modul vor einem Neustart keinen veralteten Downgrade-Plan fortsetzt (schließt das Fenster des Zurücksetzens vor dem Feed vor dem Neustart) |
+| 9 | abgelöst - das Verb `check` liefert immer parsebares JSON (`busy`/`offline`/`check_failed`, nie eine leere Antwort) und begrenzt die Manifest-Fetch-Zeit, sodass die WebUI während eines gleichzeitigen check reaktionsfähig bleibt |
+| 8 | abgelöst - ABI-bewusste Plan-Reduktion (entfernt Pfade anderer ABIs, damit ein pro-ABI beschnittener Install den universal-full-Baum nicht erneut lädt, eine reine Reduktion nach `validate_plan`, fail-safe wenn die ABI des Geräts nicht erkennbar ist) |
+| 7 | abgelöst - ein Modul, das dem Feed voraus ist, nie zurücksetzen (der live installierte `versionCode` bildet die Untergrenze der "from"-Version), Boot-Self-Heal eines veralteten Downgrade-Plans |
 | 6 | abgelöst - Boot-Self-Heal eines veralteten Journals mit `target <= 0` (die Baseline 0 eines entfernten Stubs steuert keine UI- oder Boot-Aktion mehr) |
 | 5 | abgelöst - engine-seitiger Trust-Anchor-Ausschluss (das `vdlu/`-Verzeichnis wird ignoriert, selbst wenn ein Feed es trägt), 128 MiB pro Datei / 2 MiB Manifest-Obergrenzen |
 | 4 | abgelöst - `key_id`-Allowlist, Ablehnung von Dot-Segment-/Trailing-Slash-Pfaden, Größen-Caps, Lock zur Check-Zeit |

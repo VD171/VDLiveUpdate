@@ -44,7 +44,10 @@ que pida más de lo que implementa. Se espera que los engines vendorizados más 
 
 | ENGINE_VERSION | estado |
 |---|---|
-| 7 (actual) | soportado - nunca revertir un módulo por delante del feed (el `versionCode` instalado en vivo fija el piso de la versión "from"), auto-reparación en el arranque de un plan de downgrade obsoleto |
+| 10 (actual) | soportado - `clear_stale_journal` ahora también se ejecuta al inicio de run/resume (no solo en el arranque), así un módulo reflasheado a un `versionCode` mayor no reanuda un plan de downgrade obsoleto antes de un reinicio (cierra la ventana de revertir por delante del feed antes del reinicio) |
+| 9 | superado - el verbo `check` siempre devuelve JSON parseable (`busy`/`offline`/`check_failed`, nunca una respuesta vacía) y acota el tiempo de fetch del manifiesto, así la WebUI sigue respondiendo durante un check concurrente |
+| 8 | superado - reducción de plan consciente de ABI (descarta paths de otras ABI para que un install podado por ABI deje de re-descargar el árbol universal-full, una reducción pura tras `validate_plan`, fail-safe cuando la ABI del dispositivo es indetectable) |
+| 7 | superado - nunca revertir un módulo por delante del feed (el `versionCode` instalado en vivo fija el piso de la versión "from"), auto-reparación en el arranque de un plan de downgrade obsoleto |
 | 6 | superado - auto-reparación en el arranque de un journal obsoleto con `target <= 0` (el baseline 0 de un stub eliminado ya no dispara ninguna UI ni acción de arranque) |
 | 5 | superado - exclusión del ancla de confianza del lado del engine (el directorio `vdlu/` se ignora aunque un feed lo lleve), topes de 128 MiB por archivo / 2 MiB de manifiesto |
 | 4 | superado - allowlist de `key_id`, rechazo de paths con dot-segment/trailing-slash, topes de tamaño, lock en check-time |

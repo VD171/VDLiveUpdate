@@ -46,7 +46,10 @@ engine zostaną **ponownie wendorowane**, aby pobrać poprawkę, a nie załatane
 
 | ENGINE_VERSION | status |
 |---|---|
-| 7 (bieżący) | wspierany - nigdy nie cofać modułu wyprzedzającego feed (zainstalowany na żywo `versionCode` stanowi dolną granicę wersji "from"), self-heal przy boot nieaktualnego planu downgrade |
+| 10 (bieżący) | wspierany - `clear_stale_journal` działa teraz także na początku run/resume (nie tylko przy boot), więc moduł przeflashowany na wyższy `versionCode` nie wznawia nieaktualnego planu downgrade przed restartem (zamyka okno cofania przed feedem przed restartem) |
+| 9 | zastąpiony - polecenie `check` zawsze zwraca parsowalny JSON (`busy`/`offline`/`check_failed`, nigdy pustej odpowiedzi) i ogranicza czas pobrania manifestu, więc WebUI pozostaje responsywne podczas równoległego check |
+| 8 | zastąpiony - redukcja planu świadoma ABI (odrzuca ścieżki innych ABI, aby przycięta pod jedno ABI instalacja przestała ponownie pobierać drzewo universal-full, czysta redukcja po `validate_plan`, fail-safe gdy ABI urządzenia jest niewykrywalne) |
+| 7 | zastąpiony - nigdy nie cofać modułu wyprzedzającego feed (zainstalowany na żywo `versionCode` stanowi dolną granicę wersji "from"), self-heal przy boot nieaktualnego planu downgrade |
 | 6 | zastąpiony - self-heal przy boot dla nieaktualnego journala z `target <= 0` (baseline 0 po usuniętym stubie nie napędza już żadnego UI ani akcji boot) |
 | 5 | zastąpiony - wykluczenie kotwicy zaufania po stronie engine (katalog `vdlu/` jest ignorowany, nawet jeśli feed go niesie), limity 128 MiB na plik / 2 MiB na manifest |
 | 4 | zastąpiony - allowlista `key_id`, odrzucanie path z dot-segmentem/końcowym-slashem, limity rozmiaru, lock w czasie check |

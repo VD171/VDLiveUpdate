@@ -44,7 +44,10 @@ qui demande plus que ce qu'il implémente. Les engines vendorisés plus anciens 
 
 | ENGINE_VERSION | statut |
 |---|---|
-| 7 (actuel) | supporté - ne jamais revenir sur un module en avance sur le feed (le `versionCode` installé en direct sert de plancher à la version "from"), auto-réparation au boot d'un plan de downgrade obsolète |
+| 10 (actuel) | supporté - `clear_stale_journal` s'exécute désormais aussi au début de run/resume (pas seulement au boot), donc un module reflashé vers un `versionCode` supérieur ne reprend pas un plan de downgrade obsolète avant un redémarrage (ferme la fenêtre de retour en arrière devant le feed avant le redémarrage) |
+| 9 | dépassé - le verbe `check` renvoie toujours un JSON analysable (`busy`/`offline`/`check_failed`, jamais une réponse vide) et borne le temps de fetch du manifeste, donc la WebUI reste réactive pendant un check concurrent |
+| 8 | dépassé - réduction de plan tenant compte de l'ABI (retire les paths des autres ABI pour qu'un install élagué par ABI cesse de re-télécharger l'arbre universal-full, une réduction pure après `validate_plan`, fail-safe quand l'ABI de l'appareil est indétectable) |
+| 7 | dépassé - ne jamais revenir sur un module en avance sur le feed (le `versionCode` installé en direct sert de plancher à la version "from"), auto-réparation au boot d'un plan de downgrade obsolète |
 | 6 | dépassé - auto-réparation au boot d'un journal obsolète avec `target <= 0` (le baseline 0 laissé par un stub supprimé ne déclenche plus aucune UI ni action de boot) |
 | 5 | dépassé - exclusion de l'ancre de confiance côté engine (le répertoire `vdlu/` est ignoré même si un feed le porte), plafonds de 128 MiB par fichier / 2 MiB de manifeste |
 | 4 | dépassé - allowlist `key_id`, rejet des paths dot-segment/trailing-slash, plafonds de taille, lock au check-time |

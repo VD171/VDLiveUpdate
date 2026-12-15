@@ -46,7 +46,10 @@ chỗ.
 
 | ENGINE_VERSION | trạng thái |
 |---|---|
-| 7 (hiện tại) | được hỗ trợ - không bao giờ hoàn nguyên một module đi trước feed (`versionCode` được cài đặt trực tiếp làm sàn cho phiên bản "from"), tự phục hồi khi boot cho một plan downgrade cũ |
+| 10 (hiện tại) | được hỗ trợ - `clear_stale_journal` giờ cũng chạy ở đầu run/resume (không chỉ khi boot), nên một module được reflash lên `versionCode` cao hơn không tiếp tục một plan downgrade cũ trước khi reboot (đóng cửa sổ hoàn nguyên đi trước feed trước khi reboot) |
+| 9 | đã bị thay thế - lệnh `check` luôn trả về JSON phân tích được (`busy`/`offline`/`check_failed`, không bao giờ là phản hồi rỗng) và giới hạn thời gian fetch manifest, nên WebUI vẫn phản hồi trong một check đồng thời |
+| 8 | đã bị thay thế - giảm plan theo ABI (loại bỏ paths của ABI khác để một install đã tỉa theo ABI ngừng tải lại cây universal-full, một sự giảm thuần túy sau `validate_plan`, fail-safe khi ABI của thiết bị không phát hiện được) |
+| 7 | đã bị thay thế - không bao giờ hoàn nguyên một module đi trước feed (`versionCode` được cài đặt trực tiếp làm sàn cho phiên bản "from"), tự phục hồi khi boot cho một plan downgrade cũ |
 | 6 | đã bị thay thế - tự phục hồi khi boot cho journal cũ với `target <= 0` (baseline 0 do một stub đã bị gỡ để lại không còn điều khiển bất kỳ UI hay hành động boot nào) |
 | 5 | đã bị thay thế - loại trừ neo tin cậy phía engine (thư mục `vdlu/` bị bỏ qua ngay cả khi một feed mang nó), giới hạn 128 MiB mỗi tệp / 2 MiB cho manifest |
 | 4 | đã bị thay thế - allowlist `key_id`, từ chối path có dot-segment/trailing-slash, giới hạn kích thước, check-time lock |

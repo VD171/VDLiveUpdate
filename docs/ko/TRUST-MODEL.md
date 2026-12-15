@@ -45,7 +45,10 @@ VDLiveUpdate (VDLU)는 라이브 모듈에 **flashless root 업데이트**를 �
 
 | ENGINE_VERSION | 상태 |
 |---|---|
-| 7 (현재) | 지원됨 - 피드보다 앞선 모듈을 절대 되돌리지 않음 (라이브로 설치된 `versionCode`가 "from" 버전의 하한이 됨), 오래된 downgrade plan의 부팅 시 자가 복구 |
+| 10 (현재) | 지원됨 - `clear_stale_journal`이 이제 부팅뿐 아니라 run/resume 시작에도 실행되어, 더 높은 `versionCode`로 reflash된 모듈이 재부팅 전에 오래된 downgrade plan을 재개하지 않음 (재부팅 전 피드보다 앞선 되돌림 창을 닫음) |
+| 9 | 대체됨 - `check` 동사는 항상 파싱 가능한 JSON을 반환하고 (`busy`/`offline`/`check_failed`, 빈 응답은 절대 아님) manifest fetch 시간을 제한하므로, 동시 check 중에도 WebUI가 응답성을 유지함 |
+| 8 | 대체됨 - ABI 인식 plan 축소 (다른 ABI의 paths를 버려서 ABI별로 정리된 install이 universal-full 트리를 다시 받지 않게 함, `validate_plan` 이후의 순수한 축소, 기기 ABI를 감지할 수 없을 때 fail-safe) |
+| 7 | 대체됨 - 피드보다 앞선 모듈을 절대 되돌리지 않음 (라이브로 설치된 `versionCode`가 "from" 버전의 하한이 됨), 오래된 downgrade plan의 부팅 시 자가 복구 |
 | 6 | 대체됨 - 부팅 시 자가 복구 - 오래된 `target <= 0` journal (제거된 stub이 남긴 baseline 0은 더 이상 UI나 부팅 동작을 유발하지 않음) |
 | 5 | 대체됨 - 엔진 측 신뢰 앵커 제외 (피드가 담고 있어도 `vdlu/` 디렉터리는 무시됨), 파일당 128 MiB / manifest 2 MiB 상한 |
 | 4 | 대체됨 - `key_id` allowlist, dot-segment/trailing-slash 경로 거부, 크기 상한, check 시점 락 |

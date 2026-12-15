@@ -47,7 +47,10 @@ plocka upp en fix, inte efterlappade på plats.
 
 | ENGINE_VERSION | status |
 |---|---|
-| 7 (aktuell) | stöds - aldrig återställa en modul som ligger före flödet (den live-installerade `versionCode` utgör golvet för "from"-versionen), self-heal vid boot av en inaktuell downgrade-plan |
+| 10 (aktuell) | stöds - `clear_stale_journal` körs nu även i början av run/resume (inte bara vid boot), så att en modul omflashad till ett högre `versionCode` inte återupptar en inaktuell downgrade-plan före en omstart (stänger fönstret för att återställa före flödet före omstarten) |
+| 9 | ersatt - verbet `check` returnerar alltid parsebar JSON (`busy`/`offline`/`check_failed`, aldrig ett tomt svar) och begränsar manifest-fetch-tiden, så att WebUI förblir responsiv under en samtidig check |
+| 8 | ersatt - ABI-medveten plan-reduktion (tar bort paths för andra ABI:er så att en per-ABI beskuren install slutar återhämta universal-full-trädet, en ren reduktion efter `validate_plan`, fail-safe när enhetens ABI inte kan upptäckas) |
+| 7 | ersatt - aldrig återställa en modul som ligger före flödet (den live-installerade `versionCode` utgör golvet för "from"-versionen), self-heal vid boot av en inaktuell downgrade-plan |
 | 6 | ersatt - self-heal vid boot av en inaktuell journal med `target <= 0` (baseline 0 som en borttagen stub lämnade driver inte längre någon UI- eller boot-åtgärd) |
 | 5 | ersatt - engine-sidig exkludering av tillitsankaret (`vdlu/`-katalogen ignoreras även om ett flöde bär den), tak på 128 MiB per fil / 2 MiB för manifestet |
 | 4 | ersatt - `key_id`-allowlist, avvisning av sökväg med dot-segment/avslutande-snedstreck, storleksgränser, lock vid check-tid |

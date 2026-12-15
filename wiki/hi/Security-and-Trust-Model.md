@@ -44,7 +44,10 @@ VDLU एक module को जगह पर, network के ऊपर, root क�
 
 | ENGINE_VERSION | स्थिति |
 |---|---|
-| 7 (वर्तमान) | समर्थित - feed से आगे वाले module को कभी revert न करें (live installed `versionCode` "from" version की न्यूनतम सीमा तय करता है), boot पर पुराने downgrade plan का self-heal |
+| 10 (वर्तमान) | समर्थित - `clear_stale_journal` अब run/resume की शुरुआत में भी चलता है (केवल boot पर नहीं), ताकि ऊँचे `versionCode` पर reflash किया गया module reboot से पहले पुराने downgrade plan को resume न करे (reboot से पहले feed से आगे revert की window बंद करता है) |
+| 9 | प्रतिस्थापित - `check` verb हमेशा parseable JSON लौटाता है (`busy`/`offline`/`check_failed`, कभी खाली response नहीं) और manifest fetch समय को सीमित करता है, ताकि WebUI समानांतर check के दौरान responsive बना रहे |
+| 8 | प्रतिस्थापित - ABI-सचेत plan reduction (अन्य ABI के paths हटाता है ताकि per-ABI छँटा install universal-full tree को फिर से fetch करना बंद कर दे, `validate_plan` के बाद एक शुद्ध reduction, device ABI का पता न चलने पर fail-safe) |
+| 7 | प्रतिस्थापित - feed से आगे वाले module को कभी revert न करें (live installed `versionCode` "from" version की न्यूनतम सीमा तय करता है), boot पर पुराने downgrade plan का self-heal |
 | 6 | प्रतिस्थापित - boot पर पुराने `target <= 0` journal का self-heal (हटाए गए stub का baseline 0 अब कोई UI या boot क्रिया नहीं चलाता) |
 | 5 | प्रतिस्थापित - engine-side trust-anchor exclusion (`vdlu/` dir को अनदेखा किया जाता है भले ही एक feed इसे ढोए), 128 MiB प्रति-file / 2 MiB manifest सीमाएँ |
 | 4 | प्रतिस्थापित - `key_id` allowlist, dot-segment/trailing-slash path अस्वीकृति, size caps, check-time lock |

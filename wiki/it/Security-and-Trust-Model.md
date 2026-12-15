@@ -45,7 +45,10 @@ in place.
 
 | ENGINE_VERSION | stato |
 |---|---|
-| 7 (corrente) | supportato - mai riportare indietro un modulo più avanti del feed (il `versionCode` installato dal vivo fa da base alla versione "from"), auto-riparazione al boot di un plan di downgrade obsoleto |
+| 10 (corrente) | supportato - `clear_stale_journal` ora viene eseguito anche all'inizio di run/resume (non solo al boot), così un modulo riflashato a un `versionCode` superiore non riprende un plan di downgrade obsoleto prima di un riavvio (chiude la finestra di ripristino in anticipo sul feed prima del riavvio) |
+| 9 | superato - il verbo `check` restituisce sempre JSON analizzabile (`busy`/`offline`/`check_failed`, mai una risposta vuota) e limita il tempo di fetch del manifesto, così la WebUI resta reattiva durante un check concorrente |
+| 8 | superato - riduzione di plan consapevole dell'ABI (scarta i paths di altre ABI così un install sfoltito per ABI smette di ri-scaricare l'albero universal-full, una riduzione pura dopo `validate_plan`, fail-safe quando l'ABI del dispositivo non è rilevabile) |
+| 7 | superato - mai riportare indietro un modulo più avanti del feed (il `versionCode` installato dal vivo fa da base alla versione "from"), auto-riparazione al boot di un plan di downgrade obsoleto |
 | 6 | superato - auto-riparazione al boot di un journal obsoleto con `target <= 0` (il baseline 0 lasciato da uno stub rimosso non guida più alcuna UI o azione di boot) |
 | 5 | superato - esclusione dell'ancora di fiducia lato-engine (la dir `vdlu/` viene ignorata anche se un feed la porta), soglie di 128 MiB per-file / 2 MiB manifest |
 | 4 | superato - allowlist `key_id`, rifiuto dei path con dot-segment/trailing-slash, size cap, lock in fase di check |

@@ -47,7 +47,10 @@ diharapkan untuk **re-vendor** guna mengambil sebuah perbaikan, bukan di-back-pa
 
 | ENGINE_VERSION | status |
 |---|---|
-| 7 (saat ini) | didukung - jangan pernah merevert modul yang lebih maju dari feed (`versionCode` terpasang live menjadi lantai versi "from"), self-heal saat boot untuk plan downgrade usang |
+| 10 (saat ini) | didukung - `clear_stale_journal` kini juga berjalan di awal run/resume (bukan hanya saat boot), sehingga modul yang di-reflash ke `versionCode` lebih tinggi tidak melanjutkan plan downgrade usang sebelum reboot (menutup jendela revert mendahului feed sebelum reboot) |
+| 9 | digantikan - verba `check` selalu mengembalikan JSON yang dapat diparse (`busy`/`offline`/`check_failed`, tidak pernah respons kosong) dan membatasi waktu fetch manifest, sehingga WebUI tetap responsif selama check bersamaan |
+| 8 | digantikan - reduksi plan sadar-ABI (membuang paths ABI lain sehingga install yang dipangkas per-ABI berhenti mengunduh ulang pohon universal-full, reduksi murni setelah `validate_plan`, fail-safe ketika ABI perangkat tidak terdeteksi) |
+| 7 | digantikan - jangan pernah merevert modul yang lebih maju dari feed (`versionCode` terpasang live menjadi lantai versi "from"), self-heal saat boot untuk plan downgrade usang |
 | 6 | digantikan - self-heal saat boot untuk journal usang dengan `target <= 0` (baseline 0 dari stub yang dihapus tidak lagi memicu UI atau aksi boot apa pun) |
 | 5 | digantikan - pengecualian jangkar-kepercayaan sisi-engine (dir `vdlu/` diabaikan bahkan jika sebuah feed membawanya), batas 128 MiB per-file / 2 MiB manifest |
 | 4 | digantikan - allowlist `key_id`, penolakan path dot-segment/trailing-slash, batas ukuran, lock saat check |

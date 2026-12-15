@@ -43,7 +43,10 @@ VDLU 以 root 身份、通过网络、就地更新一个模块。这是对准一
 
 | ENGINE_VERSION | 状态 |
 |---|---|
-| 7（当前） | 受支持 - 绝不回退领先于 feed 的模块（实时安装的 `versionCode` 作为 "from" 版本的下限），启动时自愈陈旧的 downgrade 计划 |
+| 10 （当前） | 受支持 - `clear_stale_journal` 现在也在 run/resume 开始时运行（不仅在启动时），因此重新刷入更高 `versionCode` 的模块不会在重启前恢复陈旧的 downgrade 计划（关闭重启前领先于 feed 回退的窗口） |
+| 9 | 已被取代 - `check` 动词始终返回可解析的 JSON（`busy`/`offline`/`check_failed`，绝不返回空响应）并限制 manifest 获取时间，因此在并发 check 期间 WebUI 保持响应 |
+| 8 | 已被取代 - ABI 感知的计划缩减（丢弃其他 ABI 的 paths，使按 ABI 修剪的安装不再重新获取 universal-full 树，在 `validate_plan` 之后运行的纯缩减，当设备 ABI 无法检测时 fail-safe） |
+| 7 | 已被取代 - 绝不回退领先于 feed 的模块（实时安装的 `versionCode` 作为 "from" 版本的下限），启动时自愈陈旧的 downgrade 计划 |
 | 6 | 已被取代 - 启动时自愈陈旧的 `target <= 0` journal（被移除的 stub 残留的 baseline 0 不再驱动任何 UI 或启动动作） |
 | 5 | 已被取代 - engine 侧信任锚排除（即使一个 feed 携带 `vdlu/` 目录也会被忽略）、每文件 128 MiB / 清单 2 MiB 上限 |
 | 4 | 已被取代 - `key_id` allowlist、dot-segment/trailing-slash path 拒绝、size cap、check-time lock |
