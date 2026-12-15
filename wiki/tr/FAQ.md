@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # SSS
 
 En sık ortaya çıkan soruların kısa yanıtları. Her biri tam hikayenin olduğu
@@ -54,7 +79,7 @@ Cihaz, manifestonun `key_id`'siyle `<keyring>/<key_id>.pub`'u seçer, bu yüzden
 değişikliği gerekmez. Hem mevcut hem de önceki açık anahtarı göndermek, döndürülmüş bir
 anahtarın eski kurulumları asla tuğlalaştırmaması anlamına gelir. Bir döndürme keyring'de birden fazla anahtar bıraktığı için, bir modül güncellemesini hangi anahtarın imzalayabileceğini de sabitlemeniz gerekir: `key_id` yapılandırmasını ayarlayın (döndürme penceresi sırasında virgülle ayrılmış). Tek anahtarlı bir keyring otomatik olarak sabitler ve hiçbir yapılandırmaya ihtiyaç duymaz. Bkz. [[Security and Trust Model]].
 
-## hardened vs trusted - hangisini kullanırım?
+## hardened vs trusted: hangisini kullanırım?
 
 Herhangi bir herkese açık feed için `hardened` kullanın (`https` üzerinden sunulan, ör. GitHub Pages).
 İmzayı zorunlu kılar ve alt sürümleri engeller. `trusted`'ı yalnızca zaten kontrol
@@ -67,7 +92,7 @@ hata durumunda kapalı varsayılandır ve `trusted` olmayan herhangi bir değer
 
 Güncelleme iptal edilir ve hiçbir şey uygulanmaz. Hatalı biçimlendirilmiş bir manifesto,
 herhangi bir fetch'ten önce `validate_plan()` tarafından tamamen reddedilir. sha256'sı
-manifesto ile eşleşmeyen bir blob reddedilir; aynı blob üzerinde üç başarısızlık, hiçbir
+manifesto ile eşleşmeyen bir blob reddedilir ve aynı blob üzerinde üç başarısızlık, hiçbir
 şey uygulanmadan fetch aşamasını iptal eder. Herhangi bir sert başarısızlıkta günlük
 `ERROR` kaydeder ve modül sağlam bırakılır. Bkz. [[Engine]].
 
@@ -90,7 +115,7 @@ Bkz. [[Architecture]] ve [[WebUI]].
 
 ## Cihaz üstü ayak izi ne kadar büyük?
 
-Küçük. Motor betiklerdir; tek ikililer, ABI başına `ed25519-mini`
+Küçük. Motor betiklerdir. Tek ikililer, ABI başına `ed25519-mini`
 doğrulayıcısı (küçücük) ve bir `https` kaynağı için, bir kez alınan ve önbelleğe alınan
 statik bir `curl` (~1MB). Zaten kendi `curl`'ünü paketleyen bir modül onu yeniden kullanır
 ve hiç indirme eklemez. Tier-2 blob önbelleği, doğrulanmış içeriği artı son 3 geri alma

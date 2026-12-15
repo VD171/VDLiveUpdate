@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · [العربية](../ar/WEBUI.md) · [Čeština](../cs/WEBUI.md) · [Deutsch](../de/WEBUI.md) · [Español](../es/WEBUI.md) · [فارسی](../fa/WEBUI.md) · [Français](../fr/WEBUI.md) · [हिन्दी](../hi/WEBUI.md) · [Bahasa Indonesia](../id/WEBUI.md) · [Italiano](../it/WEBUI.md) · 日本語 · [한국어](../ko/WEBUI.md) · [Nederlands](../nl/WEBUI.md) · [Polski](../pl/WEBUI.md) · [Português](../pt/WEBUI.md) · [Русский](../ru/WEBUI.md) · [Svenska](../sv/WEBUI.md) · [ไทย](../th/WEBUI.md) · [Türkçe](../tr/WEBUI.md) · [Українська](../uk/WEBUI.md) · [Tiếng Việt](../vi/WEBUI.md) · [中文](../zh/WEBUI.md)
 
 ---
 
-# VDLU - WebUI ウィジェット (flashless 更新)
+# VDLU WebUI ウィジェット (flashless 更新)
 
 KernelSU/APatch root マネージャ WebUI 向けの VDLU (VD Live Update) インターフェース。Vanilla JS、フレームワークなし、
 ビルドなし、CDN なし。ドロップイン: ホストの `index.html` が 2 ファイルを読み込み、API を呼ぶ。
@@ -54,8 +79,8 @@ KernelSU/APatch root マネージャ WebUI 向けの VDLU (VD Live Update) イ�
 ### `exec`/`toast`/`confirm` (オプション)
 
 省略された場合、ウィジェットは自前のものを使う:
-- **`exec(cmd)`** は、stdout (rc 0) で**解決**し、stderr (rc≠0) で**拒否**する `Promise` を返さなければならない -
-  まさに Demo の `webroot/index.html` の `ex()` のシグネチャ。内部フォールバックは同じ契約で
+- **`exec(cmd)`** は、stdout (rc 0) で**解決**し、stderr (rc≠0) で**拒否**する `Promise` を返さなければならない。
+  まさに Demo の `webroot/index.html` の `ex()` のシグネチャである。内部フォールバックは同じ契約で
   `ksu.exec(cmd, '{}', cb)` を呼ぶ。
 - **`toast(msg)`** = 短い一時的な通知 (フォールバックは自前のミニトーストを注入する)。
 - **`confirm(title,msg,ok,danger,fn)`** = モーダル (今日はホストだけが使う。ウィジェットはどのフローでも
@@ -77,7 +102,7 @@ KernelSU/APatch root マネージャ WebUI 向けの VDLU (VD Live Update) イ�
 | `refreshBanner()` | 永続的な pending-reboot バナーを再評価する。 |
 
 トースト (隅のオーバーレイ、非ブロッキング) とバナー (上部、永続) はウィジェットが `document.body` に
-注入する - ホストはそれらのための HTML を必要としない。「Updates」タブはホストが割り当てる唯一の点である (空の
+注入する。ホストはそれらのための HTML を必要としない。「Updates」タブはホストが割り当てる唯一の点である (空の
 `<div>`)。
 
 ### トーストが反映する状態フロー (journal.json、§4)
@@ -115,7 +140,7 @@ KernelSU/APatch root マネージャ WebUI 向けの VDLU (VD Live Update) イ�
 ## 単一ソース (モジュール間のパリティ)
 
 これらの `vdlu.js`/`vdlu.css` は**正規コピー**である。ウィジェットを埋め込むすべてのモジュールは、
-このコピーをバイト単位で自身の `webroot/` に**再同梱**する - 自身のものをその場で**決して**編集しない。
+このコピーをバイト単位で自身の `webroot/` に**再同梱**し、自身のものをその場で**決して**編集しない。
 新しいウィジェット機能はここで生まれ、再同梱で下流に流れる。逆は静かなドリフトを生む (実際に起きた: 同梱コピーが
 遅れをとり、`net_policy`、`DEFERRED` トースト、`boot_retry` フィールドを欠いていた)。
 

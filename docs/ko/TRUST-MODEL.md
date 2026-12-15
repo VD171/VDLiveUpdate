@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · [Français](../fr/TRUST-MODEL.md) · [हिन्दी](../hi/TRUST-MODEL.md) · [Bahasa Indonesia](../id/TRUST-MODEL.md) · [Italiano](../it/TRUST-MODEL.md) · [日本語](../ja/TRUST-MODEL.md) · 한국어 · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · [Русский](../ru/TRUST-MODEL.md) · [Svenska](../sv/TRUST-MODEL.md) · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,7 +31,7 @@
 
 VDLiveUpdate (VDLU)는 라이브 모듈에 **flashless root 업데이트**를 적용한다: `/data/adb/modules/<mod>`에
 기록하고 boot에서 Zygisk `.so`를 교체한다. 가져온 manifest의 모든 필드 (`path`, `sha256`, `delete[]`,
-`mode`, ...)는 **적대적 입력**이다 - 오염된 피드나 MITM이 그것을 전달한다. 이 페이지는 신뢰 모델이자
+`mode`, ...)는 **적대적 입력**이다. 오염된 피드나 MITM이 그것을 전달한다. 이 페이지는 신뢰 모델이자
 책임 있는 공개 정책이다. 전체 seam 계약은 [`INTERFACES.md`](INTERFACES.md)를, 엔진/프로듀서 내부는
 [`ENGINE.md`](ENGINE.md)와 [`PRODUCER.md`](PRODUCER.md)를 참조하라. 위키 페이지
 **Security-and-Trust-Model**은 저장소 밖의 독자를 위해 같은 모델을 담고 있다.
@@ -43,14 +68,14 @@ VDLiveUpdate (VDLU)는 라이브 모듈에 **flashless root 업데이트**를 �
 ## 신뢰 모델
 
 - **분리된 ed25519 서명.** 프로듀서는 PC에서 정규 manifest에 서명하고 (openssl), 기기는 내장
-  `ed25519-mini`로 검증한다 - **기기에 openssl 없음**. 서명되는 메시지는 `sig` 필드를 뺀 manifest의
+  `ed25519-mini`로 검증한다. **기기에 openssl 없음**. 서명되는 메시지는 `sig` 필드를 뺀 manifest의
   sha256 16진수 (키 정렬, 컴팩트, UTF-8)이므로, 서명과 검증은 기기에 JSON 라이브러리 없이도 두 런타임에서
   같은 바이트를 도출한다.
 - **keyring = RAW 32바이트 공개키**, 플래시 전용. 기기 keyring은 `<key_id>.pub`를 raw 32바이트 키로
   (결코 PEM이 아니라) 출시한다. `vdlu-pack`은 keyring과 `verify/` 바이너리를 피드에서 **제외**하므로,
   manifest가 기기 상의 신뢰 앵커를 유선으로 다시 쓰는 일은 결코 있을 수 없다.
 - **엔진 측 신뢰 앵커 제외 (VDLU#2).** 위의 프로듀서 측 제외와는 독립적으로, 기기 상의 엔진은 가져온 plan
-  안의 모든 `vdlu/` 경로 (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config)를 **무시한다** - 피드가
+  안의 모든 `vdlu/` 경로 (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config)를 **무시한다**. 피드가
   그것들을 담고 있어도 결코 가져오거나, 적용하거나, 삭제하지 않는다. 퍼블리시된 피드는 `vdlu/`를 포함한 모듈
   트리 전체를 출시하므로, 엔진은 manifest를 거부하는 대신 그 경로들을 조용히 버린다: 모듈은 여전히
   업데이트되고, 신뢰 앵커는 완전한 서명된 재플래시를 통해서만 바뀐다. 유출된 단일 서명 키가 유선으로
@@ -64,7 +89,7 @@ VDLiveUpdate (VDLU)는 라이브 모듈에 **flashless root 업데이트**를 �
   때까지 거부된다 (로테이션을 위해 쉼표로 구분).
 - **fingerprint-feed 신뢰 루트는 자체 키를 가진 별개의, 고정된 경로**이며, 위의 모듈 업데이트 경로를 통해서는
   결코 도달할 수 없다.
-- **베이스라인은 로컬의 신뢰된 seed다.** `baseline.json`은 플래시된 zip 안에 도착한다 - 설치 신뢰 경계 -
+- **베이스라인은 로컬의 신뢰된 seed다.** `baseline.json`은 플래시된 zip 안에 도착한다 (설치 신뢰 경계).
   따라서 서명도 키도 없으며 `vdlu-verify`를 거치지 **않는다**. 피드에서 **가져온** manifest만이 검증된다.
   이로써 서명 키를 CI 밖에 둔다.
 
@@ -75,16 +100,16 @@ VDLiveUpdate (VDLU)는 라이브 모듈에 **flashless root 업데이트**를 �
   `sha256`이든 `^[0-9a-f]{64}$`가 아니면, 또는 어떤 `mode`/`class`/`enc`든 유효하지 않으면 **전체**
   manifest를 거부한다. 어떤 적대적 필드도 셸에 도달하지 않으며, `cmd_check`는 어떤 `system()` 보간도
   담지 않는다.
-- **경로 봉쇄.** 모든 쓰기와 삭제는 `contained()`를 통해 `MODULE_DIR`에 갇힌다 - apply, delete, 그리고
+- **경로 봉쇄.** 모든 쓰기와 삭제는 `contained()`를 통해 `MODULE_DIR`에 갇힌다: apply, delete, 그리고
   reboot `stage_file` 모두 같은 가드를 통과한다. 트리 안의 심볼릭 링크는 프로듀서가 건너뛴다 (트리 밖의
   내용을 결코 유출하지 않음).
 - **두 profiles, 반전에 의한 fail-closed.** `trusted` (사설, SSH로 스테이징된 소스)는 best-effort 검증으로의
-  **유일한** opt-in이다. **그 밖의** 어떤 값이든 - 오타, 끝의 공백/CR, 또는 다른 대소문자를 포함하여 -
+  **유일한** opt-in이다. **그 밖의** 어떤 값이든 (오타, 끝의 공백/CR, 또는 다른 대소문자를 포함하여)
   `hardened`로 취급되며, 거기서는 유효한 서명이 **필수**이고 실패는 중단시킨다. 모든 blob의 `sha256`은
   두 profiles 모두에서 검사된다.
 - **어떤 도구 실행보다 먼저 서명 + 해시.** 가져온 정적 `curl`은 root로 실행되므로, `install-tool`은 도구가
   설치되고 실행되기 **전에** tools-manifest 서명 (ed25519-mini, **어떤** profile에서도 필수)과 curl의
-  해시를 검증한다 - 실행 전 서명 + 해시가 RCE를 막는다.
+  해시를 검증한다. 실행 전 서명 + 해시가 RCE를 막는다.
 - **재개 가능한, 고정 안전 트랜잭션.** 진행 중인 manifest는 `target.json`에 고정된다. 크래시, 네트워크
   손실, 또는 reboot는 plan을 다시 결정하지 않고 저널에서 재개한다. 다운그레이드는 차단되고 (단조
   `version`), 서명된 `module` 필드는 반드시 `MODID`와 같아야 하며, `delete[]`는 오직 `finalize_done`에서만

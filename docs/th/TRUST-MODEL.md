@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · [Français](../fr/TRUST-MODEL.md) · [हिन्दी](../hi/TRUST-MODEL.md) · [Bahasa Indonesia](../id/TRUST-MODEL.md) · [Italiano](../it/TRUST-MODEL.md) · [日本語](../ja/TRUST-MODEL.md) · [한국어](../ko/TRUST-MODEL.md) · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · [Русский](../ru/TRUST-MODEL.md) · [Svenska](../sv/TRUST-MODEL.md) · ไทย · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,7 +31,7 @@
 
 VDLiveUpdate (VDLU) ใช้ **การอัปเดต root แบบ flashless** กับโมดูลที่กำลังทำงานอยู่: มันเขียน
 ลงใน `/data/adb/modules/<mod>` และ swap `.so` ของ Zygisk ตอน boot ทุกฟิลด์ของ manifest
-ที่ fetch มา (`path`, `sha256`, `delete[]`, `mode`, ...) คือ **input ที่เป็นอันตราย** - ฟีดที่ถูกวางยา
+ที่ fetch มา (`path`, `sha256`, `delete[]`, `mode`, ...) คือ **input ที่เป็นอันตราย** ฟีดที่ถูกวางยา
 หรือ MITM เป็นผู้ส่งมันมา หน้านี้คือ trust model และนโยบายการเปิดเผยช่องโหว่อย่างมีความรับผิดชอบ
 สำหรับสัญญา seam เต็มรูปแบบดูที่ [`INTERFACES.md`](INTERFACES.md), และ internals ของ engine/producer
 ใน [`ENGINE.md`](ENGINE.md) และ [`PRODUCER.md`](PRODUCER.md), หน้าวิกิ **Security-and-Trust-Model**
@@ -44,7 +69,7 @@ VDLiveUpdate (VDLU) ใช้ **การอัปเดต root แบบ flash
 ## Trust model
 
 - **ลายเซ็น ed25519 แบบ detached** producer เซ็น manifest แบบ canonical บน PC (openssl), อุปกรณ์
-  verify ด้วย `ed25519-mini` ที่ฝังไว้ - **ไม่มี openssl บนอุปกรณ์** ข้อความที่ถูกเซ็นคือ sha256 hex
+  verify ด้วย `ed25519-mini` ที่ฝังไว้ โดย**ไม่มี openssl บนอุปกรณ์** ข้อความที่ถูกเซ็นคือ sha256 hex
   ของ manifest ที่ปราศจากฟิลด์ `sig` (คีย์เรียงลำดับ, compact, UTF-8), ดังนั้น sign และ verify จึง derive
   ไบต์เดียวกันบนสอง runtime โดยไม่ต้องใช้ JSON library บนอุปกรณ์
 - **Keyring = pubkey RAW 32 ไบต์**, flash-only keyring บนอุปกรณ์ ship `<key_id>.pub` ในรูปของคีย์ RAW
@@ -52,7 +77,7 @@ VDLiveUpdate (VDLU) ใช้ **การอัปเดต root แบบ flash
   จึงไม่มีทางเขียนทับ trust anchor บนอุปกรณ์ผ่านเครือข่ายได้
 - **การกัน trust anchor ออกฝั่ง engine (VDLU#2)** เป็นอิสระจากการกันฝั่ง producer ข้างต้น engine บนอุปกรณ์
   **เพิกเฉย** ทุก path `vdlu/` (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) ใน plan ที่
-  fetch มา - มันไม่เคย fetch, apply, หรือลบพวกมัน แม้ว่าฟีดจะพกมันมา ฟีดที่เผยแพร่แล้ว ship ต้นไม้โมดูลทั้งหมด
+  fetch มา มันไม่เคย fetch, apply, หรือลบพวกมัน แม้ว่าฟีดจะพกมันมา ฟีดที่เผยแพร่แล้ว ship ต้นไม้โมดูลทั้งหมด
   รวมถึง `vdlu/` ดังนั้น engine จึงทิ้ง path เหล่านั้นอย่างเงียบ ๆ แทนที่จะปฏิเสธ manifest: โมดูลยังอัปเดตอยู่
   และ trust anchor เปลี่ยนได้เฉพาะผ่านการ re-flash ที่เซ็นแล้วเต็มรูปแบบเท่านั้น คีย์สำหรับเซ็นที่รั่วไหลเพียง
   คีย์เดียวไม่สามารถ swap verifier หรือคีย์สำหรับเซ็นผ่านเครือข่ายและคง root ไว้ได้อีกต่อไป
@@ -65,8 +90,8 @@ VDLiveUpdate (VDLU) ใช้ **การอัปเดต root แบบ flash
   keyring **หลายคีย์** จะถูกปฏิเสธจนกว่าจะปักหมุด `key_id` (คั่นด้วยจุลภาคสำหรับการ rotate)
 - **trust root ของ fingerprint-feed เป็น path แยกต่างหากที่ปักหมุดไว้** พร้อมคีย์ของตัวเอง, มันไม่เคย
   เข้าถึงได้ผ่าน path ของ module-update ข้างต้น
-- **Baseline คือ seed ที่เชื่อถือได้แบบ local** `baseline.json` มาใน zip ที่ flash - ขอบเขตความเชื่อถือของ
-  การติดตั้ง - ดังนั้นมันไม่มีลายเซ็นและไม่มีคีย์ และ **ไม่** ถูกรันผ่าน `vdlu-verify`, เฉพาะ manifest ที่
+- **Baseline คือ seed ที่เชื่อถือได้แบบ local** `baseline.json` มาใน zip ที่ flash (ขอบเขตความเชื่อถือของ
+  การติดตั้ง) ดังนั้นมันไม่มีลายเซ็นและไม่มีคีย์ และ **ไม่** ถูกรันผ่าน `vdlu-verify`, เฉพาะ manifest ที่
   **fetch** จากฟีดเท่านั้นที่ถูก verify สิ่งนี้เก็บคีย์สำหรับเซ็นให้อยู่นอก CI
 
 ## การรับประกันแบบ fail-closed
@@ -75,17 +100,17 @@ VDLiveUpdate (VDLU) ใช้ **การอัปเดต root แบบ flash
   **ทั้งก้อน** หาก `path` ใดเป็น absolute, มี segment `..` หรือ `.`, ลงท้ายด้วย `/`, หรือมี control character;
   หาก `sha256` ใดไม่ตรง `^[0-9a-f]{64}$`, หรือหาก `mode`/`class`/`enc` ใดไม่ถูกต้อง ไม่มีฟิลด์ที่เป็น
   อันตรายเข้าถึง shell, และ `cmd_check` ไม่มีการ interpolate แบบ `system()`
-- **การ contain ของ path** ทุกการเขียนและการลบถูกจำกัดอยู่ใน `MODULE_DIR` ผ่าน `contained()` - apply,
+- **การ contain ของ path** ทุกการเขียนและการลบถูกจำกัดอยู่ใน `MODULE_DIR` ผ่าน `contained()`: apply,
   delete, และ `stage_file` ตอน reboot ล้วนผ่าน guard เดียวกัน symlink ในต้นไม้ถูกข้ามโดย producer
   (ไม่เคยรั่วเนื้อหาจากนอกมัน)
 - **สอง profiles, fail-closed โดยการ invert** `trusted` (ส่วนตัว, source ที่ stage ผ่าน SSH) คือ opt-in
-  **เพียงหนึ่งเดียว** สู่การ verify แบบ best-effort, ค่าอื่น **ใด ๆ** - รวมถึง typo, trailing space/CR, หรือ
-  case ที่ต่างไป - ถูกปฏิบัติเป็น `hardened`, ซึ่งลายเซ็นที่ถูกต้องเป็น **ข้อบังคับ** และความล้มเหลวจะ abort
+  **เพียงหนึ่งเดียว** สู่การ verify แบบ best-effort, ค่าอื่น **ใด ๆ** (รวมถึง typo, trailing space/CR, หรือ
+  case ที่ต่างไป) ถูกปฏิบัติเป็น `hardened`, ซึ่งลายเซ็นที่ถูกต้องเป็น **ข้อบังคับ** และความล้มเหลวจะ abort
   `sha256` ของทุก blob ถูกตรวจสอบในทั้งสอง profiles
 - **ลายเซ็น + hash ก่อนการ exec tool ใด ๆ** `curl` แบบ static ที่ fetch มารันในฐานะ root, ดังนั้น
   `install-tool` verify ลายเซ็นของ tools-manifest (ed25519-mini, บังคับใน **ทุก** profile) และ hash ของ curl
-  **ก่อน** มันถูกติดตั้งและ exec - sig+hash ก่อน exec ปิด RCE
-- **ทรานแซกชันที่ resume ได้และ pin ปลอดภัย** manifest ที่กำลังดำเนินอยู่ถูกปักหมุดใน `target.json`, crash,
+  **ก่อน** มันถูกติดตั้งและ exec sig+hash ก่อน exec ปิด RCE
+- **ทรานแซกชันที่ resume ได้และ pin ปลอดภัย** manifest ที่กำลังดำเนินอยู่ถูกปักหมุดใน `target.json` crash,
   เครือข่ายขาด, หรือ reboot จะ resume จาก journal โดยไม่ตัดสิน plan ใหม่ downgrade ถูกบล็อก (`version` แบบ
   monotonic), ฟิลด์ `module` ที่เซ็นแล้วต้องเท่ากับ `MODID`, และ `delete[]` รันเฉพาะที่ `finalize_done`
   (`PENDING_REBOOT` ไม่ลบอะไร) ไม่มีสิ่งใด "เสร็จ" โดยไม่มีการ re-hash เต็มรูปแบบ, ไม่มีสิ่งใดถูกเขียนทับ

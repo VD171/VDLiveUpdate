@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Contributing
 
 Hoan nghênh các đóng góp. VDLU là một engine tự cập nhật tăng dần, không cần flash,
 được vendor vào các module KernelSU / APatch / Magisk. Trang này là luồng làm việc dev
-thực tế; để biết các mảnh ghép khớp với nhau thế nào, hãy đọc [[Architecture]], [[Engine]] và
+thực tế. Để biết các mảnh ghép khớp với nhau thế nào, hãy đọc [[Architecture]], [[Engine]] và
 [[Producer]] trước.
 
 ## Không có gì phải biên dịch
@@ -58,13 +83,13 @@ và biểu ngữ khởi động lại mà không cần thiết bị. Xem [[WebUI
 
 - **POSIX sh trên thiết bị.** Không dùng cú pháp bash ngoài `local`, và không `jq`. Nó phải
   chạy trên toybox / busybox.
-- **Bảo mật là không thể thương lượng.** Mọi trường manifest là đầu vào thù địch;
+- **Bảo mật là không thể thương lượng.** Mọi trường manifest là đầu vào thù địch.
   `validate_plan()` giữ fail-closed, và khóa ký riêng không bao giờ chạm vào
   CI hay một thiết bị. Đừng nới lỏng một lần kiểm tra để làm một bài test vượt qua.
 - **Nghiêm ngặt khi thất bại.** Giữ cho giao dịch có thể tiếp tục: không có gì báo cáo "done"
   mà không có một lần băm lại khớp, không có gì bị ghi đè mà không có một lần sao lưu, và
   các lần apply giữ nguyên tử.
-- **Luôn chất lượng phát hành.** Giữ các comment súc tích; không comment thừa thãi.
+- **Luôn chất lượng phát hành.** Giữ các comment súc tích, không có comment thừa thãi.
 - **Một thay đổi logic cho mỗi PR.** Nói cái gì đã thay đổi và tại sao.
 
 ## Mở issue

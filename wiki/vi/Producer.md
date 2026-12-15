@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Producer
 
 **Producer** là phía PC / phát hành của VDLU: tập hợp nhỏ các công cụ biến một cây module đã hoàn thiện thành một feed đã ký, định địa chỉ theo nội dung mà thiết bị có thể cập nhật từ đó. Không có gì ở đây chạy trên điện thoại. Các công cụ này chạy trên máy phát hành của bạn (hoặc, với những phần an toàn để làm vậy, trong CI).
@@ -47,7 +72,7 @@ Với mỗi tệp, `vdlu-pack` quyết định cách lưu blob:
 - `raw` nếu không (các tệp nhỏ mà gzip lúc truyền đã bao phủ, hoặc dữ liệu vốn đã không nén được).
 - Nếu `gzip` không có trên máy build, mọi thứ được lưu `raw`. Việc pack không bao giờ thất bại vì chuyện này.
 
-`sha256` trong manifest **luôn** là của nội dung gốc; `enc` chỉ đặt tên cách blob tình cờ được lưu. Thiết bị giải nén các blob `gz` bằng toybox `gunzip` rồi kiểm tra hash so với bản gốc.
+`sha256` trong manifest **luôn** là của nội dung gốc. `enc` chỉ đặt tên cách blob tình cờ được lưu. Thiết bị giải nén các blob `gz` bằng toybox `gunzip` rồi kiểm tra hash so với bản gốc.
 
 ### Lớp reboot và an toàn
 
@@ -84,7 +109,7 @@ Nó ghi ba tệp:
 
 Khóa công khai thô 32 byte là thứ bộ xác minh trên thiết bị đọc (nó không mang theo `openssl`, nên nó không thể đọc PEM). Bạn nhúng `<id>.pub.raw` vào module dưới dạng `vdlu/keyring/<id>.pub`. PEM chỉ để dùng phía PC. Sự phân tách này, và cách luân chuyển khóa (key rotation) hoạt động, được giải thích trong [[Security and Trust Model]].
 
-> **Một keyring nhiều khóa phải ghim `key_id`.** Nếu keyring của module ship nhiều hơn một khóa (ví dụ khóa release cộng với một khóa feed fingerprint có độ tin cậy thấp hơn), engine sẽ không đoán khóa nào có thể ký một cập nhật module. Đặt cấu hình `key_id` thành khóa, hoặc các khóa phân tách bằng dấu phẩy trong một cửa sổ luân chuyển, được phép ký các bản cập nhật; một keyring một khóa tự động ghim và không cần cấu hình. Đây là danh sách cho phép cập nhật module, được trình bày trong [[Security and Trust Model]].
+> **Một keyring nhiều khóa phải ghim `key_id`.** Nếu keyring của module ship nhiều hơn một khóa (ví dụ khóa release cộng với một khóa feed fingerprint có độ tin cậy thấp hơn), engine sẽ không đoán khóa nào có thể ký một cập nhật module. Đặt cấu hình `key_id` thành khóa, hoặc các khóa phân tách bằng dấu phẩy trong một cửa sổ luân chuyển, được phép ký các bản cập nhật. Một keyring một khóa tự động ghim và không cần cấu hình. Đây là danh sách cho phép cập nhật module, được trình bày trong [[Security and Trust Model]].
 
 > `.pem` riêng là bí mật duy nhất trong cả hệ thống. Giữ nó khỏi mọi thiết bị và khỏi mọi lần push repository. Xem ghi chú về CI bên dưới.
 
@@ -104,7 +129,7 @@ Khóa riêng chỉ được đọc ở đây, trên máy của bạn, và không
 
 ### Khóa ký nằm ngoài CI
 
-Đây là một điểm thiết kế có chủ đích. CI có thể chạy `vdlu-pack` và tạo ra một **baseline không khóa** hoàn toàn hợp lệ (một manifest mầm chưa ký; xem [[Feed Format]]), nên một bản cài mới ra đời đã current mà CI không bao giờ chạm vào một khóa riêng. Việc ký thực sự của feed đã xuất bản được làm bởi bạn, cục bộ, bằng `vdlu-sign`. Bằng cách đó khóa ký nằm 100 phần trăm ngoài CI, và chỉ feed mà bạn xuất bản bằng tay mới được ký.
+Đây là một điểm thiết kế có chủ đích. CI có thể chạy `vdlu-pack` và tạo ra một **baseline không khóa** hoàn toàn hợp lệ (một manifest mầm chưa ký, xem [[Feed Format]]), nên một bản cài mới ra đời đã current mà CI không bao giờ chạm vào một khóa riêng. Việc ký thực sự của feed đã xuất bản được làm bởi bạn, cục bộ, bằng `vdlu-sign`. Bằng cách đó khóa ký nằm 100 phần trăm ngoài CI, và chỉ feed mà bạn xuất bản bằng tay mới được ký.
 
 ---
 
@@ -116,7 +141,7 @@ Vì các blob được định địa chỉ theo nội dung và bất biến, `b
 vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 ```
 
-Nó dựng **tập hợp được giữ lại** của các manifest: `manifest.json` hiện tại, cộng với `N` manifest lưu trữ gần nhất theo phiên bản (mặc định `N=3`, cho một biên rollback), cộng với bất kỳ cái nào bạn nêu tên với `--keep`. Một blob được **không** manifest giữ lại nào tham chiếu là một thứ mồ côi và là ứng viên để gỡ bỏ. Tập hợp được giữ lại là một hợp (union), nên một blob ở lại chừng nào bất kỳ bản phát hành được giữ lại nào còn cần nó; một thiết bị đang nằm ở một phiên bản được giữ lại cũ hơn không bao giờ mất lần fetch của nó.
+Nó dựng **tập hợp được giữ lại** của các manifest: `manifest.json` hiện tại, cộng với `N` manifest lưu trữ gần nhất theo phiên bản (mặc định `N=3`, cho một biên rollback), cộng với bất kỳ cái nào bạn nêu tên với `--keep`. Một blob được **không** manifest giữ lại nào tham chiếu là một thứ mồ côi và là ứng viên để gỡ bỏ. Tập hợp được giữ lại là một hợp (union), nên một blob ở lại chừng nào bất kỳ bản phát hành được giữ lại nào còn cần nó, và một thiết bị đang nằm ở một phiên bản được giữ lại cũ hơn không bao giờ mất lần fetch của nó.
 
 `vdlu-gc` được xây dựng để an toàn:
 

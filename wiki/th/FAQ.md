@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # คำถามที่พบบ่อย
 
 คำตอบสั้น ๆ สำหรับคำถามที่เกิดขึ้นบ่อยที่สุด แต่ละข้อลิงก์ไปยังหน้าที่มี
@@ -53,7 +78,7 @@ keyring ของอุปกรณ์ข้าง ๆ อันก่อนห�
 ดังนั้นจึงไม่ต้องเปลี่ยนเอนจิน การส่งทั้งคีย์สาธารณะปัจจุบันและก่อนหน้า
 หมายความว่าคีย์ที่หมุนแล้วไม่เคยทำให้การติดตั้งเก่ากลายเป็นอิฐ เนื่องจากการหมุนคีย์ทิ้งคีย์ไว้มากกว่าหนึ่งใน keyring คุณต้องปักหมุดด้วยว่าคีย์ใดอาจลงลายเซ็นการอัปเดตโมดูล: ตั้งค่า `key_id` (คั่นด้วยจุลภาคในช่วงหน้าต่างการหมุนคีย์) keyring ที่มีคีย์เดียวปักหมุดโดยอัตโนมัติและไม่ต้องการการตั้งค่า ดู [[Security and Trust Model]]
 
-## hardened กับ trusted - ฉันควรใช้อันไหน
+## hardened กับ trusted: ฉันควรใช้อันไหน
 
 ใช้ `hardened` สำหรับฟีดสาธารณะใด ๆ (เสิร์ฟผ่าน `https` เช่น GitHub Pages)
 มันทำให้ลายเซ็นเป็นข้อบังคับและบล็อกการลดเวอร์ชัน ใช้ `trusted` เฉพาะสำหรับ
@@ -66,7 +91,7 @@ keyring ของอุปกรณ์ข้าง ๆ อันก่อนห�
 
 การอัปเดตจะยกเลิกและไม่มีสิ่งใดถูกนำไปใช้ manifest ที่ผิดรูปแบบถูกปฏิเสธทั้งก้อน
 โดย `validate_plan()` ก่อนการ fetch ใด ๆ blob ที่ sha256 ไม่ตรงกับ
-manifest จะถูกปฏิเสธ; ความล้มเหลวสามครั้งบน blob เดียวกันยกเลิกเฟส fetch โดย
+manifest จะถูกปฏิเสธ และความล้มเหลวสามครั้งบน blob เดียวกันยกเลิกเฟส fetch โดย
 ไม่นำสิ่งใดไปใช้ เมื่อเกิดความล้มเหลวหนักใด ๆ journal จะบันทึก `ERROR` และโมดูล
 ถูกปล่อยไว้คงเดิม ดู [[Engine]]
 
@@ -89,7 +114,7 @@ KernelSU, APatch และ Magisk เหมือนกัน มันใช้
 
 ## footprint บนอุปกรณ์ใหญ่แค่ไหน
 
-เล็ก เอนจินเป็นสคริปต์; ไบนารีเดียวคือตัวตรวจสอบ `ed25519-mini` ต่อ ABI
+เล็ก เอนจินเป็นสคริปต์ ไบนารีเดียวคือตัวตรวจสอบ `ed25519-mini` ต่อ ABI
 (จิ๋ว) และสำหรับต้นทาง `https` ก็มี `curl` แบบสแตติก (~1MB) ที่
 fetch ครั้งเดียวและแคชไว้ โมดูลที่แพ็ก `curl` ของตัวเองมาอยู่แล้วจะใช้มันซ้ำ
 และไม่เพิ่มการดาวน์โหลดเลย แคช blob ใน Tier-2 เก็บเนื้อหาที่ตรวจสอบแล้วบวกกับ

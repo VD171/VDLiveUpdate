@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Security and Trust Model
 
 VDLU はモジュールを、ネットワーク越しに、root として、その場で更新します。これはフィードから来るファイルに向けられた多大な権限であるため、エンジン全体が一つの前提の上に組み立てられています:
@@ -147,7 +172,7 @@ VDLU はこれを束縛で閉じます。マニフェスト内の署名された
 
 ## エンジン側の信頼アンカー除外
 
-上記の許可リストは、*どの*鍵がモジュール更新に署名してよいかを決めます。後の変更 (`ENGINE_VERSION` 5) は、隣接するリスクをもう一方の側から塞ぎます。すなわち、正当に署名されたフィードがそもそも何に触れることを許されるのか、という点です。公開されたフィードはモジュールツリー全体を運び、そのツリーにはモジュール自身の `vdlu/` ディレクトリ - エンジン、`vdlu-verify` シム、`verify/` バイナリ、キーリング、そして設定 - が含まれます。これらが信頼アンカーです。もし更新がそれらを書き換えられるなら、漏洩した単一の署名鍵が新しい検証器や新しいキーリングを出荷し、無期限に root を永続化しうるでしょう。
+上記の許可リストは、*どの*鍵がモジュール更新に署名してよいかを決めます。後の変更 (`ENGINE_VERSION` 5) は、隣接するリスクをもう一方の側から塞ぎます。すなわち、正当に署名されたフィードがそもそも何に触れることを許されるのか、という点です。公開されたフィードはモジュールツリー全体を運び、そのツリーにはモジュール自身の `vdlu/` ディレクトリ(エンジン、`vdlu-verify` シム、`verify/` バイナリ、キーリング、そして設定)が含まれます。これらが信頼アンカーです。もし更新がそれらを書き換えられるなら、漏洩した単一の署名鍵が新しい検証器や新しいキーリングを出荷し、無期限に root を永続化しうるでしょう。
 
 そこでエンジンは、取得されたプランのすべての `vdlu/` パスを**無視します**。マニフェストがそれらを列挙していても、決して取得・適用・削除せず、またマニフェストを拒否することもしません。モジュールの残りは通常どおり更新され、`vdlu/` パスだけが黙って捨てられます。信頼アンカーはモジュール zip の完全な署名付き再フラッシュによって**のみ**変わり、回線越しには決して変わりません。これは `vdlu-pack` のプロデューサ側の除外 (そもそもそれらのパスをフィードに載せない) を、デバイス上の第二の独立したガードで補完します。同じ変更は、ハードニングの上限を**ファイルあたり 128 MiB** と**マニフェストあたり 2 MiB** にも引き下げました。Solomag によって報告されました (VD-Modules#1)。
 

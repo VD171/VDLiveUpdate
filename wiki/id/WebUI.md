@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # WebUI
 
 VDLU mengirim widget WebUI drop-in opsional: panel "Updates" kecil untuk WebUI root-manager KernelSU atau APatch. Ia memberi pengguna tombol Check, tombol Update now, toast progres live dengan cancel, banner reboot, dan panel settings, semuanya tanpa pengguna pernah menyentuh terminal.
@@ -10,7 +35,7 @@ Ia **vanilla JavaScript**: tanpa framework, tanpa build step, tanpa CDN. Tiga fi
 | `vdlu.css` | style untuk toast, banner dan panel (tema gelap, mewarisi variabel CSS host) |
 | `demo.html` | halaman mandiri yang memock bridge perangkat sehingga seluruh UI berjalan di browser biasa |
 
-Widget ini sepenuhnya opsional. [[Engine]] berjalan baik-baik saja sendiri dari trigger boot; WebUI hanyalah wajah ramah di atasnya. Lihat [[Quick Start]] untuk menyambungkannya ke dalam modul.
+Widget ini sepenuhnya opsional. [[Engine]] berjalan baik-baik saja sendiri dari trigger boot. WebUI hanyalah wajah ramah di atasnya. Lihat [[Quick Start]] untuk menyambungkannya ke dalam modul.
 
 ---
 
@@ -54,9 +79,9 @@ Ia merender progress bar ditambah satu baris `phase done/total - current file - 
 - **PENDING_REBOOT** -> toast hijau ditambah banner reboot yang persisten (di bawah).
 - **ERROR** -> toast merah dengan alasan dari `journal.error` atau stderr, menawarkan Retry. Ia tidak pernah memalsukan sukses.
 - **Cancelled** -> toast amber, "cancelled - N/M applied, resumable", menawarkan **Resume**.
-- **DEFERRED** -> toast info biru yang lembut, "download deferred, waiting for the allowed network". Ini adalah tunggu kebijakan jaringan yang benign, bukan error; ia dilanjutkan pada check atau boot berikutnya di jaringan yang tepat.
+- **DEFERRED** -> toast info biru yang lembut, "download deferred, waiting for the allowed network". Ini adalah tunggu kebijakan jaringan yang benign, bukan error. Ia dilanjutkan pada check atau boot berikutnya di jaringan yang tepat.
 
-Poll bersifat defensif. Journal yang tertulis setengah (engine menulis secara bersamaan) diabaikan untuk tick itu alih-alih salah di-parse. Jika journal menjadi absen setelah progres terlihat, itu berarti commit menghapusnya: widget melaporkan DONE. Jika journal absen dari awal selama 8 tick, ia melaporkan "no response". Dan jika journal membeku pada nilai yang sama selama 20 tick, widget memeriksa `lock.d` engine: jika lock hidup itu hanyalah fetch single-blob yang lambat dan toast terus menunggu; jika lock mati run mati di tengah jalan, jadi widget memunculkan error dengan tombol Resume alih-alih berputar pada "updating" selamanya.
+Poll bersifat defensif. Journal yang tertulis setengah (engine menulis secara bersamaan) diabaikan untuk tick itu alih-alih salah di-parse. Jika journal menjadi absen setelah progres terlihat, itu berarti commit menghapusnya: widget melaporkan DONE. Jika journal absen dari awal selama 8 tick, ia melaporkan "no response". Dan jika journal membeku pada nilai yang sama selama 20 tick, widget memeriksa `lock.d` engine: jika lock hidup itu hanyalah fetch single-blob yang lambat dan toast terus menunggu. Jika lock mati, run mati di tengah jalan, jadi widget memunculkan error dengan tombol Resume alih-alih berputar pada "updating" selamanya.
 
 ---
 
@@ -105,8 +130,8 @@ Setiap string UI default ke **Inggris**, yang merupakan pilihan netral untuk mod
 ```
 
 - Sebuah map **parsial** tidak masalah: key yang hilang apa pun jatuh kembali ke default Inggris.
-- Label phase dan state memakai key `ph_<phase>` dan `st_<STATE>`; sisanya adalah key datar seperti `cancel`, `updateNow`.
-- Terjemahan yang dikerjakan (`i18n/pt-BR.js`) dikirim sebagai template; bahasa baru hanyalah file `i18n/<lang>.js` dalam bentuk yang sama, atau host membangun map dari sistem i18n-nya sendiri.
+- Label phase dan state memakai key `ph_<phase>` dan `st_<STATE>`. Sisanya adalah key datar seperti `cancel`, `updateNow`.
+- Terjemahan yang dikerjakan (`i18n/pt-BR.js`) dikirim sebagai template. Bahasa baru hanyalah file `i18n/<lang>.js` dalam bentuk yang sama, atau host membangun map dari sistem i18n-nya sendiri.
 
 ---
 
@@ -145,11 +170,11 @@ Mock menyimulasikan `update.sh` dan `journal.json` yang berkembang, dan tombol-t
 </script>
 ```
 
-Host hanya perlu menyediakan path Tier-2 dan mengalokasikan satu `<div>` kosong untuk panel; toast dan banner disuntikkan ke `document.body` oleh widget. `onWebUIOpen()` adalah trigger WebUI-open: itulah yang mengevaluasi banner reboot, menawarkan Resume pada transaksi yang terinterupsi, dan menjalankan auto-update senyap ketika `auto_on_webui_open` di-set.
+Host hanya perlu menyediakan path Tier-2 dan mengalokasikan satu `<div>` kosong untuk panel. Toast dan banner disuntikkan ke `document.body` oleh widget. `onWebUIOpen()` adalah trigger WebUI-open: itulah yang mengevaluasi banner reboot, menawarkan Resume pada transaksi yang terinterupsi, dan menjalankan auto-update senyap ketika `auto_on_webui_open` di-set.
 
 ### Sumber tunggal, di-re-vendor byte demi byte
 
-`vdlu.js` dan `vdlu.css` adalah **salinan kanonik**. Modul yang menyematkan widget me-re-vendor file-file ini tanpa diubah ke dalam `webroot/`-nya; ia tidak pernah mengedit salinannya sendiri di tempat. Fitur baru lahir dalam file kanonik dan mengalir ke bawah lewat re-vendor. Mengedit salinan yang di-vendor menghasilkan drift senyap (itu pernah terjadi: salinan basi kehilangan `net_policy`, toast DEFERRED dan field boot-retry). Seorang parity guardian dalam source tree menemukan setiap salinan dan menandai atau me-re-vendor yang menyimpang, mencakup widget saja; keyring memiliki ritme verify-not-copy-nya sendiri.
+`vdlu.js` dan `vdlu.css` adalah **salinan kanonik**. Modul yang menyematkan widget me-re-vendor file-file ini tanpa diubah ke dalam `webroot/`-nya. Ia tidak pernah mengedit salinannya sendiri di tempat. Fitur baru lahir dalam file kanonik dan mengalir ke bawah lewat re-vendor. Mengedit salinan yang di-vendor menghasilkan drift senyap (itu pernah terjadi: salinan basi kehilangan `net_policy`, toast DEFERRED dan field boot-retry). Seorang parity guardian dalam source tree menemukan setiap salinan dan menandai atau me-re-vendor yang menyimpang, mencakup widget saja. Keyring memiliki ritme verify-not-copy-nya sendiri.
 
 ---
 

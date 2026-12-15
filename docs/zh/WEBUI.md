@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · [العربية](../ar/WEBUI.md) · [Čeština](../cs/WEBUI.md) · [Deutsch](../de/WEBUI.md) · [Español](../es/WEBUI.md) · [فارسی](../fa/WEBUI.md) · [Français](../fr/WEBUI.md) · [हिन्दी](../hi/WEBUI.md) · [Bahasa Indonesia](../id/WEBUI.md) · [Italiano](../it/WEBUI.md) · [日本語](../ja/WEBUI.md) · [한국어](../ko/WEBUI.md) · [Nederlands](../nl/WEBUI.md) · [Polski](../pl/WEBUI.md) · [Português](../pt/WEBUI.md) · [Русский](../ru/WEBUI.md) · [Svenska](../sv/WEBUI.md) · [ไทย](../th/WEBUI.md) · [Türkçe](../tr/WEBUI.md) · [Українська](../uk/WEBUI.md) · [Tiếng Việt](../vi/WEBUI.md) · 中文
 
 ---
 
-# VDLU - WebUI 小部件（flashless update）
+# VDLU WebUI 小部件（flashless update）
 
 用于 KernelSU/APatch root 管理器 WebUI 的 VDLU（VD Live Update）界面。Vanilla JS，无框架、无
 构建、无 CDN。即插即用：宿主的 `index.html` 加载这 2 个文件并调用 API。
@@ -55,10 +80,10 @@
 
 若省略，小部件使用它自己的：
 - **`exec(cmd)`** 必须返回一个 `Promise`，它以 stdout **resolve**（rc 0），以 stderr **reject**
-  （rc≠0）- 恰好是 Demo `webroot/index.html` 的 `ex()` 的签名。内部回退调用
+  （rc≠0），恰好是 Demo `webroot/index.html` 的 `ex()` 的签名。内部回退调用
   `ksu.exec(cmd, '{}', cb)`，使用相同的契约。
 - **`toast(msg)`** = 一个简短的瞬时通知（回退注入它自己的 mini-toast）。
-- **`confirm(title,msg,ok,danger,fn)`** = 一个 modal（今天仅宿主使用；小部件在任何流程中都不要求
+- **`confirm(title,msg,ok,danger,fn)`** = 一个 modal（今天仅宿主使用，小部件在任何流程中都不要求
   确认）。
 
 传入宿主自己的，会让小部件通过与 WebUI 其余部分**相同**的序列化队列和视觉效果进行通信。
@@ -77,12 +102,12 @@
 | `refreshBanner()` | 重新评估持久的 pending-reboot 横幅。 |
 
 Toast（角落浮层，非阻塞）和横幅（顶部，持久）由小部件注入到
-`document.body` - 宿主无需为它们提供 HTML。“Updates”标签页是宿主唯一分配的点（一个
+`document.body`。宿主无需为它们提供 HTML。“Updates”标签页是宿主唯一分配的点（一个
 空的 `<div>`）。
 
 ### toast 反映的状态流（journal.json，§4）
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`；任何时刻的 `ERROR`。
+`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`，任何时刻的 `ERROR`。
 toast 显示**一个进度条 + `phase done/total · current · bytes`**。终止态：
 - **`DONE`** → 绿色 toast “v&lt;target&gt; applied”。
 - **`PENDING_REBOOT`**（或 `reboot_pending=true`）→ 绿色 toast + **持久横幅** “⚠️ Reboot to
@@ -93,7 +118,7 @@ toast 显示**一个进度条 + `phase done/total · current · bytes`**。终�
 ## 运行 demo
 
 在浏览器中打开 `demo.html`（`xdg-open webui/demo.html`）。被 mock 的 `ksu.exec` 模拟 `update.sh` 和
-不断演进的 `journal.json`；这些按钮在 **LIVE→DONE**、**reboot_pending**、**error mid-way**
+不断演进的 `journal.json`，这些按钮在 **LIVE→DONE**、**reboot_pending**、**error mid-way**
 和 **cancellable** 场景之间切换。它与设备上的 `vdlu.js`/`vdlu.css` 相同。
 
 ## i18n（语言）
@@ -107,7 +132,7 @@ toast 显示**一个进度条 + `phase done/total · current · bytes`**。终�
 ```
 
 - **部分**合并即可：缺失的键回退到英语默认值。
-- phase/state 键为 `ph_<phase>` / `st_<STATE>`；其余为扁平（`cancel`、`updateNow`、…）。
+- phase/state 键为 `ph_<phase>` / `st_<STATE>`，其余为扁平（`cancel`、`updateNow`、…）。
 - 完整的键 map = `vdlu.js` 中的 `DEFAULT_I18N` 对象（也暴露为 `VDLU.i18n`）。
 - 作为一个现成示例提供了一份现成翻译：`i18n/pt-BR.js`。新语言 = 一个同样模式的
   `i18n/<lang>.js` 文件，或由宿主从它自己的 i18n 系统构建该 map。
@@ -115,13 +140,13 @@ toast 显示**一个进度条 + `phase done/total · current · bytes`**。终�
 ## 单一来源（模块间的一致性）
 
 这些 `vdlu.js`/`vdlu.css` 是**规范副本**。每个嵌入该小部件的模块都
-逐字节地将此副本**重新 vendor** 到它的 `webroot/` 中 - 它**从不**就地编辑
-它自己的那份。小部件的一个新功能在此诞生，并通过重新 vendor 向下流动；反方向则产生悄无声息的
+逐字节地将此副本**重新 vendor** 到它的 `webroot/` 中，并**从不**就地编辑
+它自己的那份。小部件的一个新功能在此诞生，并通过重新 vendor 向下流动，反方向则产生悄无声息的
 drift（这在实践中发生过：一份已 vendor 的副本落后了，缺少 `net_policy`、`DEFERRED`
 toast 和 `boot_retry` 字段）。
 
 守护者：[`../tools/webui-parity.sh`](../../tools/webui-parity.sh) 查找源码树中的每一份副本，并标记
-那些与规范副本不一致的（仅 `vdlu.js`/`vdlu.css`；keyring 是“verify, not copy”）。
+那些与规范副本不一致的（仅 `vdlu.js`/`vdlu.css`，keyring 是“verify, not copy”）。
 
 ```sh
 tools/webui-parity.sh         # report; exits 1 if there is drift
@@ -129,10 +154,10 @@ tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 keyring（`keyring/<id>.pub` RAW 32B）和 engine（`vdlu/update.sh`）有它们自己的重新 vendor
-> 节奏；这个守护者仅覆盖 **WebUI 小部件**。
+> 节奏，这个守护者仅覆盖 **WebUI 小部件**。
 
 <!-- doc-footer -->
 
 ---
 
-> _本文档由 Claude (Anthropic) 生成，并由 VD171 维护。欢迎修正和改进；请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。_
+> _本文档由 Claude (Anthropic) 生成，并由 VD171 维护。欢迎修正和改进，请参阅 [CONTRIBUTING.md](CONTRIBUTING.md)。_

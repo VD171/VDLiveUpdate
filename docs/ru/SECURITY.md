@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../../SECURITY.md) · [العربية](../ar/SECURITY.md) · [Čeština](../cs/SECURITY.md) · [Deutsch](../de/SECURITY.md) · [Español](../es/SECURITY.md) · [فارسی](../fa/SECURITY.md) · [Français](../fr/SECURITY.md) · [हिन्दी](../hi/SECURITY.md) · [Bahasa Indonesia](../id/SECURITY.md) · [Italiano](../it/SECURITY.md) · [日本語](../ja/SECURITY.md) · [한국어](../ko/SECURITY.md) · [Nederlands](../nl/SECURITY.md) · [Polski](../pl/SECURITY.md) · [Português](../pt/SECURITY.md) · Русский · [Svenska](../sv/SECURITY.md) · [ไทย](../th/SECURITY.md) · [Türkçe](../tr/SECURITY.md) · [Українська](../uk/SECURITY.md) · [Tiếng Việt](../vi/SECURITY.md) · [中文](../zh/SECURITY.md)
 
 ---
@@ -25,7 +50,7 @@ root-контексте модуля. Мы серьёзно относимся �
 
 ## Замечания об области действия
 
-- Обновления - это content-addressed блобы плюс `manifest.json`, подписанный с помощью
+- Обновления представляют собой content-addressed блобы плюс `manifest.json`, подписанный с помощью
   ed25519. Устройство проверяет подпись с помощью встроенного `ed25519-mini` (без openssl
   на устройстве), и каждый блоб сверяется со своим `sha256` перед использованием.
 - Профиль hardened (публичное значение по умолчанию) требует действительную подпись и
@@ -42,7 +67,7 @@ root-контексте модуля. Мы серьёзно относимся �
 - Engine выполняется в собственном root-контексте модуля и никогда его не ослабляет. Он не
   добавляет привилегий и не подставляет ни одно поле манифеста в shell, каждое значение
   `path`, `sha256`, `mode` и `delete[]` проверяется как враждебный ввод перед использованием.
-- Позиция - fail-closed. Повреждённое или неизвестное значение `profile` никогда не
+- Позиция является fail-closed. Повреждённое или неизвестное значение `profile` никогда не
   проваливается к приёму неподписанного содержимого (всё, что не является в точности
   `trusted`, трактуется как `hardened`), и резервная копия записывается до перезаписи любого
   файла, поэтому неудачный apply никогда не уничтожает установленную версию.

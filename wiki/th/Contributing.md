@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # การร่วมสนับสนุน
 
 ยินดีรับการร่วมสนับสนุน VDLU เป็นเอนจินอัปเดตตัวเองแบบเพิ่มทีละส่วนไม่ต้องแฟลช
 ที่ฝังเข้าไปในโมดูล KernelSU / APatch / Magisk หน้านี้คือเวิร์กโฟลว์ dev
-เชิงปฏิบัติ; สำหรับการที่ชิ้นส่วนต่าง ๆ ประกอบเข้ากัน อ่าน [[Architecture]], [[Engine]] และ
+เชิงปฏิบัติ สำหรับการที่ชิ้นส่วนต่าง ๆ ประกอบเข้ากัน อ่าน [[Architecture]], [[Engine]] และ
 [[Producer]] ก่อน
 
 ## ไม่มีอะไรต้องคอมไพล์
@@ -59,13 +84,13 @@ node --check webui/vdlu.js   # WebUI JS syntax
 
 - **POSIX sh บนอุปกรณ์** ไม่มี bashism เกินกว่า `local` และไม่มี `jq` มันต้อง
   ทำงานบน toybox / busybox
-- **ความปลอดภัยต่อรองไม่ได้** ทุกฟิลด์ใน manifest เป็นอินพุตที่เป็นปฏิปักษ์;
+- **ความปลอดภัยต่อรองไม่ได้** ทุกฟิลด์ใน manifest เป็นอินพุตที่เป็นปฏิปักษ์
   `validate_plan()` คงเป็น fail-closed และคีย์ลงลายเซ็นส่วนตัวไม่เคยแตะต้อง
   CI หรืออุปกรณ์ อย่าผ่อนคลายการตรวจสอบเพื่อให้ test ผ่าน
 - **เข้มงวดเมื่อล้มเหลว** คงให้ธุรกรรมดำเนินต่อได้: ไม่มีสิ่งใดรายงาน "done"
   โดยไม่มีการแฮชซ้ำที่ตรงกัน ไม่มีสิ่งใดถูกเขียนทับโดยไม่มีการสำรอง และ
   การ apply คงเป็นอะตอมมิก
-- **คุณภาพระดับรีลีสเสมอ** คงให้คอมเมนต์กระชับ; ไม่มีคอมเมนต์ที่เกินจำเป็น
+- **คุณภาพระดับรีลีสเสมอ** คงให้คอมเมนต์กระชับ ไม่มีคอมเมนต์ที่เกินจำเป็น
 - **หนึ่งการเปลี่ยนแปลงเชิงตรรกะต่อหนึ่ง PR** บอกว่าอะไรเปลี่ยนไปและทำไม
 
 ## การแจ้งปัญหา

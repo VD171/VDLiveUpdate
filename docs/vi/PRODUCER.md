@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../PRODUCER.md) · [العربية](../ar/PRODUCER.md) · [Čeština](../cs/PRODUCER.md) · [Deutsch](../de/PRODUCER.md) · [Español](../es/PRODUCER.md) · [فارسی](../fa/PRODUCER.md) · [Français](../fr/PRODUCER.md) · [हिन्दी](../hi/PRODUCER.md) · [Bahasa Indonesia](../id/PRODUCER.md) · [Italiano](../it/PRODUCER.md) · [日本語](../ja/PRODUCER.md) · [한국어](../ko/PRODUCER.md) · [Nederlands](../nl/PRODUCER.md) · [Polski](../pl/PRODUCER.md) · [Português](../pt/PRODUCER.md) · [Русский](../ru/PRODUCER.md) · [Svenska](../sv/PRODUCER.md) · [ไทย](../th/PRODUCER.md) · [Türkçe](../tr/PRODUCER.md) · [Українська](../uk/PRODUCER.md) · Tiếng Việt · [中文](../zh/PRODUCER.md)
 
 ---
@@ -45,7 +70,7 @@ ghi lại, nên việc xuất bản là tăng tiến và nội dung không đổ
 Một blob được lưu một lần, trong một định dạng: `blobs/<sha256>` (raw) hoặc `blobs/<sha256>.gz` (gz). Thiết bị
 giải nén với toybox `gunzip` (luôn hiện diện), nên không đóng gói zstd.
 
-### Quyết định `class` (vdlu-pack) - phân loại reboot
+### Quyết định `class` (vdlu-pack): phân loại reboot
 
 Suy ra từ path (INTERFACES §3, doc §4). Chỉ là mặc định, một quy tắc path không bao giờ hạ cấp `reboot`->`live`.
 
@@ -60,14 +85,14 @@ Symlink **không được theo** (không bao giờ rò rỉ nội dung từ bên
 Các tệp không-thường (thư mục, fifo, thiết bị) bị bỏ qua. `built` tôn trọng `SOURCE_DATE_EPOCH` cho
 các manifest tái lập được.
 
-### Baseline (hạt giống cài đặt) - chưa ký, không khóa
+### Baseline (hạt giống cài đặt): chưa ký, không khóa
 
 `baseline.json` (phát hành tại `vdlu/baseline.json` trong zip module) gieo `current.json` trên một lần cài mới
 để thiết bị sinh ra "đã cập nhật" (không from:0, không tải lại). Engine coi nó như một **hạt giống tin cậy cục bộ**
-(nó đến trong zip đã flash, vốn là ranh giới tin cậy của việc cài) và **KHÔNG xác minh chữ ký của nó** -
-chỉ manifest ĐƯỢC TẢI từ feed mới đi qua `vdlu-verify`. Vậy baseline không cần **khóa nào**: nó
+(nó đến trong zip đã flash, vốn là ranh giới tin cậy của việc cài) và **KHÔNG xác minh chữ ký của nó**.
+Chỉ manifest ĐƯỢC TẢI từ feed mới đi qua `vdlu-verify`. Vậy baseline không cần **khóa nào**: nó
 chỉ là đầu ra `vdlu-pack` trên cây phát hành (chưa ký, `sig`/`key_id` vẫn rỗng). Một CI do đó có thể
-sinh nó **không khóa**, giữ khóa ký 100% ngoài CI - chỉ FEED đã xuất bản mới được ký (người vận hành,
+sinh nó **không khóa**, giữ khóa ký 100% ngoài CI. Chỉ FEED đã xuất bản mới được ký (người vận hành,
 cục bộ). `vdlu-pack` loại trừ `baseline.json` khỏi manifest của chính nó (chống tự-tham-chiếu). Không nghiêm trọng nếu
 vắng mặt: thiết bị chỉ bắt đầu from:0 ở lần cập nhật đầu tiên, không bao giờ hỏng.
 
@@ -103,8 +128,8 @@ printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
 băm. Giá trị giữ chỗ là rỗng (`"sig":""`, lúc ký) hoặc đã điền (lúc xác minh) đều cho
 các byte chuẩn giống hệt nhau, nên sign và verify đồng thuận theo thiết kế.
 
-Python tái tạo nó như `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` rồi sha256 - chỉ dùng
-để kiểm tra chéo, hai công cụ sh mới là bên tạo có thẩm quyền.
+Python tái tạo nó như `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` rồi sha256, chỉ dùng
+để kiểm tra chéo. Hai công cụ sh mới là bên tạo có thẩm quyền.
 
 ## Chữ ký (ed25519)
 
@@ -112,24 +137,24 @@ Python tái tạo nó như `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), co
   cho ký/openssl) + `openssl pkey -pubout -outform DER | tail -c 32` -> **`.pub.raw` (RAW 32B)** (ed25519
   SPKI DER là một tiền tố 12 byte + khóa 32 byte, nên `tail -c 32` CHÍNH LÀ khóa). Nó phát ra CẢ HAI.
 - `vdlu-sign` (PC): `openssl pkeyutl -sign -rawin` trên sha256 hex chuẩn, chữ ký lưu base64.
-- `vdlu-verify` (**thiết bị, slim**): `ed25519-mini <pubkey32> <msg> <sig64>` - đọc keyring như khóa công khai **RAW 32B**,
+- `vdlu-verify` (**thiết bị, slim**): `ed25519-mini <pubkey32> <msg> <sig64>`, đọc keyring như khóa công khai **RAW 32B**,
   KHÔNG openssl trên thiết bị. `key_id` được làm sạch theo path (không `/`, `.`, `..`, `"`). 🚨 Keyring phát hành
   **`.pub.raw` (32B)**, không bao giờ `.pub` PEM (113B): PEM chỉ dành cho PC và `ed25519-mini` không thể đọc nó.
 
-Mô hình tin cậy (INTERFACES §6, doc §11/§13): `profile=hardened` (public) làm verify bắt buộc - một
+Mô hình tin cậy (INTERFACES §6, doc §11/§13): `profile=hardened` (public) làm verify bắt buộc. Một
 chữ ký thất bại hoặc thiếu sẽ hủy bỏ cập nhật. `profile=trusted` (private, nguồn SSH-staged) coi
 verify là best-effort, nhưng sha256 của mỗi blob vẫn được kiểm tra bất kể.
 
 ## Keyring + luân chuyển
 
 Keyring là một thư mục các tệp `<key_id>.pub`, mỗi tệp là khóa công khai ed25519 **RAW 32B** (từ `.pub.raw`
-của `keygen`), KHÔNG phải PEM - `ed25519-mini` đọc 32 byte thô. Phát hành khóa công khai thô hiện tại **và** trước đó
+của `keygen`), KHÔNG phải PEM, vì `ed25519-mini` đọc 32 byte thô. Phát hành khóa công khai thô hiện tại **và** trước đó
 (doc §13) để một khóa đã luân chuyển không làm hỏng các bản cài cũ hơn. `vdlu-sign` với `key_id` mới và thiết bị
-chọn `<keyring>/<key_id>.pub` (thô) là toàn bộ cơ chế luân chuyển - không đổi engine. Keyring là
+chọn `<keyring>/<key_id>.pub` (thô) là toàn bộ cơ chế luân chuyển, không đổi engine. Keyring là
 **ổn định** qua các release (chỉ luân chuyển khóa mới đổi nó): một lần re-vendor phải **xác minh-không-sao-chép** nó, và không bao giờ
 ghi đè nó bằng `.pub` PEM phía PC.
 
-**Keyring nhiều khóa BẮT BUỘC phải ghim khóa module.** Engine giới hạn `key_id` nào có thể ký một MODULE-UPDATE vào allowlist `key_id` của config (INTERFACES §5/§6), được kiểm tra fail-closed trước khi pubkey được chọn. Một keyring một khóa là an toàn mặc định (khóa duy nhất đó được chấp nhận). Nhưng một module mà keyring CŨNG mang một khóa tin cậy thấp hơn - ví dụ một khóa fingerprint-feed bên cạnh khóa release - sẽ bị từ chối cho đến khi `config` của nó khai báo khóa module, ví dụ `key_id=vd-2026` (phân tách bằng dấu phẩy để luân chuyển, ví dụ `key_id=vd-2026,vd-2027`). Điều này ngăn một khóa tin cậy thấp hơn bị rò rỉ ký một bản cập nhật flashless root.
+**Keyring nhiều khóa BẮT BUỘC phải ghim khóa module.** Engine giới hạn `key_id` nào có thể ký một MODULE-UPDATE vào allowlist `key_id` của config (INTERFACES §5/§6), được kiểm tra fail-closed trước khi pubkey được chọn. Một keyring một khóa là an toàn mặc định (khóa duy nhất đó được chấp nhận). Nhưng một module mà keyring CŨNG mang một khóa tin cậy thấp hơn (ví dụ một khóa fingerprint-feed bên cạnh khóa release) sẽ bị từ chối cho đến khi `config` của nó khai báo khóa module, ví dụ `key_id=vd-2026` (phân tách bằng dấu phẩy để luân chuyển, ví dụ `key_id=vd-2026,vd-2027`). Điều này ngăn một khóa tin cậy thấp hơn bị rò rỉ ký một bản cập nhật flashless root.
 
 `vdlu-pack` **loại trừ keyring và các nhị phân `verify/` khỏi feed** (gốc tin cậy chỉ có trong flash, không bao giờ được phục vụ qua mạng), cùng với `baseline.json`, giàn giáo trình cài đặt (`META-INF/`, `customize.sh`), cổng flash `.vd/`, `update.json`/`update-mmrl.json` do CI điền, và các tệp bạn đồng hành `.sha256` theo từng tệp. Chỉ nội dung của riêng module mới cập nhật được qua feed, nên một manifest không bao giờ có thể ghi đè neo tin cậy trên thiết bị.
 

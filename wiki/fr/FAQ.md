@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 Réponses courtes aux questions qui reviennent le plus. Chacune renvoie à la page avec
@@ -53,7 +78,7 @@ keyring de l'appareil à côté de la précédente, et commencez à signer avec 
 de sorte qu'aucun changement de moteur n'est nécessaire. Livrer à la fois la clé publique courante et la précédente
 signifie qu'une clé tournée ne brique jamais les anciennes installations. Parce qu'une rotation laisse plus d'une clé dans le keyring, vous devez aussi épingler quelle clé peut signer une mise à jour de module : définissez la config `key_id` (séparées par des virgules pendant la fenêtre de rotation). Un keyring à clé unique s'épingle automatiquement et n'a besoin d'aucune config. Voir [[Security and Trust Model]].
 
-## hardened vs trusted - lequel utiliser ?
+## hardened vs trusted : lequel utiliser ?
 
 Utilisez `hardened` pour tout feed public (servi via `https`, par ex. GitHub Pages).
 Il rend la signature obligatoire et bloque les downgrades. Utilisez `trusted` uniquement pour une
@@ -66,7 +91,7 @@ c'est le défaut fail-closed, et toute valeur non-`trusted` est traitée comme
 
 La mise à jour est interrompue et rien n'est appliqué. Un manifeste malformé est rejeté entier
 par `validate_plan()` avant tout fetch. Un blob dont le sha256 ne correspond pas au
-manifeste est rejeté ; trois échecs sur le même blob interrompent la phase de fetch sans
+manifeste est rejeté, et trois échecs sur le même blob interrompent la phase de fetch sans
 rien appliquer. À tout échec dur le journal enregistre `ERROR` et le module
 est laissé intact. Voir [[Engine]].
 
@@ -89,7 +114,7 @@ KernelSU, APatch et Magisk de la même façon. Il utilise le pont WebUI du gesti
 
 ## Quelle est la taille de l'empreinte sur l'appareil ?
 
-Petite. Le moteur, ce sont des scripts ; les seuls binaires sont le vérificateur `ed25519-mini` par ABI
+Petite. Le moteur, ce sont des scripts. Les seuls binaires sont le vérificateur `ed25519-mini` par ABI
 (minuscule) et, pour une source `https`, un `curl` statique (~1MB) qui est
 récupéré une fois et mis en cache. Un module qui empaquette déjà son propre `curl` le réutilise
 et n'ajoute aucun téléchargement. Le cache de blobs Tier-2 contient le contenu vérifié plus

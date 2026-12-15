@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Architecture
 
 VDLU tiene dos lados unidos por una sola cosa en el medio. En la PC, el [[Producer]] convierte el árbol de un módulo en un feed firmado y direccionado por contenido. En el dispositivo, el [[Engine]] lee ese feed, averigua qué cambió y lo aplica. La costura entre ambos es el **manifiesto firmado más el almacén de blobs** (el [[Feed Format]]). Nada más cruza la brecha.
@@ -19,7 +44,7 @@ VDLU tiene dos lados unidos por una sola cosa en el medio. En la PC, el [[Produc
                                                        +------------+
 ```
 
-Los dos lados nunca comparten un runtime. El Producer usa `python3` y `openssl`; el Engine es `sh` POSIX puro con toybox y un `ed25519-mini` embebido. Solo concuerdan porque ambos derivan los **mismos bytes canónicos** de un manifiesto (ver [[Security and Trust Model]]). La WebUI es un panel delgado en JS plano que maneja el motor a través del puente del gestor de root y lee su diario de progreso; no contiene lógica de actualización propia. Ver [[WebUI]].
+Los dos lados nunca comparten un runtime. El Producer usa `python3` y `openssl`. El Engine es `sh` POSIX puro con toybox y un `ed25519-mini` embebido. Solo concuerdan porque ambos derivan los **mismos bytes canónicos** de un manifiesto (ver [[Security and Trust Model]]). La WebUI es un panel delgado en JS plano que maneja el motor a través del puente del gestor de root y lee su diario de progreso. No contiene lógica de actualización propia. Ver [[WebUI]].
 
 ## Los dos lados
 
@@ -45,15 +70,15 @@ Cada actualización es una transacción, ejecutada en un orden fijo:
 - **DIFF** (`update.sh check` es esta fase, de solo lectura). El motor descarga solo el manifiesto, ejecuta `validate_plan()` sobre cada campo **antes** de tocar nada, y luego compara el feed contra `current.json` para armar un plan por archivo. No cambia nada en el disco. Un dispositivo por delante del feed es un benigno resultado "ahead", no un error.
 - **FETCH.** Descarga solo los blobs que el plan tiene faltantes, hacia `<sha>.part`, descomprime `gz`, comprueba `sha256sum` contra el manifiesto, y hace `mv` atómico de cada blob verificado hacia el cache. Un blob ya cacheado (o sembrado desde un archivo local sin cambios) se omite, de modo que una reversión o un archivo compartido no cuesta nada. Tres fallos en un mismo blob abortan la fase sin aplicar nada. Una descarga bloqueada por la política de red sale como `DEFERRED` (reanudable), no como error.
 - **APPLY.** Los archivos corrientes (`live` / `soft`) se escriben ahora: respaldo a `rollback/<v>/`, escritura de un `.vdlu-tmp`, `chmod`, verificación, luego `rename` atómico sobre el destino. Los archivos de clase reboot se materializan en `staged/<path>.vdlu-new` y el inode en vivo queda intacto. Una entrada de `delete[]` se respalda y luego se elimina. Cada paso es idempotente: un archivo que ya está en el hash de destino se omite.
-- **COMMIT.** Vuelve a hashear cada archivo en vivo; solo si todo coincide el motor promueve `target.json` a `current.json`. Si algo quedó por etapas, la transacción termina en `PENDING_REBOOT`; en caso contrario, `DONE`.
+- **COMMIT.** Vuelve a hashear cada archivo en vivo. Solo si todo coincide el motor promueve `target.json` a `current.json`. Si algo quedó por etapas, la transacción termina en `PENDING_REBOOT`, en caso contrario, `DONE`.
 
 ## Manifiesto y blobs direccionados por contenido
 
 El feed está direccionado por contenido: el manifiesto lista el árbol de destino **completo**, cada archivo portado por su `sha256`, y el almacén de blobs guarda una copia de cada contenido distinto bajo `blobs/<sha256>` (o `blobs/<sha256>.gz`).
 
 - **Deduplicación.** Contenido idéntico en cualquier parte del árbol, o a través de versiones, es un solo blob. Publicar es incremental: un blob cuyo `sha256` ya existe en el host nunca se vuelve a subir, y el dispositivo nunca vuelve a descargar contenido que ya tiene.
-- **El sha256 es del original.** El hash siempre nombra el contenido sin comprimir; `enc` (`raw` o `gz`) solo registra cómo se almacena ese blob en particular. El dispositivo descomprime `gz` con el `gunzip` de toybox, de modo que no se empaqueta ningún compresor extra.
-- **Estable por sabor.** Como el dispositivo compara contra lo que está realmente instalado, el feed puede llevar toda una familia de módulos; cada instalación descarga solo los blobs que completan su propio sabor.
+- **El sha256 es del original.** El hash siempre nombra el contenido sin comprimir. `enc` (`raw` o `gz`) solo registra cómo se almacena ese blob en particular. El dispositivo descomprime `gz` con el `gunzip` de toybox, de modo que no se empaqueta ningún compresor extra.
+- **Estable por sabor.** Como el dispositivo compara contra lo que está realmente instalado, el feed puede llevar toda una familia de módulos. Cada instalación descarga solo los blobs que completan su propio sabor.
 
 La disposición campo por campo completa está en [[Feed Format]].
 
@@ -76,7 +101,7 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `ERROR` | Fallo duro; el módulo queda sin corromper, los archivos en vivo revertidos desde `rollback/` |
 | `DEFERRED` | Descarga retenida por la política de red; el plan persiste, se reanuda luego |
 
-`DONE` se alcanza **solo** una vez que un re-hash de todo coincide, de modo que el diario nunca afirma que una actualización aplicada a medias esté completa. Una caída, una red perdida o un reinicio a mitad de camino deja un diario reanudable; `update.sh resume` (o `boot`) retoma desde la fase actual. Ver [[Engine]] para el conjunto de comandos y los archivos de estado en el dispositivo.
+`DONE` se alcanza **solo** una vez que un re-hash de todo coincide, de modo que el diario nunca afirma que una actualización aplicada a medias esté completa. Una caída, una red perdida o un reinicio a mitad de camino deja un diario reanudable, y `update.sh resume` (o `boot`) retoma desde la fase actual. Ver [[Engine]] para el conjunto de comandos y los archivos de estado en el dispositivo.
 
 ## Atomicidad y rollback
 

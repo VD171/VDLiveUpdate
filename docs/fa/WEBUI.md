@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · [العربية](../ar/WEBUI.md) · [Čeština](../cs/WEBUI.md) · [Deutsch](../de/WEBUI.md) · [Español](../es/WEBUI.md) · فارسی · [Français](../fr/WEBUI.md) · [हिन्दी](../hi/WEBUI.md) · [Bahasa Indonesia](../id/WEBUI.md) · [Italiano](../it/WEBUI.md) · [日本語](../ja/WEBUI.md) · [한국어](../ko/WEBUI.md) · [Nederlands](../nl/WEBUI.md) · [Polski](../pl/WEBUI.md) · [Português](../pt/WEBUI.md) · [Русский](../ru/WEBUI.md) · [Svenska](../sv/WEBUI.md) · [ไทย](../th/WEBUI.md) · [Türkçe](../tr/WEBUI.md) · [Українська](../uk/WEBUI.md) · [Tiếng Việt](../vi/WEBUI.md) · [中文](../zh/WEBUI.md)
 
 ---
 
-# VDLU - ویجتِ WebUI (به‌روزرسانیِ flashless)
+# VDLU: ویجتِ WebUI (به‌روزرسانیِ flashless)
 
 رابطِ VDLU (VD Live Update) برای یک WebUIِ root managerِ KernelSU/APatch. Vanilla JS، بدون framework، بدون build،
 بدون CDN. Drop-in: `index.html`ِ میزبان دو فایل را بارگذاری می‌کند و API را صدا می‌زند.
@@ -52,10 +77,10 @@
 ### `exec`/`toast`/`confirm` (اختیاری)
 
 اگر حذف شوند، ویجت از مالِ خودش استفاده می‌کند:
-- **`exec(cmd)`** باید یک `Promise` برگرداند که با stdout (rc 0) **resolve** و با stderr (rc≠0) **reject** می‌شود - دقیقاً
+- **`exec(cmd)`** باید یک `Promise` برگرداند که با stdout (rc 0) **resolve** و با stderr (rc≠0) **reject** می‌شود، دقیقاً
   امضای `ex()`ِ مربوط به `webroot/index.html`ِ Demo. fallbackِ داخلی `ksu.exec(cmd, '{}', cb)` را با همان قرارداد صدا می‌زند.
 - **`toast(msg)`** = یک اعلانِ گذرای کوتاه (fallback، mini-toast خودش را تزریق می‌کند).
-- **`confirm(title,msg,ok,danger,fn)`** = یک modal (امروز تنها توسط میزبان استفاده می‌شود؛ ویجت در هیچ جریانی به تایید نیاز
+- **`confirm(title,msg,ok,danger,fn)`** = یک modal (امروز تنها توسط میزبان استفاده می‌شود، و ویجت در هیچ جریانی به تایید نیاز
   ندارد).
 
 پاس‌دادنِ مالِ خودِ میزبان باعث می‌شود ویجت از همان صفِ سریالی و همان نماهای بقیه‌ی WebUI سخن بگوید.
@@ -73,12 +98,12 @@
 | `resume()` | `update.sh resume` + toast (فاز جاری را ازسر می‌گیرد). |
 | `refreshBanner()` | بنرِ ماندگارِ pending-reboot را دوباره ارزیابی می‌کند. |
 
-toast (اوورلیِ گوشه، غیرمسدودکننده) و بنر (بالا، ماندگار) توسط ویجت در `document.body` تزریق می‌شوند - میزبان برای آن‌ها به
+toast (اوورلیِ گوشه، غیرمسدودکننده) و بنر (بالا، ماندگار) توسط ویجت در `document.body` تزریق می‌شوند. میزبان برای آن‌ها به
 هیچ HTMLی نیاز ندارد. زبانه‌ی "Updates" تنها نقطه‌ای است که میزبان تخصیص می‌دهد (یک `<div>`ِ خالی).
 
 ### جریانِ وضعیتی که toast بازتاب می‌دهد (journal.json، §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`؛ `ERROR` در هر لحظه. toast **یک نوار +
+`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`، با `ERROR` در هر لحظه. toast **یک نوار +
 `phase done/total · current · bytes`** نشان می‌دهد. پایانی‌ها:
 - **`DONE`** → toast سبز "v&lt;target&gt; applied".
 - **`PENDING_REBOOT`** (یا `reboot_pending=true`) → toast سبز + **بنرِ ماندگار** "⚠️ Reboot to
@@ -89,7 +114,7 @@ toast (اوورلیِ گوشه، غیرمسدودکننده) و بنر (بالا
 ## اجرای demo
 
 `demo.html` را در یک مرورگر باز کن (`xdg-open webui/demo.html`). `ksu.exec`ِ mock‌شده، `update.sh` و `journal.json`ِ در حال
-تحول را شبیه‌سازی می‌کند؛ دکمه‌ها میان سناریوهای **LIVE→DONE**، **reboot_pending**، **خطا در میانه** و **قابل‌لغو** جابه‌جا
+تحول را شبیه‌سازی می‌کند، و دکمه‌ها میان سناریوهای **LIVE→DONE**، **reboot_pending**، **خطا در میانه** و **قابل‌لغو** جابه‌جا
 می‌شوند. همان `vdlu.js`/`vdlu.css`ِ روی دستگاه است.
 
 ## i18n (زبان)
@@ -103,7 +128,7 @@ toast (اوورلیِ گوشه، غیرمسدودکننده) و بنر (بالا
 ```
 
 - یک ادغامِ **جزئی** مانعی ندارد: کلیدِ گم‌شده به پیش‌فرضِ انگلیسی بازمی‌گردد.
-- کلیدهای phase/state به‌صورت `ph_<phase>` / `st_<STATE>` هستند؛ بقیه مسطح است (`cancel`، `updateNow`، …).
+- کلیدهای phase/state به‌صورت `ph_<phase>` / `st_<STATE>` هستند، و بقیه مسطح است (`cancel`، `updateNow`، …).
 - mapِ کاملِ کلیدها = شیءِ `DEFAULT_I18N` در `vdlu.js` (که به‌صورت `VDLU.i18n` نیز آشکار شده).
 - یک ترجمه‌ی آماده به‌عنوان نمونه‌ی کارشده فراهم است: `i18n/pt-BR.js`. زبان‌های تازه = یک فایلِ `i18n/<lang>.js` در همان قالب،
   یا میزبان map را از سیستمِ i18n خودش می‌سازد.
@@ -111,23 +136,23 @@ toast (اوورلیِ گوشه، غیرمسدودکننده) و بنر (بالا
 ## منبعِ یکتا (برابریِ میان ماژول‌ها)
 
 این `vdlu.js`/`vdlu.css` همان **نسخه‌ی canonical** هستند. هر ماژولی که ویجت را تعبیه می‌کند این نسخه را بایت‌به‌بایت در
-`webroot/` خود **دوباره vendor می‌کند** - **هرگز** مالِ خودش را درجا ویرایش نمی‌کند. یک ویژگیِ تازه‌ی ویجت اینجا زاده می‌شود و
-با re-vendor به پایین جاری می‌شود؛ عکسِ آن driftِ خاموش می‌سازد (در عمل رخ داده: یک نسخه‌ی vendorشده عقب ماند و `net_policy`،
+`webroot/` خود **دوباره vendor می‌کند** و **هرگز** مالِ خودش را درجا ویرایش نمی‌کند. یک ویژگیِ تازه‌ی ویجت اینجا زاده می‌شود و
+با re-vendor به پایین جاری می‌شود، و عکسِ آن driftِ خاموش می‌سازد (در عمل رخ داده: یک نسخه‌ی vendorشده عقب ماند و `net_policy`،
 toastِ `DEFERRED` و فیلدهای `boot_retry` را کم داشت).
 
 نگهبان: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) هر نسخه را در درختِ منبع می‌یابد و آن‌هایی را که از نسخه‌ی
-canonical واگرا شده‌اند متهم می‌کند (تنها `vdlu.js`/`vdlu.css`؛ keyring «تایید، نه کپی» است).
+canonical واگرا شده‌اند متهم می‌کند (تنها `vdlu.js`/`vdlu.css`، و keyring «تایید، نه کپی» است).
 
 ```sh
 tools/webui-parity.sh         # report; exits 1 if there is drift
 tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
 ```
 
-> 🪤 keyring (`keyring/<id>.pub` RAW 32B) و موتور (`vdlu/update.sh`) آهنگِ re-vendor خودشان را دارند؛ این نگهبان **تنها
+> 🪤 keyring (`keyring/<id>.pub` RAW 32B) و موتور (`vdlu/update.sh`) آهنگِ re-vendor خودشان را دارند، و این نگهبان **تنها
 > ویجتِ WebUI** را پوشش می‌دهد.
 
 <!-- doc-footer -->
 
 ---
 
-> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. اصلاحات و بهبودها خوش‌آمد است؛ به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._
+> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. اصلاحات و بهبودها خوش‌آمد است، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._

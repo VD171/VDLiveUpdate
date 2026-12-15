@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../PRODUCER.md) · [العربية](../ar/PRODUCER.md) · [Čeština](../cs/PRODUCER.md) · [Deutsch](../de/PRODUCER.md) · [Español](../es/PRODUCER.md) · [فارسی](../fa/PRODUCER.md) · [Français](../fr/PRODUCER.md) · [हिन्दी](../hi/PRODUCER.md) · [Bahasa Indonesia](../id/PRODUCER.md) · [Italiano](../it/PRODUCER.md) · [日本語](../ja/PRODUCER.md) · 한국어 · [Nederlands](../nl/PRODUCER.md) · [Polski](../pl/PRODUCER.md) · [Português](../pt/PRODUCER.md) · [Русский](../ru/PRODUCER.md) · [Svenska](../sv/PRODUCER.md) · [ไทย](../th/PRODUCER.md) · [Türkçe](../tr/PRODUCER.md) · [Українська](../uk/PRODUCER.md) · [Tiếng Việt](../vi/PRODUCER.md) · [中文](../zh/PRODUCER.md)
 
 ---
@@ -45,7 +70,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 blob은 하나의 형식으로 한 번 저장된다: `blobs/<sha256>` (raw) 또는 `blobs/<sha256>.gz` (gz). 기기는
 toybox `gunzip` (항상 존재함)으로 압축 해제하므로, zstd는 번들되지 않는다.
 
-### `class` 결정 (vdlu-pack) - reboot 분류
+### `class` 결정 (vdlu-pack): reboot 분류
 
 경로에서 파생됨 (INTERFACES §3, doc §4). 기본값일 뿐. 경로 규칙은 결코 `reboot`->`live`로 다운그레이드하지 않는다.
 
@@ -59,14 +84,14 @@ toybox `gunzip` (항상 존재함)으로 압축 해제하므로, zstd는 번들�
 경고와 함께 건너뛴다. manifest 스키마에 symlink 타입이 없기 때문이다. 정규 파일이 아닌 것 (디렉터리, fifo,
 디바이스)은 건너뛴다. `built`는 재현 가능한 manifest를 위해 `SOURCE_DATE_EPOCH`를 존중한다.
 
-### 베이스라인 (설치 seed) - 서명 없음, 키 없음
+### 베이스라인 (설치 seed): 서명 없음, 키 없음
 
 `baseline.json` (모듈 zip의 `vdlu/baseline.json`로 출시됨)은 새 설치 시 `current.json`을 seed하여
 기기가 "current"로 태어나도록 한다 (from:0 없음, 재가져오기 없음). 엔진은 이를 **로컬의 신뢰된 seed**로
-취급하며 (플래시된 zip에 담겨 도착했고, zip은 설치 신뢰 경계임) **그 서명을 검증하지 않는다** -
+취급하며 (플래시된 zip에 담겨 도착했고, zip은 설치 신뢰 경계임) **그 서명을 검증하지 않는다**.
 피드에서 FETCH된 manifest만이 `vdlu-verify`를 거친다. 따라서 베이스라인은 **키가 필요 없다**: 그것은
 출시 트리에 대한 단순한 `vdlu-pack` 출력 (서명 없음. `sig`/`key_id`는 비어 있음)이다. 따라서 CI는
-**키 없이** 그것을 생성할 수 있어, 서명 키를 CI에서 100% 배제할 수 있다 - 퍼블리시된 FEED만이 (운영자가, 로컬에서)
+**키 없이** 그것을 생성할 수 있어, 서명 키를 CI에서 100% 배제할 수 있다. 퍼블리시된 FEED만이 (운영자가, 로컬에서)
 서명된다. `vdlu-pack`은 자신의 manifest에서 `baseline.json`을 제외한다 (자기 참조 방지). 부재해도 치명적이지 않음:
 기기는 첫 업데이트에서 from:0으로 시작할 뿐, 결코 망가지지 않는다.
 
@@ -101,7 +126,7 @@ printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
 값 플레이스홀더가 비어 있든 (`"sig":""`, 서명 시) 채워져 있든 (검증 시) 동일한 정규 바이트를 산출하므로,
 서명과 검증은 구성상 일치한다.
 
-Python은 그것을 `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` 후 sha256로 재현한다 - 
+Python은 그것을 `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` 후 sha256로 재현한다. 
 교차 검증용으로만 사용된다. 권위 있는 생성원은 두 개의 sh 도구다.
 
 ## 서명 (ed25519)
@@ -110,24 +135,24 @@ Python은 그것을 `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)`
   서명/openssl용) + `openssl pkey -pubout -outform DER | tail -c 32` -> **`.pub.raw` (RAW 32B)** (ed25519
   SPKI DER은 12바이트 접두사 + 32바이트 키이므로, `tail -c 32`가 키 그 자체). 둘 다 방출한다.
 - `vdlu-sign` (PC): 정규 sha256 16진수에 대한 `openssl pkeyutl -sign -rawin`. 서명은 base64로 저장된다.
-- `vdlu-verify` (**기기, 슬림**): `ed25519-mini <pubkey32> <msg> <sig64>` - keyring을 **RAW 32B**
+- `vdlu-verify` (**기기, 슬림**): `ed25519-mini <pubkey32> <msg> <sig64>`, keyring을 **RAW 32B**
   공개키로 읽음. 기기에 openssl 없음. `key_id`는 경로가 정화된다 (`/`, `.`, `..`, `"` 없음). 🚨 keyring은
   **`.pub.raw` (32B)**를 출시하며, 결코 `.pub` PEM (113B)이 아니다: PEM은 PC 측 전용이고 `ed25519-mini`는 읽을 수 없다.
 
-신뢰 모델 (INTERFACES §6, doc §11/§13): `profile=hardened` (공개)는 검증을 필수로 만든다 - 서명이
+신뢰 모델 (INTERFACES §6, doc §11/§13): `profile=hardened` (공개)는 검증을 필수로 만든다. 서명이
 실패하거나 누락되면 업데이트를 중단한다. `profile=trusted` (사설, SSH로 스테이징된 소스)는 검증을
 best-effort로 취급하지만, 모든 blob의 sha256은 무관하게 검사된다.
 
 ## keyring + 로테이션
 
 keyring은 `<key_id>.pub` 파일들의 디렉터리이며, 각각 **RAW 32B** ed25519 공개키 (`keygen`의
-`.pub.raw`에서 나옴)이고 PEM이 **아니다** - `ed25519-mini`는 raw 32바이트를 읽는다. 현재 키 **그리고** 이전의 raw 공개키를
+`.pub.raw`에서 나옴)이고 PEM이 **아니다**. `ed25519-mini`는 raw 32바이트를 읽는다. 현재 키 **그리고** 이전의 raw 공개키를
 출시할 것 (doc §13). 로테이션된 키가 오래된 설치를 벽돌로 만들지 않도록 하기 위함이다. `vdlu-sign`을 새 `key_id`로 하고
-기기가 `<keyring>/<key_id>.pub` (raw)를 고르는 것, 이것이 로테이션 메커니즘의 전부다 - 엔진 변경 없음. keyring은
+기기가 `<keyring>/<key_id>.pub` (raw)를 고르는 것, 이것이 로테이션 메커니즘의 전부다. 엔진 변경 없음. keyring은
 릴리스를 가로질러 **안정적**이다 (키 로테이션만이 그것을 변경함): 재벤더링은 **복사가 아니라 검증**해야 하며,
 결코 PC 측 `.pub` PEM으로 덮어써서는 안 된다.
 
-**다중 키 keyring은 모듈 키를 반드시 고정해야 한다.** 엔진은 어떤 `key_id`가 MODULE-UPDATE에 서명할 수 있는지를 config의 `key_id` allowlist (INTERFACES §5/§6)로 제한하며, pubkey가 선택되기 전에 fail-closed로 확인한다. 단일 키 keyring은 기본 안전하다 (그 하나의 키가 수락됨). 그러나 keyring이 신뢰도가 낮은 키도 담는 모듈 - 예: release 키와 나란히 있는 fingerprint-feed 키 - 은 그 `config`가 모듈 키를 선언할 때까지 거부된다, 예: `key_id=vd-2026` (로테이션을 위해 쉼표로 구분, 예: `key_id=vd-2026,vd-2027`). 이는 유출된 신뢰도가 낮은 키가 flashless root 업데이트에 서명하는 것을 막는다.
+**다중 키 keyring은 모듈 키를 반드시 고정해야 한다.** 엔진은 어떤 `key_id`가 MODULE-UPDATE에 서명할 수 있는지를 config의 `key_id` allowlist (INTERFACES §5/§6)로 제한하며, pubkey가 선택되기 전에 fail-closed로 확인한다. 단일 키 keyring은 기본 안전하다 (그 하나의 키가 수락됨). 그러나 keyring이 신뢰도가 낮은 키도 담는 모듈 (예: release 키와 나란히 있는 fingerprint-feed 키)은 그 `config`가 모듈 키를 선언할 때까지 거부된다, 예: `key_id=vd-2026` (로테이션을 위해 쉼표로 구분, 예: `key_id=vd-2026,vd-2027`). 이는 유출된 신뢰도가 낮은 키가 flashless root 업데이트에 서명하는 것을 막는다.
 
 `vdlu-pack`은 **keyring과 `verify/` 바이너리를 피드에서 제외한다** (신뢰 루트는 플래시 전용이며, 결코 유선으로 제공되지 않는다). `baseline.json`, 인스톨러 스캐폴딩 (`META-INF/`, `customize.sh`), `.vd/` 플래시 게이트, CI가 채우는 `update.json`/`update-mmrl.json`, 그리고 파일별 `.sha256` 동반 파일도 마찬가지다. 피드로 업데이트할 수 있는 것은 모듈 자신의 내용뿐이므로, manifest가 기기의 신뢰 앵커를 다시 쓸 수는 결코 없다.
 

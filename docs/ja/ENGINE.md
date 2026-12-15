@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../ENGINE.md) · [العربية](../ar/ENGINE.md) · [Čeština](../cs/ENGINE.md) · [Deutsch](../de/ENGINE.md) · [Español](../es/ENGINE.md) · [فارسی](../fa/ENGINE.md) · [Français](../fr/ENGINE.md) · [हिन्दी](../hi/ENGINE.md) · [Bahasa Indonesia](../id/ENGINE.md) · [Italiano](../it/ENGINE.md) · 日本語 · [한국어](../ko/ENGINE.md) · [Nederlands](../nl/ENGINE.md) · [Polski](../pl/ENGINE.md) · [Português](../pt/ENGINE.md) · [Русский](../ru/ENGINE.md) · [Svenska](../sv/ENGINE.md) · [ไทย](../th/ENGINE.md) · [Türkçe](../tr/ENGINE.md) · [Українська](../uk/ENGINE.md) · [Tiếng Việt](../vi/ENGINE.md) · [中文](../zh/ENGINE.md)
 
 ---
@@ -53,7 +78,7 @@ check/boot で再開する (WebUI はエラーではなく青い情報トース�
   ローカルファイルから blob を seed できる (dedup/オフライン)。**同じ blob で 3 回失敗 = フェーズは何も適用せずに中止する。**
   plan のすべての blob が存在+検証済みになって初めて `FETCHED` になる。ツールチェーンのセットアップ時に、
   解決された TLS 信頼 (CA パス + 可読性、バンドルサイズと証明書数) をログに記録するため、boot 時の curl
-  `rc 77` は `boot.log` で自己説明的になる - 空のストアと読めないストア (boot の SELinux コンテキストの
+  `rc 77` は `boot.log` で自己説明的になり、空のストアと読めないストア (boot の SELinux コンテキストの
   ケース) を区別する。
 - **APPLY** (`FETCHED` からのみ): `live`/`soft` → `rollback/<v>/` にバックアップ → `.vdlu-tmp` → `chmod` → 検証 →
   アトミックな `rename`。`reboot` → `staged/<path>.vdlu-new` に実体化する (ライブの inode には触れない)。
@@ -64,13 +89,13 @@ check/boot で再開する (WebUI はエラーではなく青い情報トース�
 - **cancel:** ファイルの間 (安全地点) でチェックされる。進行中の `.vdlu-tmp`/`.part` を削除し、`cancel` を削除し、
   journal を再開可能な状態 (`cancelled:true`、`error:null`) にしておく。
 - **mkdir-lock `$VDLU_DIR/lock.d`** が直列化する (flock は toybox で動かない。stale 回復は PID による)。
-  忍耐強い boot-retry は待機中にロックを保持せず (`acquire_lock_try`+release を試行の間に行う)、wakelock も持たない -
+  忍耐強い boot-retry は待機中にロックを保持せず (`acquire_lock_try`+release を試行の間に行う)、wakelock も持たないため、
   バッテリーに優しい。途中でのクラッシュ/ネットワーク/reboot → `resume`/`boot` が続行する。
 - **profile=hardened** ⇒ 使用**前に** manifest に対する `vdlu-verify` が必須。失敗 = 中止。ダウングレードはブロック
   (単調なバージョン)。**trusted** ⇒ 検証はベストエフォートだが、すべての blob のハッシュは**常に**チェックされる。
 - **module-update 鍵の allowlist (両方の profiles):** `verify_manifest` は、`key_id` が設定済みの `key_id` allowlist (INTERFACES §5/§6 参照) にない manifest を、pubkey が選択される前に fail-closed で拒否する。そのため、単に keyring に置かれているだけの信頼の低い鍵 (例: fingerprint-feed の鍵) が flashless root 更新に署名することは決してできない。未設定時はデフォルトで安全: 単一鍵の keyring = その 1 つの鍵のみ。複数鍵の keyring = `key_id` が固定されるまで拒否。
-- **信頼アンカー除外 (VDLU#2):** エンジンは取得された plan 内のすべての `vdlu/` パス (`update.sh`、`vdlu-verify`、`verify/*`、`keyring/*`、config) を**無視する** - 署名されたフィードがそれらを運んでも、決して取得・適用・削除しない。フィードがデバイス上の検証器や署名鍵をすり替えることは決してできず、信頼アンカーはフルの署名付き再フラッシュによってのみ変わるため、漏洩した単一の署名鍵がワイヤ越しに root を永続化することはできない。
-- **ビジー時の延期 (オプトインの `apply_busy_file`):** `apply_busy_file` が設定されていると (ホストモジュールが自身の操作中に touch する絶対パス。例えば実行中のバックアップ)、そのパスが存在する間は APPLY が延期される - 更新が操作の途中でモジュールファイルをすり替えることは決してない。blob は既に取得済みなので、次のトリガーは再ダウンロードなしに適用する。
+- **信頼アンカー除外 (VDLU#2):** エンジンは取得された plan 内のすべての `vdlu/` パス (`update.sh`、`vdlu-verify`、`verify/*`、`keyring/*`、config) を**無視する**。署名されたフィードがそれらを運んでも、決して取得・適用・削除しない。フィードがデバイス上の検証器や署名鍵をすり替えることは決してできず、信頼アンカーはフルの署名付き再フラッシュによってのみ変わるため、漏洩した単一の署名鍵がワイヤ越しに root を永続化することはできない。
+- **ビジー時の延期 (オプトインの `apply_busy_file`):** `apply_busy_file` が設定されていると (ホストモジュールが自身の操作中に touch する絶対パス。例えば実行中のバックアップ)、そのパスが存在する間は APPLY が延期されるため、更新が操作の途中でモジュールファイルをすり替えることは決してない。blob は既に取得済みなので、次のトリガーは再ダウンロードなしに適用する。
 - **サイズ上限:** ファイルあたり 128 MiB (`MAX_FILE_BYTES`) と manifest あたり 2 MiB (`MAX_MANIFEST_BYTES`) で、`update.sh` と `vdlu-verify` の両方で読み込み前に強制される (anti 展開爆弾 / anti-OOM)。
 - 優雅に劣化する: バイナリ欠落 / ネットワーク不通 / ディスクフル → stderr に明確なエラー + journal の `state:ERROR`。
   モジュールは壊さない。

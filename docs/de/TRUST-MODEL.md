@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · Deutsch · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · [Français](../fr/TRUST-MODEL.md) · [हिन्दी](../hi/TRUST-MODEL.md) · [Bahasa Indonesia](../id/TRUST-MODEL.md) · [Italiano](../it/TRUST-MODEL.md) · [日本語](../ja/TRUST-MODEL.md) · [한국어](../ko/TRUST-MODEL.md) · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · [Русский](../ru/TRUST-MODEL.md) · [Svenska](../sv/TRUST-MODEL.md) · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,8 +31,8 @@
 
 VDLiveUpdate (VDLU) wendet **flashless Root-Updates** auf ein Live-Modul an: es schreibt
 nach `/data/adb/modules/<mod>` und swapt beim Boot eine Zygisk-`.so`. Jedes Feld eines
-geholten Manifests (`path`, `sha256`, `delete[]`, `mode`, ...) ist **feindliche Eingabe** -
-ein vergifteter Feed oder ein MITM liefert es. Diese Seite ist das Vertrauensmodell und die
+geholten Manifests (`path`, `sha256`, `delete[]`, `mode`, ...) ist **feindliche Eingabe**.
+Ein vergifteter Feed oder ein MITM liefert es. Diese Seite ist das Vertrauensmodell und die
 Richtlinie zur verantwortungsvollen Offenlegung. Den vollständigen Nahtvertrag siehe
 [`INTERFACES.md`](INTERFACES.md), und die Engine-/Producer-Interna in [`ENGINE.md`](ENGINE.md)
 und [`PRODUCER.md`](PRODUCER.md), die Wiki-Seite **Security-and-Trust-Model** trägt dasselbe
@@ -48,7 +73,7 @@ Melde-Thread.
 ## Vertrauensmodell
 
 - **Detached ed25519-Signaturen.** Der Producer signiert das kanonische Manifest auf dem PC
-  (openssl), das Gerät verifiziert mit dem eingebetteten `ed25519-mini` - **kein openssl auf
+  (openssl), das Gerät verifiziert mit dem eingebetteten `ed25519-mini`, **kein openssl auf
   dem Gerät**. Die signierte Nachricht ist der sha256-Hex des Manifests ohne sein
   `sig`-Feld (Schlüssel sortiert, kompakt, UTF-8), sodass Signieren und Verifizieren auf zwei
   Laufzeitumgebungen dieselben Bytes ableiten, ohne JSON-Bibliothek auf dem Gerät.
@@ -58,7 +83,7 @@ Melde-Thread.
   niemals über die Leitung umschreiben kann.
 - **Engine-seitiger Trust-Anchor-Ausschluss (VDLU#2).** Unabhängig vom obigen
   producer-seitigen Ausschluss **ignoriert** die On-Device-Engine jeden `vdlu/`-Pfad
-  (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) in einem geholten Plan - sie
+  (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) in einem geholten Plan. Sie
   holt, wendet oder löscht sie nie, selbst wenn ein Feed sie trägt. Ein publizierter Feed
   liefert den gesamten Modulbaum aus, `vdlu/` inbegriffen, sodass die Engine diese Pfade
   stillschweigend verwirft, statt das Manifest abzulehnen: das Modul aktualisiert dennoch, und
@@ -78,7 +103,7 @@ Melde-Thread.
 - **Die Fingerprint-Feed-Vertrauenswurzel ist ein separater, gepinnter Pfad** mit eigenem
   Schlüssel, sie ist über den obigen Module-Update-Pfad niemals erreichbar.
 - **Die Baseline ist ein lokaler vertrauenswürdiger Seed.** `baseline.json` kommt im
-  geflashten Zip an - der Installations-Vertrauensgrenze - also ist sie unsigniert und
+  geflashten Zip an (die Installations-Vertrauensgrenze), also ist sie unsigniert und
   schlüssellos und wird **nicht** durch `vdlu-verify` geführt, nur ein vom Feed **geholtes**
   Manifest wird verifiziert. Das hält den Signierschlüssel aus der CI heraus.
 
@@ -90,17 +115,17 @@ Melde-Thread.
   `^[0-9a-f]{64}$` ist, oder wenn irgendein `mode`/`class`/`enc` ungültig ist. Kein feindliches
   Feld erreicht eine Shell, und `cmd_check` trägt keine `system()`-Interpolation.
 - **Pfad-Containment.** Jeder Schreib- und Löschvorgang ist via `contained()` auf `MODULE_DIR`
-  beschränkt - apply, delete und das Reboot-`stage_file` passieren alle denselben Guard.
+  beschränkt: apply, delete und das Reboot-`stage_file` passieren alle denselben Guard.
   Symlinks im Baum werden vom Producer übersprungen (leaken nie Inhalt von außerhalb).
 - **Zwei Profile, fail-closed per Inversion.** `trusted` (privat, SSH-gestagete Quelle) ist das
-  **einzige** Opt-in zu best-effort verify, **jeder** andere Wert - inklusive Tippfehler,
-  abschließendem Leerzeichen/CR oder anderer Groß-/Kleinschreibung - wird als `hardened`
+  **einzige** Opt-in zu best-effort verify, **jeder** andere Wert (inklusive Tippfehler,
+  abschließendem Leerzeichen/CR oder anderer Groß-/Kleinschreibung) wird als `hardened`
   behandelt, wo eine gültige Signatur **obligatorisch** ist und ein Fehler abbricht. Der
   `sha256` jedes Blobs wird in beiden Profilen geprüft.
 - **Signatur + Hash vor jedem Tool-Exec.** Das geholte statische `curl` läuft als root, also
   verifiziert `install-tool` die tools-manifest-Signatur (ed25519-mini, obligatorisch in
-  **jedem** Profil) und den Hash des curl **bevor** es installiert und ausgeführt wird -
-  sig+hash vor exec schließt das RCE.
+  **jedem** Profil) und den Hash des curl **bevor** es installiert und ausgeführt wird.
+  Sig+hash vor exec schließt das RCE.
 - **Wiederaufnehmbare, pin-sichere Transaktion.** Das im Flug befindliche Manifest ist in
   `target.json` gepinnt, ein Crash, Netzwerkverlust oder Reboot nimmt aus dem Journal wieder
   auf, ohne den Plan neu zu entscheiden. Downgrade ist blockiert (monotone `version`), das

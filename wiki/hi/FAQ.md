@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 उन सवालों के छोटे जवाब जो सबसे ज़्यादा आते हैं। हर एक उस पेज से link करता है जहाँ
@@ -53,7 +78,7 @@ device manifest की `key_id` से `<keyring>/<key_id>.pub` चुनता 
 तो किसी engine change की ज़रूरत नहीं। मौजूदा और पिछली दोनों public key भेजने
 का मतलब है कि एक rotated key कभी पुराने installs को brick नहीं करती। चूँकि एक rotation keyring में एक से अधिक key छोड़ देती है, आपको यह भी pin करना होगा कि कौन सी key एक module update sign कर सकती है: `key_id` config सेट करें (rotation window के दौरान comma से अलग)। एक single-key keyring अपने आप pin हो जाती है और किसी config की ज़रूरत नहीं। देखें [[Security and Trust Model]]।
 
-## hardened बनाम trusted - मैं कौन सा इस्तेमाल करूँ?
+## hardened बनाम trusted: मैं कौन सा इस्तेमाल करूँ?
 
 किसी भी public feed के लिए `hardened` इस्तेमाल करें (`https` के ऊपर परोसा गया, जैसे GitHub Pages)।
 यह signature को अनिवार्य बनाता है और downgrades को block करता है। `trusted` सिर्फ एक
@@ -65,7 +90,7 @@ best-effort है (हर blob hash फिर भी जाँचा जात�
 
 update abort हो जाता है और कुछ भी लागू नहीं होता। एक malformed manifest को
 किसी भी fetch से पहले `validate_plan()` द्वारा पूरा अस्वीकार कर दिया जाता है। एक blob जिसका sha256 manifest से
-मेल नहीं खाता, अस्वीकार हो जाता है; एक ही blob पर तीन विफलताएँ fetch phase को
+मेल नहीं खाता, अस्वीकार हो जाता है, और एक ही blob पर तीन विफलताएँ fetch phase को
 बिना कुछ लागू किए abort कर देती हैं। किसी भी hard failure पर journal `ERROR` दर्ज करता है और module
 intact छोड़ा जाता है। देखें [[Engine]]।
 
@@ -88,7 +113,7 @@ KernelSU, APatch और Magisk सब पर चलता है। यह engin
 
 ## on-device footprint कितना बड़ा है?
 
-छोटा। engine scripts हैं; एकमात्र binaries per-ABI `ed25519-mini`
+छोटा। engine scripts हैं। एकमात्र binaries per-ABI `ed25519-mini`
 verifier (छोटा) और, एक `https` source के लिए, एक static `curl` (~1MB) हैं जो
 एक बार fetch और cache होता है। एक module जो पहले से अपना खुद का `curl` bundle करता है वह उसे दोबारा इस्तेमाल करता है
 और कोई download नहीं जोड़ता। Tier-2 blob cache verified content और साथ में

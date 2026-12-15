@@ -17,7 +17,7 @@
 #  Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
 #  E-mail         : vd.priv8@pm.me
 # ======================================================================
-# webui-parity.sh - guard the single source of the VDLU WebUI widget.
+# webui-parity.sh, guard the single source of the VDLU WebUI widget.
 #
 # vdlu.js / vdlu.css have ONE canonical copy: VDLiveUpdate/webui/. Every module
 # that embeds the widget re-vendors that copy byte-for-byte, never edits its own

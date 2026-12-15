@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Feed Format
 
 **Feed** là thứ VDLU phục vụ qua đường truyền và là thứ thiết bị cập nhật từ đó. Nó là một thư mục tĩnh thuần, có thể phục vụ bởi bất cứ thứ gì (GitHub Pages, một đích rsync, một đường dẫn `file://`):
@@ -9,7 +34,7 @@
   blobs/<sha256>.gz      # (when the blob is stored gzipped)
 ```
 
-Bản thân module cũng ship một tệp thêm, `baseline.json`, bên trong `.zip` (không được phục vụ từ feed). Producer dựng tất cả những thứ này được mô tả trong [[Producer]]; trang này là hợp đồng lúc-truyền.
+Bản thân module cũng ship một tệp thêm, `baseline.json`, bên trong `.zip` (không được phục vụ từ feed). Producer dựng tất cả những thứ này được mô tả trong [[Producer]]. Trang này là hợp đồng lúc-truyền.
 
 ---
 
@@ -58,7 +83,7 @@ Manifest là mô tả đầy đủ của một bản phát hành: mọi tệp tr
 | `delete[]` | Các đường dẫn có mặt trong bản phát hành trước nhưng giờ đã mất, để thiết bị gỡ bỏ. |
 | `sig` | Chữ ký ed25519, base64. Xem việc chuẩn tắc hóa bên dưới. |
 
-`files[]` mô tả **toàn bộ** cây, không phải một delta. Thiết bị tự tính delta bằng cách so sánh manifest với những gì nó đã có, và chỉ fetch những blob mà nó thiếu `sha256`. `sha256` luôn là của nội dung gốc (chưa nén); `enc` chỉ nói cách blob đó được lưu trong `blobs/`. Ý nghĩa của `class` và việc thiết bị làm với mỗi giá trị được trình bày trong [[Reboot Handling]].
+`files[]` mô tả **toàn bộ** cây, không phải một delta. Thiết bị tự tính delta bằng cách so sánh manifest với những gì nó đã có, và chỉ fetch những blob mà nó thiếu `sha256`. `sha256` luôn là của nội dung gốc (chưa nén). `enc` chỉ nói cách blob đó được lưu trong `blobs/`. Ý nghĩa của `class` và việc thiết bị làm với mỗi giá trị được trình bày trong [[Reboot Handling]].
 
 ---
 

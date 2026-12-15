@@ -1,15 +1,40 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · [العربية](../ar/INTERFACES.md) · [Čeština](../cs/INTERFACES.md) · [Deutsch](../de/INTERFACES.md) · [Español](../es/INTERFACES.md) · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · [हिन्दी](../hi/INTERFACES.md) · [Bahasa Indonesia](../id/INTERFACES.md) · [Italiano](../it/INTERFACES.md) · [日本語](../ja/INTERFACES.md) · [한국어](../ko/INTERFACES.md) · Nederlands · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · [Русский](../ru/INTERFACES.md) · [Svenska](../sv/INTERFACES.md) · [ไทย](../th/INTERFACES.md) · [Türkçe](../tr/INTERFACES.md) · [Українська](../uk/INTERFACES.md) · [Tiếng Việt](../vi/INTERFACES.md) · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - Interfacecontract (de naad tussen de componenten)
+# VDLU: Interfacecontract (de naad tussen de componenten)
 
 **Wet van convergentie:** elke component conformeert zich aan dit bestand. De onderdelen van 4 agents moeten
-**op elkaar passen** - de CLI-signaturen, bestandsnamen en JSON-sleutels hieronder zijn **onwrikbaar** (een
+**op elkaar passen**. De CLI-signaturen, bestandsnamen en JSON-sleutels hieronder zijn **onwrikbaar** (een
 wijziging betekent dat je hier eerst uitlijnt).
 
 Principes overgeërfd van de repo's: **pure POSIX sh** op het toestel (geen bashisms, draait met toybox/busybox +
-toybox' `sha256sum`/`gzip`/`base64` + de opgehaalde `curl` + de ingebedde `ed25519-mini` - slank, geen binaire
+toybox' `sha256sum`/`gzip`/`base64` + de opgehaalde `curl` + de ingebedde `ed25519-mini`, slank, geen binaire
 bundel), **nul overbodige commentaren**, **altijd release**, **strengheid bij falen** (hervatbare transactie, niets
 bedrieglijk "klaar", niets verloren), **niets versoepeld**.
 
@@ -38,7 +63,7 @@ Engine mee-geleverd in de module: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`)
 
 ## 2. Engine-CLI (ENGINE-component)
 
-`sh update.sh <cmd>` - rc 0 = ok, !=0 = fout (stderr bevat de reden):
+`sh update.sh <cmd>` geeft rc 0 = ok, !=0 = fout (stderr bevat de reden):
 
 | cmd | doet |
 |---|---|
@@ -67,9 +92,9 @@ Blob/manifest-bron: `source` uit de config. `<source>` + `/manifest.json`, `/blo
 - `enc`: `gz` (gzip `-9 -n`, deterministisch, toybox gunzip op het toestel) alleen wanneer het goed comprimeert EN de
   omvang significant is, `sha256` is ALTIJD van de originele inhoud.
 - `sig`: handtekening van het canonieke manifest ZONDER het `sig`-veld (§4 van verify).
-- **Engine-zijdige uitsluiting van het vertrouwensanker (VDLU#2):** de engine LAAT elk `files[]`/`delete[]`-pad onder `vdlu/` (zijn eigen `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config) uit het plan VALLEN - nooit opgehaald, toegepast of verwijderd - zelfs als een getekende feed ze meedraagt. Het vertrouwensanker op het toestel verandert alleen door een volledige getekende re-flash, niet over de draad, `vdlu-pack` sluit `vdlu/` ook producer-zijdig uit, dus dit is een tweede, engine-zijdige bewaking tegen een gelekte signeersleutel.
+- **Engine-zijdige uitsluiting van het vertrouwensanker (VDLU#2):** de engine LAAT elk `files[]`/`delete[]`-pad onder `vdlu/` (zijn eigen `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config) uit het plan VALLEN, nooit opgehaald, toegepast of verwijderd, zelfs als een getekende feed ze meedraagt. Het vertrouwensanker op het toestel verandert alleen door een volledige getekende re-flash, niet over de draad, `vdlu-pack` sluit `vdlu/` ook producer-zijdig uit, dus dit is een tweede, engine-zijdige bewaking tegen een gelekte signeersleutel.
 
-## 4. journal.json (ENGINE schrijft, WEBUI leest - het voortgangscontract)
+## 4. journal.json (ENGINE schrijft, WEBUI leest, het voortgangscontract)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -81,7 +106,7 @@ Blob/manifest-bron: `source` uit de config. `<source>` + `/manifest.json`, `/blo
 
 Toestandsmachine (vaste volgorde): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE` pas zodra een her-hash van ALLES overeenkomt. Een gestagede REBOOT-hard ⇒ `PENDING_REBOOT` (niet `DONE`).
-Uitgangen vanuit de `fetch`-fase: `ERROR` (harde fout) of `DEFERRED` (net_policy blokkeerde de download - goedaardig/hervatbaar,
+Uitgangen vanuit de `fetch`-fase: `ERROR` (harde fout) of `DEFERRED` (net_policy blokkeerde de download, goedaardig/hervatbaar,
 geen fout).
 
 ## 5. config (key=value, één per regel, bewerkbaar in de WEBUI)
@@ -109,7 +134,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**Boot retry (offline) - GEDULDIG, batterijveilig:** alleen bij `boot` (nooit bij check/auto-open). Als het ophalen
+**Boot retry (offline), GEDULDIG, batterijveilig:** alleen bij `boot` (nooit bij check/auto-open). Als het ophalen
 van het manifest faalt wegens NETWERK (`fetch_offline` classificeert op basis van de exit van de fetcher), wacht het
 en probeert het opnieuw tot succes OF tot `boot_retry_minutes` aan AWAKE-tijd op is. Een ontwerp dat **niets
 vasthoudt en niet leegtrekt**:
@@ -118,13 +143,13 @@ vasthoudt en niet leegtrekt**:
 - **Nul vastgehouden lock:** `acquire_lock_try`+release TUSSEN pogingen (houdt de lock niet vast tijdens het wachten) →
   `run`/handmatige check blokkeren nooit, als een handmatige run intussen een TARGET staget, wijkt de boot.
 - **Wekt de radio nergens voor:** een `net_allowed`-probe (via `net_type`/`ip route get`, een kernel-route-
-  lookup die het policy-routing van Android respecteert, geen pakket) gatet elke poging - het besteedt pas een fetch
+  lookup die het policy-routing van Android respecteert, geen pakket) gatet elke poging, dus het besteedt pas een fetch
   zodra het netwerk is verschenen.
 - Probeert NOOIT een deterministische fout opnieuw (manifest/sig/downgrade). `--connect-timeout 15` op de fetch (blijft
   niet hangen op een captive portal). `service.sh` zet het op de achtergrond (de boot hangt nooit).
 - ⛔ **HARD: `boot_retry_minutes>0` aanzetten vereist de GEDULDIGE engine** (die met
   `net_allowed`+`acquire_lock_try`, canoniek `da7115f4`+). De VORIGE boot-retry (houdt de lock het hele
-  venster vast + probeert blinde curl offline opnieuw) **TREKT DE BATTERIJ LEEG/wekt de radio** - de retry aanzetten in een oude
+  venster vast + probeert blinde curl offline opnieuw) **TREKT DE BATTERIJ LEEG/wekt de radio**. De retry aanzetten in een oude
   engine is een voetboog. Bij het inschakelen: lever de huidige engine mee.
 
 **`net_policy` (any|wifi|mobile):** gatet de **DOWNLOAD** op basis van netwerktype. `net_type()` classificeert de egress
@@ -146,11 +171,11 @@ Engine `97baf887`+ (`file://` wordt nooit gegatet).
   ingebedde `ed25519-mini`-binary (CLI `ed25519-mini <pub32> <msg> <sig64>`, rc 0=geldig/1=ongeldig/2=gebruik).
   rc!=0 = weiger. **`profile=hardened` ⇒ verify verplicht, falen = afbreken.**
   `profile=trusted` ⇒ verify is best-effort (bron al vertrouwd via SSH), maar de hash van elke blob wordt ALTIJD gecontroleerd.
-- **Allowlist voor module-update-sleutel (fail-closed, vóór de pubkey-selectie):** de `key_id` van het manifest moet een geaccepteerde MODULE-UPDATE-sleutel zijn voordat `<key_id>.pub` wordt geselecteerd - de `key_id` van de config (§5) is die allowlist. Een keyring kan OOK een sleutel van lager vertrouwen dragen (bijv. een fingerprint-feed-sleutel, geautomatiseerd, ander account), zonder de allowlist zou een manifest dat door die sleutel is getekend verifiëren en bij een lek een volledige flashless root-update toepassen. `verify_manifest` dwingt het af in BEIDE profiles en geeft de opgeloste set door aan `vdlu-verify` via de env `VDLU_KEYID_ALLOW` (zodat de standalone verifier het eens is). Niet ingesteld is standaardveilig (keyring met één sleutel: alleen die sleutel, keyring met meerdere sleutels: geweigerd tot `key_id` is vastgepind). De vertrouwenswortel van de fingerprint-feed is een APART pad met zijn eigen vastgepinde sleutel en wordt niet beïnvloed.
+- **Allowlist voor module-update-sleutel (fail-closed, vóór de pubkey-selectie):** de `key_id` van het manifest moet een geaccepteerde MODULE-UPDATE-sleutel zijn voordat `<key_id>.pub` wordt geselecteerd. De `key_id` van de config (§5) is die allowlist. Een keyring kan OOK een sleutel van lager vertrouwen dragen (bijv. een fingerprint-feed-sleutel, geautomatiseerd, ander account), zonder de allowlist zou een manifest dat door die sleutel is getekend verifiëren en bij een lek een volledige flashless root-update toepassen. `verify_manifest` dwingt het af in BEIDE profiles en geeft de opgeloste set door aan `vdlu-verify` via de env `VDLU_KEYID_ALLOW` (zodat de standalone verifier het eens is). Niet ingesteld is standaardveilig (keyring met één sleutel: alleen die sleutel, keyring met meerdere sleutels: geweigerd tot `key_id` is vastgepind). De vertrouwenswortel van de fingerprint-feed is een APART pad met zijn eigen vastgepinde sleutel en wordt niet beïnvloed.
 - `producer/vdlu-keygen <id> <out>` → genereert `<id>.pem` (priv) + `<id>.pub` (PEM, voor tooling op de pc) +
   `<id>.pub.raw` (**RAW 32B** = de `<id>.pub` van de slanke keyring op het toestel). openssl `genpkey -algorithm ed25519`.
 
-## 7. Blob - verificatie (ENGINE)
+## 7. Blob: verificatie (ENGINE)
 
 Downloadt `<source>/blobs/<sha>` (of `.gz` als `enc=gz`), schrijft `.part`, als `gz` decomprimeert (`gunzip`),
 controleert `sha256sum` == de `sha256` van het manifest, overeenkomst → atomische `mv` naar `$VDLU_DIR/blobs/<sha>`. 3 fouten op
@@ -175,7 +200,7 @@ slaat de download over.
 - Toast: balk + `phase done/total · current`, bij voltooiing met `reboot_pending` ⇒ een persistente banner "reboot to activate the .so".
 - Auto-open (`auto_on_webui_open=1`): doet eerst een STILLE `check()` (geen voortgangstoast), vuurt alleen de `run`+persistente toast af als `update && fetch>0`. Up-to-date/ahead/niets-nieuws = een inline resultaat in het paneel, nul achtergebleven toast. Niet-opdringerig zoals de handmatige knop (de toast verschijnt alleen wanneer er een echte download is). De curl-bootstrap is eenmalig.
 
-## 10. Integratie in de demo (INTEGRATION-component) - SNIPPETS, bewerk de live bestanden niet
+## 10. Integratie in de demo (INTEGRATION-component): SNIPPETS, bewerk de live bestanden niet
 
 Produceert, in `integration/demo/`, snippets + een `INTEGRATION.md` die zegt waar elk hoort te gaan (zonder toe te passen):
 - de `auto_on_reboot`-hook in `post-fs-data`/`service.sh` (pre-zygote → `update.sh boot`) en `auto_on_webui_open`.
@@ -210,7 +235,7 @@ beschikbaar (Tier-2, OF `module/bin/<abi>/curl` uit een **zelf-gebundelde** modu
 ze naar `.work` (chunked base64 via `ksu.exec`), roept `install-tool` aan. Vertrouwen = de controle op het toestel, niet de download.
 
 > 🪤 **Slank (fetch-bootstrap) ≠ verplicht.** Een module waarvan de `bin/` bestaat voor ZIJN EIGEN features (bijv. hij bundelt
-> restic/rclone/age/tar/curl...) slankt **niet** af tot ~2MB en downloadt geen curl - VDLU adopteert de slanke engine
+> restic/rclone/age/tar/curl...) slankt **niet** af tot ~2MB en downloadt geen curl. VDLU adopteert de slanke engine
 > (gz, mini, baseline, fixes) en **hergebruikt** de ingebedde toolchain. Alleen modules zonder hun eigen toolchain
 > winnen de ~2MB.
 

@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Säkerhets- och förtroendemodell
 
 VDLU uppdaterar en modul på plats, över nätverket, som root. Det är mycket makt riktat mot en fil som kommer från ett flöde, så hela motorn är byggd på ett enda antagande:
@@ -12,7 +37,7 @@ Denna sida är den fullständiga förtroendeberättelsen. Se [[Feed Format]] fö
 
 ## Versioner som stöds
 
-Säkerhetsfixar landar i den senaste `ENGINE_VERSION`; ett signerat manifest deklarerar den
+Säkerhetsfixar landar i den senaste `ENGINE_VERSION`. Ett signerat manifest deklarerar den
 minimala engine det behöver via `engine_min`, och engine på enheten vägrar ett manifest som
 ber om mer än den implementerar. Äldre vendorade engine förväntas bli **om-vendorade** för att
 plocka upp en fix, inte efterlappade på plats.
@@ -53,7 +78,7 @@ Regelns andra hälft: även efter att ett värde klarat valideringen interpolera
 
 ### En andra försvarslinje vid tillämpningstid
 
-`validate_plan()` blockerar `..` **lexikalt**, men en redan befintlig symlänk inuti trädet kan ändå omdirigera en skrivning. Så vid tillämpningstid löser `contained()` den verkliga målsökvägen och bekräftar att den sitter under modulbasen, och faller stängt när den inte kan lösas. Skrivningar är atomära (skriv till ett temporärt namn, gör sedan `rename` över målet) och varje överskrivning säkerhetskopieras till `rollback/` först; en misslyckad säkerhetskopia avbryter tillämpningen i stället för att skriva över utan skyddsnät.
+`validate_plan()` blockerar `..` **lexikalt**, men en redan befintlig symlänk inuti trädet kan ändå omdirigera en skrivning. Så vid tillämpningstid löser `contained()` den verkliga målsökvägen och bekräftar att den sitter under modulbasen, och faller stängt när den inte kan lösas. Skrivningar är atomära (skriv till ett temporärt namn, gör sedan `rename` över målet) och varje överskrivning säkerhetskopieras till `rollback/` först. En misslyckad säkerhetskopia avbryter tillämpningen i stället för att skriva över utan skyddsnät.
 
 ---
 
@@ -114,7 +139,7 @@ VDLU stänger detta med en bindning: det signerade `module`-fältet inuti manife
 
 Verifiering på enheten använder **ed25519-mini**, en pytteliten enbart-verifiera-kontrollerare byggd på TweetNaCl (public domain). Det finns **inget `openssl` på enheten**.
 
-- Nyckelringsposten är den **råa 32-byte publika nyckeln**, lagrad som `keyring/<key_id>.pub`. (Den publika PEM-nyckeln är endast en PC-sidans artefakt; att kopiera en PEM in i enhetens nyckelring bryter verifieringen, eftersom verifieraren förväntar sig exakt 32 råa byte.)
+- Nyckelringsposten är den **råa 32-byte publika nyckeln**, lagrad som `keyring/<key_id>.pub`. (Den publika PEM-nyckeln är endast en PC-sidans artefakt. Att kopiera en PEM in i enhetens nyckelring bryter verifieringen, eftersom verifieraren förväntar sig exakt 32 råa byte.)
 - `vdlu-verify <manifest.json> <keyring_dir>` rekonstruerar den kanoniska formen (manifesttexten med `sig`-fältet borttaget, kompakt, sorterade nycklar), hashar den till det 64-tecken-hex-meddelande signaturen täcker, avkodar base64-signaturen, kontrollerar att den är 64 byte, och frågar `ed25519-mini <pub32> <msg> <sig64>` om ett utlåtande. rc 0 = giltig, allt annat = avslag.
 - Binären är statisk per ABI (arm64-v8a, armeabi-v7a, x86, x86_64), med en `PROVENANCE.json` som fastställer de exakta TweetNaCl-källorna, wrapper-hashen och byggflaggorna, så att det som körs som root är granskningsbart.
 - `key_id` från manifestet saneras självt (inget `/`, inget `..`, inget citattecken) innan det används för att välja en nyckelringsfil, så det kan inte ta sig ut ur nyckelringskatalogen.
@@ -125,7 +150,7 @@ Nyckelringen levereras inuti modulen vid flashtid och skrivs inte om av uppdater
 
 ### Nyckelrotation tegelstenar inte äldre installationer
 
-När en signeringsnyckel roteras levererar nyckelringen **både den aktuella och den föregående råa publika nyckeln**. Verifieraren väljer nyckelfilen efter manifestets `key_id`, så ett flöde som fortfarande är signerat av den gamla nyckeln verifieras mot den gamla pubnyckeln, och ett flöde signerat av den nya nyckeln verifieras mot den nya. En enhet som inte har uppdaterat förbi rotationen fortsätter fungera; inget blir strandat.
+När en signeringsnyckel roteras levererar nyckelringen **både den aktuella och den föregående råa publika nyckeln**. Verifieraren väljer nyckelfilen efter manifestets `key_id`, så ett flöde som fortfarande är signerat av den gamla nyckeln verifieras mot den gamla pubnyckeln, och ett flöde signerat av den nya nyckeln verifieras mot den nya. En enhet som inte har uppdaterat förbi rotationen fortsätter fungera. Inget blir strandat.
 
 ---
 
@@ -148,7 +173,7 @@ Fingeravtrycksflödet behåller sin egen separata fastnålade förtroenderot, `F
 
 ## Den engine-sidiga exkluderingen av förtroendeankaret
 
-Allowlisten ovan avgör *vilken* nyckel som får signera en moduluppdatering. En senare ändring (`ENGINE_VERSION` 5) stänger den angränsande risken från andra hållet: vad ett giltigt signerat flöde ens får röra. Ett publicerat flöde bär hela modulträdet, och det trädet inkluderar modulens egen `vdlu/`-katalog - engine, `vdlu-verify`-shimmen, `verify/`-binärerna, nyckelringen och konfigurationen. Dessa är förtroendeankaret. Om en uppdatering kunde skriva om dem skulle en enda läckt signeringsnyckel kunna leverera en ny verifierare eller en ny nyckelring och bevara root på obestämd tid.
+Allowlisten ovan avgör *vilken* nyckel som får signera en moduluppdatering. En senare ändring (`ENGINE_VERSION` 5) stänger den angränsande risken från andra hållet: vad ett giltigt signerat flöde ens får röra. Ett publicerat flöde bär hela modulträdet, och det trädet inkluderar modulens egen `vdlu/`-katalog: engine, `vdlu-verify`-shimmen, `verify/`-binärerna, nyckelringen och konfigurationen. Dessa är förtroendeankaret. Om en uppdatering kunde skriva om dem skulle en enda läckt signeringsnyckel kunna leverera en ny verifierare eller en ny nyckelring och bevara root på obestämd tid.
 
 Så engine **ignorerar** varje `vdlu/`-sökväg i en hämtad plan. Den hämtar, tillämpar eller raderar dem aldrig, även när manifestet listar dem, och den avvisar inte heller manifestet: resten av modulen uppdateras ändå normalt, och endast `vdlu/`-sökvägarna släpps tyst. Förtroendeankaret kan ändras **endast** genom en fullständig signerad om-flash av modul-zippen, aldrig över nätet. Detta kompletterar producent-sidans exkludering i `vdlu-pack` (som håller de sökvägarna borta från flödet från första början) med en andra, oberoende vakt på enheten. Samma ändring sänkte också hardening-taken till **128 MiB per fil** och **2 MiB per manifest**. Rapporterad av Solomag (VD-Modules#1).
 
@@ -156,7 +181,7 @@ Så engine **ignorerar** varje `vdlu/`-sökväg i en hämtad plan. Den hämtar, 
 
 ## Vad verktygsmanifestet stänger
 
-Den slimmade hämtningsstartaren laddar ner en statisk `curl` vid första användningen för moduler som inte levererar sin egen. Eftersom den binären körs som root är dess egen manifestsignatur (ed25519-mini) och dess hash **obligatoriska i varje profil**, inklusive `trusted`, innan den någonsin installeras eller körs. Webviewen är bara transport; förtroende kommer från signatur- och hash-kontrollen på enheten, aldrig från det faktum att en nedladdning lyckades.
+Den slimmade hämtningsstartaren laddar ner en statisk `curl` vid första användningen för moduler som inte levererar sin egen. Eftersom den binären körs som root är dess egen manifestsignatur (ed25519-mini) och dess hash **obligatoriska i varje profil**, inklusive `trusted`, innan den någonsin installeras eller körs. Webviewen är bara transport. Förtroende kommer från signatur- och hash-kontrollen på enheten, aldrig från det faktum att en nedladdning lyckades.
 
 ---
 
@@ -166,14 +191,14 @@ Den slimmade hämtningsstartaren laddar ner en statisk `curl` vid första använ
 
 - **Skriva utanför modulen.** Absoluta sökvägar, `..`, `.`, kontrolltecken och avslutande snedstreck förkastas alla innan någon tillämpning, och symlänkomdirigering fångas igen vid tillämpningstid.
 - **Ta bort utanför modulen.** `delete[]`-poster klarar samma sökvägsvalidering.
-- **Injicera ett kommando.** Inget manifestvärde interpoleras in i ett skal eller `awk system()`; `sha256` måste vara ren 64-hex eller så förkastas hela manifestet.
+- **Injicera ett kommando.** Inget manifestvärde interpoleras in i ett skal eller `awk system()`. `sha256` måste vara ren 64-hex eller så förkastas hela manifestet.
 - **Skicka osignerad kod till en publik installation.** `hardened` gör signaturen obligatorisk, och profilen är fail-closed genom inversion, så inget stavfel eller förvanskat värde nedgraderar det.
 - **Signera en moduluppdatering med en nyckel med lägre förtroende.** Moduluppdateringens `key_id` är fastnålat till en fail-closed-tillåtlista, kontrollerad innan pubnyckeln väljs, så en läckt fingeravtrycksflödesnyckel som delar nyckelringen kan inte signera en full root-uppdatering.
 - **Servera en annan moduls signerade flöde här.** Det signerade `module`-fältet måste vara lika med detta `MODID`.
 - **Rulla tillbaka dig.** Nedgradering är blockerad i `hardened`.
-- **Korrumpera en blob oupptäckt.** Varje nedladdad blob omhashas mot manifestets `sha256` i båda profilerna; en avvikelse efter tre försök avbryter fasen utan att något tillämpas.
+- **Korrumpera en blob oupptäckt.** Varje nedladdad blob omhashas mot manifestets `sha256` i båda profilerna. En avvikelse efter tre försök avbryter fasen utan att något tillämpas.
 - **Byta in en falsk root-hämtare.** Den startade `curl` är signatur- och hash-kontrollerad innan den installeras eller körs, i varje profil.
-- **Halvtillämpa en korrumperad uppdatering.** Transaktionen når bara `DONE` när en omhashning av allt stämmer; en misslyckad tillämpning rullar tillbaka i stället för att skriva över utan en säkerhetskopia.
+- **Halvtillämpa en korrumperad uppdatering.** Transaktionen når bara `DONE` när en omhashning av allt stämmer. En misslyckad tillämpning rullar tillbaka i stället för att skriva över utan en säkerhetskopia.
 
 ---
 

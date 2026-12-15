@@ -1,14 +1,39 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · [العربية](../ar/INTERFACES.md) · [Čeština](../cs/INTERFACES.md) · [Deutsch](../de/INTERFACES.md) · [Español](../es/INTERFACES.md) · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · [हिन्दी](../hi/INTERFACES.md) · [Bahasa Indonesia](../id/INTERFACES.md) · [Italiano](../it/INTERFACES.md) · [日本語](../ja/INTERFACES.md) · [한국어](../ko/INTERFACES.md) · [Nederlands](../nl/INTERFACES.md) · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · Русский · [Svenska](../sv/INTERFACES.md) · [ไทย](../th/INTERFACES.md) · [Türkçe](../tr/INTERFACES.md) · [Українська](../uk/INTERFACES.md) · [Tiếng Việt](../vi/INTERFACES.md) · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - Контракт интерфейсов (шов между компонентами)
+# VDLU: Контракт интерфейсов (шов между компонентами)
 
-**Закон сходимости:** каждый компонент соответствует этому файлу. Части от 4 агентов должны **стыковаться** -
-сигнатуры CLI, имена файлов и ключи JSON ниже **неизменны** (изменение означает сначала согласование здесь).
+**Закон сходимости:** каждый компонент соответствует этому файлу. Части от 4 агентов должны **стыковаться**.
+Сигнатуры CLI, имена файлов и ключи JSON ниже **неизменны** (изменение означает сначала согласование здесь).
 
 Принципы, унаследованные из репозиториев: **чистый POSIX sh** на устройстве (без башизмов, работает с
-toybox/busybox + `sha256sum`/`gzip`/`base64` из toybox + загруженным `curl` + встроенным `ed25519-mini` -
+toybox/busybox + `sha256sum`/`gzip`/`base64` из toybox + загруженным `curl` + встроенным `ed25519-mini`,
 компактно, без набора бинарников), **ноль лишних комментариев**, **всегда release**, **строгость при сбое**
 (возобновляемая транзакция, ничего ложно "готового", ничего не потеряно), **ничего не ослаблено**.
 
@@ -37,7 +62,7 @@ Engine вендорен в модуле: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-v
 
 ## 2. CLI engine (компонент ENGINE)
 
-`sh update.sh <cmd>` - rc 0 = ok, !=0 = ошибка (stderr содержит причину):
+`sh update.sh <cmd>` возвращает rc 0 = ok, !=0 = ошибка (stderr содержит причину):
 
 | cmd | делает |
 |---|---|
@@ -66,9 +91,9 @@ Engine вендорен в модуле: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-v
 - `enc`: `gz` (gzip `-9 -n`, детерминированный, gunzip из toybox на устройстве) только когда хорошо сжимается И
   размер значителен, `sha256` ВСЕГДА от оригинального содержимого.
 - `sig`: подпись канонического манифеста БЕЗ поля `sig` (§4 verify).
-- **Исключение якоря доверия (на стороне engine, VDLU#2):** engine ОТБРАСЫВАЕТ из плана любой путь `files[]`/`delete[]` под `vdlu/` (собственные `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config) - никогда не загружается, не применяется и не удаляется - даже если подписанный фид их несёт. Якорь доверия на устройстве меняется только через полный подписанный re-flash, не по сети, `vdlu-pack` также исключает `vdlu/` на стороне producer, так что это вторая, на стороне engine, защита против утёкшего ключа подписи.
+- **Исключение якоря доверия (на стороне engine, VDLU#2):** engine ОТБРАСЫВАЕТ из плана любой путь `files[]`/`delete[]` под `vdlu/` (собственные `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config). Они никогда не загружаются, не применяются и не удаляются, даже если подписанный фид их несёт. Якорь доверия на устройстве меняется только через полный подписанный re-flash, не по сети, `vdlu-pack` также исключает `vdlu/` на стороне producer, так что это вторая, на стороне engine, защита против утёкшего ключа подписи.
 
-## 4. journal.json (ENGINE пишет, WEBUI читает - контракт прогресса)
+## 4. journal.json (ENGINE пишет, WEBUI читает, контракт прогресса)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -80,7 +105,7 @@ Engine вендорен в модуле: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-v
 
 Машина состояний (фиксированный порядок): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE` только после того, как повторный хэш ВСЕГО совпадёт. Инсценированный REBOOT-hard ⇒ `PENDING_REBOOT` (не
-`DONE`). Выходы из фазы `fetch`: `ERROR` (жёсткий сбой) или `DEFERRED` (net_policy заблокировал загрузку -
+`DONE`). Выходы из фазы `fetch`: `ERROR` (жёсткий сбой) или `DEFERRED` (net_policy заблокировал загрузку,
 доброкачественно/возобновляемо, не ошибка).
 
 ## 5. config (key=value, по одному в строке, редактируется в WEBUI)
@@ -108,7 +133,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**Boot retry (офлайн) - ТЕРПЕЛИВЫЙ, безопасный для батареи:** только при `boot` (никогда при check/auto-open).
+**Boot retry (офлайн), ТЕРПЕЛИВЫЙ, безопасный для батареи:** только при `boot` (никогда при check/auto-open).
 Если fetch манифеста падает из-за СЕТИ (`fetch_offline` классифицирует по коду выхода fetcher), он ждёт и
 повторяет до успеха ИЛИ пока не исчерпается `boot_retry_minutes` времени БОДРСТВОВАНИЯ. Дизайн, который **ничего
 не удерживает и не разряжает**:
@@ -117,12 +142,12 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
 - **Ноль удержанного lock:** `acquire_lock_try`+release МЕЖДУ попытками (не удерживает lock во время ожидания) →
   `run`/ручной check никогда не блокируются, если ручной run инсценирует TARGET в это время, загрузка откладывается.
 - **Не будит радио зря:** зонд `net_allowed` (через `net_type`/`ip route get`, поиск маршрута в ядре, который
-  уважает policy-routing Android, без пакета) гейтит каждую попытку - он тратит fetch только когда сеть появилась.
+  уважает policy-routing Android, без пакета) гейтит каждую попытку, так что он тратит fetch только когда сеть появилась.
 - НИКОГДА не повторяет детерминированный сбой (манифест/sig/даунгрейд). `--connect-timeout 15` на fetch (не
   зависает на captive portal). `service.sh` отправляет его в фон (загрузка никогда не зависает).
 - ⛔ **ЖЁСТКО: включение `boot_retry_minutes>0` требует ТЕРПЕЛИВОГО engine** (того, что с
   `net_allowed`+`acquire_lock_try`, канонический `da7115f4`+). ПРЕДЫДУЩИЙ boot-retry (удерживает lock всё окно +
-  повторяет слепой curl офлайн) **РАЗРЯЖАЕТ батарею/будит радио** - включить повтор в старом engine это
+  повторяет слепой curl офлайн) **РАЗРЯЖАЕТ батарею/будит радио**. Включить повтор в старом engine это
   самострел. При включении вендорите текущий engine.
 
 **`net_policy` (any|wifi|mobile):** гейтит **ЗАГРУЗКУ** по типу сети. `net_type()` классифицирует egress
@@ -144,11 +169,11 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
   бинарник `ed25519-mini` (CLI `ed25519-mini <pub32> <msg> <sig64>`, rc 0=валидно/1=невалидно/2=использование).
   rc!=0 = отклонить. **`profile=hardened` ⇒ verify обязателен, сбой = прерывание.**
   `profile=trusted` ⇒ verify по возможности (источник уже доверенный через SSH), но хэш каждого блоба ВСЕГДА проверяется.
-- **Allowlist ключа module-update (fail-closed, перед выбором pubkey):** `key_id` манифеста должен быть принятым ключом MODULE-UPDATE, прежде чем будет выбран `<key_id>.pub` - `key_id` из config (§5) и есть эта allowlist. Keyring может НЕСТИ и ключ меньшего доверия (напр., ключ fingerprint-feed, автоматизированный, другой аккаунт), без allowlist манифест, подписанный этим ключом, прошёл бы проверку и применил бы полное flashless root-обновление в случае утечки. `verify_manifest` обеспечивает это в ОБОИХ profiles и передаёт разрешённое множество в `vdlu-verify` через env `VDLU_KEYID_ALLOW` (чтобы отдельный верификатор соглашался). Не задано - безопасно по умолчанию (keyring с одним ключом: только этот ключ, многоключевой keyring: отклонено, пока `key_id` не закреплён). Корень доверия fingerprint-feed - это ОТДЕЛЬНЫЙ путь со своим закреплённым ключом, и он не затрагивается.
+- **Allowlist ключа module-update (fail-closed, перед выбором pubkey):** `key_id` манифеста должен быть принятым ключом MODULE-UPDATE, прежде чем будет выбран `<key_id>.pub`. `key_id` из config (§5) и есть эта allowlist. Keyring может НЕСТИ и ключ меньшего доверия (напр., ключ fingerprint-feed, автоматизированный, другой аккаунт), без allowlist манифест, подписанный этим ключом, прошёл бы проверку и применил бы полное flashless root-обновление в случае утечки. `verify_manifest` обеспечивает это в ОБОИХ profiles и передаёт разрешённое множество в `vdlu-verify` через env `VDLU_KEYID_ALLOW` (чтобы отдельный верификатор соглашался). Не задано означает безопасно по умолчанию (keyring с одним ключом: только этот ключ, многоключевой keyring: отклонено, пока `key_id` не закреплён). Корень доверия fingerprint-feed является ОТДЕЛЬНЫМ путём со своим закреплённым ключом и не затрагивается.
 - `producer/vdlu-keygen <id> <out>` → генерирует `<id>.pem` (priv) + `<id>.pub` (PEM, для тулинга на ПК) +
   `<id>.pub.raw` (**RAW 32B** = `<id>.pub` компактного keyring на устройстве). openssl `genpkey -algorithm ed25519`.
 
-## 7. Блоб - проверка (ENGINE)
+## 7. Блоб: проверка (ENGINE)
 
 Скачивает `<source>/blobs/<sha>` (или `.gz`, если `enc=gz`), пишет `.part`, если `gz` распаковывает (`gunzip`),
 проверяет `sha256sum` == `sha256` манифеста, совпало → атомарный `mv` в `$VDLU_DIR/blobs/<sha>`. 3 сбоя на
@@ -173,7 +198,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
 - Тост: полоса + `phase done/total · current`, по завершении с `reboot_pending` ⇒ постоянный баннер "перезагрузите для активации .so".
 - Auto-open (`auto_on_webui_open=1`): сначала делает ТИХИЙ `check()` (без тоста прогресса), запускает `run`+постоянный тост только если `update && fetch>0`. Актуально/впереди/ничего-нового = встроенный результат в панели, ноль остаточного тоста. Ненавязчиво как ручная кнопка (тост появляется только при реальной загрузке). Bootstrap curl однократный.
 
-## 10. Интеграция в демо (компонент INTEGRATION) - СНИППЕТЫ, не редактируйте живые файлы
+## 10. Интеграция в демо (компонент INTEGRATION): СНИППЕТЫ, не редактируйте живые файлы
 
 Производит в `integration/demo/` сниппеты + `INTEGRATION.md`, указывающий, куда идёт каждый (без применения):
 - хук `auto_on_reboot` в `post-fs-data`/`service.sh` (pre-zygote → `update.sh boot`) и `auto_on_webui_open`.
@@ -208,7 +233,7 @@ curl работает как root → sig+hash до exec закрывает RCE.
 их в `.work` (чанкованный base64 через `ksu.exec`), вызывает `install-tool`. Доверие = проверка на устройстве, не загрузка.
 
 > 🪤 **Slim (fetch-bootstrap) ≠ обязателен.** Модуль, чей `bin/` существует для ЕГО СОБСТВЕННЫХ функций (напр.
-> несёт restic/rclone/age/tar/curl...) **не** урезается до ~2MB и не скачивает curl - VDLU принимает компактный
+> несёт restic/rclone/age/tar/curl...) **не** урезается до ~2MB и не скачивает curl. VDLU принимает компактный
 > engine (gz, mini, baseline, фиксы) и **переиспользует** встроенный toolchain. Только модули без своего
 > toolchain получают ~2MB.
 

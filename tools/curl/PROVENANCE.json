@@ -39,5 +39,5 @@
       "bytes": 1125988
     }
   },
-  "tested_on_device": "merlin1/edge (aarch64): curl 8.11.1 mbedTLS/3.6.7, https feed http=200 with system capath"
+  "tested_on_device": "an aarch64 device: curl 8.11.1 mbedTLS/3.6.7, https feed http=200 with system capath"
 }

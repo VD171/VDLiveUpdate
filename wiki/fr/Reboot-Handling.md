@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Reboot Handling
 
 Tout l'intérêt de VDLU est de mettre à jour un module sans le reflasher, et, autant que possible, sans redémarrer du tout. La plupart des fichiers d'un module peuvent être remplacés pendant que l'appareil fonctionne. Quelques-uns, vraiment, ne le peuvent pas, parce que le noyau ou le processus zygote les a déjà mappés et ne remarquera pas un changement avant le prochain démarrage.
@@ -18,7 +43,7 @@ Aussi VDLU inverse l'hypothèse habituelle. Le défaut est en direct. Un fichier
 
 **LIVE** est le cas courant : assets de la web UI, binaires, scripts lus à la demande, fichiers de config, `module.prop`, et tout ce qui n'est pas apparié par les règles ci-dessous. Un fichier live est sauvegardé puis renommé de manière atomique par-dessus la cible pendant que le système fonctionne. Pas de redémarrage, et le changement est en vigueur à l'instant où le rename atterrit.
 
-**SOFT** correspond aux scripts de cycle de vie propres au module : `service.sh`, `post-fs-data.sh` et `boot-completed.sh`. Ceux-là sont appliqués en direct exactement comme les fichiers LIVE, de sorte que la nouvelle copie est déjà sur le disque. La raison pour laquelle ils ont leur propre classe est que le système en cours d'exécution a déjà exécuté l'ancienne copie lors de ce démarrage ; la nouvelle s'exécute simplement au prochain démarrage, sans échelonnement et sans bannière. Il n'y a rien à différer, juste une passation naturelle.
+**SOFT** correspond aux scripts de cycle de vie propres au module : `service.sh`, `post-fs-data.sh` et `boot-completed.sh`. Ceux-là sont appliqués en direct exactement comme les fichiers LIVE, de sorte que la nouvelle copie est déjà sur le disque. La raison pour laquelle ils ont leur propre classe est que le système en cours d'exécution a déjà exécuté l'ancienne copie lors de ce démarrage. La nouvelle s'exécute simplement au prochain démarrage, sans échelonnement et sans bannière. Il n'y a rien à différer, juste une passation naturelle.
 
 **REBOOT-hard** est le petit ensemble qui ne peut pas changer sous un système en cours d'exécution :
 
@@ -72,13 +97,13 @@ Les fichiers échelonnés sont appliqués par la commande `boot`, que le module 
 5. re-hache le fichier maintenant en place, pour confirmer que l'échange a atterri correctement ;
 6. le marque comme appliqué.
 
-Ce n'est qu'une fois que chaque fichier échelonné a été échangé et re-vérifié que la transaction se ferme de `PENDING_REBOOT` vers `DONE`. Si une étape échoue, le journal enregistre l'erreur et le module garde ses fichiers précédents ; rien n'est laissé échangé à moitié.
+Ce n'est qu'une fois que chaque fichier échelonné a été échangé et re-vérifié que la transaction se ferme de `PENDING_REBOOT` vers `DONE`. Si une étape échoue, le journal enregistre l'erreur et le module garde ses fichiers précédents. Rien n'est laissé échangé à moitié.
 
 Parce que l'échange est une séquence de re-hachages et de renames atomiques, exécuter `boot` est sûr même s'il a été interrompu la fois précédente. Il reprend simplement les fichiers échelonnés.
 
 ## auto_on_reboot
 
-L'échelonnement n'est que la moitié d'une sensation sans redémarrage ; l'autre moitié est que l'utilisateur ne devrait jamais avoir à se souvenir d'exécuter l'échange. Avec `auto_on_reboot=1` dans la config, le `post-fs-data.sh` du module hôte appelle `update.sh boot` à chaque démarrage. Cela signifie :
+L'échelonnement n'est que la moitié d'une sensation sans redémarrage. L'autre moitié est que l'utilisateur ne devrait jamais avoir à se souvenir d'exécuter l'échange. Avec `auto_on_reboot=1` dans la config, le `post-fs-data.sh` du module hôte appelle `update.sh boot` à chaque démarrage. Cela signifie :
 
 - si une transaction est en attente de redémarrage, les fichiers échelonnés sont échangés automatiquement avant que zygote ne démarre, et l'utilisateur se retrouve simplement pleinement sur la nouvelle version ;
 - s'il n'y a rien en attente, `boot` peut exécuter un cycle neuf et appliquer tout, y compris un `.so`, lors de ce seul démarrage, puisqu'il tourne déjà en pré-zygote.
@@ -94,7 +119,7 @@ Parfois `boot` veut vérifier le feed mais l'appareil n'a pas encore de réseau.
 - avant chaque tentative il vérifie si le réseau est autorisé avec une recherche de route noyau qui n'envoie aucun paquet et ne réveille pas la radio ;
 - il ne réessaie jamais un échec déterministe comme une mauvaise signature ou un downgrade bloqué, seulement une condition génuine d'absence de réseau.
 
-La vérification du manifeste elle-même reste gratuite sur n'importe quel réseau, de sorte que vous apprenez toujours qu'une mise à jour existe ; seul le téléchargement attend que la politique réseau soit satisfaite, en se différant proprement plutôt qu'en erreur.
+La vérification du manifeste elle-même reste gratuite sur n'importe quel réseau, de sorte que vous apprenez toujours qu'une mise à jour existe. Seul le téléchargement attend que la politique réseau soit satisfaite, en se différant proprement plutôt qu'en erreur.
 
 ## Voir aussi
 

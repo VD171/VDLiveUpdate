@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Producer
 
 **Producer** adalah sisi PC / release dari VDLU: kumpulan kecil tool yang mengubah tree modul yang sudah jadi menjadi feed yang ditandatangani dan content-addressed yang bisa jadi sumber update perangkat. Tidak ada di sini yang berjalan di ponsel. Tool-tool ini berjalan di mesin release Anda (atau, untuk bagian yang aman, di CI).
@@ -47,7 +72,7 @@ Untuk setiap file, `vdlu-pack` memutuskan bagaimana menyimpan blob:
 - `raw` selain itu (file kecil yang sudah tercakup oleh gzip on-the-wire, atau data yang sudah tidak dapat dikompres).
 - Jika `gzip` tidak ada di build host, semuanya disimpan `raw`. Packing tidak pernah gagal karena ini.
 
-`sha256` dalam manifest **selalu** dari konten asli; `enc` hanya menamai bagaimana blob kebetulan disimpan. Perangkat mendekompres blob `gz` dengan toybox `gunzip` lalu memeriksa hash terhadap yang asli.
+`sha256` dalam manifest **selalu** dari konten asli. `enc` hanya menamai bagaimana blob kebetulan disimpan. Perangkat mendekompres blob `gz` dengan toybox `gunzip` lalu memeriksa hash terhadap yang asli.
 
 ### Kelas reboot dan keamanan
 
@@ -84,7 +109,7 @@ Ia menulis tiga file:
 
 Raw 32-byte public key adalah yang dibaca verifier perangkat (ia tidak membawa `openssl`, jadi ia tidak dapat membaca PEM). Anda menanamkan `<id>.pub.raw` ke dalam modul sebagai `vdlu/keyring/<id>.pub`. PEM hanya untuk penggunaan sisi PC. Pemisahan ini, dan bagaimana rotasi key bekerja, dijelaskan di [[Security and Trust Model]].
 
-> **Keyring banyak-key wajib mengunci `key_id`.** Jika keyring modul mengirim lebih dari satu key (misalnya release key plus key feed fingerprint berkepercayaan-lebih-rendah), engine tidak akan menebak yang mana yang boleh menandatangani update modul. Setel config `key_id` ke key, atau key-key yang dipisah koma selama jendela rotasi, yang diizinkan menandatangani update; keyring satu-key otomatis mengunci dan tidak butuh config. Ini adalah allowlist update-modul, dibahas di [[Security and Trust Model]].
+> **Keyring banyak-key wajib mengunci `key_id`.** Jika keyring modul mengirim lebih dari satu key (misalnya release key plus key feed fingerprint berkepercayaan-lebih-rendah), engine tidak akan menebak yang mana yang boleh menandatangani update modul. Setel config `key_id` ke key, atau key-key yang dipisah koma selama jendela rotasi, yang diizinkan menandatangani update. Keyring satu-key otomatis mengunci dan tidak butuh config. Ini adalah allowlist update-modul, dibahas di [[Security and Trust Model]].
 
 > `.pem` private adalah satu-satunya rahasia dalam seluruh sistem. Jaga agar tetap jauh dari setiap perangkat dan di luar setiap push repository. Lihat catatan CI di bawah.
 
@@ -104,7 +129,7 @@ Private key dibaca hanya di sini, di mesin Anda, dan tidak pernah meninggalkanny
 
 ### Signing key tetap jauh dari CI
 
-Ini adalah titik desain yang disengaja. CI dapat menjalankan `vdlu-pack` dan menghasilkan **baseline keyless** yang sempurna valid (sebuah manifest seed tak-bertanda-tangan; lihat [[Feed Format]]), sehingga instalasi baru lahir dalam keadaan current tanpa CI pernah menyentuh private key. Penandatanganan aktual dari feed yang dipublikasikan dilakukan oleh Anda, secara lokal, dengan `vdlu-sign`. Dengan begitu signing key 100 persen di luar CI, dan hanya feed yang Anda publikasikan dengan tangan yang ditandatangani.
+Ini adalah titik desain yang disengaja. CI dapat menjalankan `vdlu-pack` dan menghasilkan **baseline keyless** yang sempurna valid (sebuah manifest seed tak-bertanda-tangan, lihat [[Feed Format]]), sehingga instalasi baru lahir dalam keadaan current tanpa CI pernah menyentuh private key. Penandatanganan aktual dari feed yang dipublikasikan dilakukan oleh Anda, secara lokal, dengan `vdlu-sign`. Dengan begitu signing key 100 persen di luar CI, dan hanya feed yang Anda publikasikan dengan tangan yang ditandatangani.
 
 ---
 
@@ -116,7 +141,7 @@ Karena blob content-addressed dan immutable, `blobs/` hanya pernah bertumbuh: `v
 vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 ```
 
-Ia membangun **retained set** dari manifest: `manifest.json` current, ditambah `N` manifest terarsip terakhir berdasarkan versi (default `N=3`, memberi margin rollback), ditambah apa pun yang Anda namai dengan `--keep`. Sebuah blob yang direferensikan oleh **tidak ada** manifest retained adalah orphan dan merupakan kandidat untuk dihapus. Retained set adalah union, jadi sebuah blob tetap selama rilis retained mana pun masih membutuhkannya; perangkat yang bertahan di versi retained lebih lama tidak pernah kehilangan fetch-nya.
+Ia membangun **retained set** dari manifest: `manifest.json` current, ditambah `N` manifest terarsip terakhir berdasarkan versi (default `N=3`, memberi margin rollback), ditambah apa pun yang Anda namai dengan `--keep`. Sebuah blob yang direferensikan oleh **tidak ada** manifest retained adalah orphan dan merupakan kandidat untuk dihapus. Retained set adalah union, jadi sebuah blob tetap selama rilis retained mana pun masih membutuhkannya, dan perangkat yang bertahan di versi retained lebih lama tidak pernah kehilangan fetch-nya.
 
 `vdlu-gc` dibuat agar aman:
 

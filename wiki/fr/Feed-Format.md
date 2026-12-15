@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Feed Format
 
 Le **feed** est ce que VDLU sert sur le fil et ce depuis quoi l'appareil se met à jour. C'est un simple répertoire statique, servable par n'importe quoi (GitHub Pages, une cible rsync, un chemin `file://`) :
@@ -9,7 +34,7 @@ Le **feed** est ce que VDLU sert sur le fil et ce depuis quoi l'appareil se met 
   blobs/<sha256>.gz      # (when the blob is stored gzipped)
 ```
 
-Le module lui-même livre aussi un fichier supplémentaire, `baseline.json`, à l'intérieur du `.zip` (non servi depuis le feed). Le producteur qui construit tout ceci est décrit dans [[Producer]] ; cette page est le contrat sur le fil.
+Le module lui-même livre aussi un fichier supplémentaire, `baseline.json`, à l'intérieur du `.zip` (non servi depuis le feed). Le producteur qui construit tout ceci est décrit dans [[Producer]]. Cette page est le contrat sur le fil.
 
 ---
 
@@ -58,7 +83,7 @@ Le manifeste est la description complète d'une release : chaque fichier de l'ar
 | `delete[]` | Chemins présents dans la release précédente mais disparus maintenant, pour que l'appareil les supprime. |
 | `sig` | La signature ed25519, base64. Voir la canonicalisation ci-dessous. |
 
-`files[]` décrit l'arborescence **entière**, pas un delta. L'appareil calcule le delta lui-même en comparant le manifeste à ce qu'il possède déjà, et ne récupère que les blobs dont le `sha256` lui manque. Le `sha256` est toujours celui du contenu original (non compressé) ; `enc` dit seulement comment ce blob est stocké dans `blobs/`. La signification de `class` et ce que l'appareil fait de chaque valeur est couvert dans [[Reboot Handling]].
+`files[]` décrit l'arborescence **entière**, pas un delta. L'appareil calcule le delta lui-même en comparant le manifeste à ce qu'il possède déjà, et ne récupère que les blobs dont le `sha256` lui manque. Le `sha256` est toujours celui du contenu original (non compressé). `enc` dit seulement comment ce blob est stocké dans `blobs/`. La signification de `class` et ce que l'appareil fait de chaque valeur est couvert dans [[Reboot Handling]].
 
 ---
 

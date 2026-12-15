@@ -16,7 +16,7 @@
 #  Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
 #  E-mail         : vd.priv8@pm.me
 # ======================================================================
-"""vdlu-pack - build a VDLU content-addressed manifest + blob store from a module tree.
+"""vdlu-pack, build a VDLU content-addressed manifest + blob store from a module tree.
 
 Usage:
   vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
@@ -126,7 +126,7 @@ def exclusion_reason(rel):
     if os.path.basename(rel) in ("RELEASE.md", "CLAUDE.md", ".gitignore"):
         return "skip dev/doc file (not shipped to device): " + rel
     # Vendored TRUST ROOT: keyring/ (RAW 32B trust-anchor pubkeys) and verify/ (ed25519-mini
-    # verifier binaries) are flash-only by design - the keyring is stable / verify-not-copy. Shipping
+    # verifier binaries) are flash-only by design, the keyring is stable / verify-not-copy. Shipping
     # them over the feed would let a manifest overwrite the on-device trust anchor in the trusted
     # profile. NEVER feed-deliverable.
     if rel.startswith("vdlu/keyring/") or rel.startswith("keyring/") or \
@@ -171,7 +171,7 @@ def main():
     ap.add_argument("--engine-min", type=int, default=3)
     ap.add_argument("--raw", action="store_true",
                     help="store every blob raw (no gzip). For a feed whose files are served raw at a fixed "
-                         "path instead of blobs/<sha>.gz - e.g. a feed fetched whole in a single one-time "
+                         "path instead of blobs/<sha>.gz, e.g. a feed fetched whole in a single one-time "
                          "download, where decompressing each blob is not worth it. Keeps enc=raw consistent "
                          "with what is served.")
     a = ap.parse_args()
@@ -187,7 +187,7 @@ def main():
 
     gzip_ok = have_gzip() and not a.raw
     if not gzip_ok:
-        log("gzip not found - all blobs stored raw")
+        log("gzip not found, all blobs stored raw")
 
     files_meta = []
     for rel, ap in walk_files(tree):
@@ -245,7 +245,7 @@ def main():
 
     log("%d files, %d blob(s), %d delete(s) -> %s" %
         (len(files_meta), len(set(f['sha256'] for f in files_meta)), len(deleted), mpath))
-    log("UNSIGNED - run: vdlu-sign %s <privkey.pem> <key_id>" % mpath)
+    log("UNSIGNED, run: vdlu-sign %s <privkey.pem> <key_id>" % mpath)
     return 0
 
 

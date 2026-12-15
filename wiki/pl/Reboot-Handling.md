@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Reboot Handling
 
 Cały sens VDLU to aktualizowanie modułu bez ponownego flashowania go i, gdziekolwiek to możliwe, bez ponownego uruchamiania w ogóle. Większość plików w module można zastąpić, gdy urządzenie działa. Kilka naprawdę nie można, ponieważ jądro lub proces zygote już je zmapował i nie zauważy zmiany aż do następnego rozruchu.
@@ -18,7 +43,7 @@ Każdy plik w kanale otrzymuje klasę. Producent może ustawić ją jawnie w man
 
 **LIVE** to przypadek powszechny: zasoby web UI, pliki binarne, skrypty czytane na żądanie, pliki konfiguracyjne, `module.prop` i wszystko inne niepasujące do reguł poniżej. Plik live jest kopiowany, a następnie atomowo przemianowywany nad celem, gdy system działa. Bez ponownego uruchomienia, a zmiana jest w mocy w chwili, gdy `rename` ląduje.
 
-**SOFT** to własne skrypty cyklu życia modułu: `service.sh`, `post-fs-data.sh` i `boot-completed.sh`. Są one stosowane na żywo dokładnie jak pliki LIVE, więc nowa kopia jest już na dysku. Powodem, dla którego dostają własną klasę, jest to, że działający system już wykonał starą kopię w tym rozruchu; nowa po prostu uruchomi się następnym rozruchem, bez etapowania i bez banera. Nie ma nic do odroczenia, tylko naturalne przekazanie.
+**SOFT** to własne skrypty cyklu życia modułu: `service.sh`, `post-fs-data.sh` i `boot-completed.sh`. Są one stosowane na żywo dokładnie jak pliki LIVE, więc nowa kopia jest już na dysku. Powodem, dla którego dostają własną klasę, jest to, że działający system już wykonał starą kopię w tym rozruchu. Nowa po prostu uruchomi się następnym rozruchem, bez etapowania i bez banera. Nie ma nic do odroczenia, tylko naturalne przekazanie.
 
 **REBOOT-hard** to mały zestaw, który nie może zmienić się pod działającym systemem:
 
@@ -72,13 +97,13 @@ Zetapowane pliki są stosowane przez polecenie `boot`, które moduł hosta podpi
 5. ponownie haszuje plik teraz na miejscu, aby potwierdzić, że podmiana wylądowała poprawnie;
 6. oznacza go jako zastosowany.
 
-Dopiero gdy każdy zetapowany plik został podmieniony i ponownie zweryfikowany, transakcja zamyka się z `PENDING_REBOOT` do `DONE`. Jeśli jakikolwiek krok się nie powiedzie, dziennik zapisuje błąd, a moduł zachowuje swoje poprzednie pliki; nic nie jest pozostawione połowicznie podmienione.
+Dopiero gdy każdy zetapowany plik został podmieniony i ponownie zweryfikowany, transakcja zamyka się z `PENDING_REBOOT` do `DONE`. Jeśli jakikolwiek krok się nie powiedzie, dziennik zapisuje błąd, a moduł zachowuje swoje poprzednie pliki. Nic nie jest pozostawione połowicznie podmienione.
 
 Ponieważ podmiana to sekwencja ponownych haszowań i atomowych przemianowań, uruchomienie `boot` jest bezpieczne, nawet jeśli zostało przerwane ostatnim razem. Po prostu podejmuje zetapowane pliki z powrotem.
 
 ## auto_on_reboot
 
-Etapowanie to tylko połowa odczucia braku ponownego uruchamiania; druga połowa to to, że użytkownik nigdy nie powinien musieć pamiętać, aby uruchomić podmianę. Z `auto_on_reboot=1` w konfiguracji `post-fs-data.sh` modułu hosta wywołuje `update.sh boot` przy każdym rozruchu. To oznacza:
+Etapowanie to tylko połowa odczucia braku ponownego uruchamiania. Druga połowa to to, że użytkownik nigdy nie powinien musieć pamiętać, aby uruchomić podmianę. Z `auto_on_reboot=1` w konfiguracji `post-fs-data.sh` modułu hosta wywołuje `update.sh boot` przy każdym rozruchu. To oznacza:
 
 - jeśli transakcja oczekuje na restart, zetapowane pliki są podmieniane automatycznie przed startem zygote, a użytkownik po prostu zastaje siebie w pełni na nowej wersji;
 - jeśli nic nie oczekuje, `boot` może uruchomić świeży cykl i zastosować wszystko, łącznie z `.so`, w tym jednym rozruchu, ponieważ już działa przed-zygote.
@@ -94,7 +119,7 @@ Czasem `boot` chce sprawdzić kanał, ale urządzenie nie ma jeszcze sieci. VDLU
 - przed każdą próbą sprawdza, czy sieć jest dozwolona, za pomocą wyszukiwania trasy w jądrze, które nie wysyła żadnego pakietu i nie budzi radia;
 - nigdy nie ponawia deterministycznego niepowodzenia, takiego jak zły podpis lub zablokowane cofnięcie wersji, tylko prawdziwy warunek braku sieci.
 
-Samo sprawdzenie manifestu pozostaje darmowe w każdej sieci, więc zawsze dowiadujesz się o istnieniu aktualizacji; tylko pobieranie czeka na spełnienie polityki sieciowej, odraczając się czysto, zamiast błędem.
+Samo sprawdzenie manifestu pozostaje darmowe w każdej sieci, więc zawsze dowiadujesz się o istnieniu aktualizacji. Tylko pobieranie czeka na spełnienie polityki sieciowej, odraczając się czysto, zamiast błędem.
 
 ## Zobacz także
 

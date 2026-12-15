@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../PRODUCER.md) · [العربية](../ar/PRODUCER.md) · [Čeština](../cs/PRODUCER.md) · [Deutsch](../de/PRODUCER.md) · [Español](../es/PRODUCER.md) · [فارسی](../fa/PRODUCER.md) · [Français](../fr/PRODUCER.md) · [हिन्दी](../hi/PRODUCER.md) · [Bahasa Indonesia](../id/PRODUCER.md) · [Italiano](../it/PRODUCER.md) · [日本語](../ja/PRODUCER.md) · [한국어](../ko/PRODUCER.md) · [Nederlands](../nl/PRODUCER.md) · [Polski](../pl/PRODUCER.md) · [Português](../pt/PRODUCER.md) · [Русский](../ru/PRODUCER.md) · [Svenska](../sv/PRODUCER.md) · [ไทย](../th/PRODUCER.md) · Türkçe · [Українська](../uk/PRODUCER.md) · [Tiếng Việt](../vi/PRODUCER.md) · [中文](../zh/PRODUCER.md)
 
 ---
@@ -45,7 +70,7 @@ yazılmaz, böylece yayınlama artımlıdır ve değişmemiş / geri alınmış 
 Bir blob tek bir formatta, bir kez depolanır: `blobs/<sha256>` (raw) ya da `blobs/<sha256>.gz` (gz). Cihaz
 toybox `gunzip` ile açar (her zaman mevcuttur), bu yüzden hiç zstd paketlenmez.
 
-### `class` kararı (vdlu-pack) - reboot taksonomisi
+### `class` kararı (vdlu-pack): reboot taksonomisi
 
 Yoldan türetilir (INTERFACES §3, doc §4). Yalnızca varsayılanlar, bir yol kuralı asla `reboot`->`live` düşürmesi yapmaz.
 
@@ -59,14 +84,14 @@ Sembolik bağlantılar **izlenmez** (ağacın dışından içerik asla sızdırm
 bir uyarıyla atlanır, çünkü manifest şemasında sembolik bağlantı türü yoktur. Düzenli olmayan dosyalar (dizinler, fifo'lar,
 aygıtlar) atlanır. `built`, yeniden üretilebilir manifestler için `SOURCE_DATE_EPOCH`'u dikkate alır.
 
-### Baseline (kurulum tohumu) - imzasız, anahtarsız
+### Baseline (kurulum tohumu): imzasız, anahtarsız
 
 `baseline.json` (modül zip'inde `vdlu/baseline.json`'da gönderilir), yeni bir kurulumda `current.json`'u tohumlar
 ki cihaz "güncel" doğsun (from:0 yok, yeniden getirme yok). Motor onu bir **yerel güvenilir tohum** olarak ele alır
-(flaşlanan zip içinde geldi, ki o da kurulum güven sınırıdır) ve **imzasını doğrulaMAZ** -
-yalnızca beslemeden GETİRİLEN manifest `vdlu-verify`'dan geçer. Yani baseline'ın **anahtara ihtiyacı yoktur**: o
+(flaşlanan zip içinde geldi, ki o da kurulum güven sınırıdır) ve **imzasını doğrulaMAZ**.
+Yalnızca beslemeden GETİRİLEN manifest `vdlu-verify`'dan geçer. Yani baseline'ın **anahtara ihtiyacı yoktur**: o
 sadece gönderilen ağaç üzerinde `vdlu-pack` çıktısıdır (imzasız, `sig`/`key_id` boş kalır). Bir CI bu nedenle
-onu **anahtarsız** üretebilir, imzalama anahtarını CI'dan %100 uzak tutar - yalnızca yayınlanan BESLEME imzalanır (operatör,
+onu **anahtarsız** üretebilir, imzalama anahtarını CI'dan %100 uzak tutar. Yalnızca yayınlanan BESLEME imzalanır (operatör,
 yerel olarak). `vdlu-pack`, `baseline.json`'u kendi manifestinden hariç tutar (kendine-referans önleme). Yoksa ölümcül değildir:
 cihaz ilk güncellemede sadece from:0'dan başlar, asla bozulmaz.
 
@@ -102,7 +127,7 @@ printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
 Değer yer tutucusunun boş (`"sig":""`, imza zamanı) ya da dolu (doğrulama zamanı) olması aynı kanonik baytları verir,
 böylece imza ve doğrulama inşa gereği uyuşur.
 
-Python onu `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` sonra sha256 olarak yeniden üretir - yalnızca
+Python onu `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` sonra sha256 olarak yeniden üretir ve yalnızca
 çapraz kontrol için kullanılır, yetkili üreticiler iki sh aracıdır.
 
 ## İmza (ed25519)
@@ -111,24 +136,24 @@ Python onu `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` sonra sh
   imzalama/openssl için) + `openssl pkey -pubout -outform DER | tail -c 32` -> **`.pub.raw` (RAW 32B)** (ed25519
   SPKI DER, 12-baytlık bir önek + 32-baytlık anahtardır, bu yüzden `tail -c 32` anahtarın TA KENDİSİDİR). İKİSİNİ de yayar.
 - `vdlu-sign` (PC): kanonik sha256 hex üzerinde `openssl pkeyutl -sign -rawin`, imza base64 olarak depolanır.
-- `vdlu-verify` (**cihaz, ince**): `ed25519-mini <pubkey32> <msg> <sig64>` - keyring'i **RAW 32B**
+- `vdlu-verify` (**cihaz, ince**): `ed25519-mini <pubkey32> <msg> <sig64>`, keyring'i **RAW 32B**
   pubkey olarak okur, cihazda openssl YOK. `key_id` yol-temizlenir (`/`, `.`, `..`, `"` yok). 🚨 Keyring
   **`.pub.raw`'u (32B)** gönderir, asla `.pub` PEM'ini (113B) değil: PEM yalnızca PC tarafıdır ve `ed25519-mini` onu okuyamaz.
 
-Güven modeli (INTERFACES §6, doc §11/§13): `profile=hardened` (public) verify'ı zorunlu kılar - başarısız
+Güven modeli (INTERFACES §6, doc §11/§13): `profile=hardened` (public) verify'ı zorunlu kılar. Başarısız
 ya da eksik bir imza güncellemeyi iptal eder. `profile=trusted` (private, SSH-sahnelenmiş kaynak) verify'ı
 en iyi çaba olarak ele alır, ama her blob'un sha256'sı yine de kontrol edilir.
 
 ## Keyring + rotasyon
 
 Keyring, `<key_id>.pub` dosyalarından oluşan bir dizindir, her biri **RAW 32B** ed25519 pubkey'dir (`keygen`'in
-`.pub.raw`'undan), PEM DEĞİL - `ed25519-mini` ham 32 bayt okur. Hem mevcut **hem de** önceki ham pubkey'i gönderin
+`.pub.raw`'undan), PEM DEĞİL, çünkü `ed25519-mini` ham 32 bayt okur. Hem mevcut **hem de** önceki ham pubkey'i gönderin
 (doc §13) ki rotasyona uğramış bir anahtar eski kurulumları bozmasın. Yeni `key_id` ile `vdlu-sign` ve cihazın
-`<keyring>/<key_id>.pub`'u (ham) seçmesi tüm rotasyon mekanizmasıdır - motor değişikliği yok. Keyring,
+`<keyring>/<key_id>.pub`'u (ham) seçmesi tüm rotasyon mekanizmasıdır, motor değişikliği olmadan. Keyring,
 sürümler boyunca **kararlıdır** (yalnızca anahtar rotasyonu onu değiştirir): bir yeniden-vendor onu **kopyalamadan-doğrulamalı** ve asla
 onu PC tarafı `.pub` PEM ile üzerine yazmamalıdır.
 
-**Çok anahtarlı keyring'ler modül anahtarını sabitlemek ZORUNDADIR.** Engine, bir MODULE-UPDATE'i hangi `key_id`'nin imzalayabileceğini config'in `key_id` allowlist'iyle (INTERFACES §5/§6) sınırlar, bu, pubkey seçilmeden önce fail-closed kontrol edilir. Tek anahtarlı bir keyring varsayılan-güvenlidir (o tek anahtar kabul edilir). Ama keyring'i daha düşük güvenli bir anahtarı DA taşıyan bir modül - ör. release anahtarının yanında bir fingerprint-feed anahtarı - `config`'i modül anahtarını bildirene kadar reddedilir, ör. `key_id=vd-2026` (rotasyon için virgülle ayrılmış, ör. `key_id=vd-2026,vd-2027`). Bu, sızmış daha düşük güvenli bir anahtarın bir flashless root güncellemesi imzalamasını engeller.
+**Çok anahtarlı keyring'ler modül anahtarını sabitlemek ZORUNDADIR.** Engine, bir MODULE-UPDATE'i hangi `key_id`'nin imzalayabileceğini config'in `key_id` allowlist'iyle (INTERFACES §5/§6) sınırlar, bu, pubkey seçilmeden önce fail-closed kontrol edilir. Tek anahtarlı bir keyring varsayılan-güvenlidir (o tek anahtar kabul edilir). Ama keyring'i daha düşük güvenli bir anahtarı DA taşıyan bir modül (ör. release anahtarının yanında bir fingerprint-feed anahtarı), `config`'i modül anahtarını bildirene kadar reddedilir, ör. `key_id=vd-2026` (rotasyon için virgülle ayrılmış, ör. `key_id=vd-2026,vd-2027`). Bu, sızmış daha düşük güvenli bir anahtarın bir flashless root güncellemesi imzalamasını engeller.
 
 `vdlu-pack` **keyring'i ve `verify/` ikililerini beslemeden hariç tutar** (güven kökü yalnızca flaştadır, asla ağ üzerinden sunulmaz), `baseline.json`, yükleyici iskelesi (`META-INF/`, `customize.sh`), `.vd/` flaş geçidi, CI'ın doldurduğu `update.json`/`update-mmrl.json` ve dosya başına `.sha256` eşlikçileriyle birlikte. Yalnızca modülün kendi içeriği besleme ile güncellenebilir, bu yüzden bir manifest cihazdaki güven çıpasını asla yeniden yazamaz.
 

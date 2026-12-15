@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Bidra
 
 Bidrag är välkomna. VDLU är en flashfri, inkrementell självuppdateringsmotor
 inbäddad i KernelSU- / APatch- / Magisk-moduler. Denna sida är det praktiska dev-
-arbetsflödet; för hur delarna passar ihop, läs [[Architecture]], [[Engine]] och
+arbetsflödet. För hur delarna passar ihop, läs [[Architecture]], [[Engine]] och
 [[Producer]] först.
 
 ## Inget kompileras
@@ -59,13 +84,13 @@ och omstartsbannern utan någon enhet. Se [[WebUI]].
 
 - **POSIX sh på enheten.** Inga bashismer utöver `local`, och inget `jq`. Det måste
   köras på toybox / busybox.
-- **Säkerhet är icke förhandlingsbart.** Varje manifestfält är fientlig indata;
+- **Säkerhet är icke förhandlingsbart.** Varje manifestfält är fientlig indata.
   `validate_plan()` förblir fail-closed, och den privata signeringsnyckeln vidrör aldrig
   CI eller en enhet. Lossa inte en kontroll för att få ett test att passera.
 - **Rigorositet vid fel.** Håll transaktionen återupptagbar: inget rapporterar "done"
   utan en matchande omhashning, inget skrivs över utan en säkerhetskopia, och
   tillämpningar förblir atomära.
-- **Alltid releasekvalitet.** Håll kommentarer korta; inga onödiga kommentarer.
+- **Alltid releasekvalitet.** Håll kommentarer korta, utan onödiga kommentarer.
 - **En logisk ändring per PR.** Säg vad som ändrades och varför.
 
 ## Att rapportera ärenden

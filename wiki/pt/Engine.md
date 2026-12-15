@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Engine
 
 O motor é o lado do dispositivo do VDLU: a parte que roda no telefone, decide o que mudou, baixa isso e aplica. É um único script shell POSIX, `engine/update.sh`, mais um checador de assinatura minúsculo, `engine/vdlu-verify`. Ambos são vendorizados no módulo host em `<module>/vdlu/` e executados pelo root.
@@ -23,7 +48,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   sh "$MODULE_DIR/vdlu/update.sh" <cmd>
 ```
 
-O código de saída `0` significa sucesso; qualquer outro código significa um erro, com a razão impressa no stderr.
+O código de saída `0` significa sucesso. Qualquer outro código significa um erro, com a razão impressa no stderr.
 
 | Comando | O que faz |
 |---|---|
@@ -46,9 +71,9 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 
 **DIFF.** O motor busca `manifest.json`, valida cada campo (veja abaixo e [[Security and Trust Model]]) e faz o diff da árvore alvo assinada contra `current.json`, o manifesto da versão já instalada. O resultado é um plano por arquivo gravado em `plan.tsv`: uma linha por arquivo, carregando sua classe, hash alvo, mode e estado de progresso. Arquivos já no hash alvo são marcados para pular.
 
-**FETCH.** Para cada arquivo ainda necessário, o motor baixa seu blob endereçado por conteúdo de `<source>/blobs/<sha>` (ou `<sha>.gz` quando comprimido), em um arquivo `.part`. Se o blob for gzipado ele é descomprimido, depois seu SHA-256 é conferido contra o manifesto. Apenas em uma correspondência ele é `mv`-ado atomicamente para `blobs/<sha>`. Um blob já em cache com hash correto é pulado inteiramente, e um arquivo local inalterado pode semear o cache sem nenhum download. Três falhas no mesmo blob abortam a fase sem nada aplicado. A fase alcança `FETCHED` apenas após todo blob do plano estar presente e verificado. Para o [[Feed Format]] de onde esses blobs vêm, veja aquela página. Na configuração da toolchain o motor loga a confiança TLS resolvida - o path da CA e se ele é legível, mais o tamanho do bundle e a contagem de certificados - para que um curl `rc 77` em tempo de boot seja autoexplicativo no `boot.log` (ele distingue um trust store vazio de um ilegível, o caso de contexto SELinux no boot).
+**FETCH.** Para cada arquivo ainda necessário, o motor baixa seu blob endereçado por conteúdo de `<source>/blobs/<sha>` (ou `<sha>.gz` quando comprimido), em um arquivo `.part`. Se o blob for gzipado ele é descomprimido, depois seu SHA-256 é conferido contra o manifesto. Apenas em uma correspondência ele é `mv`-ado atomicamente para `blobs/<sha>`. Um blob já em cache com hash correto é pulado inteiramente, e um arquivo local inalterado pode semear o cache sem nenhum download. Três falhas no mesmo blob abortam a fase sem nada aplicado. A fase alcança `FETCHED` apenas após todo blob do plano estar presente e verificado. Para o [[Feed Format]] de onde esses blobs vêm, veja aquela página. Na configuração da toolchain o motor loga a confiança TLS resolvida (o path da CA e se ele é legível, mais o tamanho do bundle e a contagem de certificados) para que um curl `rc 77` em tempo de boot seja autoexplicativo no `boot.log` (ele distingue um trust store vazio de um ilegível, o caso de contexto SELinux no boot).
 
-O fetch é controlado pela política de rede: um feed pode ser restrito a apenas Wi-Fi, apenas mobile ou qualquer rede. Quando a rede atual não é permitida, o fetch não falha; ele entra no estado benigno `DEFERRED`, mantém o plano e o alvo fixados, e resume no próximo check ou boot assim que a rede certa aparecer. Nenhum dado é gasto no meio-tempo.
+O fetch é controlado pela política de rede: um feed pode ser restrito a apenas Wi-Fi, apenas mobile ou qualquer rede. Quando a rede atual não é permitida, o fetch não falha. Ele entra no estado benigno `DEFERRED`, mantém o plano e o alvo fixados, e resume no próximo check ou boot assim que a rede certa aparecer. Nenhum dado é gasto no meio-tempo.
 
 **APPLY.** Só entra a partir de `FETCHED`. Para cada arquivo o motor age por classe:
 
@@ -56,21 +81,21 @@ O fetch é controlado pela política de rede: um feed pode ser restrito a apenas
 - arquivos `reboot` (um `.so`, um overlay de `/system`, um `sepolicy.rule`): materializa em `staged/<path>.vdlu-new`. O inode ao vivo nunca é tocado aqui. Veja [[Reboot Handling]].
 - deleções: backup, depois remove. Deleções só são aplicadas no fim de tudo, em um `DONE` limpo, nunca enquanto um reinício ainda está pendente.
 
-**COMMIT.** O motor re-hasha todo arquivo live e soft que tocou. Apenas quando todos eles batem ele grava `current.json`, tornando a nova versão a base do diff. Se algum arquivo de classe reboot foi estagiado, o estado vira `PENDING_REBOOT` em vez de `DONE`; a troca e a re-verificação final acontecem depois sob o comando `boot`.
+**COMMIT.** O motor re-hasha todo arquivo live e soft que tocou. Apenas quando todos eles batem ele grava `current.json`, tornando a nova versão a base do diff. Se algum arquivo de classe reboot foi estagiado, o estado vira `PENDING_REBOOT` em vez de `DONE`, e a troca e a re-verificação final acontecem depois sob o comando `boot`.
 
 ## A prova de falhas por construção
 
 As garantias que tornam isso seguro para rodar sem supervisão:
 
 - **Nada é marcado como `DONE` sem um re-hash correspondente.** `DONE` só é alcançado depois que todo arquivo aplicado foi relido e seu SHA-256 comparado ao manifesto. Um arquivo de reboot estagiado força `PENDING_REBOOT`, nunca um `DONE` falso.
-- **Nada é perdido.** Todo arquivo é salvo em backup para `rollback/<version>/` antes de ser sobrescrito, e as últimas três versões são mantidas. Se um apply falha, os arquivos ao vivo são revertidos do backup; o módulo nunca é deixado meio aplicado mentindo sobre isso. `apply_live` aborta de imediato se o passo de backup falha, em vez de sobrescrever sem volta.
+- **Nada é perdido.** Todo arquivo é salvo em backup para `rollback/<version>/` antes de ser sobrescrito, e as últimas três versões são mantidas. Se um apply falha, os arquivos ao vivo são revertidos do backup, e o módulo nunca é deixado meio aplicado mentindo sobre isso. `apply_live` aborta de imediato se o passo de backup falha, em vez de sobrescrever sem volta.
 - **Tudo é atômico.** O novo conteúdo aterrissa via `rename`/`mv` sobre o alvo, de modo que um leitor sempre vê ou o arquivo antigo ou o novo, nunca uma gravação truncada.
-- **Resumível após um crash ou kill.** Um crash, uma rede perdida ou um reinício no meio deixam um journal válido; `resume` (ou `boot`) continua da fase registrada. O design assume que será interrompido.
+- **Resumível após um crash ou kill.** Um crash, uma rede perdida ou um reinício no meio deixam um journal válido, e `resume` (ou `boot`) continua da fase registrada. O design assume que será interrompido.
 - **Degrada de forma limpa.** Um binário faltando, uma rede caída ou um disco cheio produzem um erro claro no stderr e `state:ERROR` no journal, sem corromper o módulo.
-- **A âncora de confiança é excluída (`ENGINE_VERSION` 5).** O motor ignora todo path `vdlu/` em um plano buscado - seu próprio `update.sh`, `vdlu-verify`, os binários `verify/`, o keyring e a config - então um feed nunca pode trocar o verificador ou a chave de assinatura pela rede; a âncora muda apenas por um re-flash assinado completo. Veja [[Security and Trust Model]].
-- **Uma atualização adia enquanto o módulo está ocupado.** Com o opt-in `apply_busy_file` definido para um path absoluto que o módulo host toca durante suas próprias operações (por exemplo um backup em andamento), o APPLY espera enquanto esse path existe, então arquivos nunca são trocados no meio de uma operação; os blobs já estão buscados, então o próximo trigger aplica sem re-download.
+- **A âncora de confiança é excluída (`ENGINE_VERSION` 5).** O motor ignora todo path `vdlu/` em um plano buscado (seu próprio `update.sh`, `vdlu-verify`, os binários `verify/`, o keyring e a config), então um feed nunca pode trocar o verificador ou a chave de assinatura pela rede. A âncora muda apenas por um re-flash assinado completo. Veja [[Security and Trust Model]].
+- **Uma atualização adia enquanto o módulo está ocupado.** Com o opt-in `apply_busy_file` definido para um path absoluto que o módulo host toca durante suas próprias operações (por exemplo um backup em andamento), o APPLY espera enquanto esse path existe, então arquivos nunca são trocados no meio de uma operação. Os blobs já estão buscados, então o próximo trigger aplica sem re-download.
 - **Tetos de tamanho.** Um arquivo é limitado a **128 MiB** e o manifesto a **2 MiB**, impostos antes de qualquer um ser lido tanto em `update.sh` quanto em `vdlu-verify` (anti bomba-de-descompressão / anti-OOM).
-- **Um módulo à frente do feed nunca é revertido (`ENGINE_VERSION` 7).** O `versionCode` instalado ao vivo, lido do próprio `module.prop` do módulo, serve de piso para a versão "from", então um dispositivo atualizado manualmente além de um feed obsoleto é lido como *à frente*: a guarda de downgrade retorna benigna, sem plano e sem reversão. O `boot` também faz auto-reparo de uma instalação existente - um plano persistido cujo target está abaixo da versão instalada, ou um journal obsoleto com `target <= 0` (`ENGINE_VERSION` 6), é limpo antes de qualquer resume.
+- **Um módulo à frente do feed nunca é revertido (`ENGINE_VERSION` 7).** O `versionCode` instalado ao vivo, lido do próprio `module.prop` do módulo, serve de piso para a versão "from", então um dispositivo atualizado manualmente além de um feed obsoleto é lido como *à frente*: a guarda de downgrade retorna benigna, sem plano e sem reversão. O `boot` também faz auto-reparo de uma instalação existente: um plano persistido cujo target está abaixo da versão instalada, ou um journal obsoleto com `target <= 0` (`ENGINE_VERSION` 6), é limpo antes de qualquer resume.
 
 ## O lock
 
@@ -86,15 +111,15 @@ A retentativa paciente no boot (usada quando o dispositivo está offline no boot
 vdlu-verify <manifest.json> <keyring_dir>
 ```
 
-Saída `0` significa que a assinatura do manifesto é válida contra a chave pública do keyring cujo id corresponde ao `key_id` do manifesto; qualquer outro código é uma rejeição.
+Saída `0` significa que a assinatura do manifesto é válida contra a chave pública do keyring cujo id corresponde ao `key_id` do manifesto. Qualquer outro código é uma rejeição.
 
 O que o torna enxuto é que ele usa **nenhum `openssl` no dispositivo**. Ele lê a chave pública do keyring como um arquivo de **32 bytes brutos**, canonicaliza o manifesto (o texto do manifesto com o campo `sig` removido), faz o hash dele com o `sha256sum` do toybox, decodifica a assinatura em base64 e entrega a chave bruta, a mensagem e a assinatura de 64 bytes ao binário `ed25519-mini` embarcado. O checador também recusa qualquer coisa malformada antes mesmo de verificar: um `key_id` ou `sig` faltando ou vazio, um `key_id` contendo separadores de caminho, uma chave pública que não tem exatamente 32 bytes, ou uma assinatura que não tem exatamente 64 bytes.
 
-Antes de selecionar qualquer chave, o motor impõe uma **lista de permissão de `key_id`**: o `key_id` do manifesto deve ser um que a config permite assinar uma *atualização de módulo*, e uma chave que está meramente presente no keyring mas não na lista de permissão é rejeitada antes de sua pubkey sequer ser carregada. Um keyring de chave única fixa essa única chave automaticamente sem config; um keyring de múltiplas chaves deve fixar `key_id` ou o motor falha fechado. O conjunto permitido é passado adiante ao `vdlu-verify` como `VDLU_KEYID_ALLOW`, e se aplica em ambos os perfis. Isso impede que uma chave de menor confiança, como uma chave de feed de fingerprint compartilhando o keyring, assine uma atualização root completa; o feed de fingerprint separado mantém sua própria chave fixada, `FEED_KEY_ID`. A história completa está em [[Security and Trust Model]].
+Antes de selecionar qualquer chave, o motor impõe uma **lista de permissão de `key_id`**: o `key_id` do manifesto deve ser um que a config permite assinar uma *atualização de módulo*, e uma chave que está meramente presente no keyring mas não na lista de permissão é rejeitada antes de sua pubkey sequer ser carregada. Um keyring de chave única fixa essa única chave automaticamente sem config. Um keyring de múltiplas chaves deve fixar `key_id` ou o motor falha fechado. O conjunto permitido é passado adiante ao `vdlu-verify` como `VDLU_KEYID_ALLOW`, e se aplica em ambos os perfis. Isso impede que uma chave de menor confiança, como uma chave de feed de fingerprint compartilhando o keyring, assine uma atualização root completa. O feed de fingerprint separado mantém sua própria chave fixada, `FEED_KEY_ID`. A história completa está em [[Security and Trust Model]].
 
-A canonicalização é byte a byte idêntica à do assinador do producer, o que é o que faz uma assinatura verificar entre ferramentas. A chave privada correspondente nunca toca um dispositivo ou CI; apenas a chave pública bruta é embarcada. A história completa de confiança, os dois perfis e por que o `hardened` é fail-closed por inversão estão em [[Security and Trust Model]].
+A canonicalização é byte a byte idêntica à do assinador do producer, o que é o que faz uma assinatura verificar entre ferramentas. A chave privada correspondente nunca toca um dispositivo ou CI, e apenas a chave pública bruta é embarcada. A história completa de confiança, os dois perfis e por que o `hardened` é fail-closed por inversão estão em [[Security and Trust Model]].
 
-O motor chama `vdlu-verify` durante a fase de diff. Sob o perfil `hardened` uma verificação que falha aborta toda a atualização; sob `trusted` a verificação é best-effort, mas o hash de todo blob ainda é sempre conferido, então conteúdo corrompido é pego independentemente do perfil.
+O motor chama `vdlu-verify` durante a fase de diff. Sob o perfil `hardened` uma verificação que falha aborta toda a atualização. Sob `trusted` a verificação é best-effort, mas o hash de todo blob ainda é sempre conferido, então conteúdo corrompido é pego independentemente do perfil.
 
 ## Estado em disco
 

@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Producer
 
 **producer** は VDLU の PC / リリース側です。完成したモジュールツリーを、端末が更新元にできる署名付きのコンテンツアドレス方式のフィードに変換する、小さなツール群です。ここにあるものはスマートフォン上で動作しません。これらのツールはリリースマシン上(あるいは、安全な部分については CI 上)で動作します。
@@ -43,8 +68,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 各ファイルについて、`vdlu-pack` は blob の保存方法を決めます:
 
-- `gz` - ファイルが少なくとも 4096 バイトで**かつ** gzip(決定的な `-9 -n`)が少なくとも 10 パーセントを節約する場合。
-- `raw` - それ以外(通信路上の gzip がすでにカバーする小さなファイル、またはすでに圧縮できないデータ)。
+- `gz` ファイルが少なくとも 4096 バイトで**かつ** gzip(決定的な `-9 -n`)が少なくとも 10 パーセントを節約する場合。
+- `raw` それ以外(通信路上の gzip がすでにカバーする小さなファイル、またはすでに圧縮できないデータ)。
 - ビルドホストに `gzip` がない場合、すべては `raw` で保存されます。パッキングがこれで失敗することは決してありません。
 
 マニフェストの `sha256` は**常に**原本内容のものです。`enc` はその blob がたまたまどう保存されているかを示すにすぎません。端末は `gz` blob を toybox の `gunzip` で展開し、その後ハッシュを原本と照合します。

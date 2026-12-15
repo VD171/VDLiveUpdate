@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · Čeština · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · [Français](../fr/TRUST-MODEL.md) · [हिन्दी](../hi/TRUST-MODEL.md) · [Bahasa Indonesia](../id/TRUST-MODEL.md) · [Italiano](../it/TRUST-MODEL.md) · [日本語](../ja/TRUST-MODEL.md) · [한국어](../ko/TRUST-MODEL.md) · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · [Русский](../ru/TRUST-MODEL.md) · [Svenska](../sv/TRUST-MODEL.md) · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,8 +31,8 @@
 
 VDLiveUpdate (VDLU) aplikuje **flashless root aktualizace** na živý modul: zapisuje
 do `/data/adb/modules/<mod>` a swapuje Zygisk `.so` při bootu. Každé pole
-staženého manifestu (`path`, `sha256`, `delete[]`, `mode`, ...) je **nepřátelský vstup** -
-otrávený feed nebo MITM ho doručí. Tato stránka je model důvěry a politika odpovědného
+staženého manifestu (`path`, `sha256`, `delete[]`, `mode`, ...) je **nepřátelský vstup**.
+Otrávený feed nebo MITM ho doručí. Tato stránka je model důvěry a politika odpovědného
 zveřejnění. Pro úplný kontrakt costury viz [`INTERFACES.md`](INTERFACES.md),
 a interní mechaniku engine/producer v [`ENGINE.md`](ENGINE.md) a
 [`PRODUCER.md`](PRODUCER.md), wiki stránka **Security-and-Trust-Model** nese
@@ -46,7 +71,7 @@ problém reprodukuje. Opravy se vydávají jako nový `ENGINE_VERSION` s položk
 ## Model důvěry
 
 - **Oddělené (detached) ed25519 podpisy.** Producer podepisuje kanonický manifest na
-  PC (openssl), zařízení ověřuje vestavěným `ed25519-mini` - **žádný openssl na
+  PC (openssl), zařízení ověřuje vestavěným `ed25519-mini`, **žádný openssl na
   zařízení**. Podepsaná zpráva je sha256 hex manifestu bez jeho pole `sig`
   (klíče seřazené, kompaktní, UTF-8), takže podpis a verify odvodí stejné bajty na dvou
   runtimech bez JSON knihovny na zařízení.
@@ -56,7 +81,7 @@ problém reprodukuje. Opravy se vydávají jako nový `ENGINE_VERSION` s položk
   na zařízení po síti.
 - **Vyloučení kotvy důvěry na straně enginu (VDLU#2).** Nezávisle na výše uvedeném vyloučení
   na straně produceru engine na zařízení **ignoruje** každou cestu `vdlu/` (`update.sh`,
-  `vdlu-verify`, `verify/*`, `keyring/*`, config) ve staženém plánu - nikdy je nestahuje,
+  `vdlu-verify`, `verify/*`, `keyring/*`, config) ve staženém plánu. Nikdy je nestahuje,
   neaplikuje ani nemaže, i když je feed nese. Publikovaný feed dodává celý strom modulu,
   včetně `vdlu/`, takže engine tyto cesty tiše zahodí, místo aby manifest odmítl: modul se
   přesto aktualizuje a kotva důvěry se mění jen úplným podepsaným re-flashem. Jediný uniklý
@@ -72,8 +97,8 @@ problém reprodukuje. Opravy se vydávají jako nový `ENGINE_VERSION` s položk
   připnuto (oddělené čárkou pro rotaci).
 - **Kořen důvěry fingerprint-feedu je oddělený, připnutý path** s vlastním klíčem, nikdy
   není dosažitelný skrze výše uvedený module-update path.
-- **Baseline je lokální důvěryhodné seed.** `baseline.json` dorazí uvnitř flashnutého zipu -
-  hranice důvěry instalace - takže je nepodepsaný a bez klíče a **neprochází** přes
+- **Baseline je lokální důvěryhodné seed.** `baseline.json` dorazí uvnitř flashnutého zipu
+  (hranice důvěry instalace), takže je nepodepsaný a bez klíče a **neprochází** přes
   `vdlu-verify`, ověřuje se jen manifest **stažený** z feedu. To drží
   podepisovací klíč mimo CI.
 
@@ -85,19 +110,19 @@ problém reprodukuje. Opravy se vydávají jako nový `ENGINE_VERSION` s položk
   `^[0-9a-f]{64}$`, nebo pokud je nějaký `mode`/`class`/`enc` neplatný. Žádné nepřátelské pole nedosáhne
   shellu, a `cmd_check` nenese žádnou `system()` interpolaci.
 - **Zadržení path.** Každý zápis i mazání je omezen na `MODULE_DIR` přes
-  `contained()` - apply, delete, i reboot `stage_file` procházejí stejnou stráží.
+  `contained()`: apply, delete, i reboot `stage_file` procházejí stejnou stráží.
   Symlinky ve stromu producer přeskakuje (nikdy nevynesou obsah zvenčí).
 - **Dva profiles, fail-closed inverzí.** `trusted` (soukromý, SSH-stageovaný zdroj) je
-  **jediný** opt-in k best-effort verify, **jakákoli** jiná hodnota - včetně překlepu,
-  koncové mezery/CR, nebo jiné velikosti písmen - je brána jako `hardened`, kde platný
+  **jediný** opt-in k best-effort verify, **jakákoli** jiná hodnota (včetně překlepu,
+  koncové mezery/CR, nebo jiné velikosti písmen) je brána jako `hardened`, kde platný
   podpis je **povinný** a selhání abortuje. `sha256` každého blobu se kontroluje v
   obou profiles.
 - **Podpis + hash před jakýmkoli spuštěním nástroje.** Stažený statický `curl` běží jako root, takže
   `install-tool` ověří podpis tools-manifestu (ed25519-mini, povinný v **jakémkoli**
-  profile) a hash curlu **před** tím, než je nainstalován a spuštěn - sig+hash před
+  profile) a hash curlu **před** tím, než je nainstalován a spuštěn. Sig+hash před
   execem uzavírá RCE.
-- **Obnovitelná, pin-safe transakce.** Manifest v letu je připnutý v `target.json`;
-  pád, ztráta sítě, nebo reboot se obnoví z journalu bez opětovného rozhodování o plánu.
+- **Obnovitelná, pin-safe transakce.** Manifest v letu je připnutý v `target.json`.
+  Pád, ztráta sítě, nebo reboot se obnoví z journalu bez opětovného rozhodování o plánu.
   Downgrade je zablokován (monotónní `version`), podepsané pole `module` se musí rovnat
   `MODID`, a `delete[]` běží jen při `finalize_done` (`PENDING_REBOOT` nemaže
   nic). Nic není nikdy "hotovo" bez úplného přehašování, nic se nepřepisuje bez

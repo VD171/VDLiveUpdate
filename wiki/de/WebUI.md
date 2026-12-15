@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # WebUI
 
 VDLU liefert ein optionales Drop-in-WebUI-Widget: ein kleines "Updates"-Panel für eine KernelSU- oder APatch-Root-Manager-WebUI. Es gibt einem Nutzer einen Check-Button, einen Jetzt-aktualisieren-Button, einen Live-Fortschritts-Toast mit Abbruch, ein Neustart-Banner und ein Einstellungs-Panel, alles ohne dass der Nutzer je ein Terminal berührt.
@@ -10,7 +35,7 @@ Es ist **Vanilla JavaScript**: kein Framework, kein Build-Schritt, kein CDN. Dre
 | `vdlu.css` | die Stile für Toast, Banner und Panel (dunkles Theme, erbt die CSS-Variablen des Hosts) |
 | `demo.html` | eine eigenständige Seite, die die Gerätebrücke nachbildet, sodass die gesamte UI in einem schlichten Browser läuft |
 
-Das Widget ist völlig optional. Die [[Engine]] läuft für sich allein von Boot-Triggern aus einwandfrei; die WebUI ist nur ein freundliches Gesicht obendrauf. Siehe [[Quick Start]] für die Verdrahtung in ein Modul.
+Das Widget ist völlig optional. Die [[Engine]] läuft für sich allein von Boot-Triggern aus einwandfrei. Die WebUI ist nur ein freundliches Gesicht obendrauf. Siehe [[Quick Start]] für die Verdrahtung in ein Modul.
 
 ---
 
@@ -54,9 +79,9 @@ Er rendert einen Fortschrittsbalken plus eine Zeile `phase done/total - current 
 - **PENDING_REBOOT** -> ein grüner Toast plus ein persistentes Neustart-Banner (unten).
 - **ERROR** -> ein roter Toast mit dem Grund aus `journal.error` oder stderr, der Retry anbietet. Er täuscht nie Erfolg vor.
 - **Cancelled** -> ein bernsteinfarbener Toast, "cancelled - N/M applied, resumable", der **Resume** anbietet.
-- **DEFERRED** -> ein sanfter blauer Info-Toast, "download deferred, waiting for the allowed network". Dies ist ein harmloses Warten auf die Netzwerkrichtlinie, kein Fehler; es wird beim nächsten Check oder Boot im richtigen Netzwerk fortgesetzt.
+- **DEFERRED** -> ein sanfter blauer Info-Toast, "download deferred, waiting for the allowed network". Dies ist ein harmloses Warten auf die Netzwerkrichtlinie, kein Fehler. Es wird beim nächsten Check oder Boot im richtigen Netzwerk fortgesetzt.
 
-Das Polling ist defensiv. Ein halb geschriebenes Journal (die Engine schreibt nebenläufig) wird für diesen Tick ignoriert, statt falsch geparst. Verschwindet das Journal, nachdem Fortschritt gesehen wurde, bedeutet das, dass der Commit es geleert hat: das Widget meldet DONE. Ist das Journal von Anfang an für 8 Ticks abwesend, meldet es "no response". Und friert das Journal für 20 Ticks auf denselben Werten ein, prüft das Widget den `lock.d` der Engine: lebt der Lock, ist es nur ein langsames Einzel-Blob-Fetch und der Toast wartet weiter; ist der Lock tot, ist der Lauf auf halbem Weg gestorben, sodass das Widget einen Fehler mit einem Resume-Button auftauchen lässt, statt ewig auf "updating" zu drehen.
+Das Polling ist defensiv. Ein halb geschriebenes Journal (die Engine schreibt nebenläufig) wird für diesen Tick ignoriert, statt falsch geparst. Verschwindet das Journal, nachdem Fortschritt gesehen wurde, bedeutet das, dass der Commit es geleert hat: das Widget meldet DONE. Ist das Journal von Anfang an für 8 Ticks abwesend, meldet es "no response". Und friert das Journal für 20 Ticks auf denselben Werten ein, prüft das Widget den `lock.d` der Engine: lebt der Lock, ist es nur ein langsames Einzel-Blob-Fetch und der Toast wartet weiter. Ist der Lock tot, ist der Lauf auf halbem Weg gestorben, sodass das Widget einen Fehler mit einem Resume-Button auftauchen lässt, statt ewig auf "updating" zu drehen.
 
 ---
 
@@ -105,8 +130,8 @@ Jeder UI-String fällt standardmäßig auf **Englisch** zurück, was die neutral
 ```
 
 - Eine **partielle** Karte ist in Ordnung: jeder fehlende Schlüssel fällt auf den englischen Standard zurück.
-- Phasen- und Zustandslabels verwenden die Schlüssel `ph_<phase>` und `st_<STATE>`; der Rest sind flache Schlüssel wie `cancel`, `updateNow`.
-- Eine durchgearbeitete Übersetzung (`i18n/pt-BR.js`) wird als Vorlage ausgeliefert; eine neue Sprache ist einfach eine `i18n/<lang>.js`-Datei in derselben Form, oder der Host baut die Karte aus seinem eigenen i18n-System.
+- Phasen- und Zustandslabels verwenden die Schlüssel `ph_<phase>` und `st_<STATE>`. Der Rest sind flache Schlüssel wie `cancel`, `updateNow`.
+- Eine durchgearbeitete Übersetzung (`i18n/pt-BR.js`) wird als Vorlage ausgeliefert. Eine neue Sprache ist einfach eine `i18n/<lang>.js`-Datei in derselben Form, oder der Host baut die Karte aus seinem eigenen i18n-System.
 
 ---
 
@@ -145,11 +170,11 @@ Die Host-`index.html` lädt die beiden Dateien und ruft drei Funktionen auf:
 </script>
 ```
 
-Der Host muss nur die Tier-2-Pfade liefern und ein leeres `<div>` für das Panel bereitstellen; der Toast und das Banner werden vom Widget in `document.body` injiziert. `onWebUIOpen()` ist der WebUI-Open-Trigger: er ist das, was das Neustart-Banner bewertet, Resume bei einer unterbrochenen Transaktion anbietet und das stille Auto-Update ausführt, wenn `auto_on_webui_open` gesetzt ist.
+Der Host muss nur die Tier-2-Pfade liefern und ein leeres `<div>` für das Panel bereitstellen. Der Toast und das Banner werden vom Widget in `document.body` injiziert. `onWebUIOpen()` ist der WebUI-Open-Trigger: er ist das, was das Neustart-Banner bewertet, Resume bei einer unterbrochenen Transaktion anbietet und das stille Auto-Update ausführt, wenn `auto_on_webui_open` gesetzt ist.
 
 ### Einzige Quelle, Byte für Byte neu eingebettet
 
-`vdlu.js` und `vdlu.css` sind die **kanonische Kopie**. Ein Modul, das das Widget einbettet, bettet diese Dateien unverändert in sein `webroot/` neu ein; es bearbeitet nie seine eigene Kopie an Ort und Stelle. Ein neues Feature wird in den kanonischen Dateien geboren und fließt durch erneutes Einbetten nach unten. Das Bearbeiten einer eingebetteten Kopie erzeugt stille Drift (es ist passiert: einer veralteten Kopie fehlten `net_policy`, der DEFERRED-Toast und die Boot-Retry-Felder). Ein Paritätswächter im Quellbaum findet jede Kopie und markiert oder bettet die abweichenden neu ein, wobei er nur das Widget abdeckt; der Keyring hat seine eigene Verify-not-copy-Kadenz.
+`vdlu.js` und `vdlu.css` sind die **kanonische Kopie**. Ein Modul, das das Widget einbettet, bettet diese Dateien unverändert in sein `webroot/` neu ein. Es bearbeitet nie seine eigene Kopie an Ort und Stelle. Ein neues Feature wird in den kanonischen Dateien geboren und fließt durch erneutes Einbetten nach unten. Das Bearbeiten einer eingebetteten Kopie erzeugt stille Drift (es ist passiert: einer veralteten Kopie fehlten `net_policy`, der DEFERRED-Toast und die Boot-Retry-Felder). Ein Paritätswächter im Quellbaum findet jede Kopie und markiert oder bettet die abweichenden neu ein, wobei er nur das Widget abdeckt. Der Keyring hat seine eigene Verify-not-copy-Kadenz.
 
 ---
 

@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Engine
 
 Engine, VDLU का device पहलू है: वह हिस्सा जो phone पर चलता है, तय करता है कि क्या बदला, उसे डाउनलोड करता है, और लागू करता है। यह एक अकेली POSIX shell script है, `engine/update.sh`, साथ में एक छोटा signature checker, `engine/vdlu-verify`। दोनों को host module में `<module>/vdlu/` पर vendor किया जाता है और root द्वारा चलाया जाता है।
@@ -23,7 +48,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   sh "$MODULE_DIR/vdlu/update.sh" <cmd>
 ```
 
-Exit code `0` का मतलब success; कोई भी दूसरा code एक error का मतलब है, जिसकी वजह stderr पर प्रिंट होती है।
+Exit code `0` का मतलब success। कोई भी दूसरा code एक error का मतलब है, जिसकी वजह stderr पर प्रिंट होती है।
 
 | Command | यह क्या करता है |
 |---|---|
@@ -46,9 +71,9 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 
 **DIFF.** Engine `manifest.json` fetch करता है, हर field validate करता है (नीचे और [[Security and Trust Model]] देखें), और signed target tree को `current.json` के विरुद्ध diff करता है, जो पहले से इंस्टॉल version का manifest है। परिणाम एक per-file plan है जो `plan.tsv` में लिखा जाता है: हर file के लिए एक row, जो उसकी class, target hash, mode, और progress state ढोती है। पहले से target hash पर मौजूद files skip के लिए चिह्नित की जाती हैं।
 
-**FETCH.** हर अब भी ज़रूरी file के लिए, engine उसका content-addressed blob `<source>/blobs/<sha>` (या compressed होने पर `<sha>.gz`) से एक `.part` file में डाउनलोड करता है। अगर blob gzipped है तो उसे decompress किया जाता है, फिर उसका SHA-256 manifest के विरुद्ध जाँचा जाता है। सिर्फ मेल खाने पर ही उसे atomically `blobs/<sha>` में `mv` किया जाता है। सही hash के साथ पहले से cached एक blob पूरी तरह skip कर दिया जाता है, और एक अनबदली local file बिना किसी download के cache को seed कर सकती है। एक ही blob पर तीन विफलताएँ phase को बिना कुछ apply किए abort कर देती हैं। phase `FETCHED` पर तभी पहुँचता है जब plan में हर blob मौजूद और verified हो। ये blobs जिस [[Feed Format]] से आते हैं, उसके लिए वह पेज देखें। toolchain setup पर engine हल की गई TLS trust log करता है - CA path और क्या यह पठनीय है, साथ ही bundle का size और certificate count - तो एक boot-time curl `rc 77` `boot.log` में स्वयं-व्याख्यात्मक होता है (यह एक खाली trust store को एक अपठनीय store से अलग करता है, boot SELinux-context मामला)।
+**FETCH.** हर अब भी ज़रूरी file के लिए, engine उसका content-addressed blob `<source>/blobs/<sha>` (या compressed होने पर `<sha>.gz`) से एक `.part` file में डाउनलोड करता है। अगर blob gzipped है तो उसे decompress किया जाता है, फिर उसका SHA-256 manifest के विरुद्ध जाँचा जाता है। सिर्फ मेल खाने पर ही उसे atomically `blobs/<sha>` में `mv` किया जाता है। सही hash के साथ पहले से cached एक blob पूरी तरह skip कर दिया जाता है, और एक अनबदली local file बिना किसी download के cache को seed कर सकती है। एक ही blob पर तीन विफलताएँ phase को बिना कुछ apply किए abort कर देती हैं। phase `FETCHED` पर तभी पहुँचता है जब plan में हर blob मौजूद और verified हो। ये blobs जिस [[Feed Format]] से आते हैं, उसके लिए वह पेज देखें। toolchain setup पर engine हल की गई TLS trust log करता है (CA path और क्या यह पठनीय है, साथ ही bundle का size और certificate count), तो एक boot-time curl `rc 77` `boot.log` में स्वयं-व्याख्यात्मक होता है (यह एक खाली trust store को एक अपठनीय store से अलग करता है, boot SELinux-context मामला)।
 
-fetch को network policy द्वारा gate किया जाता है: एक feed सिर्फ Wi-Fi तक, सिर्फ mobile तक, या किसी भी network तक सीमित हो सकता है। जब मौजूदा network अनुमत नहीं है, तो fetch विफल नहीं होता; यह सौम्य `DEFERRED` state में चला जाता है, plan और target को pinned रखता है, और सही network आने पर अगले check या boot पर resume होता है। इस बीच कोई data खर्च नहीं होता।
+fetch को network policy द्वारा gate किया जाता है: एक feed सिर्फ Wi-Fi तक, सिर्फ mobile तक, या किसी भी network तक सीमित हो सकता है। जब मौजूदा network अनुमत नहीं है, तो fetch विफल नहीं होता। यह सौम्य `DEFERRED` state में चला जाता है, plan और target को pinned रखता है, और सही network आने पर अगले check या boot पर resume होता है। इस बीच कोई data खर्च नहीं होता।
 
 **APPLY.** सिर्फ `FETCHED` से ही प्रवेश किया जाता है। हर file के लिए engine class के हिसाब से काम करता है:
 
@@ -56,21 +81,21 @@ fetch को network policy द्वारा gate किया जाता �
 - `reboot` files (एक `.so`, एक `/system` overlay, एक `sepolicy.rule`): `staged/<path>.vdlu-new` में materialize करो। live inode को यहाँ कभी नहीं छुआ जाता। देखें [[Reboot Handling]]।
 - deletions: backup, फिर हटाओ। Deletions सिर्फ बिल्कुल अंत में लागू होती हैं, एक साफ `DONE` पर, कभी भी जब एक reboot अभी भी pending हो तब नहीं।
 
-**COMMIT.** Engine हर live और soft file को re-hash करता है जिसे उसने छुआ। सिर्फ तभी जब वे सब मेल खाते हैं, यह `current.json` लिखता है, नए version को diff base बनाते हुए। अगर कोई reboot-class file staged हुई थी, तो state `DONE` के बजाय `PENDING_REBOOT` बन जाता है; swap और अंतिम re-verify बाद में `boot` command के तहत होते हैं।
+**COMMIT.** Engine हर live और soft file को re-hash करता है जिसे उसने छुआ। सिर्फ तभी जब वे सब मेल खाते हैं, यह `current.json` लिखता है, नए version को diff base बनाते हुए। अगर कोई reboot-class file staged हुई थी, तो state `DONE` के बजाय `PENDING_REBOOT` बन जाता है। swap और अंतिम re-verify बाद में `boot` command के तहत होते हैं।
 
 ## निर्माण से ही Fail-safe
 
 वे गारंटियाँ जो इसे बिना निगरानी चलाने के लिए सुरक्षित बनाती हैं:
 
 - **किसी चीज़ को मेल खाते re-hash के बिना `DONE` चिह्नित नहीं किया जाता।** `DONE` तभी पहुँचा जाता है जब हर लागू की गई file को वापस पढ़ा गया हो और उसका SHA-256 manifest से मिलाया गया हो। एक staged reboot file `PENDING_REBOOT` मजबूर करती है, कभी एक फर्जी `DONE` नहीं।
-- **कुछ भी खोया नहीं जाता।** हर file overwrite होने से पहले `rollback/<version>/` में backup की जाती है, और पिछली तीन versions रखी जाती हैं। अगर एक apply विफल होता है, तो live files को backup से वापस लाया जाता है; module को कभी आधा-लागू करके उसके बारे में झूठ बोलते हुए नहीं छोड़ा जाता। `apply_live` सीधे abort हो जाता है अगर backup step विफल होता है, बजाय इसके कि बिना वापसी के रास्ते के overwrite करे।
+- **कुछ भी खोया नहीं जाता।** हर file overwrite होने से पहले `rollback/<version>/` में backup की जाती है, और पिछली तीन versions रखी जाती हैं। अगर एक apply विफल होता है, तो live files को backup से वापस लाया जाता है, और module को कभी आधा-लागू करके उसके बारे में झूठ बोलते हुए नहीं छोड़ा जाता। `apply_live` सीधे abort हो जाता है अगर backup step विफल होता है, बजाय इसके कि बिना वापसी के रास्ते के overwrite करे।
 - **सब कुछ atomic है।** नया content target के ऊपर `rename`/`mv` के ज़रिए उतरता है, तो एक reader हमेशा या तो पुरानी file देखता है या नई, कभी एक truncated write नहीं।
-- **एक crash या kill के बाद Resumable.** एक crash, एक खोया network, या बीच में एक reboot एक valid journal छोड़ता है; `resume` (या `boot`) दर्ज किए गए phase से जारी रखता है। design यह मानकर चलता है कि इसे बाधित किया जाएगा।
+- **एक crash या kill के बाद Resumable.** एक crash, एक खोया network, या बीच में एक reboot एक valid journal छोड़ता है, और `resume` (या `boot`) दर्ज किए गए phase से जारी रखता है। design यह मानकर चलता है कि इसे बाधित किया जाएगा।
 - **साफ-सुथरे degrade होता है।** एक गायब binary, एक down network, या एक full disk stderr पर एक स्पष्ट error और journal में `state:ERROR` पैदा करता है, बिना module को corrupt किए।
-- **trust anchor बाहर रखा गया है (`ENGINE_VERSION` 5)।** engine एक fetch किए गए plan में हर `vdlu/` path को अनदेखा करता है - इसका अपना `update.sh`, `vdlu-verify`, `verify/` binaries, keyring और config - तो एक feed कभी verifier या signing key को wire पर swap नहीं कर सकता; anchor सिर्फ एक पूर्ण signed re-flash से बदलता है। देखें [[Security and Trust Model]]।
-- **module के busy रहने के दौरान एक update स्थगित हो जाता है।** opt-in `apply_busy_file` को एक ऐसे absolute path पर सेट करने पर जिसे host module अपने खुद के operations के दौरान touch करता है (उदाहरण के लिए एक चल रहा backup), जब तक वह path मौजूद है तब तक APPLY इंतज़ार करता है, तो files कभी किसी operation के बीच में swap नहीं होतीं; blobs पहले से fetch किए जा चुके होते हैं, तो अगला trigger बिना re-download के apply करता है।
+- **trust anchor बाहर रखा गया है (`ENGINE_VERSION` 5)।** engine एक fetch किए गए plan में हर `vdlu/` path को अनदेखा करता है (इसका अपना `update.sh`, `vdlu-verify`, `verify/` binaries, keyring और config), तो एक feed कभी verifier या signing key को wire पर swap नहीं कर सकता। anchor सिर्फ एक पूर्ण signed re-flash से बदलता है। देखें [[Security and Trust Model]]।
+- **module के busy रहने के दौरान एक update स्थगित हो जाता है।** opt-in `apply_busy_file` को एक ऐसे absolute path पर सेट करने पर जिसे host module अपने खुद के operations के दौरान touch करता है (उदाहरण के लिए एक चल रहा backup), जब तक वह path मौजूद है तब तक APPLY इंतज़ार करता है, तो files कभी किसी operation के बीच में swap नहीं होतीं। blobs पहले से fetch किए जा चुके होते हैं, तो अगला trigger बिना re-download के apply करता है।
 - **Size ceilings।** एक file **128 MiB** पर और manifest **2 MiB** पर सीमित है, दोनों `update.sh` और `vdlu-verify` में किसी के भी पढ़े जाने से पहले लागू (anti decompression-bomb / anti-OOM)।
-- **फ़ीड से आगे का मॉड्यूल कभी वापस नहीं लौटाया जाता (`ENGINE_VERSION` 7).** मॉड्यूल के अपने `module.prop` से पढ़ा गया लाइव इंस्टॉल किया हुआ `versionCode` "from" संस्करण की निचली सीमा तय करता है, इसलिए किसी पुराने फ़ीड से आगे मैन्युअल रूप से अपडेट किया गया डिवाइस *आगे* के रूप में पढ़ा जाता है: downgrade गार्ड सौम्य परिणाम लौटाता है, न कोई प्लान और न कोई रिवर्ट। `boot` मौजूदा इंस्टॉल को भी स्वयं ठीक करता है - ऐसा संचित प्लान जिसका target इंस्टॉल किए गए संस्करण से नीचे है, या `target <= 0` वाला पुराना journal (`ENGINE_VERSION` 6), किसी भी resume से पहले साफ़ कर दिया जाता है।
+- **फ़ीड से आगे का मॉड्यूल कभी वापस नहीं लौटाया जाता (`ENGINE_VERSION` 7).** मॉड्यूल के अपने `module.prop` से पढ़ा गया लाइव इंस्टॉल किया हुआ `versionCode` "from" संस्करण की निचली सीमा तय करता है, इसलिए किसी पुराने फ़ीड से आगे मैन्युअल रूप से अपडेट किया गया डिवाइस *आगे* के रूप में पढ़ा जाता है: downgrade गार्ड सौम्य परिणाम लौटाता है, न कोई प्लान और न कोई रिवर्ट। `boot` मौजूदा इंस्टॉल को भी स्वयं ठीक करता है: ऐसा संचित प्लान जिसका target इंस्टॉल किए गए संस्करण से नीचे है, या `target <= 0` वाला पुराना journal (`ENGINE_VERSION` 6), किसी भी resume से पहले साफ़ कर दिया जाता है।
 
 ## Lock
 
@@ -86,15 +111,15 @@ fetch को network policy द्वारा gate किया जाता �
 vdlu-verify <manifest.json> <keyring_dir>
 ```
 
-Exit `0` का मतलब है कि manifest की signature keyring की उस public key के विरुद्ध valid है जिसकी id manifest की `key_id` से मेल खाती है; कोई भी दूसरा code एक अस्वीकृति है।
+Exit `0` का मतलब है कि manifest की signature keyring की उस public key के विरुद्ध valid है जिसकी id manifest की `key_id` से मेल खाती है। कोई भी दूसरा code एक अस्वीकृति है।
 
 जो चीज़ इसे पतला बनाती है वह यह है कि यह **device पर कोई `openssl`** इस्तेमाल नहीं करता। यह keyring public key को एक **raw 32-byte** file के रूप में पढ़ता है, manifest को canonicalize करता है (manifest text जिसमें `sig` field हटा दी गई हो), उसे toybox `sha256sum` से hash करता है, signature को base64-decode करता है, और raw key, message, और 64-byte signature को embedded `ed25519-mini` binary को सौंप देता है। checker verify करने से पहले ही किसी भी malformed चीज़ को मना कर देता है: एक गायब या खाली `key_id` या `sig`, path separators वाली एक `key_id`, एक public key जो ठीक 32 bytes की न हो, या एक signature जो ठीक 64 bytes की न हो।
 
-key चुनने से पहले ही, engine एक **`key_id` allowlist** लागू करता है: manifest की `key_id` ऐसी key होनी चाहिए जिसे config एक *module update* sign करने की अनुमति देती है, और एक key जो keyring में बस मौजूद है पर allowlisted नहीं है, उसकी pubkey कभी load होने से पहले ही अस्वीकार हो जाती है। एक single-key keyring बिना config के उस एक key को अपने आप pin कर देती है; एक multi-key keyring को `key_id` pin करना ही होगा वरना engine fail-closed हो जाता है। अनुमत set `VDLU_KEYID_ALLOW` के रूप में `vdlu-verify` को दिया जाता है, और यह दोनों profiles में लागू होता है। यह एक कम-trust वाली key को, जैसे keyring साझा करती एक fingerprint-feed key को, एक पूरा root update sign करने से रोकता है; अलग fingerprint feed अपनी खुद की pinned key, `FEED_KEY_ID`, बनाए रखता है। पूरी कहानी [[Security and Trust Model]] में है।
+key चुनने से पहले ही, engine एक **`key_id` allowlist** लागू करता है: manifest की `key_id` ऐसी key होनी चाहिए जिसे config एक *module update* sign करने की अनुमति देती है, और एक key जो keyring में बस मौजूद है पर allowlisted नहीं है, उसकी pubkey कभी load होने से पहले ही अस्वीकार हो जाती है। एक single-key keyring बिना config के उस एक key को अपने आप pin कर देती है। एक multi-key keyring को `key_id` pin करना ही होगा वरना engine fail-closed हो जाता है। अनुमत set `VDLU_KEYID_ALLOW` के रूप में `vdlu-verify` को दिया जाता है, और यह दोनों profiles में लागू होता है। यह एक कम-trust वाली key को, जैसे keyring साझा करती एक fingerprint-feed key को, एक पूरा root update sign करने से रोकता है। अलग fingerprint feed अपनी खुद की pinned key, `FEED_KEY_ID`, बनाए रखता है। पूरी कहानी [[Security and Trust Model]] में है।
 
-canonicalization producer के signer के byte-दर-byte समान है, जो यही है जो एक signature को tools के पार verify कराता है। मेल खाती private key कभी किसी device या CI को नहीं छूती; सिर्फ raw public key embed किया जाता है। पूरी trust कहानी, दोनों profiles, और क्यों `hardened` inversion से fail-closed है, वे [[Security and Trust Model]] में हैं।
+canonicalization producer के signer के byte-दर-byte समान है, जो यही है जो एक signature को tools के पार verify कराता है। मेल खाती private key कभी किसी device या CI को नहीं छूती, और सिर्फ raw public key embed किया जाता है। पूरी trust कहानी, दोनों profiles, और क्यों `hardened` inversion से fail-closed है, वे [[Security and Trust Model]] में हैं।
 
-Engine diff phase के दौरान `vdlu-verify` को call करता है। `hardened` profile के तहत एक विफल verification पूरे update को abort कर देता है; `trusted` के तहत verification best-effort है, लेकिन हर blob का hash फिर भी हमेशा जाँचा जाता है, तो corrupt content profile चाहे जो हो, पकड़ा जाता है।
+Engine diff phase के दौरान `vdlu-verify` को call करता है। `hardened` profile के तहत एक विफल verification पूरे update को abort कर देता है। `trusted` के तहत verification best-effort है, लेकिन हर blob का hash फिर भी हमेशा जाँचा जाता है, तो corrupt content profile चाहे जो हो, पकड़ा जाता है।
 
 ## Disk पर state
 

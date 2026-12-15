@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Omstartshantering
 
 Hela poängen med VDLU är att uppdatera en modul utan att flasha om den, och, där det är möjligt, utan att starta om alls. De flesta filer i en modul kan ersättas medan enheten körs. Några få kan verkligen inte, eftersom kärnan eller zygote-processen redan har mappat dem och inte märker en ändring förrän nästa boot.
@@ -18,7 +43,7 @@ Varje fil i flödet tilldelas en klass. Producenten kan sätta den explicit i ma
 
 **LIVE** är det vanliga fallet: webb-UI-tillgångar, binärer, skript som läses på begäran, konfigurationsfiler, `module.prop`, och allt annat som inte matchas av reglerna nedan. En live-fil säkerhetskopieras och döps sedan om atomärt över målet medan systemet körs. Ingen omstart, och ändringen är i kraft i det ögonblick omdöpningen landar.
 
-**SOFT** är modulens egna livscykelskript: `service.sh`, `post-fs-data.sh` och `boot-completed.sh`. Dessa tillämpas i realtid precis som LIVE-filer, så den nya kopian är redan på disk. Anledningen till att de får sin egen klass är att det körande systemet redan har kört den gamla kopian denna boot; den nya körs helt enkelt nästa boot, utan förberedelse och utan banner. Det finns inget att skjuta upp, bara en naturlig överlämning.
+**SOFT** är modulens egna livscykelskript: `service.sh`, `post-fs-data.sh` och `boot-completed.sh`. Dessa tillämpas i realtid precis som LIVE-filer, så den nya kopian är redan på disk. Anledningen till att de får sin egen klass är att det körande systemet redan har kört den gamla kopian denna boot. Den nya körs helt enkelt nästa boot, utan förberedelse och utan banner. Det finns inget att skjuta upp, bara en naturlig överlämning.
 
 **REBOOT-hard** är den lilla uppsättningen som inte kan ändras under ett körande system:
 
@@ -72,13 +97,13 @@ De förberedda filerna tillämpas av `boot`-kommandot, som värdmodulen kopplar 
 5. omhashar filen nu på plats, för att bekräfta att bytet landade korrekt;
 6. markerar den som tillämpad.
 
-Bara när varje förberedd fil har bytts och omverifierats stänger transaktionen från `PENDING_REBOOT` till `DONE`. Om något steg misslyckas registrerar journalen felet och modulen behåller sina tidigare filer; inget lämnas halvbytt.
+Bara när varje förberedd fil har bytts och omverifierats stänger transaktionen från `PENDING_REBOOT` till `DONE`. Om något steg misslyckas registrerar journalen felet och modulen behåller sina tidigare filer. Inget lämnas halvbytt.
 
 Eftersom bytet är en sekvens av omhashningar och atomära omdöpningar är det säkert att köra `boot` även om det avbröts förra gången. Den plockar helt enkelt upp de förberedda filerna igen.
 
 ## auto_on_reboot
 
-Förberedelse är bara halva en omstartsfri känsla; den andra halvan är att användaren aldrig ska behöva komma ihåg att köra bytet. Med `auto_on_reboot=1` i konfigurationen anropar värdmodulens `post-fs-data.sh` `update.sh boot` vid varje boot. Det betyder:
+Förberedelse är bara halva en omstartsfri känsla. Den andra halvan är att användaren aldrig ska behöva komma ihåg att köra bytet. Med `auto_on_reboot=1` i konfigurationen anropar värdmodulens `post-fs-data.sh` `update.sh boot` vid varje boot. Det betyder:
 
 - om en transaktion väntar på omstart byts de förberedda filerna in automatiskt innan zygote startar, och användaren finner sig helt enkelt helt på den nya versionen;
 - om inget väntar kan `boot` köra en ny cykel och tillämpa allt, inklusive en `.so`, i den enda booten, eftersom den redan körs före zygote.
@@ -94,7 +119,7 @@ Ibland vill `boot` kontrollera flödet men enheten har inget nätverk ännu. VDL
 - före varje försök kontrollerar den om nätverket är tillåtet med en kärnruttsuppslagning som inte skickar något paket och inte väcker radion;
 - den försöker aldrig om ett deterministiskt fel som en dålig signatur eller en blockerad nedgradering, bara ett genuint nätverk-frånvarande-tillstånd.
 
-Manifestkontrollen själv förblir gratis på vilket nätverk som helst, så du får alltid veta att en uppdatering finns; bara nedladdningen väntar på att nätverkspolicyn ska uppfyllas, och skjuts upp rent i stället för att ge fel.
+Manifestkontrollen själv förblir gratis på vilket nätverk som helst, så du får alltid veta att en uppdatering finns. Bara nedladdningen väntar på att nätverkspolicyn ska uppfyllas, och skjuts upp rent i stället för att ge fel.
 
 ## Se även
 

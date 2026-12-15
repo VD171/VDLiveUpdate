@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Feed Format
 
 El **feed** es lo que VDLU sirve sobre la línea y desde lo que el dispositivo se actualiza. Es un directorio estático plano, servible por cualquier cosa (GitHub Pages, un destino rsync, una ruta `file://`):
@@ -9,7 +34,7 @@ El **feed** es lo que VDLU sirve sobre la línea y desde lo que el dispositivo s
   blobs/<sha256>.gz      # (when the blob is stored gzipped)
 ```
 
-El módulo en sí también envía un archivo extra, `baseline.json`, dentro del `.zip` (no servido desde el feed). El productor que construye todo esto se describe en [[Producer]]; esta página es el contrato sobre la línea.
+El módulo en sí también envía un archivo extra, `baseline.json`, dentro del `.zip` (no servido desde el feed). El productor que construye todo esto se describe en [[Producer]]. Esta página es el contrato sobre la línea.
 
 ---
 
@@ -58,7 +83,7 @@ El manifiesto es la descripción completa de una release: cada archivo en el ár
 | `delete[]` | Rutas presentes en la release anterior pero ausentes ahora, para que el dispositivo las elimine. |
 | `sig` | La firma ed25519, base64. Ver la canonicalización abajo. |
 
-`files[]` describe el árbol **entero**, no un delta. El dispositivo calcula el delta él mismo comparando el manifiesto contra lo que ya tiene, y descarga solo los blobs cuyo `sha256` le falta. El `sha256` es siempre del contenido original (sin comprimir); `enc` solo dice cómo se almacena ese blob en `blobs/`. El significado de `class` y lo que el dispositivo hace con cada valor se cubre en [[Reboot Handling]].
+`files[]` describe el árbol **entero**, no un delta. El dispositivo calcula el delta él mismo comparando el manifiesto contra lo que ya tiene, y descarga solo los blobs cuyo `sha256` le falta. El `sha256` es siempre del contenido original (sin comprimir). `enc` solo dice cómo se almacena ese blob en `blobs/`. El significado de `class` y lo que el dispositivo hace con cada valor se cubre en [[Reboot Handling]].
 
 ---
 

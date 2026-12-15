@@ -1,15 +1,40 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · [العربية](../ar/INTERFACES.md) · [Čeština](../cs/INTERFACES.md) · [Deutsch](../de/INTERFACES.md) · Español · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · [हिन्दी](../hi/INTERFACES.md) · [Bahasa Indonesia](../id/INTERFACES.md) · [Italiano](../it/INTERFACES.md) · [日本語](../ja/INTERFACES.md) · [한국어](../ko/INTERFACES.md) · [Nederlands](../nl/INTERFACES.md) · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · [Русский](../ru/INTERFACES.md) · [Svenska](../sv/INTERFACES.md) · [ไทย](../th/INTERFACES.md) · [Türkçe](../tr/INTERFACES.md) · [Українська](../uk/INTERFACES.md) · [Tiếng Việt](../vi/INTERFACES.md) · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - Contrato de interfaz (la costura entre los componentes)
+# VDLU: Contrato de interfaz (la costura entre los componentes)
 
 **Ley de convergencia:** cada componente se ajusta a este archivo. Las piezas de 4 agentes tienen que **encajar
-juntas** - las firmas de CLI, los nombres de archivo y las claves JSON de abajo son **inmutables** (un cambio
+juntas**. Las firmas de CLI, los nombres de archivo y las claves JSON de abajo son **inmutables** (un cambio
 significa alinear aquí primero).
 
 Principios heredados de los repos: **sh POSIX puro** en el dispositivo (sin bashismos, corre con toybox/busybox +
-`sha256sum`/`gzip`/`base64` de toybox + el `curl` obtenido + el `ed25519-mini` embebido - ligero, sin bundle de
+`sha256sum`/`gzip`/`base64` de toybox + el `curl` obtenido + el `ed25519-mini` embebido, ligero, sin bundle de
 binarios), **cero comentarios gratuitos**, **siempre release**, **rigor ante el fallo** (transacción retomable,
 nada falsamente "concluido", nada perdido), **nada aflojado**.
 
@@ -38,7 +63,7 @@ Engine vendorizado en el módulo: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`)
 
 ## 2. CLI del engine (componente ENGINE)
 
-`sh update.sh <cmd>` - rc 0 = ok, !=0 = error (stderr tiene la razón):
+`sh update.sh <cmd>` devuelve rc 0 = ok, !=0 = error (stderr tiene la razón):
 
 | cmd | hace |
 |---|---|
@@ -67,9 +92,9 @@ Fuente de blobs/manifiesto: `source` de la config. `<source>` + `/manifest.json`
 - `enc`: `gz` (gzip `-9 -n`, determinista, toybox gunzip en el dispositivo) solo cuando comprime bien Y el
   tamaño es significativo, `sha256` es SIEMPRE del contenido original.
 - `sig`: firma del manifiesto canónico SIN el campo `sig` (§4 de verify).
-- **Exclusión del ancla de confianza (del lado del engine, VDLU#2):** el engine DESCARTA del plan cualquier path de `files[]`/`delete[]` bajo `vdlu/` (su propio `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config) - nunca obtenido, aplicado, ni borrado - aunque un feed firmado los lleve. El ancla de confianza en el dispositivo cambia solo con un re-flash firmado completo, no por la red, `vdlu-pack` también excluye `vdlu/` del lado del producer, así que esto es una segunda guarda, del lado del engine, contra una clave de firma filtrada.
+- **Exclusión del ancla de confianza (del lado del engine, VDLU#2):** el engine DESCARTA del plan cualquier path de `files[]`/`delete[]` bajo `vdlu/` (su propio `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config), nunca obtenido, aplicado, ni borrado, aunque un feed firmado los lleve. El ancla de confianza en el dispositivo cambia solo con un re-flash firmado completo, no por la red, `vdlu-pack` también excluye `vdlu/` del lado del producer, así que esto es una segunda guarda, del lado del engine, contra una clave de firma filtrada.
 
-## 4. journal.json (el ENGINE escribe, la WEBUI lee - el contrato de progreso)
+## 4. journal.json (el ENGINE escribe, la WEBUI lee, el contrato de progreso)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -81,7 +106,7 @@ Fuente de blobs/manifiesto: `source` de la config. `<source>` + `/manifest.json`
 
 Máquina de estados (orden fijo): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE` solo una vez que un re-hash de TODO coincide. Un REBOOT-hard encenado ⇒ `PENDING_REBOOT` (no `DONE`).
-Salidas de la fase `fetch`: `ERROR` (fallo duro) o `DEFERRED` (net_policy bloqueó la descarga - benigno/retomable,
+Salidas de la fase `fetch`: `ERROR` (fallo duro) o `DEFERRED` (net_policy bloqueó la descarga, benigno/retomable,
 no un error).
 
 ## 5. config (key=value, uno por línea, editable en la WEBUI)
@@ -109,7 +134,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**Reintento en el arranque (offline) - PACIENTE, seguro para la batería:** solo en `boot` (nunca en
+**Reintento en el arranque (offline), PACIENTE, seguro para la batería:** solo en `boot` (nunca en
 check/auto-open). Si el fetch del manifiesto falla por RED (`fetch_offline` clasifica por el exit del fetcher),
 espera y reintenta hasta tener éxito O agotar `boot_retry_minutes` de tiempo AWAKE. Un diseño que **no retiene
 nada y no drena**:
@@ -118,13 +143,13 @@ nada y no drena**:
 - **Cero lock retenido:** `acquire_lock_try`+release ENTRE intentos (no retiene el lock mientras espera) →
   `run`/check manual nunca se bloquean, si un run manual encena un TARGET mientras tanto, el boot se posterga.
 - **No despierta la radio por nada:** un sondeo `net_allowed` (vía `net_type`/`ip route get`, una búsqueda de
-  ruta del kernel que respeta el policy-routing de Android, sin paquete) controla cada intento - solo gasta un
+  ruta del kernel que respeta el policy-routing de Android, sin paquete) controla cada intento, así que solo gasta un
   fetch una vez que la red apareció.
 - NUNCA reintenta un fallo determinista (manifiesto/sig/downgrade). `--connect-timeout 15` en el fetch (no se
   cuelga en un portal cautivo). `service.sh` lo manda al fondo (el boot nunca se cuelga).
 - ⛔ **DURO: activar `boot_retry_minutes>0` exige el engine PACIENTE** (el que tiene
   `net_allowed`+`acquire_lock_try`, canónico `da7115f4`+). El reintento de boot PREVIO (retiene el lock toda la
-  ventana + reintenta curl ciego offline) **DRENA la batería/despierta la radio** - activar el reintento en un
+  ventana + reintenta curl ciego offline) **DRENA la batería/despierta la radio**. Activar el reintento en un
   engine viejo es un footgun. Al activarlo, vendoriza el engine actual.
 
 **`net_policy` (any|wifi|mobile):** controla la **DESCARGA** por tipo de red. `net_type()` clasifica la salida
@@ -146,11 +171,11 @@ Engine `97baf887`+ (`file://` nunca se controla).
   binario `ed25519-mini` embebido (CLI `ed25519-mini <pub32> <msg> <sig64>`, rc 0=válido/1=inválido/2=uso).
   rc!=0 = rechazo. **`profile=hardened` ⇒ verify obligatorio, fallo = abortar.**
   `profile=trusted` ⇒ verify es best-effort (fuente ya confiable vía SSH), pero el hash de cada blob se verifica SIEMPRE.
-- **Allowlist de clave de module-update (fail-closed, antes de la selección de la pubkey):** el `key_id` del manifiesto debe ser una clave MODULE-UPDATE aceptada antes de seleccionar `<key_id>.pub` - el `key_id` de la config (§5) es esa allowlist. Un keyring puede llevar TAMBIÉN una clave de menor confianza (p. ej. una clave de fingerprint-feed, automatizada, de otra cuenta), sin la allowlist, un manifiesto firmado por esa clave verificaría y aplicaría una actualización root flashless completa si se filtrara. `verify_manifest` lo impone en AMBOS profiles y pasa el conjunto resuelto a `vdlu-verify` por la env `VDLU_KEYID_ALLOW` (para que el verificador standalone coincida). Sin definir es seguro por defecto (keyring de una clave: solo esa clave, keyring multiclave: rechazado hasta fijar `key_id`). La raíz de confianza del fingerprint-feed es una ruta SEPARADA, con su propia clave fijada, y no se ve afectada.
+- **Allowlist de clave de module-update (fail-closed, antes de la selección de la pubkey):** el `key_id` del manifiesto debe ser una clave MODULE-UPDATE aceptada antes de seleccionar `<key_id>.pub`. El `key_id` de la config (§5) es esa allowlist. Un keyring puede llevar TAMBIÉN una clave de menor confianza (p. ej. una clave de fingerprint-feed, automatizada, de otra cuenta), sin la allowlist, un manifiesto firmado por esa clave verificaría y aplicaría una actualización root flashless completa si se filtrara. `verify_manifest` lo impone en AMBOS profiles y pasa el conjunto resuelto a `vdlu-verify` por la env `VDLU_KEYID_ALLOW` (para que el verificador standalone coincida). Sin definir es seguro por defecto (keyring de una clave: solo esa clave, keyring multiclave: rechazado hasta fijar `key_id`). La raíz de confianza del fingerprint-feed es una ruta SEPARADA, con su propia clave fijada, y no se ve afectada.
 - `producer/vdlu-keygen <id> <out>` → genera `<id>.pem` (priv) + `<id>.pub` (PEM, para tooling en el PC) +
   `<id>.pub.raw` (**RAW 32B** = el `<id>.pub` del keyring slim en el dispositivo). openssl `genpkey -algorithm ed25519`.
 
-## 7. Blob - verificación (ENGINE)
+## 7. Verificación de blob (ENGINE)
 
 Descarga `<source>/blobs/<sha>` (o `.gz` si `enc=gz`), escribe `.part`, si es `gz` descomprime (`gunzip`),
 verifica `sha256sum` == el `sha256` del manifiesto, coincide → `mv` atómico a `$VDLU_DIR/blobs/<sha>`. 3 fallos
@@ -175,7 +200,7 @@ descarga.
 - Toast: barra + `phase done/total · current`, al terminar con `reboot_pending` ⇒ un banner persistente "reinicia para activar el .so".
 - Auto-open (`auto_on_webui_open=1`): hace primero un `check()` SILENCIOSO (sin toast de progreso), solo dispara el `run`+toast persistente si `update && fetch>0`. Al día/por delante/nada nuevo = un resultado inline en el panel, cero toast residual. No intrusivo como el botón manual (el toast solo aparece cuando hay una descarga real). El bootstrap de curl es de una sola vez.
 
-## 10. Integración en la demo (componente INTEGRATION) - SNIPPETS, no edites los archivos vivos
+## 10. Integración en la demo (componente INTEGRATION): SNIPPETS, no edites los archivos vivos
 
 Produce, en `integration/demo/`, snippets + un `INTEGRATION.md` diciendo dónde va cada uno (sin aplicar):
 - el hook `auto_on_reboot` en `post-fs-data`/`service.sh` (pre-zygote → `update.sh boot`) y `auto_on_webui_open`.
@@ -210,7 +235,7 @@ disponible (Tier-2, O `module/bin/<abi>/curl` de un módulo **auto-empaquetado**
 escribe en `.work` (base64 en trozos vía `ksu.exec`), llama a `install-tool`. La confianza = la verificación en el dispositivo, no la descarga.
 
 > 🪤 **Slim (fetch-bootstrap) ≠ obligatorio.** Un módulo cuyo `bin/` existe para SUS PROPIAS funciones (p. ej.
-> empaqueta restic/rclone/age/tar/curl...) **no** se adelgaza a ~2MB ni descarga curl - VDLU adopta el engine
+> empaqueta restic/rclone/age/tar/curl...) **no** se adelgaza a ~2MB ni descarga curl. VDLU adopta el engine
 > slim (gz, mini, baseline, fixes) y **reutiliza** el toolchain embebido. Solo los módulos sin su propio
 > toolchain ganan los ~2MB.
 

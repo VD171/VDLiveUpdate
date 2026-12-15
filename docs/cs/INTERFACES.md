@@ -1,14 +1,39 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · [العربية](../ar/INTERFACES.md) · Čeština · [Deutsch](../de/INTERFACES.md) · [Español](../es/INTERFACES.md) · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · [हिन्दी](../hi/INTERFACES.md) · [Bahasa Indonesia](../id/INTERFACES.md) · [Italiano](../it/INTERFACES.md) · [日本語](../ja/INTERFACES.md) · [한국어](../ko/INTERFACES.md) · [Nederlands](../nl/INTERFACES.md) · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · [Русский](../ru/INTERFACES.md) · [Svenska](../sv/INTERFACES.md) · [ไทย](../th/INTERFACES.md) · [Türkçe](../tr/INTERFACES.md) · [Українська](../uk/INTERFACES.md) · [Tiếng Việt](../vi/INTERFACES.md) · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - Kontrakt rozhraní (šev mezi komponentami)
+# VDLU: Kontrakt rozhraní (šev mezi komponentami)
 
-**Zákon konvergence:** každá komponenta se řídí tímto souborem. Díly od 4 agentů musí **zapadnout dohromady** - podpisy
+**Zákon konvergence:** každá komponenta se řídí tímto souborem. Díly od 4 agentů musí **zapadnout dohromady**. Podpisy
 CLI, názvy souborů a JSON klíče níže jsou **neměnné** (změna znamená nejprve zarovnat zde).
 
 Principy zděděné z repozitáře: **čisté POSIX sh** na zařízení (žádné bashismy, běží s toybox/busybox +
-toyboxovým `sha256sum`/`gzip`/`base64` + staženým `curl` + vestavěným `ed25519-mini` - štíhle, žádný bin
+toyboxovým `sha256sum`/`gzip`/`base64` + staženým `curl` + vestavěným `ed25519-mini`, štíhle, žádný bin
 bundle), **žádné nadbytečné komentáře**, **vždy release**, **přísnost při selhání** (obnovitelná transakce, nic
 falešně "hotové", nic ztraceného), **nic nerozvolněno**.
 
@@ -37,7 +62,7 @@ Engine vložený v modulu: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$MOD
 
 ## 2. CLI enginu (komponenta ENGINE)
 
-`sh update.sh <cmd>` - rc 0 = ok, !=0 = chyba (důvod je na stderr):
+`sh update.sh <cmd>` vrací rc 0 = ok, !=0 = chyba (důvod je na stderr):
 
 | cmd | dělá |
 |---|---|
@@ -68,12 +93,12 @@ Zdroj blobů/manifestu: `source` z configu. `<source>` + `/manifest.json`, `/blo
 - `sig`: podpis kanonického manifestu BEZ pole `sig` (§4 verify).
 - **Vyloučení kotvy důvěry (na straně enginu, VDLU#2):** engine ZAHAZUJE z plánu jakoukoli
   cestu `files[]`/`delete[]` pod `vdlu/` (jeho vlastní `update.sh`/`vdlu-verify`/`verify/*`/
-  `keyring/*`/config) - nikdy nestažena, neaplikována ani nesmazána - i když je podepsaný feed
-  nese. Kotva důvěry na zařízení se mění jen úplným podepsaným re-flashem, ne po síti;
+  `keyring/*`/config), nikdy nestažena, neaplikována ani nesmazána, i když je podepsaný feed
+  nese. Kotva důvěry na zařízení se mění jen úplným podepsaným re-flashem, ne po síti,
   `vdlu-pack` vylučuje `vdlu/` také na straně produceru, takže je to druhá, na straně enginu,
   pojistka proti uniklému podepisovacímu klíči.
 
-## 4. journal.json (ENGINE zapisuje, WEBUI čte - kontrakt průběhu)
+## 4. journal.json (ENGINE zapisuje, WEBUI čte, kontrakt průběhu)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -85,7 +110,7 @@ Zdroj blobů/manifestu: `source` z configu. `<source>` + `/manifest.json`, `/blo
 
 Stavový automat (pevné pořadí): `PLANNED->FETCHING->FETCHED->APPLYING->APPLIED_LIVE->(PENDING_REBOOT|DONE)`.
 `DONE` až když přehašování VŠEHO souhlasí. Stageovaný REBOOT-hard => `PENDING_REBOOT` (ne `DONE`). Výstupy
-z fáze `fetch`: `ERROR` (tvrdé selhání) nebo `DEFERRED` (net_policy zablokovala stahování - neškodné/obnovitelné,
+z fáze `fetch`: `ERROR` (tvrdé selhání) nebo `DEFERRED` (net_policy zablokovala stahování, neškodné/obnovitelné,
 není to chyba).
 
 ## 5. config (key=value, jedno na řádek, editovatelné ve WEBUI)
@@ -113,7 +138,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**Boot retry (offline) - TRPĚLIVÝ, šetrný k baterii:** jen při `boot` (nikdy při check/auto-open). Pokud stažení
+**Boot retry (offline), TRPĚLIVÝ, šetrný k baterii:** jen při `boot` (nikdy při check/auto-open). Pokud stažení
 manifestu selže kvůli SÍTI (`fetch_offline` klasifikuje podle návratového kódu fetcheru), čeká a opakuje až do
 úspěchu NEBO dokud se nevyčerpá `boot_retry_minutes` AWAKE-času. Návrh, který **nic nedrží a nevyčerpává**:
 - **Nulový wakelock:** mezi pokusy je to `sleep`, který v deep-sleepu zmrzne -> zařízení normálně spí
@@ -121,13 +146,13 @@ manifestu selže kvůli SÍTI (`fetch_offline` klasifikuje podle návratového k
 - **Nulový držený zámek:** `acquire_lock_try`+release MEZI pokusy (nedrží zámek během čekání) ->
   `run`/manuální check nikdy neblokují, pokud manuální run mezitím stageuje TARGET, boot se odloží.
 - **Nebudí radio zbytečně:** sonda `net_allowed` (přes `net_type`/`ip route get`, kernelový lookup
-  směrování, který respektuje Androidí policy-routing, žádný paket) hlídá každý pokus - fetch utratí až když se
+  směrování, který respektuje Androidí policy-routing, žádný paket) hlídá každý pokus, takže fetch utratí až když se
   síť objeví.
 - NIKDY neopakuje deterministické selhání (manifest/sig/downgrade). `--connect-timeout 15` při fetchi (nezasekne se
   na captive portalu). `service.sh` ho dá na pozadí (boot se nikdy nezasekne).
 - ⛔ **TVRDĚ: zapnutí `boot_retry_minutes>0` vyžaduje TRPĚLIVÝ engine** (ten s
   `net_allowed`+`acquire_lock_try`, kanonický `da7115f4`+). PŘEDCHOZÍ boot-retry (drží zámek celé
-  okno + opakuje slepě curl offline) **VYČERPÁVÁ baterii/budí radio** - zapnout retry ve starém
+  okno + opakuje slepě curl offline) **VYČERPÁVÁ baterii/budí radio**. Zapnout retry ve starém
   enginu je footgun. Při zapnutí vložte aktuální engine.
 
 **`net_policy` (any|wifi|mobile):** hlídá **STAHOVÁNÍ** podle typu sítě. `net_type()` klasifikuje egress
@@ -148,11 +173,11 @@ síť. Stahování na nepovolené síti = stav **`DEFERRED`** v journalu (NE ERR
   binary `ed25519-mini` (CLI `ed25519-mini <pub32> <msg> <sig64>`, rc 0=platné/1=neplatné/2=usage).
   rc!=0 = odmítnutí. **`profile=hardened` => verify povinné, selhání = abort.**
   `profile=trusted` => verify je best-effort (zdroj už důvěryhodný přes SSH), ale hash každého blobu se VŽDY kontroluje.
-- **Allowlist klíče pro module-update (fail-closed, před výběrem pubkey):** `key_id` manifestu musí být přijatý MODULE-UPDATE klíč, než se vybere `<key_id>.pub` - `key_id` z configu (§5) je ta allowlist. Keyring může NÉST i klíč nižší důvěry (např. klíč fingerprint-feedu, automatizovaný, jiný účet), bez allowlistu by se manifest podepsaný tím klíčem ověřil a při úniku by aplikoval celou flashless root aktualizaci. `verify_manifest` to vynucuje v OBOU profiles a předává vyřešenou množinu `vdlu-verify` přes env `VDLU_KEYID_ALLOW` (aby samostatný verifikátor souhlasil). Nenastaveno je bezpečné ve výchozím stavu (keyring s jedním klíčem: jen ten klíč, víceklíčový keyring: odmítnuto, dokud není `key_id` připnuto). Kořen důvěry fingerprint-feedu je ODDĚLENÁ cesta s vlastním připnutým klíčem a není dotčen.
+- **Allowlist klíče pro module-update (fail-closed, před výběrem pubkey):** `key_id` manifestu musí být přijatý MODULE-UPDATE klíč, než se vybere `<key_id>.pub`. `key_id` z configu (§5) je ta allowlist. Keyring může NÉST i klíč nižší důvěry (např. klíč fingerprint-feedu, automatizovaný, jiný účet), bez allowlistu by se manifest podepsaný tím klíčem ověřil a při úniku by aplikoval celou flashless root aktualizaci. `verify_manifest` to vynucuje v OBOU profiles a předává vyřešenou množinu `vdlu-verify` přes env `VDLU_KEYID_ALLOW` (aby samostatný verifikátor souhlasil). Nenastaveno je bezpečné ve výchozím stavu (keyring s jedním klíčem: jen ten klíč, víceklíčový keyring: odmítnuto, dokud není `key_id` připnuto). Kořen důvěry fingerprint-feedu je ODDĚLENÁ cesta s vlastním připnutým klíčem a není dotčen.
 - `producer/vdlu-keygen <id> <out>` -> generuje `<id>.pem` (priv) + `<id>.pub` (PEM, pro nástroje na PC) +
   `<id>.pub.raw` (**RAW 32B** = `<id>.pub` štíhlého keyringu na zařízení). openssl `genpkey -algorithm ed25519`.
 
-## 7. Blob - ověření (ENGINE)
+## 7. Ověření blobu (ENGINE)
 
 Stáhne `<source>/blobs/<sha>` (nebo `.gz` pokud `enc=gz`), zapíše `.part`, pokud `gz` dekomprimuje (`gunzip`),
 zkontroluje `sha256sum` == `sha256` manifestu, shoda -> atomické `mv` do `$VDLU_DIR/blobs/<sha>`. 3 selhání na
@@ -177,7 +202,7 @@ přeskočí stahování.
 - Toast: lišta + `phase done/total · current`, při dokončení s `reboot_pending` => trvalý banner "reboot to activate the .so".
 - Auto-open (`auto_on_webui_open=1`): nejprve provede TICHÝ `check()` (žádný progress toast), `run`+trvalý toast spustí jen pokud `update && fetch>0`. Aktuální/napřed/nic nového = inline výsledek v panelu, žádný zbylý toast. Nevtíravý jako manuální tlačítko (toast se objeví jen když je skutečné stahování). Curl bootstrap je jednorázový.
 
-## 10. Integrace do demo (komponenta INTEGRATION) - SNIPPETY, needitujte živé soubory
+## 10. Integrace do demo (komponenta INTEGRATION): SNIPPETY, needitujte živé soubory
 
 Vyrábí, v `integration/demo/`, snippety + `INTEGRATION.md` říkající kam každý patří (bez aplikace):
 - hook `auto_on_reboot` v `post-fs-data`/`service.sh` (pre-zygote -> `update.sh boot`) a `auto_on_webui_open`.
@@ -212,7 +237,7 @@ dostupné (Tier-2, NEBO `module/bin/<abi>/curl` ze **self-bundled** modulu, NEBO
 je do `.work` (chunkovaný base64 přes `ksu.exec`), volá `install-tool`. Trust = kontrola na zařízení, ne stahování.
 
 > 🪤 **Štíhle (fetch-bootstrap) != povinné.** Modul, jehož `bin/` existuje pro JEHO VLASTNÍ featury (např. bundluje
-> restic/rclone/age/tar/curl...), se **neztenčí** na ~2MB ani nestahuje curl - VDLU převezme štíhlý engine
+> restic/rclone/age/tar/curl...), se **neztenčí** na ~2MB ani nestahuje curl. VDLU převezme štíhlý engine
 > (gz, mini, baseline, fixy) a **znovu použije** vestavěný toolchain. Jen moduly bez vlastního toolchainu
 > získávají ~2MB.
 

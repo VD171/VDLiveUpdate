@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Contributing
 
 I contributi sono benvenuti. VDLU è un motore di self-update incrementale e flashless
 vendorizzato nei moduli KernelSU / APatch / Magisk. Questa pagina è il workflow pratico di
-sviluppo; per come i pezzi si incastrano, leggi prima [[Architecture]], [[Engine]] e
+sviluppo. Per come i pezzi si incastrano, leggi prima [[Architecture]], [[Engine]] e
 [[Producer]].
 
 ## Niente viene compilato
@@ -59,13 +84,13 @@ e il banner di riavvio senza dispositivo. Vedi [[WebUI]].
 
 - **`sh` POSIX sul dispositivo.** Nessun bashismo oltre a `local`, e niente `jq`. Deve
   girare su toybox / busybox.
-- **La sicurezza non è negoziabile.** Ogni campo del manifest è input ostile;
+- **La sicurezza non è negoziabile.** Ogni campo del manifest è input ostile.
   `validate_plan()` resta fail-closed, e la chiave di firma privata non tocca mai
   la CI o un dispositivo. Non allentare un controllo per far passare un test.
 - **Rigore sul fallimento.** Mantieni la transazione riprendibile: nulla riporta "done"
   senza un re-hash corrispondente, nulla viene sovrascritto senza un backup, e gli
   apply restano atomici.
-- **Sempre qualità da release.** Mantieni i commenti concisi; nessun commento gratuito.
+- **Sempre qualità da release.** Mantieni i commenti concisi, senza commenti gratuiti.
 - **Una modifica logica per PR.** Di' cosa è cambiato e perché.
 
 ## Aprire issue

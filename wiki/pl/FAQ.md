@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 Krótkie odpowiedzi na pytania, które pojawiają się najczęściej. Każda linkuje do strony z
@@ -53,7 +78,7 @@ keyringa urządzenia obok poprzedniego i zacznij podpisywać nowym
 więc nie jest potrzebna żadna zmiana silnika. Dostarczanie zarówno bieżącego, jak i poprzedniego klucza publicznego
 oznacza, że zrotowany klucz nigdy nie unieruchamia starszych instalacji. Ponieważ rotacja pozostawia w keyringu więcej niż jeden klucz, musisz także przypiąć, który klucz może podpisać aktualizację modułu: ustaw konfigurację `key_id` (rozdzielone przecinkami podczas okna rotacji). Keyring z jednym kluczem przypina automatycznie i nie potrzebuje konfiguracji. Zobacz [[Security and Trust Model]].
 
-## hardened vs trusted - którego używam?
+## hardened vs trusted: którego używam?
 
 Użyj `hardened` dla każdego publicznego kanału (serwowanego przez `https`, np. GitHub Pages).
 Czyni podpis obowiązkowym i blokuje cofnięcia wersji. Użyj `trusted` tylko dla
@@ -66,7 +91,7 @@ to fail-closed domyślny, a każda nie-`trusted` wartość jest traktowana jako
 
 Aktualizacja przerywa i nic nie jest stosowane. Zniekształcony manifest jest odrzucany w całości
 przez `validate_plan()` przed każdym pobraniem. Blob, którego `sha256` nie pasuje do
-manifestu, jest odrzucany; trzy niepowodzenia na tym samym blobie przerywają fazę fetch z
+manifestu, jest odrzucany. Trzy niepowodzenia na tym samym blobie przerywają fazę fetch z
 niczym niezastosowanym. Przy każdym twardym niepowodzeniu dziennik zapisuje `ERROR`, a moduł
 jest pozostawiony nienaruszony. Zobacz [[Engine]].
 
@@ -89,7 +114,7 @@ KernelSU, APatch i Magisk jednakowo. Używa mostka WebUI menedżera roota
 
 ## Jak duży jest ślad na urządzeniu?
 
-Mały. Silnik to skrypty; jedyne pliki binarne to weryfikator per-ABI `ed25519-mini`
+Mały. Silnik to skrypty. Jedyne pliki binarne to weryfikator per-ABI `ed25519-mini`
 (maleńki) oraz, dla źródła `https`, statyczny `curl` (~1MB), który jest
 pobierany raz i buforowany. Moduł, który już dołącza własny `curl`, używa go ponownie
 i nie dodaje żadnego pobierania w ogóle. Pamięć podręczna blobów Tier-2 trzyma zweryfikowaną treść plus

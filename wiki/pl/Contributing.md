@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Contributing
 
 Wkład jest mile widziany. VDLU to bezflashowy, przyrostowy silnik samoaktualizacji
 wbudowany w moduły KernelSU / APatch / Magisk. Ta strona to praktyczny deweloperski
-przepływ pracy; aby poznać, jak elementy do siebie pasują, przeczytaj najpierw [[Architecture]], [[Engine]] i
+przepływ pracy. Aby poznać, jak elementy do siebie pasują, przeczytaj najpierw [[Architecture]], [[Engine]] i
 [[Producer]].
 
 ## Nic się nie kompiluje
@@ -59,13 +84,13 @@ i baner restartu bez urządzenia. Zobacz [[WebUI]].
 
 - **POSIX sh na urządzeniu.** Bez konstrukcji bash poza `local` i bez `jq`. Musi
   działać na toybox / busybox.
-- **Bezpieczeństwo jest nienegocjowalne.** Każde pole manifestu to wrogie wejście;
+- **Bezpieczeństwo jest nienegocjowalne.** Każde pole manifestu to wrogie wejście.
   `validate_plan()` pozostaje fail-closed, a prywatny klucz podpisujący nigdy nie dotyka
   CI ani urządzenia. Nie rozluźniaj kontroli, by test przeszedł.
 - **Rygor przy niepowodzeniu.** Utrzymaj transakcję wznawialną: nic nie raportuje "done"
   bez zgodnego ponownego obliczenia skrótu, nic nie jest nadpisywane bez kopii zapasowej, a
   zastosowania pozostają atomowe.
-- **Zawsze jakość wydania.** Utrzymuj komentarze zwięzłe; bez zbędnych komentarzy.
+- **Zawsze jakość wydania.** Utrzymuj komentarze zwięzłe, bez zbędnych komentarzy.
 - **Jedna logiczna zmiana na PR.** Powiedz, co się zmieniło i dlaczego.
 
 ## Zgłaszanie problemów

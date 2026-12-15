@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../ENGINE.md) · [العربية](../ar/ENGINE.md) · Čeština · [Deutsch](../de/ENGINE.md) · [Español](../es/ENGINE.md) · [فارسی](../fa/ENGINE.md) · [Français](../fr/ENGINE.md) · [हिन्दी](../hi/ENGINE.md) · [Bahasa Indonesia](../id/ENGINE.md) · [Italiano](../it/ENGINE.md) · [日本語](../ja/ENGINE.md) · [한국어](../ko/ENGINE.md) · [Nederlands](../nl/ENGINE.md) · [Polski](../pl/ENGINE.md) · [Português](../pt/ENGINE.md) · [Русский](../ru/ENGINE.md) · [Svenska](../sv/ENGINE.md) · [ไทย](../th/ENGINE.md) · [Türkçe](../tr/ENGINE.md) · [Українська](../uk/ENGINE.md) · [Tiếng Việt](../vi/ENGINE.md) · [中文](../zh/ENGINE.md)
 
 ---
@@ -46,14 +71,14 @@ checku/bootu (WebUI zobrazí modrý info toast "waiting for X network", ne chybu
 
 ## Záruky přísnosti
 
-- **FETCH:** hlídáno `net_policy` (any/wifi/mobile, jen http/https, `file://` nikdy) - nepovolená síť =>
+- **FETCH:** hlídáno `net_policy` (any/wifi/mobile, jen http/https, `file://` nikdy). Nepovolená síť =>
   `DEFERRED` (obnovitelné), bez utracení dat. Stahuje jen to, co chybí, do `<sha>.part` (curl s
   `--connect-timeout` + `--speed-time`, nikdy se nezasekne), dekomprimuje `gz` (toybox `gunzip`), kontroluje `sha256sum` ==
   manifest, atomické `mv` do `blobs/<sha>`. Cachovaný+ok blob se přeskočí. Může naseedovat blob z nezměněného
   lokálního souboru (dedup/offline). **3 selhání na stejném blobu = fáze abortuje bez aplikace čehokoli.** Stane se
   `FETCHED` až když jsou VŠECHNY bloby plánu přítomné+ověřené. Při nastavení toolchainu loguje
   vyřešenou TLS důvěru (cesta k CA + čitelnost, velikost bundlu a počet certifikátů), takže
-  curl `rc 77` při bootu je v `boot.log` samovysvětlující - rozliší prázdný store od
+  curl `rc 77` při bootu je v `boot.log` samovysvětlující a rozliší prázdný store od
   nečitelného (případ SELinux kontextu při bootu).
 - **APPLY** (jen z `FETCHED`): `live`/`soft` -> záloha do `rollback/<v>/` -> `.vdlu-tmp` -> `chmod` -> verify ->
   atomické `rename`. `reboot` -> materializuje do `staged/<path>.vdlu-new` (NEDOTÝKÁ se živého inode).
@@ -65,12 +90,12 @@ checku/bootu (WebUI zobrazí modrý info toast "waiting for X network", ne chybu
   ponechá journal obnovitelný (`cancelled:true`, `error:null`).
 - **mkdir-lock `$VDLU_DIR/lock.d`** serializuje (flock je na toyboxu nepoužitelný, stale-recovery podle PID).
   TRPĚLIVÝ boot-retry nedrží zámek během čekání (`acquire_lock_try`+release mezi pokusy) ani
-  wakelock - šetrný k baterii. Pád/síť/reboot uprostřed -> `resume`/`boot` pokračuje.
+  wakelock, takže je šetrný k baterii. Pád/síť/reboot uprostřed -> `resume`/`boot` pokračuje.
 - **profile=hardened** => `vdlu-verify` povinné na manifestu PŘED použitím, selhání = abort, downgrade zablokován
   (monotónní verze). **trusted** => verify je best-effort, ale hash každého blobu se VŽDY kontroluje.
 - **Allowlist klíče pro module-update (oba profiles):** `verify_manifest` odmítá, fail-closed, jakýkoli manifest, jehož `key_id` není v nakonfigurované `key_id` allowlistu (viz INTERFACES §5/§6), NEŽ se vybere pubkey, takže klíč nižší důvěry, který jen leží v keyringu (např. klíč fingerprint-feedu), nikdy nemůže podepsat flashless root aktualizaci. Bezpečné ve výchozím stavu, když nenastaveno: keyring s jedním klíčem = jen ten jeden klíč, víceklíčový keyring = odmítnuto, dokud není `key_id` připnuto.
-- **Vyloučení kotvy důvěry (VDLU#2):** engine IGNORUJE každou cestu `vdlu/` ve staženém plánu (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) - nikdy nestažena, neaplikována ani nesmazána - i když je podepsaný feed nese. Feed nikdy nemůže vyměnit verifier ani podepisovací klíč na zařízení, kotva důvěry se mění jen úplným podepsaným re-flashem, takže jediný uniklý podepisovací klíč nemůže přetrvat root po síti.
-- **Odklad kvůli zaneprázdnění (opt-in `apply_busy_file`):** s nastaveným `apply_busy_file` (absolutní cesta, které se hostitelský modul dotýká během svých vlastních operací, např. běžící záloha) je APPLY odložen, dokud ta cesta existuje - update nikdy nevymění soubory modulu uprostřed operace. Bloby jsou již stažené, takže další spoušť aplikuje bez opětovného stahování.
+- **Vyloučení kotvy důvěry (VDLU#2):** engine IGNORUJE každou cestu `vdlu/` ve staženém plánu (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Ty se nikdy nestahují, neaplikují ani nemažou, i když je podepsaný feed nese. Feed nikdy nemůže vyměnit verifier ani podepisovací klíč na zařízení, kotva důvěry se mění jen úplným podepsaným re-flashem, takže jediný uniklý podepisovací klíč nemůže přetrvat root po síti.
+- **Odklad kvůli zaneprázdnění (opt-in `apply_busy_file`):** s nastaveným `apply_busy_file` (absolutní cesta, které se hostitelský modul dotýká během svých vlastních operací, např. běžící záloha) je APPLY odložen, dokud ta cesta existuje, takže update nikdy nevymění soubory modulu uprostřed operace. Bloby jsou již stažené, takže další spoušť aplikuje bez opětovného stahování.
 - **Stropy velikosti:** 128 MiB na soubor (`MAX_FILE_BYTES`) a 2 MiB na manifest (`MAX_MANIFEST_BYTES`), vynucené před čtením v `update.sh` i `vdlu-verify` (anti dekompresní bomba / anti-OOM).
 - Degraduje elegantně: chybějící binary / síť dole / plný disk -> jasná chyba na stderr + `state:ERROR` v
   journalu, bez poškození modulu.

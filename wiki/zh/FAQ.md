@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 对最常出现的问题的简短回答。每一条都链接到有完整叙述的那一页。
@@ -51,7 +76,7 @@ activate" 横幅。参见 [[Reboot Handling]]。
 交付当前和先前两个公钥意味着一个被轮换的密钥永远不会砖掉较旧的安装。由于一次轮换会在 keyring 中留下不止一个密钥，你还必须钉定哪个密钥可以签名一次模块更新：设置 `key_id` 配置（在轮换窗口期内以逗号分隔）。单密钥 keyring 会自动钉定且无需配置。
 参见 [[Security and Trust Model]]。
 
-## hardened 对比 trusted - 我该用哪个？
+## hardened 对比 trusted：我该用哪个？
 
 对任何公开 feed（通过 `https` 提供，例如 GitHub Pages）使用 `hardened`。
 它使签名成为强制的并阻止降级。只对一个你已经控制的
@@ -63,7 +88,7 @@ activate" 横幅。参见 [[Reboot Handling]]。
 ## 如果一个 blob 被篡改或清单畸形了怎么办？
 
 更新中止，不应用任何内容。一个畸形的清单会在任何 fetch 之前被
-`validate_plan()` 整体拒绝。一个 sha256 与清单不匹配的 blob 会被拒绝；
+`validate_plan()` 整体拒绝。一个 sha256 与清单不匹配的 blob 会被拒绝，
 同一个 blob 上的三次失败会中止 fetch 阶段，不应用任何内容。在任何严重失败时，
 日志记录 `ERROR`，模块保持完好无损。参见 [[Engine]]。
 
@@ -86,7 +111,7 @@ KernelSU、APatch 和 Magisk 上一样运行。它使用 root 管理器的 WebUI
 
 ## 设备上的占用有多大？
 
-很小。引擎是脚本；唯一的二进制是每个 ABI 的 `ed25519-mini`
+很小。引擎是脚本。唯一的二进制是每个 ABI 的 `ed25519-mini`
 校验器（微小）以及，对一个 `https` 源，一个被拉取一次并缓存的静态 `curl`（约 1MB）。
 一个已经捆绑了自己 `curl` 的模块会复用它，
 完全不增加任何下载。Tier-2 blob 缓存保存已验证的内容外加

@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../ENGINE.md) · [العربية](../ar/ENGINE.md) · [Čeština](../cs/ENGINE.md) · [Deutsch](../de/ENGINE.md) · [Español](../es/ENGINE.md) · [فارسی](../fa/ENGINE.md) · [Français](../fr/ENGINE.md) · [हिन्दी](../hi/ENGINE.md) · [Bahasa Indonesia](../id/ENGINE.md) · [Italiano](../it/ENGINE.md) · [日本語](../ja/ENGINE.md) · [한국어](../ko/ENGINE.md) · Nederlands · [Polski](../pl/ENGINE.md) · [Português](../pt/ENGINE.md) · [Русский](../ru/ENGINE.md) · [Svenska](../sv/ENGINE.md) · [ไทย](../th/ENGINE.md) · [Türkçe](../tr/ENGINE.md) · [Українська](../uk/ENGINE.md) · [Tiếng Việt](../vi/ENGINE.md) · [中文](../zh/ENGINE.md)
 
 ---
@@ -46,14 +71,14 @@ check/boot (de WebUI toont een blauwe info-toast "waiting for X network", geen f
 
 ## Strengheidsgaranties
 
-- **FETCH:** gegatet door `net_policy` (any/wifi/mobile, alleen http/https, `file://` nooit) - een niet-toegestaan netwerk ⇒
+- **FETCH:** gegatet door `net_policy` (any/wifi/mobile, alleen http/https, `file://` nooit). Een niet-toegestaan netwerk ⇒
   `DEFERRED` (hervatbaar), zonder data te besteden. Downloadt alleen wat ontbreekt naar `<sha>.part` (curl met
   `--connect-timeout` + `--speed-time`, hangt nooit), decomprimeert `gz` (toybox `gunzip`), controleert `sha256sum` ==
   manifest, atomische `mv` naar `blobs/<sha>`. Een blob die gecached+ok is, wordt overgeslagen. Het kan de blob seeden vanuit een onveranderd
   lokaal bestand (dedup/offline). **3 fouten op dezelfde blob = de fase breekt af zonder iets toe te passen.** Het
   wordt pas `FETCHED` met ALLE blobs van het plan aanwezig+geverifieerd. Bij het opzetten van de toolchain logt
   het de opgeloste TLS-trust (CA-pad + leesbaarheid, bundelgrootte en certificaataantal) zodat een boot-tijd curl
-  `rc 77` zelfverklarend is in `boot.log` - het onderscheidt een lege store van een onleesbare (het
+  `rc 77` zelfverklarend is in `boot.log`. Het onderscheidt een lege store van een onleesbare (het
   boot-SELinux-context-geval).
 - **APPLY** (alleen vanuit `FETCHED`): `live`/`soft` → backup naar `rollback/<v>/` → `.vdlu-tmp` → `chmod` → verify →
   atomische `rename`. `reboot` → materialiseert naar `staged/<path>.vdlu-new` (raakt de live inode NIET aan).
@@ -65,12 +90,12 @@ check/boot (de WebUI toont een blauwe info-toast "waiting for X network", geen f
   laat het journal hervatbaar (`cancelled:true`, `error:null`).
 - **mkdir-lock `$VDLU_DIR/lock.d`** serialiseert (flock is onwerkbaar op toybox, stale-recovery via PID). De
   GEDULDIGE boot-retry houdt de lock niet vast tijdens het wachten (`acquire_lock_try`+release tussen pogingen) noch een
-  wakelock - batterijveilig. Een crash/netwerk/reboot halverwege → `resume`/`boot` gaat door.
+  wakelock, dus batterijveilig. Een crash/netwerk/reboot halverwege → `resume`/`boot` gaat door.
 - **profile=hardened** ⇒ `vdlu-verify` verplicht op het manifest VÓÓR gebruik, falen = afbreken, downgrade geblokkeerd
   (monotone versie). **trusted** ⇒ verify is best-effort, maar de hash van elke blob wordt ALTIJD gecontroleerd.
 - **Allowlist voor module-update-sleutel (beide profiles):** `verify_manifest` weigert, fail-closed, elk manifest waarvan de `key_id` niet in de geconfigureerde `key_id`-allowlist staat (zie INTERFACES §5/§6) VOORDAT de pubkey wordt geselecteerd, zodat een sleutel van lager vertrouwen die slechts in de keyring zit (bijv. een fingerprint-feed-sleutel) nooit een flashless root-update kan tekenen. Standaardveilig wanneer niet ingesteld: keyring met één sleutel = alleen die ene sleutel, keyring met meerdere sleutels = geweigerd tot `key_id` is vastgepind.
-- **Uitsluiting van het vertrouwensanker (VDLU#2):** de engine NEGEERT elk `vdlu/`-pad in een opgehaald plan (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) - nooit opgehaald, toegepast of verwijderd - zelfs als een getekende feed ze meedraagt. Een feed kan de verifier of signeersleutel op het toestel nooit omwisselen, het vertrouwensanker verandert alleen door een volledige getekende re-flash, dus een enkele gelekte signeersleutel kan root niet over de draad laten voortbestaan.
-- **Busy-uitstel (opt-in `apply_busy_file`):** met `apply_busy_file` gezet (een absoluut pad dat de host-module aanraakt tijdens zijn eigen operaties, bijv. een lopende backup) wordt APPLY uitgesteld zolang dat pad bestaat - een update wisselt nooit modulebestanden om midden in een operatie. De blobs zijn al opgehaald, dus de volgende trigger past toe zonder opnieuw te downloaden.
+- **Uitsluiting van het vertrouwensanker (VDLU#2):** de engine NEGEERT elk `vdlu/`-pad in een opgehaald plan (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Ze worden nooit opgehaald, toegepast of verwijderd, zelfs als een getekende feed ze meedraagt. Een feed kan de verifier of signeersleutel op het toestel nooit omwisselen, het vertrouwensanker verandert alleen door een volledige getekende re-flash, dus een enkele gelekte signeersleutel kan root niet over de draad laten voortbestaan.
+- **Busy-uitstel (opt-in `apply_busy_file`):** met `apply_busy_file` gezet (een absoluut pad dat de host-module aanraakt tijdens zijn eigen operaties, bijv. een lopende backup) wordt APPLY uitgesteld zolang dat pad bestaat. Een update wisselt nooit modulebestanden om midden in een operatie. De blobs zijn al opgehaald, dus de volgende trigger past toe zonder opnieuw te downloaden.
 - **Groottelimieten:** 128 MiB per bestand (`MAX_FILE_BYTES`) en 2 MiB per manifest (`MAX_MANIFEST_BYTES`), afgedwongen vóór het lezen in zowel `update.sh` als `vdlu-verify` (anti decompressie-bom / anti-OOM).
 - Degradeert gracieus: ontbrekende binary / netwerk plat / schijf vol → een duidelijke fout op stderr + `state:ERROR` in
   het journal, zonder de module te corrumperen.

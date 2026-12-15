@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Security and Trust Model
 
 VDLU cập nhật một module tại chỗ, qua mạng, với quyền root. Đó là rất nhiều quyền lực chĩa vào một tệp đến từ một feed, nên toàn bộ engine được xây dựng trên một giả định duy nhất:
@@ -12,7 +37,7 @@ Trang này là toàn bộ câu chuyện tin cậy. Xem [[Feed Format]] để bi�
 
 ## Các phiên bản được hỗ trợ
 
-Các bản vá bảo mật đáp xuống `ENGINE_VERSION` mới nhất; một manifest đã ký khai báo engine tối thiểu mà nó cần
+Các bản vá bảo mật đáp xuống `ENGINE_VERSION` mới nhất. Một manifest đã ký khai báo engine tối thiểu mà nó cần
 qua `engine_min`, và engine trên thiết bị từ chối một manifest đòi hỏi nhiều hơn những gì nó hiện thực. Các
 engine được vendor cũ hơn được kỳ vọng phải **re-vendor** để lấy một bản vá, chứ không được back-patch tại
 chỗ.
@@ -53,7 +78,7 @@ Nửa sau của quy tắc: ngay cả sau khi một giá trị vượt qua xác t
 
 ### Một tuyến phòng thủ thứ hai lúc apply
 
-`validate_plan()` chặn `..` **về mặt từ vựng (lexically)**, nhưng một symlink đã tồn tại từ trước sẵn bên trong cây vẫn có thể chuyển hướng một lần ghi. Nên lúc apply, `contained()` phân giải đường dẫn đích thật và xác nhận nó nằm dưới gốc module, fail-closed khi nó không thể phân giải. Các lần ghi là nguyên tử (ghi vào một tên tạm, rồi `rename` đè lên đích) và mọi lần ghi đè đều được sao lưu vào `rollback/` trước; một lần sao lưu thất bại sẽ hủy lần apply thay vì ghi đè mà không có lưới an toàn.
+`validate_plan()` chặn `..` **về mặt từ vựng (lexically)**, nhưng một symlink đã tồn tại từ trước sẵn bên trong cây vẫn có thể chuyển hướng một lần ghi. Nên lúc apply, `contained()` phân giải đường dẫn đích thật và xác nhận nó nằm dưới gốc module, fail-closed khi nó không thể phân giải. Các lần ghi là nguyên tử (ghi vào một tên tạm, rồi `rename` đè lên đích) và mọi lần ghi đè đều được sao lưu vào `rollback/` trước. Một lần sao lưu thất bại sẽ hủy lần apply thay vì ghi đè mà không có lưới an toàn.
 
 ---
 
@@ -114,7 +139,7 @@ VDLU đóng điều này bằng một ràng buộc: trường `module` đã ký 
 
 Việc xác minh trên thiết bị dùng **ed25519-mini**, một bộ kiểm tra tí hon chỉ-để-xác-minh được xây dựng trên TweetNaCl (phạm vi công cộng). **Không có `openssl` trên thiết bị.**
 
-- Mục keyring là **khóa công khai thô 32 byte**, lưu dưới dạng `keyring/<key_id>.pub`. (Khóa công khai PEM chỉ là một artifact phía PC; sao chép một PEM vào keyring thiết bị sẽ phá việc xác minh, vì bộ xác minh mong đợi đúng 32 byte thô.)
+- Mục keyring là **khóa công khai thô 32 byte**, lưu dưới dạng `keyring/<key_id>.pub`. (Khóa công khai PEM chỉ là một artifact phía PC. Sao chép một PEM vào keyring thiết bị sẽ phá việc xác minh, vì bộ xác minh mong đợi đúng 32 byte thô.)
 - `vdlu-verify <manifest.json> <keyring_dir>` tái dựng dạng chuẩn tắc (văn bản manifest với trường `sig` đã bị gỡ bỏ, dạng gọn, khóa đã sắp xếp), băm nó thành thông điệp hex 64 ký tự mà chữ ký bao phủ, giải mã chữ ký base64, kiểm tra nó là 64 byte, và hỏi `ed25519-mini <pub32> <msg> <sig64>` cho một phán quyết. rc 0 = hợp lệ, bất cứ thứ gì khác = từ chối.
 - Nhị phân là tĩnh theo từng ABI (arm64-v8a, armeabi-v7a, x86, x86_64), với một `PROVENANCE.json` ghim chính xác các nguồn TweetNaCl, hash của wrapper và các cờ build, nên thứ đang chạy như root là có thể kiểm toán.
 - `key_id` từ manifest tự nó được làm sạch (không `/`, không `..`, không dấu nháy) trước khi nó được dùng để chọn một tệp keyring, nên nó không thể thoát khỏi thư mục keyring.
@@ -125,7 +150,7 @@ Keyring được ship bên trong module lúc flash và không bị engine cập 
 
 ### Luân chuyển khóa không làm hỏng (brick) các bản cài cũ
 
-Khi một khóa ký được luân chuyển, keyring ship **cả khóa công khai thô hiện tại lẫn khóa trước đó**. Bộ xác minh chọn tệp khóa theo `key_id` của manifest, nên một feed vẫn được ký bằng khóa cũ sẽ xác minh so với pubkey cũ, và một feed được ký bằng khóa mới sẽ xác minh so với khóa mới. Một thiết bị chưa cập nhật vượt qua lần luân chuyển vẫn tiếp tục hoạt động; không có gì bị bỏ mắc kẹt.
+Khi một khóa ký được luân chuyển, keyring ship **cả khóa công khai thô hiện tại lẫn khóa trước đó**. Bộ xác minh chọn tệp khóa theo `key_id` của manifest, nên một feed vẫn được ký bằng khóa cũ sẽ xác minh so với pubkey cũ, và một feed được ký bằng khóa mới sẽ xác minh so với khóa mới. Một thiết bị chưa cập nhật vượt qua lần luân chuyển vẫn tiếp tục hoạt động. Không có gì bị bỏ mắc kẹt.
 
 ---
 
@@ -148,7 +173,7 @@ Feed fingerprint giữ gốc tin cậy được ghim riêng của chính nó, `F
 
 ## Loại trừ neo tin cậy phía engine
 
-Danh sách cho phép ở trên quyết định *khóa nào* có thể ký một cập nhật module. Một thay đổi về sau (`ENGINE_VERSION` 5) đóng rủi ro liền kề từ phía bên kia: một feed được ký hợp lệ thậm chí được phép chạm vào những gì. Một feed đã phát hành mang toàn bộ cây module, và cây đó bao gồm thư mục `vdlu/` của chính module - engine, shim `vdlu-verify`, các nhị phân `verify/`, keyring và config. Đó là neo tin cậy. Nếu một cập nhật có thể viết lại chúng, một khóa ký bị rò rỉ duy nhất có thể gửi một bộ xác minh mới hay một keyring mới và duy trì root vô thời hạn.
+Danh sách cho phép ở trên quyết định *khóa nào* có thể ký một cập nhật module. Một thay đổi về sau (`ENGINE_VERSION` 5) đóng rủi ro liền kề từ phía bên kia: một feed được ký hợp lệ thậm chí được phép chạm vào những gì. Một feed đã phát hành mang toàn bộ cây module, và cây đó bao gồm thư mục `vdlu/` của chính module: engine, shim `vdlu-verify`, các nhị phân `verify/`, keyring và config. Đó là neo tin cậy. Nếu một cập nhật có thể viết lại chúng, một khóa ký bị rò rỉ duy nhất có thể gửi một bộ xác minh mới hay một keyring mới và duy trì root vô thời hạn.
 
 Nên engine **bỏ qua** mọi path `vdlu/` trong một kế hoạch được tải về. Nó không bao giờ tải, apply hay xóa chúng, ngay cả khi manifest liệt kê chúng, và nó cũng không từ chối manifest: phần còn lại của module vẫn cập nhật bình thường, và chỉ các path `vdlu/` bị lặng lẽ loại bỏ. Neo tin cậy chỉ có thể thay đổi **duy nhất** qua một lần re-flash có ký đầy đủ của zip module, không bao giờ qua mạng. Điều này bổ sung cho việc loại trừ phía producer trong `vdlu-pack` (vốn giữ các path đó khỏi feed ngay từ đầu) bằng một lớp bảo vệ thứ hai, độc lập trên thiết bị. Cùng thay đổi đó cũng hạ các giới hạn gia cố xuống **128 MiB mỗi tệp** và **2 MiB mỗi manifest**. Được báo cáo bởi Solomag (VD-Modules#1).
 
@@ -156,7 +181,7 @@ Nên engine **bỏ qua** mọi path `vdlu/` trong một kế hoạch được t�
 
 ## Những gì tools-manifest đóng lại
 
-Bootstrap fetch gọn nhẹ tải một `curl` tĩnh ở lần dùng đầu tiên cho các module không ship `curl` của riêng chúng. Vì nhị phân đó chạy như root, chữ ký manifest của riêng nó (ed25519-mini) và hash của nó là **bắt buộc ở mọi profile**, kể cả `trusted`, trước khi nó từng được cài hay thực thi. Webview chỉ là phương tiện vận chuyển; tin cậy đến từ chữ ký và lần kiểm tra hash trên thiết bị, không bao giờ từ việc một lần tải đã thành công.
+Bootstrap fetch gọn nhẹ tải một `curl` tĩnh ở lần dùng đầu tiên cho các module không ship `curl` của riêng chúng. Vì nhị phân đó chạy như root, chữ ký manifest của riêng nó (ed25519-mini) và hash của nó là **bắt buộc ở mọi profile**, kể cả `trusted`, trước khi nó từng được cài hay thực thi. Webview chỉ là phương tiện vận chuyển. Tin cậy đến từ chữ ký và lần kiểm tra hash trên thiết bị, không bao giờ từ việc một lần tải đã thành công.
 
 ---
 
@@ -166,14 +191,14 @@ Ngay cả khi sở hữu feed, hoặc ngồi trên đường truyền như một
 
 - **Ghi ra ngoài module.** Các đường dẫn tuyệt đối, `..`, `.`, các ký tự điều khiển và dấu gạch chéo ở cuối đều bị từ chối trước bất kỳ lần apply nào, và việc chuyển hướng symlink lại bị bắt lần nữa lúc apply.
 - **Xóa ra ngoài module.** Các mục `delete[]` vượt qua cùng một xác thực đường dẫn.
-- **Chèn một lệnh.** Không giá trị manifest nào bị nội suy vào một shell hoặc `awk system()`; `sha256` phải là hex 64 ký tự thuần hoặc toàn bộ manifest bị từ chối.
+- **Chèn một lệnh.** Không giá trị manifest nào bị nội suy vào một shell hoặc `awk system()`. `sha256` phải là hex 64 ký tự thuần hoặc toàn bộ manifest bị từ chối.
 - **Ship mã chưa ký tới một bản cài công khai.** `hardened` khiến chữ ký là bắt buộc, và profile fail-closed bằng cách đảo ngược, nên không lỗi gõ hay giá trị băm nát nào hạ cấp điều đó.
 - **Ký một cập nhật module bằng một khóa có độ tin cậy thấp hơn.** `key_id` cập nhật module được ghim vào một danh sách cho phép fail-closed, được kiểm tra trước khi pubkey được chọn, nên một khóa feed fingerprint bị rò rỉ dùng chung keyring không thể ký một bản cập nhật root đầy đủ.
 - **Phục vụ feed đã ký của một module khác ở đây.** Trường `module` đã ký phải bằng `MODID` này.
 - **Cuốn bạn lùi lại.** Hạ cấp bị chặn trong `hardened`.
-- **Làm hỏng một blob mà không bị phát hiện.** Mọi blob đã tải đều được băm lại so với `sha256` của manifest ở cả hai profile; một lần không khớp sau ba lần thử sẽ hủy pha này mà không áp dụng gì.
+- **Làm hỏng một blob mà không bị phát hiện.** Mọi blob đã tải đều được băm lại so với `sha256` của manifest ở cả hai profile. Một lần không khớp sau ba lần thử sẽ hủy pha này mà không áp dụng gì.
 - **Tráo vào một bộ fetch root giả.** `curl` được bootstrap được kiểm tra chữ ký và hash trước khi nó được cài hoặc chạy, ở mọi profile.
-- **Áp dụng dở dang một bản cập nhật hỏng.** Giao dịch chỉ đạt `DONE` khi một lần băm lại mọi thứ đều khớp; một lần apply thất bại sẽ rollback thay vì ghi đè mà không có bản sao lưu.
+- **Áp dụng dở dang một bản cập nhật hỏng.** Giao dịch chỉ đạt `DONE` khi một lần băm lại mọi thứ đều khớp. Một lần apply thất bại sẽ rollback thay vì ghi đè mà không có bản sao lưu.
 
 ---
 

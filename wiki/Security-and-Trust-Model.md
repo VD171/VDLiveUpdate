@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Security and Trust Model
 
 VDLU updates a module in place, over the network, as root. That is a lot of power pointed at a file that comes from a feed, so the whole engine is built on a single assumption:
@@ -12,7 +37,7 @@ This page is the full trust story. See [[Feed Format]] for the manifest schema i
 
 ## Supported versions
 
-Security fixes land in the latest `ENGINE_VERSION`; a signed manifest declares the
+Security fixes land in the latest `ENGINE_VERSION`. A signed manifest declares the
 minimum engine it needs via `engine_min`, and the on-device engine refuses a manifest
 that asks for more than it implements. Older vendored engines are expected to
 **re-vendor** to pick up a fix, not to be back-patched in place.
@@ -53,7 +78,7 @@ The second half of the rule: even after a value passes validation, it is never i
 
 ### A second line of defense at apply time
 
-`validate_plan()` blocks `..` **lexically**, but a pre-existing symlink already inside the tree could still redirect a write. So at apply time `contained()` resolves the real target path and confirms it sits under the module base, failing closed when it cannot resolve. Writes are atomic (write to a temp name, then `rename` over the target) and every overwrite is backed up to `rollback/` first; a failed backup aborts the apply rather than overwrite with no safety net.
+`validate_plan()` blocks `..` **lexically**, but a pre-existing symlink already inside the tree could still redirect a write. So at apply time `contained()` resolves the real target path and confirms it sits under the module base, failing closed when it cannot resolve. Writes are atomic (write to a temp name, then `rename` over the target) and every overwrite is backed up to `rollback/` first. A failed backup aborts the apply rather than overwrite with no safety net.
 
 ---
 
@@ -114,7 +139,7 @@ VDLU closes this with a bind: the signed `module` field inside the manifest must
 
 Verification on the device uses **ed25519-mini**, a tiny verify-only checker built on TweetNaCl (public domain). There is **no `openssl` on the device**.
 
-- The keyring entry is the **raw 32-byte public key**, stored as `keyring/<key_id>.pub`. (The PEM public key is a PC-side artifact only; copying a PEM into the device keyring breaks verification, since the verifier expects exactly 32 raw bytes.)
+- The keyring entry is the **raw 32-byte public key**, stored as `keyring/<key_id>.pub`. (The PEM public key is a PC-side artifact only. Copying a PEM into the device keyring breaks verification, since the verifier expects exactly 32 raw bytes.)
 - `vdlu-verify <manifest.json> <keyring_dir>` reconstructs the canonical form (the manifest text with the `sig` field removed, compact, sorted keys), hashes it to the 64-char hex message the signature covers, decodes the base64 signature, checks it is 64 bytes, and asks `ed25519-mini <pub32> <msg> <sig64>` for a verdict. rc 0 = valid, anything else = reject.
 - The binary is static per ABI (arm64-v8a, armeabi-v7a, x86, x86_64), with a `PROVENANCE.json` pinning the exact TweetNaCl sources, wrapper hash and build flags, so the thing running as root is auditable.
 - The `key_id` from the manifest is itself sanitized (no `/`, no `..`, no quote) before it is used to pick a keyring file, so it cannot escape the keyring directory.
@@ -125,7 +150,7 @@ The keyring ships inside the module at flash time and does not get rewritten by 
 
 ### Key rotation does not brick older installs
 
-When a signing key is rotated, the keyring ships **both the current and the previous raw public keys**. The verifier selects the key file by the manifest's `key_id`, so a feed still signed by the old key verifies against the old pubkey, and a feed signed by the new key verifies against the new one. A device that has not updated past the rotation keeps working; nothing is stranded.
+When a signing key is rotated, the keyring ships **both the current and the previous raw public keys**. The verifier selects the key file by the manifest's `key_id`, so a feed still signed by the old key verifies against the old pubkey, and a feed signed by the new key verifies against the new one. A device that has not updated past the rotation keeps working. Nothing is stranded.
 
 ---
 
@@ -148,7 +173,7 @@ The fingerprint feed keeps its own separate pinned trust root, `FEED_KEY_ID`. It
 
 ## The engine-side trust-anchor exclusion
 
-The allowlist above decides *which* key may sign a module update. A later change (`ENGINE_VERSION` 5) closes the adjacent risk from the other side: what a validly signed feed is even allowed to touch. A published feed carries the whole module tree, and that tree includes the module's own `vdlu/` directory - the engine, the `vdlu-verify` shim, the `verify/` binaries, the keyring and the config. Those are the trust anchor. If an update could rewrite them, a single leaked signing key could ship a new verifier or a new keyring and persist root indefinitely.
+The allowlist above decides *which* key may sign a module update. A later change (`ENGINE_VERSION` 5) closes the adjacent risk from the other side: what a validly signed feed is even allowed to touch. A published feed carries the whole module tree, and that tree includes the module's own `vdlu/` directory: the engine, the `vdlu-verify` shim, the `verify/` binaries, the keyring and the config. Those are the trust anchor. If an update could rewrite them, a single leaked signing key could ship a new verifier or a new keyring and persist root indefinitely.
 
 So the engine **ignores** every `vdlu/` path in a fetched plan. It never fetches, applies, or deletes them, even when the manifest lists them, and it does not reject the manifest either: the rest of the module still updates normally, and only the `vdlu/` paths are silently dropped. The trust anchor can change **only** by a full signed re-flash of the module zip, never over the wire. This complements the producer-side exclusion in `vdlu-pack` (which keeps those paths off the feed in the first place) with a second, independent guard on the device. The same change also lowered the hardening ceilings to **128 MiB per file** and **2 MiB per manifest**. Reported by Solomag (VD-Modules#1).
 
@@ -156,7 +181,7 @@ So the engine **ignores** every `vdlu/` path in a fetched plan. It never fetches
 
 ## What the tools-manifest closes
 
-The slim fetch bootstrap downloads a static `curl` on first use for modules that do not ship their own. Because that binary runs as root, its own manifest signature (ed25519-mini) and its hash are **mandatory in any profile**, including `trusted`, before it is ever installed or executed. The webview is only transport; trust comes from the on-device signature and hash check, never from the fact that a download succeeded.
+The slim fetch bootstrap downloads a static `curl` on first use for modules that do not ship their own. Because that binary runs as root, its own manifest signature (ed25519-mini) and its hash are **mandatory in any profile**, including `trusted`, before it is ever installed or executed. The webview is only transport. Trust comes from the on-device signature and hash check, never from the fact that a download succeeded.
 
 ---
 
@@ -166,14 +191,14 @@ Even owning the feed, or sitting on the wire as a full MITM, an attacker cannot:
 
 - **Write outside the module.** Absolute paths, `..`, `.`, control characters and trailing slashes are all rejected before any apply, and symlink redirection is caught again at apply time.
 - **Delete outside the module.** `delete[]` entries pass the same path validation.
-- **Inject a command.** No manifest value is interpolated into a shell or `awk system()`; `sha256` must be pure 64-hex or the whole manifest is rejected.
+- **Inject a command.** No manifest value is interpolated into a shell or `awk system()`. `sha256` must be pure 64-hex or the whole manifest is rejected.
 - **Ship unsigned code to a public install.** `hardened` makes the signature mandatory, and the profile is fail-closed by inversion, so no typo or mangled value downgrades that.
 - **Sign a module update with a lower-trust key.** The module-update `key_id` is pinned to a fail-closed allowlist, checked before the pubkey is selected, so a leaked fingerprint-feed key sharing the keyring cannot sign a full root update.
 - **Serve another module's signed feed here.** The signed `module` field must equal this `MODID`.
 - **Roll you back.** Downgrade is blocked in `hardened`.
-- **Corrupt a blob undetected.** Every downloaded blob is re-hashed against the manifest `sha256` in both profiles; a mismatch after three tries aborts the phase with nothing applied.
+- **Corrupt a blob undetected.** Every downloaded blob is re-hashed against the manifest `sha256` in both profiles. A mismatch after three tries aborts the phase with nothing applied.
 - **Swap in a fake root fetcher.** The bootstrapped `curl` is signature- and hash-checked before it is installed or run, in every profile.
-- **Half-apply a corrupt update.** The transaction only reaches `DONE` when a re-hash of everything matches; a failed apply rolls back rather than overwrite without a backup.
+- **Half-apply a corrupt update.** The transaction only reaches `DONE` when a re-hash of everything matches. A failed apply rolls back rather than overwrite without a backup.
 
 ---
 

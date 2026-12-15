@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Contributing
 
 योगदान आमंत्रित हैं। VDLU एक flashless, incremental self-update engine है जो
 KernelSU / APatch / Magisk modules में vendored है। यह पेज व्यावहारिक dev
-workflow है; टुकड़े कैसे फिट होते हैं इसके लिए, पहले पढ़ें [[Architecture]], [[Engine]] और
+workflow है। टुकड़े कैसे फिट होते हैं इसके लिए, पहले पढ़ें [[Architecture]], [[Engine]] और
 [[Producer]]।
 
 ## कुछ भी compile नहीं होता
@@ -59,13 +84,13 @@ node --check webui/vdlu.js   # WebUI JS syntax
 
 - **device पर POSIX sh.** `local` से आगे कोई bashism नहीं, और कोई `jq` नहीं। इसे
   toybox / busybox पर चलना होता है।
-- **Security गैर-परक्राम्य है।** हर manifest field hostile input है;
+- **Security गैर-परक्राम्य है।** हर manifest field hostile input है।
   `validate_plan()` fail-closed रहता है, और private signing key कभी
   CI या एक device को नहीं छूती। एक test पास कराने के लिए एक check ढीला मत करो।
 - **Failure पर कठोरता।** transaction को resumable रखो: कोई चीज़ एक मेल खाते re-hash के बिना "done" रिपोर्ट नहीं करती,
   कोई चीज़ बिना एक backup के overwrite नहीं होती, और
   applies atomic रहती हैं।
-- **हमेशा release quality.** comments संक्षिप्त रखो; कोई बेवजह comments नहीं।
+- **हमेशा release quality.** comments संक्षिप्त रखो, कोई बेवजह comments नहीं।
 - **प्रति PR एक logical change.** बताओ कि क्या बदला और क्यों।
 
 ## Issues दर्ज करना

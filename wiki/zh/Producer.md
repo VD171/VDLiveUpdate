@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Producer
 
 **Producer** 是 VDLU 的 PC / 发布端：一小组工具，把一个完成的模块目录树转换成一个已签名、按内容寻址、供设备据以更新的 feed。这里没有任何东西运行在手机上。这些工具运行在你的发布机器上（或者对于可以安全运行的部分，在 CI 中）。
@@ -47,7 +72,7 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 - 否则用 `raw`（小文件在传输时的 gzip 已经覆盖，或者本就不可压缩的数据）。
 - 如果构建主机上缺少 `gzip`，一切都以 `raw` 存储。打包绝不会因此失败。
 
-清单中的 `sha256` **始终**是原始内容的；`enc` 只是命名 blob 恰好是如何存储的。设备用 toybox `gunzip` 解压 `gz` blob，然后对照原始内容校验哈希。
+清单中的 `sha256` **始终**是原始内容的。`enc` 只是命名 blob 恰好是如何存储的。设备用 toybox `gunzip` 解压 `gz` blob，然后对照原始内容校验哈希。
 
 ### reboot class 与安全
 
@@ -84,7 +109,7 @@ vdlu-keygen <id> <out_dir>
 
 原始 32 字节公钥是设备校验器所读取的东西（它不携带 `openssl`，因此无法读取 PEM）。你把 `<id>.pub.raw` 内嵌进模块，作为 `vdlu/keyring/<id>.pub`。PEM 仅供 PC 端使用。这种拆分，以及密钥轮换（key rotation）如何工作，在 [[Security and Trust Model]] 中有解释。
 
-> **多密钥 keyring 必须钉定 `key_id`。**如果模块的 keyring 交付不止一个密钥（例如 release 密钥加上一个较低信任的指纹 feed 密钥），引擎不会猜测哪一个可以签名一次模块更新。把 `key_id` 配置设为被允许签名更新的那个密钥，或在轮换窗口期内以逗号分隔的多个密钥；单密钥 keyring 会自动钉定且无需配置。这就是模块更新允许列表，在 [[Security and Trust Model]] 中有讲述。
+> **多密钥 keyring 必须钉定 `key_id`。**如果模块的 keyring 交付不止一个密钥（例如 release 密钥加上一个较低信任的指纹 feed 密钥），引擎不会猜测哪一个可以签名一次模块更新。把 `key_id` 配置设为被允许签名更新的那个密钥，或在轮换窗口期内以逗号分隔的多个密钥。单密钥 keyring 会自动钉定且无需配置。这就是模块更新允许列表，在 [[Security and Trust Model]] 中有讲述。
 
 > 私有的 `.pem` 是整个系统中唯一的秘密。把它从每台设备上、从每次仓库推送中排除出去。见下面关于 CI 的说明。
 
@@ -104,7 +129,7 @@ vdlu-sign <manifest.json> <privkey.pem> <key_id>
 
 ### 签名密钥始终在 CI 之外
 
-这是一个刻意的设计点。CI 可以运行 `vdlu-pack` 并生成一个完全有效的**无密钥 baseline**（一个未签名的种子清单；见 [[Feed Format]]），因此全新安装一出生即为当前版本，而 CI 从不接触私钥。已发布 feed 的实际签名由你在本地用 `vdlu-sign` 完成。这样，签名密钥 100% 在 CI 之外，而且只有你手动发布的那个 feed 才被签名。
+这是一个刻意的设计点。CI 可以运行 `vdlu-pack` 并生成一个完全有效的**无密钥 baseline**（一个未签名的种子清单，见 [[Feed Format]]），因此全新安装一出生即为当前版本，而 CI 从不接触私钥。已发布 feed 的实际签名由你在本地用 `vdlu-sign` 完成。这样，签名密钥 100% 在 CI 之外，而且只有你手动发布的那个 feed 才被签名。
 
 ---
 
@@ -116,7 +141,7 @@ vdlu-sign <manifest.json> <privkey.pem> <key_id>
 vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 ```
 
-它构建清单的**保留集**：当前的 `manifest.json`，加上按版本计的最近 `N` 个归档清单（默认 `N=3`，给出一个回滚余量），再加上你用 `--keep` 指名的任何清单。一个**没有**被任何保留清单引用的 blob 就是孤儿，是移除的候选。保留集是一个并集，因此只要任何保留的发布仍需要某个 blob，它就会留下；一台停留在较旧保留版本上的设备永远不会失去它的拉取。
+它构建清单的**保留集**：当前的 `manifest.json`，加上按版本计的最近 `N` 个归档清单（默认 `N=3`，给出一个回滚余量），再加上你用 `--keep` 指名的任何清单。一个**没有**被任何保留清单引用的 blob 就是孤儿，是移除的候选。保留集是一个并集，因此只要任何保留的发布仍需要某个 blob，它就会留下，一台停留在较旧保留版本上的设备永远不会失去它的拉取。
 
 `vdlu-gc` 被构建得很安全：
 

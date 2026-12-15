@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Producer
 
 Le **producteur** est le côté PC / publication de VDLU : le petit ensemble d'outils qui transforment une arborescence de module finalisée en un feed signé et adressé par contenu depuis lequel l'appareil peut se mettre à jour. Rien ici ne tourne sur le téléphone. Ces outils tournent sur votre machine de publication (ou, pour les parties où c'est sûr, en CI).
@@ -47,7 +72,7 @@ Pour chaque fichier, `vdlu-pack` décide comment stocker le blob :
 - `raw` sinon (petits fichiers que le gzip sur le fil couvre déjà, ou données déjà incompressibles).
 - Si `gzip` est absent sur l'hôte de build, tout est stocké en `raw`. Le packaging n'échoue jamais pour cette raison.
 
-Le `sha256` dans le manifeste est **toujours** celui du contenu original ; `enc` ne nomme que la manière dont le blob se trouve stocké. L'appareil décompresse les blobs `gz` avec le `gunzip` de toybox puis vérifie le hachage par rapport à l'original.
+Le `sha256` dans le manifeste est **toujours** celui du contenu original. `enc` ne nomme que la manière dont le blob se trouve stocké. L'appareil décompresse les blobs `gz` avec le `gunzip` de toybox puis vérifie le hachage par rapport à l'original.
 
 ### Classe de redémarrage et sécurité
 
@@ -84,7 +109,7 @@ Il écrit trois fichiers :
 
 La clé publique de 32 octets bruts est ce que le vérificateur de l'appareil lit (il n'embarque pas d'`openssl`, donc il ne peut pas lire le PEM). Vous embarquez `<id>.pub.raw` dans le module sous `vdlu/keyring/<id>.pub`. Le PEM est pour un usage côté PC uniquement. Cette séparation, et le fonctionnement de la rotation de clé, sont expliqués dans [[Security and Trust Model]].
 
-> **Un keyring à plusieurs clés doit épingler `key_id`.** Si le keyring du module livre plus d'une clé (par exemple la clé de release plus une clé de feed de fingerprint de moindre confiance), le moteur ne devinera pas laquelle peut signer une mise à jour de module. Définissez la config `key_id` sur la clé, ou les clés séparées par des virgules pendant une fenêtre de rotation, qui est autorisée à signer les mises à jour ; un keyring à clé unique s'épingle automatiquement et n'a besoin d'aucune config. C'est la liste d'autorisation de mise à jour de module, couverte dans [[Security and Trust Model]].
+> **Un keyring à plusieurs clés doit épingler `key_id`.** Si le keyring du module livre plus d'une clé (par exemple la clé de release plus une clé de feed de fingerprint de moindre confiance), le moteur ne devinera pas laquelle peut signer une mise à jour de module. Définissez la config `key_id` sur la clé, ou les clés séparées par des virgules pendant une fenêtre de rotation, qui est autorisée à signer les mises à jour. Un keyring à clé unique s'épingle automatiquement et n'a besoin d'aucune config. C'est la liste d'autorisation de mise à jour de module, couverte dans [[Security and Trust Model]].
 
 > Le `.pem` privé est le seul secret de tout le système. Gardez-le hors de tout appareil et hors de tout push de dépôt. Voir la note CI ci-dessous.
 
@@ -104,7 +129,7 @@ La clé privée n'est lue qu'ici, sur votre machine, et ne la quitte jamais.
 
 ### La clé de signature reste hors de la CI
 
-C'est un point de conception délibéré. La CI peut exécuter `vdlu-pack` et produire une **baseline sans clé** parfaitement valide (un manifeste de semence non signé ; voir [[Feed Format]]), de sorte qu'une nouvelle installation naît à jour sans que la CI ne touche jamais une clé privée. La signature réelle du feed publié est effectuée par vous, localement, avec `vdlu-sign`. Ainsi la clé de signature est à 100 pour cent hors de la CI, et seul le feed que vous publiez à la main est signé.
+C'est un point de conception délibéré. La CI peut exécuter `vdlu-pack` et produire une **baseline sans clé** parfaitement valide (un manifeste de semence non signé, voir [[Feed Format]]), de sorte qu'une nouvelle installation naît à jour sans que la CI ne touche jamais une clé privée. La signature réelle du feed publié est effectuée par vous, localement, avec `vdlu-sign`. Ainsi la clé de signature est à 100 pour cent hors de la CI, et seul le feed que vous publiez à la main est signé.
 
 ---
 
@@ -116,7 +141,7 @@ Parce que les blobs sont adressés par contenu et immuables, `blobs/` ne fait qu
 vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 ```
 
-Il construit l'**ensemble retenu** de manifestes : le `manifest.json` courant, plus les `N` derniers manifestes archivés par version (par défaut `N=3`, donnant une marge de rollback), plus tous ceux que vous nommez avec `--keep`. Un blob référencé par **aucun** manifeste retenu est un orphelin et un candidat à la suppression. L'ensemble retenu est une union, aussi un blob reste tant qu'une release retenue en a encore besoin ; un appareil resté sur une version retenue plus ancienne ne perd jamais son fetch.
+Il construit l'**ensemble retenu** de manifestes : le `manifest.json` courant, plus les `N` derniers manifestes archivés par version (par défaut `N=3`, donnant une marge de rollback), plus tous ceux que vous nommez avec `--keep`. Un blob référencé par **aucun** manifeste retenu est un orphelin et un candidat à la suppression. L'ensemble retenu est une union, aussi un blob reste tant qu'une release retenue en a encore besoin, et un appareil resté sur une version retenue plus ancienne ne perd jamais son fetch.
 
 `vdlu-gc` est conçu pour être sûr :
 

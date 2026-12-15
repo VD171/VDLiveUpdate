@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Security and Trust Model
 
 VDLU memperbarui modul di tempat, melalui jaringan, sebagai root. Itu kekuatan besar yang diarahkan pada file yang berasal dari sebuah feed, jadi seluruh engine dibangun di atas satu asumsi tunggal:
@@ -12,7 +37,7 @@ Halaman ini adalah cerita trust lengkap. Lihat [[Feed Format]] untuk skema manif
 
 ## Versi yang didukung
 
-Perbaikan keamanan mendarat di `ENGINE_VERSION` terbaru; sebuah manifest yang ditandatangani
+Perbaikan keamanan mendarat di `ENGINE_VERSION` terbaru. Sebuah manifest yang ditandatangani
 mendeklarasikan engine minimum yang dibutuhkannya via `engine_min`, dan engine di perangkat menolak
 sebuah manifest yang meminta lebih dari yang diimplementasikannya. Engine ter-vendor yang lebih lama
 diharapkan untuk **re-vendor** guna mengambil sebuah perbaikan, bukan di-back-patch di tempat.
@@ -53,7 +78,7 @@ Paruh kedua aturan: bahkan setelah sebuah nilai lolos validasi, ia tidak pernah 
 
 ### Garis pertahanan kedua pada saat apply
 
-`validate_plan()` memblokir `..` secara **leksikal**, tetapi symlink yang sudah ada di dalam tree masih bisa mengalihkan penulisan. Jadi pada saat apply `contained()` me-resolve path target nyata dan memastikan ia duduk di bawah base modul, fail-closed ketika ia tidak dapat me-resolve. Penulisan bersifat atomik (tulis ke nama temp, lalu `rename` di atas target) dan setiap penimpaan dibackup ke `rollback/` terlebih dahulu; backup yang gagal membatalkan apply alih-alih menimpa tanpa jaring pengaman.
+`validate_plan()` memblokir `..` secara **leksikal**, tetapi symlink yang sudah ada di dalam tree masih bisa mengalihkan penulisan. Jadi pada saat apply `contained()` me-resolve path target nyata dan memastikan ia duduk di bawah base modul, fail-closed ketika ia tidak dapat me-resolve. Penulisan bersifat atomik (tulis ke nama temp, lalu `rename` di atas target) dan setiap penimpaan dibackup ke `rollback/` terlebih dahulu. Backup yang gagal membatalkan apply alih-alih menimpa tanpa jaring pengaman.
 
 ---
 
@@ -114,7 +139,7 @@ VDLU menutup ini dengan sebuah bind: field `module` yang ditandatangani di dalam
 
 Verifikasi di perangkat memakai **ed25519-mini**, pemeriksa verify-only mungil yang dibangun di atas TweetNaCl (public domain). **Tidak ada `openssl` di perangkat.**
 
-- Entri keyring adalah **raw 32-byte public key**, disimpan sebagai `keyring/<key_id>.pub`. (PEM public key adalah artifact sisi PC saja; menyalin PEM ke keyring perangkat merusak verifikasi, karena verifier mengharapkan tepat 32 raw byte.)
+- Entri keyring adalah **raw 32-byte public key**, disimpan sebagai `keyring/<key_id>.pub`. (PEM public key adalah artifact sisi PC saja. Menyalin PEM ke keyring perangkat merusak verifikasi, karena verifier mengharapkan tepat 32 raw byte.)
 - `vdlu-verify <manifest.json> <keyring_dir>` merekonstruksi bentuk kanonik (teks manifest dengan field `sig` dihilangkan, compact, key terurut), meng-hash-nya ke message hex 64-karakter yang dicakup signature, mendekode signature base64, memeriksa ia 64 byte, dan menanyakan `ed25519-mini <pub32> <msg> <sig64>` untuk sebuah verdict. rc 0 = valid, selain itu = tolak.
 - Biner bersifat static per ABI (arm64-v8a, armeabi-v7a, x86, x86_64), dengan sebuah `PROVENANCE.json` yang memaku source TweetNaCl persis, hash wrapper dan build flag, sehingga hal yang berjalan sebagai root dapat diaudit.
 - `key_id` dari manifest itu sendiri disanitasi (tanpa `/`, tanpa `..`, tanpa quote) sebelum ia dipakai untuk memilih file keyring, sehingga ia tidak dapat melarikan diri dari direktori keyring.
@@ -125,7 +150,7 @@ Keyring dikirim di dalam modul pada saat flash dan tidak ditulis ulang oleh engi
 
 ### Rotasi key tidak mem-brick instalasi lama
 
-Ketika sebuah signing key dirotasi, keyring mengirim **baik raw public key saat ini maupun yang sebelumnya**. Verifier memilih file key berdasarkan `key_id` manifest, jadi feed yang masih ditandatangani oleh key lama terverifikasi terhadap pubkey lama, dan feed yang ditandatangani oleh key baru terverifikasi terhadap yang baru. Perangkat yang belum update melewati rotasi tetap berjalan; tidak ada yang terdampar.
+Ketika sebuah signing key dirotasi, keyring mengirim **baik raw public key saat ini maupun yang sebelumnya**. Verifier memilih file key berdasarkan `key_id` manifest, jadi feed yang masih ditandatangani oleh key lama terverifikasi terhadap pubkey lama, dan feed yang ditandatangani oleh key baru terverifikasi terhadap yang baru. Perangkat yang belum update melewati rotasi tetap berjalan. Tidak ada yang terdampar.
 
 ---
 
@@ -148,7 +173,7 @@ Feed fingerprint mempertahankan trust root ter-pin-nya sendiri yang terpisah, `F
 
 ## Pengecualian jangkar-kepercayaan sisi-engine
 
-Allowlist di atas memutuskan *key mana* yang boleh menandatangani sebuah update modul. Sebuah perubahan kemudian (`ENGINE_VERSION` 5) menutup risiko di sebelahnya dari sisi lain: apa yang bahkan boleh disentuh oleh sebuah feed yang ditandatangani valid. Sebuah feed yang dipublikasikan membawa seluruh tree modul, dan tree itu mencakup direktori `vdlu/` milik modul itu sendiri - engine, shim `vdlu-verify`, biner `verify/`, keyring dan config. Itulah trust anchor. Jika sebuah update dapat menulis ulangnya, sebuah signing key tunggal yang bocor dapat mengirim verifier baru atau keyring baru dan mempertahankan root tanpa batas.
+Allowlist di atas memutuskan *key mana* yang boleh menandatangani sebuah update modul. Sebuah perubahan kemudian (`ENGINE_VERSION` 5) menutup risiko di sebelahnya dari sisi lain: apa yang bahkan boleh disentuh oleh sebuah feed yang ditandatangani valid. Sebuah feed yang dipublikasikan membawa seluruh tree modul, dan tree itu mencakup direktori `vdlu/` milik modul itu sendiri: engine, shim `vdlu-verify`, biner `verify/`, keyring dan config. Itulah trust anchor. Jika sebuah update dapat menulis ulangnya, sebuah signing key tunggal yang bocor dapat mengirim verifier baru atau keyring baru dan mempertahankan root tanpa batas.
 
 Jadi engine **mengabaikan** setiap path `vdlu/` dalam sebuah plan yang diambil. Ia tidak pernah mengambil, menerapkan, atau menghapusnya, bahkan ketika manifest mendaftarkannya, dan ia juga tidak menolak manifest: sisa modul tetap diperbarui secara normal, dan hanya path `vdlu/` yang secara diam-diam dibuang. Trust anchor dapat berubah **hanya** melalui re-flash bertanda tangan penuh atas zip modul, tidak pernah lewat kabel. Ini melengkapi eksklusi sisi-producer di `vdlu-pack` (yang menjauhkan path-path itu dari feed sejak awal) dengan penjaga kedua yang independen di perangkat. Perubahan yang sama juga menurunkan plafon hardening menjadi **128 MiB per file** dan **2 MiB per manifest**. Dilaporkan oleh Solomag (VD-Modules#1).
 
@@ -156,7 +181,7 @@ Jadi engine **mengabaikan** setiap path `vdlu/` dalam sebuah plan yang diambil. 
 
 ## Apa yang ditutup tools-manifest
 
-Bootstrap fetch yang ramping mengunduh `curl` statis pada penggunaan pertama untuk modul yang tidak mengirim `curl`-nya sendiri. Karena biner itu berjalan sebagai root, signature manifest-nya sendiri (ed25519-mini) dan hash-nya **wajib dalam profil apa pun**, termasuk `trusted`, sebelum ia pernah dipasang atau dieksekusi. Webview hanyalah transport; trust datang dari pemeriksaan signature dan hash di perangkat, tidak pernah dari fakta bahwa sebuah download berhasil.
+Bootstrap fetch yang ramping mengunduh `curl` statis pada penggunaan pertama untuk modul yang tidak mengirim `curl`-nya sendiri. Karena biner itu berjalan sebagai root, signature manifest-nya sendiri (ed25519-mini) dan hash-nya **wajib dalam profil apa pun**, termasuk `trusted`, sebelum ia pernah dipasang atau dieksekusi. Webview hanyalah transport. Trust datang dari pemeriksaan signature dan hash di perangkat, tidak pernah dari fakta bahwa sebuah download berhasil.
 
 ---
 
@@ -166,14 +191,14 @@ Bahkan dengan memiliki feed, atau duduk di kabel sebagai MITM penuh, penyerang t
 
 - **Menulis di luar modul.** Path absolut, `..`, `.`, karakter kontrol dan slash di akhir semuanya ditolak sebelum apply apa pun, dan pengalihan symlink tertangkap lagi pada saat apply.
 - **Menghapus di luar modul.** Entri `delete[]` lolos validasi path yang sama.
-- **Menyuntikkan perintah.** Tidak ada nilai manifest yang diinterpolasi ke dalam shell atau `awk system()`; `sha256` harus 64-hex murni atau seluruh manifest ditolak.
+- **Menyuntikkan perintah.** Tidak ada nilai manifest yang diinterpolasi ke dalam shell atau `awk system()`. `sha256` harus 64-hex murni atau seluruh manifest ditolak.
 - **Mengirim kode tak-bertanda-tangan ke instalasi publik.** `hardened` membuat signature wajib, dan profil fail-closed melalui inversi, jadi tidak ada salah ketik atau nilai yang dikacaukan yang men-downgrade itu.
 - **Menandatangani update modul dengan key berkepercayaan-lebih-rendah.** `key_id` update-modul dikunci ke allowlist fail-closed, diperiksa sebelum pubkey dipilih, sehingga key feed fingerprint yang bocor yang berbagi keyring tidak bisa menandatangani update root penuh.
 - **Menyajikan feed yang ditandatangani milik modul lain di sini.** Field `module` yang ditandatangani harus sama dengan `MODID` ini.
 - **Memutar Anda kembali.** Downgrade diblokir dalam `hardened`.
-- **Merusak sebuah blob tanpa terdeteksi.** Setiap blob yang diunduh di-re-hash terhadap `sha256` manifest dalam kedua profil; ketidakcocokan setelah tiga percobaan membatalkan fase tanpa apa pun yang diterapkan.
+- **Merusak sebuah blob tanpa terdeteksi.** Setiap blob yang diunduh di-re-hash terhadap `sha256` manifest dalam kedua profil. Ketidakcocokan setelah tiga percobaan membatalkan fase tanpa apa pun yang diterapkan.
 - **Men-swap masuk fetcher root palsu.** `curl` yang di-bootstrap diperiksa signature dan hash-nya sebelum ia dipasang atau dijalankan, dalam setiap profil.
-- **Setengah-menerapkan update yang rusak.** Transaksi hanya mencapai `DONE` ketika re-hash atas segalanya cocok; apply yang gagal di-rollback alih-alih menimpa tanpa backup.
+- **Setengah-menerapkan update yang rusak.** Transaksi hanya mencapai `DONE` ketika re-hash atas segalanya cocok. Apply yang gagal di-rollback alih-alih menimpa tanpa backup.
 
 ---
 

@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · [العربية](../ar/WEBUI.md) · [Čeština](../cs/WEBUI.md) · [Deutsch](../de/WEBUI.md) · [Español](../es/WEBUI.md) · [فارسی](../fa/WEBUI.md) · [Français](../fr/WEBUI.md) · [हिन्दी](../hi/WEBUI.md) · [Bahasa Indonesia](../id/WEBUI.md) · [Italiano](../it/WEBUI.md) · [日本語](../ja/WEBUI.md) · [한국어](../ko/WEBUI.md) · [Nederlands](../nl/WEBUI.md) · [Polski](../pl/WEBUI.md) · [Português](../pt/WEBUI.md) · [Русский](../ru/WEBUI.md) · [Svenska](../sv/WEBUI.md) · ไทย · [Türkçe](../tr/WEBUI.md) · [Українська](../uk/WEBUI.md) · [Tiếng Việt](../vi/WEBUI.md) · [中文](../zh/WEBUI.md)
 
 ---
 
-# VDLU - WebUI widget (อัปเดตแบบ flashless)
+# VDLU WebUI widget (อัปเดตแบบ flashless)
 
 อินเทอร์เฟซ VDLU (VD Live Update) สำหรับ WebUI ของ root manager แบบ KernelSU/APatch Vanilla JS, ไม่มี framework, ไม่มี
 build, ไม่มี CDN Drop-in: `index.html` ของ host โหลดไฟล์ 2 ไฟล์และเรียก API
@@ -55,7 +80,7 @@ Widget ประกอบคำสั่งเอนจินโดยนำ env
 
 หากละไว้, widget ใช้ของตัวเอง:
 - **`exec(cmd)`** ต้องคืน `Promise` ที่ **resolve** ด้วย stdout (rc 0) และ **reject** ด้วย stderr
-  (rc≠0) - ลายเซ็นของ `ex()` ใน `webroot/index.html` ของ Demo เป๊ะ ๆ Fallback ภายในเรียก
+  (rc≠0) ซึ่งเป็นลายเซ็นของ `ex()` ใน `webroot/index.html` ของ Demo เป๊ะ ๆ Fallback ภายในเรียก
   `ksu.exec(cmd, '{}', cb)` ด้วยสัญญาเดียวกัน
 - **`toast(msg)`** = การแจ้งเตือนชั่วคราวสั้น ๆ (fallback ฉีด mini-toast ของตัวเอง)
 - **`confirm(title,msg,ok,danger,fn)`** = modal (วันนี้ใช้โดย host เท่านั้น, widget ไม่ต้องการการ
@@ -78,7 +103,7 @@ WebUI
 | `refreshBanner()` | ประเมิน banner pending-reboot ถาวรใหม่ |
 
 Toast (corner overlay, non-blocking) และ banner (ด้านบน, ถาวร) ถูกฉีดโดย widget เข้าไปใน
-`document.body` - host ไม่ต้องการ HTML สำหรับมัน แท็บ "Updates" เป็นจุดเดียวที่ host จัดสรร (
+`document.body` host ไม่ต้องการ HTML สำหรับมัน แท็บ "Updates" เป็นจุดเดียวที่ host จัดสรร (
 `<div>` ว่าง)
 
 ### การไหลของสถานะที่ toast สะท้อน (journal.json, §4)
@@ -116,7 +141,7 @@ String ของ widget ดีฟอลต์เป็น **English** (เป็
 ## แหล่งเดียว (parity ข้ามโมดูล)
 
 `vdlu.js`/`vdlu.css` เหล่านี้คือ **สำเนา canonical** ทุกโมดูลที่ฝัง widget
-**re-vendor** สำเนานี้แบบ byte-for-byte เข้าไปใน `webroot/` ของมัน - มัน **ไม่เคย** แก้ไข
+**re-vendor** สำเนานี้แบบ byte-for-byte เข้าไปใน `webroot/` ของมัน และ **ไม่เคย** แก้ไข
 สำเนาของตัวเองในที่เดิม ฟีเจอร์ widget ใหม่เกิดขึ้นที่นี่และไหลลงไปโดยการ re-vendor, ทางกลับทำให้เกิด
 drift เงียบ ๆ (มันเกิดขึ้นจริงมาแล้ว: สำเนาที่ vendor ไว้ตกยุคและขาด `net_policy`, toast
 `DEFERRED` และฟิลด์ `boot_retry`)

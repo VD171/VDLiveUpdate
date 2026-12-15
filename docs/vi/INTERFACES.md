@@ -1,14 +1,39 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · [العربية](../ar/INTERFACES.md) · [Čeština](../cs/INTERFACES.md) · [Deutsch](../de/INTERFACES.md) · [Español](../es/INTERFACES.md) · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · [हिन्दी](../hi/INTERFACES.md) · [Bahasa Indonesia](../id/INTERFACES.md) · [Italiano](../it/INTERFACES.md) · [日本語](../ja/INTERFACES.md) · [한국어](../ko/INTERFACES.md) · [Nederlands](../nl/INTERFACES.md) · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · [Русский](../ru/INTERFACES.md) · [Svenska](../sv/INTERFACES.md) · [ไทย](../th/INTERFACES.md) · [Türkçe](../tr/INTERFACES.md) · [Українська](../uk/INTERFACES.md) · Tiếng Việt · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - Hợp đồng giao diện (đường ghép giữa các thành phần)
+# Hợp đồng giao diện VDLU (đường ghép giữa các thành phần)
 
-**Luật hội tụ:** mọi thành phần đều tuân theo tệp này. Các mảnh từ 4 agent phải **khớp vào nhau** - các
+**Luật hội tụ:** mọi thành phần đều tuân theo tệp này. Các mảnh từ 4 agent phải **khớp vào nhau**. Các
 chữ ký CLI, tên tệp và khóa JSON bên dưới là **bất biến** (một thay đổi nghĩa là phải căn chỉnh tại đây trước).
 
 Các nguyên tắc kế thừa từ các repo: **POSIX sh thuần** trên thiết bị (không có bashism, chạy với toybox/busybox +
-`sha256sum`/`gzip`/`base64` của toybox + `curl` được tải về + `ed25519-mini` nhúng - gọn nhẹ, không có gói
+`sha256sum`/`gzip`/`base64` của toybox + `curl` được tải về + `ed25519-mini` nhúng, gọn nhẹ, không có gói
 binary), **không chú thích thừa**, **luôn release**, **nghiêm ngặt khi thất bại** (giao dịch có thể tiếp tục, không có gì
 bị "xong" giả, không mất gì), **không nới lỏng gì**.
 
@@ -37,7 +62,7 @@ Engine được vendor trong module: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verif
 
 ## 2. CLI của engine (thành phần ENGINE)
 
-`sh update.sh <cmd>` - rc 0 = ok, !=0 = lỗi (stderr có lý do):
+`sh update.sh <cmd>` trả về rc 0 = ok, !=0 = lỗi (stderr có lý do):
 
 | cmd | làm gì |
 |---|---|
@@ -68,11 +93,11 @@ Nguồn blob/manifest: `source` từ config. `<source>` + `/manifest.json`, `/bl
 - `sig`: chữ ký của manifest chuẩn hóa KHÔNG CÓ trường `sig` (§4 của verify).
 - **Loại trừ neo tin cậy (phía engine, VDLU#2):** engine LOẠI BỎ khỏi kế hoạch bất kỳ path
   `files[]`/`delete[]` nào dưới `vdlu/` (chính các `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config của
-  nó) - không bao giờ được tải, apply hay xóa - ngay cả khi một feed đã ký mang chúng. Neo tin cậy trên thiết
+  nó), không bao giờ được tải, apply hay xóa, ngay cả khi một feed đã ký mang chúng. Neo tin cậy trên thiết
   bị chỉ thay đổi qua một lần re-flash có ký đầy đủ, chứ không qua mạng, `vdlu-pack` cũng loại trừ `vdlu/` ở
   phía producer, nên đây là một lớp bảo vệ thứ hai, phía engine, chống lại một khóa ký bị rò rỉ.
 
-## 4. journal.json (ENGINE ghi, WEBUI đọc - hợp đồng tiến độ)
+## 4. journal.json (ENGINE ghi, WEBUI đọc, hợp đồng tiến độ)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -84,7 +109,7 @@ Nguồn blob/manifest: `source` từ config. `<source>` + `/manifest.json`, `/bl
 
 Máy trạng thái (thứ tự cố định): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE` chỉ khi băm lại TẤT CẢ khớp. Một REBOOT-hard đã staging ⇒ `PENDING_REBOOT` (không phải `DONE`). Các lối ra
-khỏi pha `fetch`: `ERROR` (thất bại cứng) hoặc `DEFERRED` (net_policy đã chặn việc tải - lành/có thể tiếp tục,
+khỏi pha `fetch`: `ERROR` (thất bại cứng) hoặc `DEFERRED` (net_policy đã chặn việc tải, lành/có thể tiếp tục,
 không phải lỗi).
 
 ## 5. config (key=value, mỗi dòng một cái, chỉnh sửa được trong WEBUI)
@@ -112,7 +137,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**Thử lại khởi động (offline) - KIÊN NHẪN, an toàn pin:** chỉ lúc `boot` (không bao giờ lúc check/auto-open). Nếu
+**Thử lại khởi động (offline), KIÊN NHẪN, an toàn pin:** chỉ lúc `boot` (không bao giờ lúc check/auto-open). Nếu
 việc tải manifest thất bại do MẠNG (`fetch_offline` phân loại theo mã thoát của fetcher), nó chờ và
 thử lại cho đến khi thành công HOẶC cạn `boot_retry_minutes` thời gian AWAKE. Một thiết kế **không giữ gì và không hao pin**:
 - **Không wakelock:** giữa các lần thử nó là `sleep`, đóng băng trong deep-sleep → thiết bị ngủ bình thường
@@ -120,13 +145,13 @@ thử lại cho đến khi thành công HOẶC cạn `boot_retry_minutes` thời
 - **Không giữ khóa:** `acquire_lock_try`+release GIỮA các lần thử (không giữ khóa trong khi chờ) →
   `run`/check thủ công không bao giờ bị chặn, nếu một run thủ công staging một TARGET trong lúc đó, boot hoãn lại.
 - **Không đánh thức radio vô cớ:** một thăm dò `net_allowed` (qua `net_type`/`ip route get`, tra cứu route ở
-  kernel tôn trọng policy-routing của Android, không gói tin) kiểm soát mỗi lần thử - nó chỉ tốn một fetch khi
+  kernel tôn trọng policy-routing của Android, không gói tin) kiểm soát mỗi lần thử, nên nó chỉ tốn một fetch khi
   mạng đã xuất hiện.
 - KHÔNG BAO GIỜ thử lại một thất bại xác định (manifest/sig/downgrade). `--connect-timeout 15` trên fetch (không
   treo ở captive portal). `service.sh` đưa nó vào nền (boot không bao giờ treo).
 - ⛔ **CỨNG: bật `boot_retry_minutes>0` đòi hỏi engine KIÊN NHẪN** (loại có
   `net_allowed`+`acquire_lock_try`, chuẩn `da7115f4`+). Boot-retry TRƯỚC ĐÓ (giữ khóa suốt cả
-  cửa sổ + thử lại curl mù offline) **HAO PIN/ĐÁNH THỨC RADIO** - bật thử lại trong một engine cũ
+  cửa sổ + thử lại curl mù offline) **HAO PIN/ĐÁNH THỨC RADIO**. Bật thử lại trong một engine cũ
   là một footgun. Khi bật nó, hãy vendor engine hiện tại.
 
 **`net_policy` (any|wifi|mobile):** kiểm soát **VIỆC TẢI** theo loại mạng. `net_type()` phân loại cổng ra
@@ -148,11 +173,11 @@ Engine `97baf887`+ (`file://` không bao giờ bị kiểm soát).
   `ed25519-mini` nhúng (CLI `ed25519-mini <pub32> <msg> <sig64>`, rc 0=hợp lệ/1=không hợp lệ/2=usage).
   rc!=0 = từ chối. **`profile=hardened` ⇒ verify bắt buộc, thất bại = abort.**
   `profile=trusted` ⇒ verify là best-effort (nguồn đã tin cậy qua SSH), nhưng băm của mỗi blob LUÔN được kiểm tra.
-- **allowlist khóa module-update (fail-closed, trước khi chọn pubkey):** `key_id` của manifest phải là một khóa MODULE-UPDATE được chấp nhận trước khi `<key_id>.pub` được chọn - `key_id` của config (§5) chính là allowlist đó. Một keyring CŨNG có thể mang một khóa tin cậy thấp hơn (ví dụ một khóa fingerprint-feed, tự động, tài khoản khác), không có allowlist, một manifest ký bằng khóa đó sẽ xác minh được và áp dụng một bản cập nhật flashless root đầy đủ nếu bị rò rỉ. `verify_manifest` thực thi điều này trong CẢ HAI profiles và truyền tập đã giải quyết cho `vdlu-verify` qua env `VDLU_KEYID_ALLOW` (để trình xác minh standalone cũng đồng thuận). Chưa đặt là an toàn mặc định (keyring một khóa: chỉ khóa đó, keyring nhiều khóa: bị từ chối cho đến khi `key_id` được ghim). Gốc tin cậy của fingerprint-feed là một đường RIÊNG với khóa được ghim của chính nó và không bị ảnh hưởng.
+- **allowlist khóa module-update (fail-closed, trước khi chọn pubkey):** `key_id` của manifest phải là một khóa MODULE-UPDATE được chấp nhận trước khi `<key_id>.pub` được chọn. `key_id` của config (§5) chính là allowlist đó. Một keyring CŨNG có thể mang một khóa tin cậy thấp hơn (ví dụ một khóa fingerprint-feed, tự động, tài khoản khác), không có allowlist, một manifest ký bằng khóa đó sẽ xác minh được và áp dụng một bản cập nhật flashless root đầy đủ nếu bị rò rỉ. `verify_manifest` thực thi điều này trong CẢ HAI profiles và truyền tập đã giải quyết cho `vdlu-verify` qua env `VDLU_KEYID_ALLOW` (để trình xác minh standalone cũng đồng thuận). Chưa đặt là an toàn mặc định (keyring một khóa: chỉ khóa đó, keyring nhiều khóa: bị từ chối cho đến khi `key_id` được ghim). Gốc tin cậy của fingerprint-feed là một đường RIÊNG với khóa được ghim của chính nó và không bị ảnh hưởng.
 - `producer/vdlu-keygen <id> <out>` → sinh `<id>.pem` (priv) + `<id>.pub` (PEM, cho công cụ trên PC) +
   `<id>.pub.raw` (**RAW 32B** = `<id>.pub` của keyring gọn trên thiết bị). openssl `genpkey -algorithm ed25519`.
 
-## 7. Blob - xác minh (ENGINE)
+## 7. Xác minh blob (ENGINE)
 
 Tải `<source>/blobs/<sha>` (hoặc `.gz` nếu `enc=gz`), ghi `.part`, nếu `gz` thì giải nén (`gunzip`),
 kiểm tra `sha256sum` == `sha256` của manifest, khớp → `mv` nguyên tử tới `$VDLU_DIR/blobs/<sha>`. 3 lần thất bại trên
@@ -177,7 +202,7 @@ bỏ qua việc tải.
 - Toast: thanh + `phase done/total · current`, khi kết thúc với `reboot_pending` ⇒ một banner bền "reboot to activate the .so".
 - Auto-open (`auto_on_webui_open=1`): trước tiên làm một `check()` LẶNG LẼ (không toast tiến độ), chỉ kích hoạt `run`+toast bền nếu `update && fetch>0`. Đã cập nhật/đi trước/không có gì mới = một kết quả inline trong panel, không có toast thừa. Không xâm lấn như nút thủ công (toast chỉ xuất hiện khi có một lần tải thực sự). curl bootstrap là một lần.
 
-## 10. Tích hợp vào demo (thành phần INTEGRATION) - ĐOẠN MÃ, đừng chỉnh các tệp live
+## 10. Tích hợp vào demo (thành phần INTEGRATION): ĐOẠN MÃ, đừng chỉnh các tệp live
 
 Tạo, trong `integration/demo/`, các đoạn mã + một `INTEGRATION.md` nói mỗi cái đi đâu (không áp dụng):
 - hook `auto_on_reboot` trong `post-fs-data`/`service.sh` (pre-zygote → `update.sh boot`) và `auto_on_webui_open`.
@@ -212,7 +237,7 @@ có sẵn (Tier-2, HOẶC `module/bin/<abi>/curl` từ một module **tự-đón
 chúng vào `.work` (base64 theo khối qua `ksu.exec`), gọi `install-tool`. Tin cậy = việc kiểm tra trên thiết bị, không phải việc tải.
 
 > 🪤 **Slim (fetch-bootstrap) ≠ bắt buộc.** Một module có `bin/` tồn tại cho CÁC TÍNH NĂNG RIÊNG của nó (ví dụ nó đóng gói
-> restic/rclone/age/tar/curl...) **không** thu nhỏ xuống ~2MB cũng chẳng tải curl - VDLU tiếp nhận slim engine
+> restic/rclone/age/tar/curl...) **không** thu nhỏ xuống ~2MB cũng chẳng tải curl. VDLU tiếp nhận slim engine
 > (gz, mini, baseline, các bản vá) và **tái sử dụng** toolchain nhúng. Chỉ các module không có toolchain riêng
 > mới tăng thêm ~2MB.
 

@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Üretici (Producer)
 
 **Üretici**, VDLU'nun PC / yayın (release) tarafıdır: bitmiş bir modül ağacını, cihazın güncellenebileceği imzalı, içerik adresli bir feed'e dönüştüren küçük araç kümesi. Burada hiçbir şey telefonda çalışmaz. Bu araçlar yayın makinenizde (veya güvenli olan kısımlar için CI'da) çalışır.
@@ -47,7 +72,7 @@ Her dosya için `vdlu-pack`, blob'un nasıl depolanacağına karar verir:
 - Aksi halde `raw` (hat üzerindeki gzip'in zaten kapsadığı küçük dosyalar veya zaten sıkıştırılamaz veri).
 - Yapı sunucusunda `gzip` eksikse, her şey `raw` depolanır. Paketleme bunun yüzünden asla başarısız olmaz.
 
-Manifestodaki `sha256` **her zaman** orijinal içeriğe aittir; `enc` yalnızca blob'un nasıl depolandığını adlandırır. Cihaz `gz` blob'ları toybox `gunzip` ile açar ve ardından hash'i orijinale karşı kontrol eder.
+Manifestodaki `sha256` **her zaman** orijinal içeriğe aittir. `enc` yalnızca blob'un nasıl depolandığını adlandırır. Cihaz `gz` blob'ları toybox `gunzip` ile açar ve ardından hash'i orijinale karşı kontrol eder.
 
 ### Yeniden başlatma sınıfı ve güvenlik
 
@@ -84,7 +109,7 @@ vdlu-keygen <id> <out_dir>
 
 Ham 32 baytlık açık anahtar, cihaz doğrulayıcısının okuduğu şeydir (`openssl` taşımaz, bu yüzden PEM'i okuyamaz). `<id>.pub.raw`'ı modüle `vdlu/keyring/<id>.pub` olarak gömersiniz. PEM yalnızca PC tarafı kullanım içindir. Bu ayrım ve anahtar döndürmenin (key rotation) nasıl çalıştığı [[Security and Trust Model]] içinde açıklanmıştır.
 
-> **Çok anahtarlı bir keyring `key_id`'yi sabitlemelidir.** Modülün keyring'i birden fazla anahtar gönderiyorsa (örneğin release anahtarı artı daha düşük güvenli bir parmak izi feed'i anahtarı), motor hangisinin bir modül güncellemesi imzalayabileceğini tahmin etmez. `key_id` yapılandırmasını, güncellemeleri imzalamasına izin verilen anahtara veya bir döndürme penceresi sırasında virgülle ayrılmış anahtarlara ayarlayın; tek anahtarlı bir keyring otomatik olarak sabitler ve hiçbir yapılandırmaya ihtiyaç duymaz. Bu, [[Security and Trust Model]] içinde ele alınan modül güncelleme izin listesidir.
+> **Çok anahtarlı bir keyring `key_id`'yi sabitlemelidir.** Modülün keyring'i birden fazla anahtar gönderiyorsa (örneğin release anahtarı artı daha düşük güvenli bir parmak izi feed'i anahtarı), motor hangisinin bir modül güncellemesi imzalayabileceğini tahmin etmez. `key_id` yapılandırmasını, güncellemeleri imzalamasına izin verilen anahtara veya bir döndürme penceresi sırasında virgülle ayrılmış anahtarlara ayarlayın. Tek anahtarlı bir keyring otomatik olarak sabitler ve hiçbir yapılandırmaya ihtiyaç duymaz. Bu, [[Security and Trust Model]] içinde ele alınan modül güncelleme izin listesidir.
 
 > Özel `.pem`, tüm sistemdeki tek sırdır. Onu her cihazdan uzak ve her depo (repository) gönderiminin dışında tutun. Aşağıdaki CI notuna bakın.
 
@@ -104,7 +129,7 @@ vdlu-sign <manifest.json> <privkey.pem> <key_id>
 
 ### İmzalama anahtarı CI'dan uzak kalır
 
-Bu kasıtlı bir tasarım noktasıdır. CI, `vdlu-pack` çalıştırabilir ve tamamen geçerli bir **anahtarsız temel çizgi (keyless baseline)** (imzasız bir tohum manifestosu; bkz. [[Feed Format]]) üretebilir, böylece yeni bir kurulum, CI asla bir özel anahtara dokunmadan güncel doğar. Yayınlanan feed'in asıl imzalanması, sizin tarafınızdan, yerel olarak, `vdlu-sign` ile yapılır. Bu şekilde imzalama anahtarı yüzde 100 CI'nın dışındadır ve yalnızca elle yayınladığınız feed imzalanır.
+Bu kasıtlı bir tasarım noktasıdır. CI, `vdlu-pack` çalıştırabilir ve tamamen geçerli bir **anahtarsız temel çizgi (keyless baseline)** ([[Feed Format]] içinde ele alınan, imzasız bir tohum manifestosu) üretebilir, böylece yeni bir kurulum, CI asla bir özel anahtara dokunmadan güncel doğar. Yayınlanan feed'in asıl imzalanması, sizin tarafınızdan, yerel olarak, `vdlu-sign` ile yapılır. Bu şekilde imzalama anahtarı yüzde 100 CI'nın dışındadır ve yalnızca elle yayınladığınız feed imzalanır.
 
 ---
 
@@ -116,7 +141,7 @@ Blob'lar içerik adresli ve değişmez (immutable) olduğundan, `blobs/` yalnız
 vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 ```
 
-Manifestoların **tutulan kümesini (retained set)** oluşturur: mevcut `manifest.json` artı sürüme göre son `N` arşivlenmiş manifesto (varsayılan `N=3`, bir geri alma payı verir) artı `--keep` ile adlandırdığınız herhangi biri. **Hiçbir** tutulan manifesto tarafından referans verilmeyen bir blob bir yetimdir ve kaldırma için bir adaydır. Tutulan küme bir birleşimdir (union), bu yüzden bir blob, tutulan herhangi bir yayın hâlâ ona ihtiyaç duyduğu sürece kalır; daha eski bir tutulan sürümde oturan bir cihaz asla alışını kaybetmez.
+Manifestoların **tutulan kümesini (retained set)** oluşturur: mevcut `manifest.json` artı sürüme göre son `N` arşivlenmiş manifesto (varsayılan `N=3`, bir geri alma payı verir) artı `--keep` ile adlandırdığınız herhangi biri. **Hiçbir** tutulan manifesto tarafından referans verilmeyen bir blob bir yetimdir ve kaldırma için bir adaydır. Tutulan küme bir birleşimdir (union), bu yüzden bir blob, tutulan herhangi bir yayın hâlâ ona ihtiyaç duyduğu sürece kalır ve daha eski bir tutulan sürümde oturan bir cihaz asla alışını kaybetmez.
 
 `vdlu-gc` güvenli olacak şekilde yapılmıştır:
 

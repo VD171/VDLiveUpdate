@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · [العربية](../ar/INTERFACES.md) · [Čeština](../cs/INTERFACES.md) · [Deutsch](../de/INTERFACES.md) · [Español](../es/INTERFACES.md) · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · [हिन्दी](../hi/INTERFACES.md) · [Bahasa Indonesia](../id/INTERFACES.md) · [Italiano](../it/INTERFACES.md) · 日本語 · [한국어](../ko/INTERFACES.md) · [Nederlands](../nl/INTERFACES.md) · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · [Русский](../ru/INTERFACES.md) · [Svenska](../sv/INTERFACES.md) · [ไทย](../th/INTERFACES.md) · [Türkçe](../tr/INTERFACES.md) · [Українська](../uk/INTERFACES.md) · [Tiếng Việt](../vi/INTERFACES.md) · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - インターフェース契約 (コンポーネント間の継ぎ目)
+# VDLU インターフェース契約 (コンポーネント間の継ぎ目)
 
 **収束の法則:** すべてのコンポーネントはこのファイルに準拠する。4 つのエージェントが作る部品は**組み合わさって機能**しなければならない。以下の
 CLI シグネチャ、ファイル名、JSON キーは**不変**である (変更するならまずここで整合させること)。
@@ -37,7 +62,7 @@ journal 内の `cancelled:true` = エンジンがキャンセルで停止した�
 
 ## 2. エンジン CLI (ENGINE コンポーネント)
 
-`sh update.sh <cmd>` - rc 0 = ok、!=0 = エラー (理由は stderr に出る):
+`sh update.sh <cmd>` の rc は 0 = ok、!=0 = エラー (理由は stderr に出る):
 
 | cmd | 動作 |
 |---|---|
@@ -66,9 +91,9 @@ Blob/manifest のソース: config の `source`。`<source>` + `/manifest.json`�
 - `enc`: `gz` (gzip `-9 -n`、決定論的。デバイス上では toybox gunzip) は圧縮がよく効き、**かつ**
   サイズが大きい場合のみ。`sha256` は**常に**オリジナルの内容に対するもの。
 - `sig`: `sig` フィールドを除いた正規 manifest の署名 (verify の §4)。
-- **信頼アンカー除外 (エンジン側、VDLU#2):** エンジンは plan から `vdlu/` 配下のあらゆる `files[]`/`delete[]` パス (自身の `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config) を**捨てる** - 署名されたフィードがそれらを運んでも、決して取得・適用・削除しない。デバイス上の信頼アンカーはワイヤ越しではなく、フルの署名付き再フラッシュによってのみ変わる。`vdlu-pack` はプロデューサ側でも `vdlu/` を除外するため、これは漏洩した署名鍵に対する 2 つめの、エンジン側のガードである。
+- **信頼アンカー除外 (エンジン側、VDLU#2):** エンジンは plan から `vdlu/` 配下のあらゆる `files[]`/`delete[]` パス (自身の `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config) を**捨てる**。署名されたフィードがそれらを運んでも、決して取得・適用・削除しない。デバイス上の信頼アンカーはワイヤ越しではなく、フルの署名付き再フラッシュによってのみ変わる。`vdlu-pack` はプロデューサ側でも `vdlu/` を除外するため、これは漏洩した署名鍵に対する 2 つめの、エンジン側のガードである。
 
-## 4. journal.json (ENGINE が書き、WEBUI が読む - 進捗契約)
+## 4. journal.json (ENGINE が書き、WEBUI が読む、進捗契約)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -80,7 +105,7 @@ Blob/manifest のソース: config の `source`。`<source>` + `/manifest.json`�
 
 状態機械 (固定順): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`。
 `DONE` は**すべて**の再ハッシュが一致したときのみ。REBOOT-hard がステージされると ⇒ `PENDING_REBOOT` (`DONE` ではない)。
-`fetch` フェーズからの出口: `ERROR` (ハード失敗) または `DEFERRED` (net_policy がダウンロードをブロック - 良性/再開可能で、
+`fetch` フェーズからの出口: `ERROR` (ハード失敗) または `DEFERRED` (net_policy がダウンロードをブロック、良性/再開可能で、
 エラーではない)。
 
 ## 5. config (key=value、1 行 1 件。WEBUI で編集可能)
@@ -108,7 +133,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**Boot retry (オフライン時) - 忍耐強く、バッテリーに優しい:** `boot` 時のみ (check/auto-open では決してしない)。manifest
+**Boot retry (オフライン時)、忍耐強く、バッテリーに優しい:** `boot` 時のみ (check/auto-open では決してしない)。manifest
 の取得がネットワーク起因で失敗した場合 (`fetch_offline` がフェッチャーの終了コードで分類する)、成功するか
 `boot_retry_minutes` 分の AWAKE 時間を使い切るまで待って再試行する。**何も保持せず、バッテリーを消耗させない**設計:
 - **wakelock ゼロ:** 試行の間は `sleep` であり、deep-sleep でフリーズする → デバイスは通常どおりスリープする
@@ -116,12 +141,12 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
 - **保持ロックゼロ:** 試行の**間**は `acquire_lock_try`+release (待機中にロックを保持しない) →
   `run`/手動 check は決してブロックされない。その間に手動 run が TARGET をステージした場合、boot は譲る。
 - **無駄に radio を起こさない:** `net_allowed` プローブ (`net_type`/`ip route get` 経由。Android のポリシールーティングを尊重する
-  カーネルのルート検索。パケットなし) が各試行をゲートする - ネットワークが現れたときだけ fetch を費やす。
+  カーネルのルート検索。パケットなし) が各試行をゲートするため、ネットワークが現れたときだけ fetch を費やす。
 - 決定論的な失敗 (manifest/sig/downgrade) は決して再試行しない。fetch には `--connect-timeout 15` (captive portal で
   ハングしない)。`service.sh` がそれをバックグラウンド化する (boot は決してハングしない)。
 - ⛔ **HARD: `boot_retry_minutes>0` を有効にするには忍耐強いエンジンが必要** (
   `net_allowed`+`acquire_lock_try` を備えたもの、正規 `da7115f4`+)。以前の boot-retry (ウィンドウ全体でロックを保持し
-  + オフラインで盲目的に curl を再試行する) は**バッテリーを消耗させ/radio を起こす** - 古いエンジンで再試行を
+  + オフラインで盲目的に curl を再試行する) は**バッテリーを消耗させ/radio を起こす**。古いエンジンで再試行を
   有効にするのは自爆行為である。有効にするときは現在のエンジンを同梱すること。
 
 **`net_policy` (any|wifi|mobile):** **ダウンロード**をネットワークタイプでゲートする。`net_type()` は
@@ -143,11 +168,11 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
   `ed25519-mini` バイナリ (CLI `ed25519-mini <pub32> <msg> <sig64>`、rc 0=有効/1=無効/2=使用法)。
   rc!=0 = 拒否。**`profile=hardened` ⇒ 検証は必須。失敗 = 中止。**
   `profile=trusted` ⇒ 検証はベストエフォート (ソースは SSH 経由で既に信頼済み) だが、すべての blob のハッシュは**常に**チェックされる。
-- **module-update 鍵の allowlist (fail-closed、pubkey 選択の前):** manifest の `key_id` は、`<key_id>.pub` が選択される前に、受理された MODULE-UPDATE 鍵でなければならない - config の `key_id` (§5) がその allowlist である。keyring は信頼の低い鍵も保持しうる (例: fingerprint-feed の鍵。自動化され、別アカウント)。allowlist がなければ、その鍵で署名された manifest は、漏洩した場合に検証を通り、完全な flashless root 更新を適用してしまう。`verify_manifest` は両方の profiles でこれを強制し、解決した集合を env `VDLU_KEYID_ALLOW` 経由で `vdlu-verify` に渡す (単体の verifier も一致するように)。未設定はデフォルトで安全 (単一鍵の keyring: その鍵のみ。複数鍵の keyring: `key_id` が固定されるまで拒否)。fingerprint-feed の信頼ルートは、独自の固定鍵を持つ別経路であり、影響を受けない。
+- **module-update 鍵の allowlist (fail-closed、pubkey 選択の前):** manifest の `key_id` は、`<key_id>.pub` が選択される前に、受理された MODULE-UPDATE 鍵でなければならない。config の `key_id` (§5) がその allowlist である。keyring は信頼の低い鍵も保持しうる (例: fingerprint-feed の鍵。自動化され、別アカウント)。allowlist がなければ、その鍵で署名された manifest は、漏洩した場合に検証を通り、完全な flashless root 更新を適用してしまう。`verify_manifest` は両方の profiles でこれを強制し、解決した集合を env `VDLU_KEYID_ALLOW` 経由で `vdlu-verify` に渡す (単体の verifier も一致するように)。未設定はデフォルトで安全 (単一鍵の keyring: その鍵のみ。複数鍵の keyring: `key_id` が固定されるまで拒否)。fingerprint-feed の信頼ルートは、独自の固定鍵を持つ別経路であり、影響を受けない。
 - `producer/vdlu-keygen <id> <out>` → `<id>.pem` (秘密) + `<id>.pub` (PEM、PC 上のツール用) +
   `<id>.pub.raw` (**生の 32B** = デバイス上のスリム keyring の `<id>.pub`) を生成する。openssl `genpkey -algorithm ed25519`。
 
-## 7. Blob - 検証 (ENGINE)
+## 7. Blob 検証 (ENGINE)
 
 `<source>/blobs/<sha>` (または `enc=gz` なら `.gz`) をダウンロードし、`.part` に書き込み、`gz` なら展開し (`gunzip`)、
 `sha256sum` == manifest の `sha256` をチェックする。一致 → アトミックな `mv` で `$VDLU_DIR/blobs/<sha>` へ。同じ blob で
@@ -172,7 +197,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
 - Toast: バー + `phase done/total · current`。`reboot_pending` で終了すると ⇒ 永続バナー「reboot to activate the .so」。
 - Auto-open (`auto_on_webui_open=1`): まず QUIET な `check()` を行う (進捗トーストなし)。`update && fetch>0` のときだけ `run`+永続トーストを起動する。最新/ahead/新しいものなし = パネル内のインライン結果で、トーストの残りはゼロ。手動ボタンと同様に非侵襲的 (本当のダウンロードがあるときだけトーストが現れる)。curl のブートストラップは 1 回だけ。
 
-## 10. デモへの統合 (INTEGRATION コンポーネント) - スニペット、ライブファイルは編集しない
+## 10. デモへの統合 (INTEGRATION コンポーネント): スニペット、ライブファイルは編集しない
 
 `integration/demo/` に、スニペット + 各スニペットの配置先を記した `INTEGRATION.md` を (適用せずに) 生成する:
 - `post-fs-data`/`service.sh` 内の `auto_on_reboot` フック (pre-zygote → `update.sh boot`) と `auto_on_webui_open`。
@@ -207,7 +232,7 @@ curl は root として実行される → exec 前の sig+hash が RCE を塞�
 それらを `.work` に書き (`ksu.exec` 経由のチャンク base64)、`install-tool` を呼ぶ。信頼 = ダウンロードではなく、オンデバイスのチェック。
 
 > 🪤 **スリム (fetch-bootstrap) ≠ 必須。** **自分自身の**機能のために `bin/` が存在するモジュール (例: 
-> restic/rclone/age/tar/curl などを同梱) は、約 2MB までスリム化せず、curl もダウンロードしない - VDLU はスリムなエンジン
+> restic/rclone/age/tar/curl などを同梱) は、約 2MB までスリム化せず、curl もダウンロードしない。VDLU はスリムなエンジン
 > (gz、mini、baseline、修正群) を採用し、組み込みツールチェーンを**再利用**する。自前のツールチェーンを持たないモジュール
 > だけが約 2MB を得る。
 

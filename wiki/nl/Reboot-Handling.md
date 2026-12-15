@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Reboot Handling
 
 Het hele punt van VDLU is een module bijwerken zonder die opnieuw te flashen, en, waar mogelijk, zonder überhaupt te herstarten. De meeste bestanden in een module kunnen worden vervangen terwijl het apparaat draait. Een paar kunnen dat echt niet, omdat de kernel of het zygote-proces ze al heeft gemapt en een wijziging pas bij de volgende boot zal opmerken.
@@ -18,7 +43,7 @@ Elk bestand in de feed krijgt een class toegewezen. De producer kan die explicie
 
 **LIVE** is het veelvoorkomende geval: web-UI-assets, binaries, scripts die op aanvraag worden gelezen, configbestanden, `module.prop`, en al het andere dat niet door de onderstaande regels wordt gematcht. Een live bestand wordt geback-upt en dan atomair over het doel hernoemd terwijl het systeem draait. Geen herstart, en de wijziging is van kracht op het moment dat de rename landt.
 
-**SOFT** zijn de eigen levenscyclusscripts van de module: `service.sh`, `post-fs-data.sh`, en `boot-completed.sh`. Deze worden live toegepast precies zoals LIVE-bestanden, zodat de nieuwe kopie al op schijf staat. De reden dat ze hun eigen class krijgen, is dat het draaiende systeem de oude kopie deze boot al heeft uitgevoerd; de nieuwe draait simpelweg de volgende boot, zonder fasering en zonder banner. Er is niets uit te stellen, slechts een natuurlijke overdracht.
+**SOFT** zijn de eigen levenscyclusscripts van de module: `service.sh`, `post-fs-data.sh`, en `boot-completed.sh`. Deze worden live toegepast precies zoals LIVE-bestanden, zodat de nieuwe kopie al op schijf staat. De reden dat ze hun eigen class krijgen, is dat het draaiende systeem de oude kopie deze boot al heeft uitgevoerd. De nieuwe draait simpelweg de volgende boot, zonder fasering en zonder banner. Er is niets uit te stellen, slechts een natuurlijke overdracht.
 
 **REBOOT-hard** is de kleine set die niet onder een draaiend systeem kan veranderen:
 
@@ -72,13 +97,13 @@ De gefaseerde bestanden worden toegepast door het `boot`-commando, dat de host-m
 5. herhasht het het bestand dat nu op zijn plaats staat, om te bevestigen dat de swap correct landde;
 6. markeert het als toegepast.
 
-Pas wanneer elk gefaseerd bestand is omgewisseld en herverifieerd, sluit de transactie van `PENDING_REBOOT` naar `DONE`. Als een stap mislukt, legt het journal de fout vast en behoudt de module zijn vorige bestanden; niets blijft half-omgewisseld achter.
+Pas wanneer elk gefaseerd bestand is omgewisseld en herverifieerd, sluit de transactie van `PENDING_REBOOT` naar `DONE`. Als een stap mislukt, legt het journal de fout vast en behoudt de module zijn vorige bestanden. Niets blijft half-omgewisseld achter.
 
 Omdat de swap een reeks herhashes en atomaire renames is, is het draaien van `boot` veilig zelfs als het de vorige keer werd onderbroken. Het pakt simpelweg de gefaseerde bestanden weer op.
 
 ## auto_on_reboot
 
-Fasering is slechts de helft van een herstartvrij gevoel; de andere helft is dat de gebruiker nooit zou moeten hoeven onthouden om de swap te draaien. Met `auto_on_reboot=1` in de config roept de `post-fs-data.sh` van de host-module `update.sh boot` aan bij elke boot. Dat betekent:
+Fasering is slechts de helft van een herstartvrij gevoel. De andere helft is dat de gebruiker nooit zou moeten hoeven onthouden om de swap te draaien. Met `auto_on_reboot=1` in de config roept de `post-fs-data.sh` van de host-module `update.sh boot` aan bij elke boot. Dat betekent:
 
 - als een transactie pending reboot is, worden de gefaseerde bestanden automatisch ingewisseld voordat zygote start, en de gebruiker bevindt zich simpelweg volledig op de nieuwe versie;
 - als er niets in afwachting is, kan `boot` een verse cyclus draaien en alles toepassen, inclusief een `.so`, in die ene boot, aangezien het al pre-zygote draait.
@@ -94,7 +119,7 @@ Soms wil `boot` de feed controleren maar heeft het apparaat nog geen netwerk. VD
 - voor elke poging controleert het of het netwerk is toegestaan met een kernel-route-opzoeking die geen pakket verstuurt en de radio niet wekt;
 - het probeert nooit een deterministische fout opnieuw zoals een slechte handtekening of een geblokkeerde downgrade, alleen een echte netwerk-afwezig-conditie.
 
-De manifest-check zelf blijft gratis op elk netwerk, zodat je altijd leert dat een update bestaat; alleen de download wacht tot aan het netwerkbeleid is voldaan, en stelt netjes uit in plaats van te falen.
+De manifest-check zelf blijft gratis op elk netwerk, zodat je altijd leert dat een update bestaat. Alleen de download wacht tot aan het netwerkbeleid is voldaan, en stelt netjes uit in plaats van te falen.
 
 ## Zie ook
 

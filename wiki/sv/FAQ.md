@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Vanliga frågor
 
 Korta svar på de frågor som dyker upp oftast. Var och en länkar till sidan med
@@ -53,7 +78,7 @@ enhetens nyckelring vid sidan av den föregående, och börja signera med det ny
 så ingen motorändring behövs. Att leverera både den aktuella och föregående publika nyckeln
 betyder att en roterad nyckel aldrig tegelstenar äldre installationer. Eftersom en rotation lämnar mer än en nyckel i nyckelringen måste du också nåla fast vilken nyckel som får signera en moduluppdatering: sätt `key_id`-konfigurationen (kommaseparerad under rotationsfönstret). En nyckelring med en enda nyckel nålar fast automatiskt och behöver ingen konfiguration. Se [[Security and Trust Model]].
 
-## hardened vs trusted - vilken använder jag?
+## hardened vs trusted: vilken använder jag?
 
 Använd `hardened` för varje publikt flöde (serverat över `https`, t.ex. GitHub Pages).
 Den gör signaturen obligatorisk och blockerar nedgraderingar. Använd `trusted` bara för en
@@ -66,7 +91,7 @@ det är fail-closed-standarden, och varje icke-`trusted`-värde behandlas som
 
 Uppdateringen avbryts och inget tillämpas. Ett felformat manifest förkastas helt
 av `validate_plan()` före någon hämtning. En blob vars sha256 inte matchar
-manifestet förkastas; tre misslyckanden på samma blob avbryter fetch-fasen med
+manifestet förkastas. Tre misslyckanden på samma blob avbryter fetch-fasen med
 inget tillämpat. Vid vilket hårt fel som helst registrerar journalen `ERROR` och modulen
 lämnas intakt. Se [[Engine]].
 
@@ -89,7 +114,7 @@ KernelSU, APatch och Magisk lika. Det använder root-hanterarens WebUI-brygga
 
 ## Hur stort är fotavtrycket på enheten?
 
-Litet. Motorn är skript; de enda binärerna är per-ABI-`ed25519-mini`-
+Litet. Motorn är skript. De enda binärerna är per-ABI-`ed25519-mini`-
 verifieraren (pytteliten) och, för en `https`-källa, en statisk `curl` (~1MB) som
 hämtas en gång och cachas. En modul som redan paketerar sin egen `curl` återanvänder den
 och lägger till ingen nedladdning alls. Tier-2-blob-cachen håller verifierat innehåll plus

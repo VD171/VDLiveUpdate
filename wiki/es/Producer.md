@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Producer
 
 El **productor** es el lado de la PC / publicación de VDLU: el pequeño conjunto de herramientas que convierten un árbol de módulo terminado en un feed firmado y direccionado por contenido desde el cual el dispositivo puede actualizarse. Nada de esto corre en el teléfono. Estas herramientas corren en tu máquina de publicación (o, para las partes que es seguro, en CI).
@@ -47,7 +72,7 @@ Para cada archivo, `vdlu-pack` decide cómo almacenar el blob:
 - `raw` en caso contrario (archivos pequeños que el gzip sobre la línea ya cubre, o datos ya incompresibles).
 - Si falta `gzip` en el host de build, todo se almacena como `raw`. El empaquetado nunca falla por esto.
 
-El `sha256` en el manifiesto es **siempre** del contenido original; `enc` solo nombra cómo se almacena el blob. El dispositivo descomprime los blobs `gz` con el `gunzip` de toybox y luego comprueba el hash contra el original.
+El `sha256` en el manifiesto es **siempre** del contenido original. `enc` solo nombra cómo se almacena el blob. El dispositivo descomprime los blobs `gz` con el `gunzip` de toybox y luego comprueba el hash contra el original.
 
 ### Clase de reinicio y seguridad
 
@@ -84,7 +109,7 @@ Escribe tres archivos:
 
 La clave pública de 32 bytes en crudo es lo que el verificador del dispositivo lee (no lleva `openssl`, así que no puede leer el PEM). Embebes `<id>.pub.raw` en el módulo como `vdlu/keyring/<id>.pub`. El PEM es solo para uso del lado PC. Esta división, y cómo funciona la rotación de claves, se explica en [[Security and Trust Model]].
 
-> **Un keyring de varias claves debe fijar `key_id`.** Si el keyring del módulo envía más de una clave (por ejemplo la clave de release más una clave de feed de fingerprint de menor confianza), el motor no adivinará cuál puede firmar una actualización de módulo. Establece la configuración `key_id` en la clave, o las claves separadas por comas durante una ventana de rotación, que está permitida para firmar actualizaciones; un keyring de una sola clave fija automáticamente y no necesita configuración. Esta es la allowlist de actualización de módulo, cubierta en [[Security and Trust Model]].
+> **Un keyring de varias claves debe fijar `key_id`.** Si el keyring del módulo envía más de una clave (por ejemplo la clave de release más una clave de feed de fingerprint de menor confianza), el motor no adivinará cuál puede firmar una actualización de módulo. Establece la configuración `key_id` en la clave, o las claves separadas por comas durante una ventana de rotación, que está permitida para firmar actualizaciones. Un keyring de una sola clave fija automáticamente y no necesita configuración. Esta es la allowlist de actualización de módulo, cubierta en [[Security and Trust Model]].
 
 > El `.pem` privado es el único secreto en todo el sistema. Mantenlo fuera de todo dispositivo y fuera de todo push a repositorio. Ver la nota de CI abajo.
 
@@ -104,7 +129,7 @@ La clave privada se lee solo aquí, en tu máquina, y nunca la abandona.
 
 ### La clave de firma se mantiene fuera de CI
 
-Este es un punto de diseño deliberado. CI puede ejecutar `vdlu-pack` y producir una **baseline sin clave** perfectamente válida (un manifiesto semilla sin firmar; ver [[Feed Format]]), de modo que una instalación nueva nace al día sin que CI toque jamás una clave privada. La firma real del feed publicado la haces tú, localmente, con `vdlu-sign`. De esa manera la clave de firma está 100 por ciento fuera de CI, y solo el feed que publicas a mano está firmado.
+Este es un punto de diseño deliberado. CI puede ejecutar `vdlu-pack` y producir una **baseline sin clave** perfectamente válida (un manifiesto semilla sin firmar, ver [[Feed Format]]), de modo que una instalación nueva nace al día sin que CI toque jamás una clave privada. La firma real del feed publicado la haces tú, localmente, con `vdlu-sign`. De esa manera la clave de firma está 100 por ciento fuera de CI, y solo el feed que publicas a mano está firmado.
 
 ---
 
@@ -116,7 +141,7 @@ Como los blobs son direccionados por contenido e inmutables, `blobs/` solo crece
 vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 ```
 
-Construye el **conjunto retenido** de manifiestos: el `manifest.json` actual, más los últimos `N` manifiestos archivados por versión (por defecto `N=3`, dando un margen de rollback), más cualquiera que nombres con `--keep`. Un blob referenciado por **ningún** manifiesto retenido es un huérfano y es candidato a eliminación. El conjunto retenido es una unión, así que un blob permanece mientras alguna release retenida aún lo necesite; un dispositivo asentado en una versión retenida más antigua nunca pierde su fetch.
+Construye el **conjunto retenido** de manifiestos: el `manifest.json` actual, más los últimos `N` manifiestos archivados por versión (por defecto `N=3`, dando un margen de rollback), más cualquiera que nombres con `--keep`. Un blob referenciado por **ningún** manifiesto retenido es un huérfano y es candidato a eliminación. El conjunto retenido es una unión, así que un blob permanece mientras alguna release retenida aún lo necesite, y un dispositivo asentado en una versión retenida más antigua nunca pierde su fetch.
 
 `vdlu-gc` está construido para ser seguro:
 

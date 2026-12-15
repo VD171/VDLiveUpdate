@@ -1,14 +1,39 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · العربية · [Čeština](../cs/INTERFACES.md) · [Deutsch](../de/INTERFACES.md) · [Español](../es/INTERFACES.md) · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · [हिन्दी](../hi/INTERFACES.md) · [Bahasa Indonesia](../id/INTERFACES.md) · [Italiano](../it/INTERFACES.md) · [日本語](../ja/INTERFACES.md) · [한국어](../ko/INTERFACES.md) · [Nederlands](../nl/INTERFACES.md) · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · [Русский](../ru/INTERFACES.md) · [Svenska](../sv/INTERFACES.md) · [ไทย](../th/INTERFACES.md) · [Türkçe](../tr/INTERFACES.md) · [Українська](../uk/INTERFACES.md) · [Tiếng Việt](../vi/INTERFACES.md) · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - عقد الواجهة (الوصلة بين المكوّنات)
+# VDLU: عقد الواجهة (الوصلة بين المكوّنات)
 
-**قانون التقارب:** كل مكوّن يمتثل لهذا الملف. القطع الآتية من 4 وكلاء يجب أن **تتلاءم معًا** - توقيعات
+**قانون التقارب:** كل مكوّن يمتثل لهذا الملف. القطع الآتية من 4 وكلاء يجب أن **تتلاءم معًا**. توقيعات
 الـ CLI وأسماء الملفات ومفاتيح JSON أدناه **ثابتة لا تتغيّر** (أي تغيير يعني المواءمة هنا أولًا).
 
-مبادئ موروثة من المستودعات: **POSIX sh خالص** على الجهاز (بلا bashisms؛ يعمل مع toybox/busybox +
-‏`sha256sum`/`gzip`/`base64` الخاصة بـ toybox + الـ `curl` المجلوب + الـ `ed25519-mini` المضمّن - نحيف، بلا
+مبادئ موروثة من المستودعات: **POSIX sh خالص** على الجهاز (بلا bashisms، يعمل مع toybox/busybox +
+‏`sha256sum`/`gzip`/`base64` الخاصة بـ toybox + الـ `curl` المجلوب + الـ `ed25519-mini` المضمّن، نحيف، بلا
 حزمة ثنائيات)، **بلا تعليقات زائدة**، **دائمًا release**، **صرامة عند الفشل** (معاملة قابلة للاستئناف، لا شيء
 "منجز" زورًا، لا شيء يُفقد)، **لا تخفيف لأي شيء**.
 
@@ -29,7 +54,7 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   target.json          # PINNED manifest of the in-flight transaction (presence = active transaction; becomes current.json on DONE)
   plan.tsv  plan.del   # engine's internal plan (progress); the WebUI IGNORES it (reads only journal/config/current)
 ```
-‏`cancelled:true` في الـ journal = المحرّك توقّف عند إلغاء (حالة غير نهائية وقابلة للاستئناف؛ `error`
+‏`cancelled:true` في الـ journal = المحرّك توقّف عند إلغاء (حالة غير نهائية وقابلة للاستئناف، و`error`
 يبقى null).
 
 المحرّك مُضمَّن في الوحدة: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$MODULE_DIR =
@@ -37,7 +62,7 @@ $VDLU_DIR = /data/adb/<module>/vdlu
 
 ## 2. واجهة سطر أوامر المحرّك (مكوّن ENGINE)
 
-‏`sh update.sh <cmd>` - rc 0 = حسنًا، !=0 = خطأ (السبب على stderr):
+‏`sh update.sh <cmd>` يُعيد rc 0 = حسنًا، !=0 = خطأ (السبب على stderr):
 
 | cmd | يفعل |
 |---|---|
@@ -62,17 +87,17 @@ $VDLU_DIR = /data/adb/<module>/vdlu
 
 - `files[]` = شجرة الهدف **الكاملة**. `class`: `live` (webroot/bin/lib/confs/scripts-on-demand/module.prop) ·
   `soft` (service.sh/post-fs-data.sh/boot-completed.sh) · `reboot` (`zygisk/**/*.so`, `system/**`, `*.rule`).
-  الافتراضي حسب المسار؛ لا يخفّض أبدًا `reboot`→`live`.
-- `enc`: `gz` (gzip `-9 -n`، حتمي؛ toybox gunzip على الجهاز) فقط حين يُضغط جيّدًا و كذلك حين يكون
-  الحجم ذا شأن؛ `sha256` هو **دائمًا** للمحتوى الأصلي.
+  الافتراضي حسب المسار، ولا يخفّض أبدًا `reboot`→`live`.
+- `enc`: `gz` (gzip `-9 -n`، حتمي، toybox gunzip على الجهاز) فقط حين يُضغط جيّدًا و كذلك حين يكون
+  الحجم ذا شأن، و`sha256` هو **دائمًا** للمحتوى الأصلي.
 - `sig`: توقيع المانيفست القانوني **دون** حقل `sig` (§4 من verify).
 - **استبعاد مرساة الثقة (جهة المحرّك، VDLU#2):** يُسقِط المحرّك من الخطّة أيّ مسار
   `files[]`/`delete[]` تحت `vdlu/` (الخاص به `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/
-  config) - لا يُجلَب ولا يُطبَّق ولا يُحذَف أبدًا - حتى لو حملته تغذية موقّعة. لا تتغيّر مرساة الثقة
-  على الجهاز إلا بإعادة فلاش موقّعة كاملة، لا عبر الشبكة؛ و`vdlu-pack` يستبعد `vdlu/` أيضًا جهة
+  config)، لا يُجلَب ولا يُطبَّق ولا يُحذَف أبدًا، حتى لو حملته تغذية موقّعة. لا تتغيّر مرساة الثقة
+  على الجهاز إلا بإعادة فلاش موقّعة كاملة، لا عبر الشبكة، و`vdlu-pack` يستبعد `vdlu/` أيضًا جهة
   المنتِج، فهذا حارس ثانٍ جهة المحرّك ضدّ مفتاح توقيع مسرَّب.
 
-## 4. journal.json (ENGINE يكتب، WEBUI يقرأ - عقد التقدّم)
+## 4. journal.json (ENGINE يكتب، WEBUI يقرأ، عقد التقدّم)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -84,10 +109,10 @@ $VDLU_DIR = /data/adb/<module>/vdlu
 
 آلة الحالة (ترتيب ثابت): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 ‏`DONE` فقط بعد أن تتطابق إعادة تجزئة كل شيء. وجود REBOOT-hard مُجهَّز ⇐ `PENDING_REBOOT` (لا `DONE`). المخارج
-من طور `fetch`: `ERROR` (فشل قاسٍ) أو `DEFERRED` (الـ net_policy حجبت التنزيل - حميد/قابل للاستئناف،
+من طور `fetch`: `ERROR` (فشل قاسٍ) أو `DEFERRED` (الـ net_policy حجبت التنزيل، حميد/قابل للاستئناف،
 ليس خطأً).
 
-## 5. config (key=value، واحد لكل سطر؛ قابل للتحرير في WEBUI)
+## 5. config (key=value، واحد لكل سطر، قابل للتحرير في WEBUI)
 
 ```
 auto_on_webui_open=0
@@ -112,33 +137,33 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**إعادة محاولة الإقلاع (offline) - صبورة، آمنة للبطارية:** فقط عند `boot` (أبدًا عند check/auto-open). إذا فشل جلب
+**إعادة محاولة الإقلاع (offline)، صبورة، آمنة للبطارية:** فقط عند `boot` (أبدًا عند check/auto-open). إذا فشل جلب
 المانيفست بسبب الشبكة (`fetch_offline` يصنّف حسب رمز خروج الجالب)، ينتظر ويعيد المحاولة حتى النجاح
 أو حتى نفاد `boot_retry_minutes` من زمن اليقظة (AWAKE-time). تصميم **لا يمسك شيئًا ولا يستنزف**:
 - **بلا wakelock:** بين المحاولات هو `sleep` يتجمّد في النوم العميق ⇐ الجهاز ينام بشكل طبيعي
-  (~بطارية صفر)؛ تتوقّف إعادة المحاولة مؤقتًا وتستأنف بمجرّد أن يكون الجهاز مستيقظًا أصلًا.
+  (~بطارية صفر)، وتتوقّف إعادة المحاولة مؤقتًا وتستأنف بمجرّد أن يكون الجهاز مستيقظًا أصلًا.
 - **بلا قفل ممسوك:** `acquire_lock_try`+release **بين** المحاولات (لا يمسك القفل أثناء الانتظار) ⇐
-  ‏`run`/الفحص اليدوي لا يُحظَران أبدًا؛ وإن جهّز run يدوي هدفًا (TARGET) في هذه الأثناء، يؤجّل الإقلاع.
+  ‏`run`/الفحص اليدوي لا يُحظَران أبدًا، وإن جهّز run يدوي هدفًا (TARGET) في هذه الأثناء، يؤجّل الإقلاع.
 - **لا يوقظ الراديو بلا طائل:** مسبار `net_allowed` (عبر `net_type`/`ip route get`، بحث مسار في النواة
-  يحترم سياسة توجيه أندرويد؛ بلا حزمة) يبوّب كل محاولة - لا ينفق جلبًا إلا بعد ظهور
+  يحترم سياسة توجيه أندرويد، بلا حزمة) يبوّب كل محاولة، فلا ينفق جلبًا إلا بعد ظهور
   الشبكة.
 - **أبدًا** لا يعيد محاولة فشل حتمي (manifest/sig/downgrade). `--connect-timeout 15` على الجلب (لا يعلق
   على بوابة أسر captive portal). `service.sh` يشغّله في الخلفية (الإقلاع لا يعلق أبدًا).
 - ⛔ **صارم: تشغيل `boot_retry_minutes>0` يتطلّب المحرّك الصبور** (ذاك الذي فيه
   ‏`net_allowed`+`acquire_lock_try`، القانوني `da7115f4`+). إعادة محاولة الإقلاع **السابقة** (تمسك القفل طوال
-  النافذة + تعيد curl أعمى offline) **تستنزف البطارية/توقظ الراديو** - تشغيل إعادة المحاولة في محرّك قديم
+  النافذة + تعيد curl أعمى offline) **تستنزف البطارية/توقظ الراديو**. تشغيل إعادة المحاولة في محرّك قديم
   فخّ ذاتي. عند التفعيل، ضمّن المحرّك الحالي.
 
 **‏`net_policy` (any|wifi|mobile):** تبوّب **التنزيل** حسب نوع الشبكة. `net_type()` تصنّف مخرج
-‏`ip route get` (واجهة خلوية `rmnet/ccmni/v4-*/clat` = mobile؛ كل ما عداها = wifi؛ بحث في النواة، بلا
+‏`ip route get` (واجهة خلوية `rmnet/ccmni/v4-*/clat` = mobile، كل ما عداها = wifi، بحث في النواة، بلا
 حزمة). `net_allowed()` تقارن مع `net_policy` وتبوّب `do_fetch` (الـ blobs) + مسبار إعادة محاولة الإقلاع
-الصبور. **فحص المانيفست يبقى مجّانيًا** (صغير ⇐ تبلّغ الواجهة عن تحديث على أي شبكة)؛ فقط التنزيل
+الصبور. **فحص المانيفست يبقى مجّانيًا** (صغير ⇐ تبلّغ الواجهة عن تحديث على أي شبكة)، وحده التنزيل
 ينتظر الشبكة المسموح بها. تنزيل على شبكة غير مسموح بها = حالة **`DEFERRED`** في الـ journal
-(ليس ERROR؛ نخب (toast) أزرق ناعم من نوع INFO "waiting for X network"؛ يبقى plan/target، ويُستأنَف عند الفحص/
+(ليس ERROR، نخب (toast) أزرق ناعم من نوع INFO "waiting for X network"، يبقى plan/target، ويُستأنَف عند الفحص/
 الإقلاع التالي على الشبكة الصحيحة). `net_policy` **تَجُبُّ** `allow_metered` (التي لم تُستهلَك قط).
 المحرّك `97baf887`+ (`file://` لا يُبوَّب أبدًا).
 
-## 6. التوقيع (PRODUCER يوقّع على الحاسوب عبر openssl؛ ENGINE يتحقّق على الجهاز عبر ed25519-mini)
+## 6. التوقيع (PRODUCER يوقّع على الحاسوب عبر openssl، وENGINE يتحقّق على الجهاز عبر ed25519-mini)
 
 - التقنين (Canonicalization): المانيفست **دون** `sig`، المفاتيح مرتّبة، JSON مضغوط (بلا مسافات زائدة)، UTF-8.
   ما يُوقَّع/يُتحقَّق منه = `sha256` بالست عشري لهذه الصورة القانونية (يمنح حتمية عبر الأدوات).
@@ -146,16 +171,16 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
 - `engine/vdlu-verify <manifest.json> <keyring_dir>` ← rc 0 إن طابق الـ `sig` المفتاح العام `<key_id>.pub` في
   الـ keyring (نحيف: المفتاح العام **RAW 32 بايت**). داخليًا بلا openssl: toybox `sha256sum`/`base64 -d` + الثنائي
   المضمّن `ed25519-mini` (CLI `ed25519-mini <pub32> <msg> <sig64>`، rc 0=صالح/1=غير صالح/2=usage).
-  ‏rc!=0 = رفض. **`profile=hardened` ⇐ التحقّق إلزامي؛ الفشل = إجهاض.**
+  ‏rc!=0 = رفض. **`profile=hardened` ⇐ التحقّق إلزامي، والفشل = إجهاض.**
   ‏`profile=trusted` ⇐ التحقّق بذل أفضل جهد (المصدر موثوق أصلًا عبر SSH)، لكن تجزئة كل blob **تُفحَص دائمًا**.
-- **قائمة سماح لمفتاح module-update (fail-closed، قبل اختيار pubkey):** يجب أن يكون `key_id` الخاص بالمانيفست مفتاح MODULE-UPDATE مقبولًا قبل اختيار `<key_id>.pub` - `key_id` في config (§5) هو قائمة السماح تلك. قد يحمل الـ keyring أيضًا مفتاحًا أدنى ثقة (مثل مفتاح fingerprint-feed، مؤتمت، حساب مختلف)؛ بدون قائمة السماح، سيُتحقَّق من مانيفست موقَّع بذلك المفتاح ويطبّق تحديث root من نوع flashless كاملًا إذا تسرّب. يفرض `verify_manifest` ذلك في كلا الـ profiles ويمرّر المجموعة المحسومة إلى `vdlu-verify` عبر متغيّر البيئة `VDLU_KEYID_ALLOW` (كي يتوافق المدقّق المستقل). غير المضبوط آمن افتراضيًا (keyring بمفتاح واحد: ذلك المفتاح فقط؛ keyring متعدّد المفاتيح: مرفوض حتى يُثبَّت `key_id`). جذر ثقة fingerprint-feed مسار منفصل بمفتاحه المثبَّت الخاص، ولا يتأثّر.
+- **قائمة سماح لمفتاح module-update (fail-closed، قبل اختيار pubkey):** يجب أن يكون `key_id` الخاص بالمانيفست مفتاح MODULE-UPDATE مقبولًا قبل اختيار `<key_id>.pub`. و`key_id` في config (§5) هو قائمة السماح تلك. قد يحمل الـ keyring أيضًا مفتاحًا أدنى ثقة (مثل مفتاح fingerprint-feed، مؤتمت، حساب مختلف)، وبدون قائمة السماح، سيُتحقَّق من مانيفست موقَّع بذلك المفتاح ويطبّق تحديث root من نوع flashless كاملًا إذا تسرّب. يفرض `verify_manifest` ذلك في كلا الـ profiles ويمرّر المجموعة المحسومة إلى `vdlu-verify` عبر متغيّر البيئة `VDLU_KEYID_ALLOW` (كي يتوافق المدقّق المستقل). غير المضبوط آمن افتراضيًا (keyring بمفتاح واحد: ذلك المفتاح فقط، وkeyring متعدّد المفاتيح: مرفوض حتى يُثبَّت `key_id`). جذر ثقة fingerprint-feed مسار منفصل بمفتاحه المثبَّت الخاص، ولا يتأثّر.
 - `producer/vdlu-keygen <id> <out>` ← يولّد `<id>.pem` (priv) + `<id>.pub` (PEM، لأدوات الحاسوب) +
   `<id>.pub.raw` (**RAW 32B** = الـ `<id>.pub` للـ keyring النحيف على الجهاز). openssl `genpkey -algorithm ed25519`.
 
-## 7. Blob - التحقّق (ENGINE)
+## 7. التحقّق من Blob (ENGINE)
 
 ينزّل `<source>/blobs/<sha>` (أو `.gz` إن كان `enc=gz`)، يكتب `.part`، وإن كان `gz` يفكّ الضغط (`gunzip`)،
-يفحص `sha256sum` == `sha256` الخاص بالمانيفست؛ تطابق ← `mv` ذرّي إلى `$VDLU_DIR/blobs/<sha>`. 3 إخفاقات على
+يفحص `sha256sum` == `sha256` الخاص بالمانيفست، وعند التطابق ← `mv` ذرّي إلى `$VDLU_DIR/blobs/<sha>`. 3 إخفاقات على
 الـ blob نفسه = يُجهض الطور (لا شيء يُطبَّق). blob موجود أصلًا في `$VDLU_DIR/blobs/<sha>` بتجزئة سليمة =
 يتخطّى التنزيل.
 
@@ -170,14 +195,14 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
 ## 9. WEBUI ↔ ENGINE (مكوّن WEBUI)
 
 - يطلق: `ksu.exec("sh $MODULE_DIR/vdlu/update.sh run")` (خلفية).
-- التقدّم: استطلاع خفيف `ksu.exec("cat $VDLU_DIR/journal.json")` كل ~1 ثانية تقريبًا؛ يعرض `{phase,state,total,done,current,bytes}`.
+- التقدّم: استطلاع خفيف `ksu.exec("cat $VDLU_DIR/journal.json")` كل ~1 ثانية تقريبًا، يعرض `{phase,state,total,done,current,bytes}`.
 - الحيوية (Liveness): غياب الـ journal لـ 8 دقّات ⇐ "no response". journal **متجمّد** (القيم نفسها) لـ 20 دقّة ⇐ يفحص `lock.d`: حيّ = يتابع (جلب بطيء لـ blob واحد)، ميّت = خطأ + Resume. بدون هذا، فإن run مات أثناء الجلب سيجمّد النخب عند "updating".
 - الإلغاء: `ksu.exec("touch $VDLU_DIR/cancel")`.
 - الـ Config: يقرأ/يكتب `$VDLU_DIR/config` (key=value) في تبويب "Updates".
-- النخب (Toast): شريط + `phase done/total · current`؛ عند الانتهاء مع `reboot_pending` ⇐ لافتة ثابتة "reboot to activate the .so".
-- Auto-open (`auto_on_webui_open=1`): يجري أولًا `check()` **صامتًا** (بلا نخب تقدّم)؛ لا يطلق الـ `run`+النخب الثابت إلا إذا `update && fetch>0`. محدَّث/متقدّم/لا جديد = نتيجة ضمنية في اللوحة، بلا نخب متبقٍّ. غير تطفّلي كالزر اليدوي (النخب لا يظهر إلا عند وجود تنزيل حقيقي). تهيئة curl (bootstrap) لمرة واحدة.
+- النخب (Toast): شريط + `phase done/total · current`، وعند الانتهاء مع `reboot_pending` ⇐ لافتة ثابتة "reboot to activate the .so".
+- Auto-open (`auto_on_webui_open=1`): يجري أولًا `check()` **صامتًا** (بلا نخب تقدّم)، ولا يطلق الـ `run`+النخب الثابت إلا إذا `update && fetch>0`. محدَّث/متقدّم/لا جديد = نتيجة ضمنية في اللوحة، بلا نخب متبقٍّ. غير تطفّلي كالزر اليدوي (النخب لا يظهر إلا عند وجود تنزيل حقيقي). تهيئة curl (bootstrap) لمرة واحدة.
 
-## 10. الدمج في الـ demo (مكوّن INTEGRATION) - مقتطفات، لا تحرّر الملفات الحيّة
+## 10. الدمج في الـ demo (مكوّن INTEGRATION): مقتطفات، لا تحرّر الملفات الحيّة
 
 ينتج، في `integration/demo/`، مقتطفات + `INTEGRATION.md` يبيّن أين يذهب كلٌّ منها (دون تطبيق):
 - خطّاف `auto_on_reboot` في `post-fs-data`/`service.sh` (pre-zygote ← `update.sh boot`) و`auto_on_webui_open`.
@@ -197,31 +222,31 @@ verify/<abi>/ed25519-mini, baseline.json}`. **بلا** `bin/` (openssl/curl/zstd
 من `source` بـ `vdlu-tools`، مثلًا `https://<user>.github.io/<repo>/vdlu-tools`). يحتوي:
 - `tools-manifest.json` - مانيفست `vdlu-pack` **موقّع** فوق شجرة `<abi>/curl`، يثبّت `sha256` كلّ
   curl (المفتاح نفسه `release-2026`).
-- `<abi>/curl` - الـ curl **الثابت** الخام (مكتفٍ ذاتيًا، ~1MB؛ curl 8.11.1 + mbedTLS). 🪤 mbedTLS لا
+- `<abi>/curl` - الـ curl **الثابت** الخام (مكتفٍ ذاتيًا، ~1MB، curl 8.11.1 + mbedTLS). 🪤 mbedTLS لا
   يحمل حزمة CA: `fetch_url` يمرّر `--capath` (كشف تلقائي لمخزن ثقة أندرويد: `/system/etc/security/cacerts`
-  ← APEX conscrypt؛ `ca_path` يتجاوز). لا capath = خطأ 60. السلامة هي ed25519؛ وفحص الشهادة دفاع متعمّق.
+  ← APEX conscrypt، `ca_path` يتجاوز). لا capath = خطأ 60. السلامة هي ed25519، وفحص الشهادة دفاع متعمّق.
 
 **install-tool** (ENGINE): `update.sh install-tool <abi>` يقرأ `$VDLU_DIR/.work/{tools-manifest.json, tool.<abi>}`
 (الـ WEBUI ينزّله عبر `fetch()` ويكتبه هناك)، **يتحقّق من توقيع tools-manifest (ed25519-mini،
 إلزامي في أي ملف تعريف)** + تجزئة الـ curl == المانيفست، وعندها فقط يثبّته في `$VDLU_DIR/tools/<abi>/curl` (0755).
 الـ curl يعمل كـ root ← sig+hash قبل exec يُغلق الـ RCE. يبقى في Tier-2: لا يُعاد تنزيله أبدًا (إلا عند إلغاء التثبيت).
 
-**fetch-bootstrap** (WEBUI، `ensureToolchain()`): يعمل قبل check/run/resume. `file://` = لا عمل؛ curl **متوفّر أصلًا**
+**fetch-bootstrap** (WEBUI، `ensureToolchain()`): يعمل قبل check/run/resume. `file://` = لا عمل، وcurl **متوفّر أصلًا**
 (Tier-2، أو `module/bin/<abi>/curl` من وحدة **مُحزَّمة ذاتيًا**، أو النظام) = لا عمل
-(VDLU يعيد استخدام الـ curl الموجود)؛ فقط `https` **بلا أي curl إطلاقًا** ينزّل curl + tools-manifest عبر الـ webview، ويكتبهما
+(VDLU يعيد استخدام الـ curl الموجود)، ووحده `https` **بلا أي curl إطلاقًا** ينزّل curl + tools-manifest عبر الـ webview، ويكتبهما
 إلى `.work` (base64 مقطّع عبر `ksu.exec`)، ويستدعي `install-tool`. الثقة = الفحص على الجهاز، لا التنزيل.
 
 > 🪤 **النحيف (fetch-bootstrap) ≠ إلزامي.** وحدة يوجد `bin/` فيها من أجل مزاياها **الخاصة** (مثلًا تحزم
-> restic/rclone/age/tar/curl...) **لا** تتنحّف إلى ~2MB ولا تنزّل curl - يتبنّى VDLU المحرّك النحيف
+> restic/rclone/age/tar/curl...) **لا** تتنحّف إلى ~2MB ولا تنزّل curl. يتبنّى VDLU المحرّك النحيف
 > (gz، mini، baseline، الإصلاحات) و**يعيد استخدام** سلسلة الأدوات المضمّنة. فقط الوحدات بلا سلسلة أدوات خاصة
 > تكسب الـ ~2MB.
 
 **baseline.json** (إصلاح from:0): يَنسخ الإصدار الـ `manifest.json` **الموقّع** للنسخة المُشحونة إلى
-`vdlu/baseline.json`؛ عند تثبيت جديد يبذر المحرّك `current.json` منه (`init_paths`، فقط إن كان غائبًا) ← يولد
+`vdlu/baseline.json`، وعند تثبيت جديد يبذر المحرّك `current.json` منه (`init_paths`، فقط إن كان غائبًا) ← يولد
 الجهاز "محدَّثًا"، بلا تحديث ذاتي لنفسه وبلا إعادة جلب.
 
 <!-- doc-footer -->
 
 ---
 
-> _تم إنشاء هذا التوثيق باستخدام Claude (Anthropic) ويتولى صيانته VD171. التصحيحات والتحسينات مرحّب بها؛ راجع [CONTRIBUTING.md](CONTRIBUTING.md)._
+> _تم إنشاء هذا التوثيق باستخدام Claude (Anthropic) ويتولى صيانته VD171. التصحيحات والتحسينات مرحّب بها، راجع [CONTRIBUTING.md](CONTRIBUTING.md)._

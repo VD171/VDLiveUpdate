@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../PRODUCER.md) · [العربية](../ar/PRODUCER.md) · [Čeština](../cs/PRODUCER.md) · [Deutsch](../de/PRODUCER.md) · [Español](../es/PRODUCER.md) · [فارسی](../fa/PRODUCER.md) · [Français](../fr/PRODUCER.md) · [हिन्दी](../hi/PRODUCER.md) · [Bahasa Indonesia](../id/PRODUCER.md) · [Italiano](../it/PRODUCER.md) · [日本語](../ja/PRODUCER.md) · [한국어](../ko/PRODUCER.md) · [Nederlands](../nl/PRODUCER.md) · [Polski](../pl/PRODUCER.md) · [Português](../pt/PRODUCER.md) · Русский · [Svenska](../sv/PRODUCER.md) · [ไทย](../th/PRODUCER.md) · [Türkçe](../tr/PRODUCER.md) · [Українська](../uk/PRODUCER.md) · [Tiếng Việt](../vi/PRODUCER.md) · [中文](../zh/PRODUCER.md)
 
 ---
@@ -45,7 +70,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 Блоб хранится один раз, в одном формате: `blobs/<sha256>` (raw) или `blobs/<sha256>.gz` (gz). Устройство
 распаковывает через toybox `gunzip` (всегда присутствует), поэтому zstd не поставляется.
 
-### Решение `class` (vdlu-pack) - таксономия reboot
+### Решение `class` (vdlu-pack): таксономия reboot
 
 Выводится из path (INTERFACES §3, doc §4). Только дефолты, правило path никогда не понижает `reboot`->`live`.
 
@@ -60,14 +85,14 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 Нерегулярные файлы (каталоги, fifo, устройства) пропускаются. `built` уважает `SOURCE_DATE_EPOCH` для
 воспроизводимых манифестов.
 
-### Baseline (семя установки) - без подписи, без ключа
+### Baseline (семя установки): без подписи, без ключа
 
 `baseline.json` (поставляется по `vdlu/baseline.json` в zip модуля) сеет `current.json` при чистой установке,
 чтобы устройство рождалось "актуальным" (без from:0, без повторной загрузки). Engine рассматривает его как **локальное доверенное семя**
-(оно прибыло в прошитом zip, который является границей доверия установки) и **НЕ проверяет его подпись** -
-только манифест, ЗАГРУЖЕННЫЙ из фида, проходит через `vdlu-verify`. Поэтому baseline не нужен **ключ**: это
+(оно прибыло в прошитом zip, который является границей доверия установки) и **НЕ проверяет его подпись**.
+Только манифест, ЗАГРУЖЕННЫЙ из фида, проходит через `vdlu-verify`. Поэтому baseline не нужен **ключ**: это
 просто вывод `vdlu-pack` над поставляемым деревом (без подписи, `sig`/`key_id` остаются пустыми). CI может поэтому
-генерировать его **без ключа**, держа ключ подписи на 100% вне CI - только опубликованный ФИД подписывается (оператор,
+генерировать его **без ключа**, держа ключ подписи на 100% вне CI. Только опубликованный ФИД подписывается (оператор,
 локально). `vdlu-pack` исключает `baseline.json` из собственного манифеста (анти самоссылка). Не фатально, если
 отсутствует: устройство просто начинает с from:0 при первом обновлении, никогда не сломано.
 
@@ -103,8 +128,8 @@ printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
 хэширования. Плейсхолдер значения, будучи пустым (`"sig":""`, время подписи) или заполненным (время проверки), даёт
 идентичные канонические байты, поэтому sign и verify согласуются по построению.
 
-Python воспроизводит это как `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)`, затем sha256 - используется
-только для перекрёстной проверки, авторитетные производители это два sh-инструмента.
+Python воспроизводит это как `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)`, затем sha256, используется
+только для перекрёстной проверки. Авторитетные производители это два sh-инструмента.
 
 ## Подпись (ed25519)
 
@@ -112,24 +137,24 @@ Python воспроизводит это как `re.sub(r'"sig":"[^"]*",', '', t
   для подписи/openssl) + `openssl pkey -pubout -outform DER | tail -c 32` -> **`.pub.raw` (RAW 32B)** (ed25519
   SPKI DER это 12-байтовый префикс + 32-байтовый ключ, поэтому `tail -c 32` ЕСТЬ ключ). Выдаёт ОБА.
 - `vdlu-sign` (ПК): `openssl pkeyutl -sign -rawin` над каноническим sha256 hex, подпись хранится в base64.
-- `vdlu-verify` (**устройство, компактный**): `ed25519-mini <pubkey32> <msg> <sig64>` - читает keyring как pubkey **RAW 32B**,
+- `vdlu-verify` (**устройство, компактный**): `ed25519-mini <pubkey32> <msg> <sig64>`, читая keyring как pubkey **RAW 32B**,
   БЕЗ openssl на устройстве. `key_id` санируется по path (без `/`, `.`, `..`, `"`). 🚨 Keyring поставляет
   **`.pub.raw` (32B)**, никогда `.pub` PEM (113B): PEM только на стороне ПК, и `ed25519-mini` не может его прочитать.
 
-Модель доверия (INTERFACES §6, doc §11/§13): `profile=hardened` (публичный) делает verify обязательным - сбойная
+Модель доверия (INTERFACES §6, doc §11/§13): `profile=hardened` (публичный) делает verify обязательным. Сбойная
 или отсутствующая подпись прерывает обновление. `profile=trusted` (приватный, источник staged через SSH) рассматривает
 verify по возможности, но sha256 каждого блоба проверяется в любом случае.
 
 ## Keyring + ротация
 
 Keyring это каталог файлов `<key_id>.pub`, каждый из которых pubkey ed25519 **RAW 32B** (из
-`.pub.raw` от `keygen`), НЕ PEM - `ed25519-mini` читает сырые 32 байта. Поставляйте текущий **и** предыдущий
+`.pub.raw` от `keygen`), НЕ PEM, так как `ed25519-mini` читает сырые 32 байта. Поставляйте текущий **и** предыдущий
 сырой pubkey (doc §13), чтобы ротированный ключ не ломал старые установки. `vdlu-sign` с новым `key_id` и устройство,
-выбирающее `<keyring>/<key_id>.pub` (сырой), это весь механизм ротации - без изменения engine. Keyring
+выбирающее `<keyring>/<key_id>.pub` (сырой), это весь механизм ротации, без изменения engine. Keyring
 **стабилен** между релизами (его меняет только ротация ключа): пере-вендоринг должен **проверять-не-копировать** и никогда
 не перезаписывать его PEM-файлом `.pub` со стороны ПК.
 
-**Многоключевые keyring'и ОБЯЗАНЫ закрепить ключ модуля.** Engine ограничивает, какой `key_id` может подписать MODULE-UPDATE, до allowlist `key_id` из config (INTERFACES §5/§6), проверяемой fail-closed перед выбором pubkey. Keyring с одним ключом безопасен по умолчанию (этот единственный ключ принимается). Но модуль, чей keyring НЕСЁТ и ключ меньшего доверия - напр., ключ fingerprint-feed рядом с release-ключом - отклоняется, пока его `config` не объявит ключ модуля, напр. `key_id=vd-2026` (через запятую для ротации, напр. `key_id=vd-2026,vd-2027`). Это не даёт утёкшему ключу меньшего доверия подписать flashless root-обновление.
+**Многоключевые keyring'и ОБЯЗАНЫ закрепить ключ модуля.** Engine ограничивает, какой `key_id` может подписать MODULE-UPDATE, до allowlist `key_id` из config (INTERFACES §5/§6), проверяемой fail-closed перед выбором pubkey. Keyring с одним ключом безопасен по умолчанию (этот единственный ключ принимается). Но модуль, чей keyring НЕСЁТ и ключ меньшего доверия (напр., ключ fingerprint-feed рядом с release-ключом), отклоняется, пока его `config` не объявит ключ модуля, напр. `key_id=vd-2026` (через запятую для ротации, напр. `key_id=vd-2026,vd-2027`). Это не даёт утёкшему ключу меньшего доверия подписать flashless root-обновление.
 
 `vdlu-pack` **исключает keyring и бинарники `verify/` из фида** (корень доверия только во флэше, никогда не передаётся по сети), наряду с `baseline.json`, установочными каркасами (`META-INF/`, `customize.sh`), флэш-гейтом `.vd/`, заполняемыми CI `update.json`/`update-mmrl.json` и пофайловыми спутниками `.sha256`. Через фид обновляемо только собственное содержимое модуля, поэтому манифест никогда не может переписать якорь доверия на устройстве.
 

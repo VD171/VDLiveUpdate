@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · [Français](../fr/TRUST-MODEL.md) · [हिन्दी](../hi/TRUST-MODEL.md) · [Bahasa Indonesia](../id/TRUST-MODEL.md) · Italiano · [日本語](../ja/TRUST-MODEL.md) · [한국어](../ko/TRUST-MODEL.md) · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · [Русский](../ru/TRUST-MODEL.md) · [Svenska](../sv/TRUST-MODEL.md) · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,7 +31,7 @@
 
 VDLiveUpdate (VDLU) applica **aggiornamenti root flashless** a un modulo vivo: scrive
 in `/data/adb/modules/<mod>` e fa lo swap di una `.so` Zygisk all'avvio. Ogni campo di
-un manifest recuperato (`path`, `sha256`, `delete[]`, `mode`, ...) è **input ostile** - un
+un manifest recuperato (`path`, `sha256`, `delete[]`, `mode`, ...) è **input ostile**. Un
 feed avvelenato o un MITM lo consegna. Questa pagina è il modello di fiducia e la policy
 di responsible disclosure. Per il contratto di costura completo vedi
 [`INTERFACES.md`](INTERFACES.md), e gli interni di engine/producer in
@@ -47,8 +72,8 @@ nel `CHANGELOG.md`, coordina i tempi della disclosure sul thread della segnalazi
 
 ## Modello di fiducia
 
-- **Firme ed25519 detached.** Il producer firma il manifest canonico sul PC (openssl);
-  il dispositivo verifica con l'`ed25519-mini` incorporato - **niente openssl sul
+- **Firme ed25519 detached.** Il producer firma il manifest canonico sul PC (openssl),
+  il dispositivo verifica con l'`ed25519-mini` incorporato, **niente openssl sul
   dispositivo**. Il messaggio firmato è lo sha256 esadecimale del manifest senza il suo
   campo `sig` (chiavi ordinate, compatto, UTF-8), così sign e verify derivano gli stessi
   byte su due runtime senza una libreria JSON sul dispositivo.
@@ -58,7 +83,7 @@ nel `CHANGELOG.md`, coordina i tempi della disclosure sul thread della segnalazi
   di fiducia on-device via cavo.
 - **Esclusione dell'ancora di fiducia lato-engine (VDLU#2).** Indipendentemente
   dall'esclusione lato-producer qui sopra, l'engine on-device **ignora** ogni path `vdlu/`
-  (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) in un piano recuperato - non
+  (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) in un piano recuperato. Non
   li recupera, applica o elimina mai, anche se un feed li porta. Un feed pubblicato spedisce
   l'intero albero del modulo, `vdlu/` incluso, quindi l'engine scarta silenziosamente quei
   path invece di rifiutare il manifest: il modulo si aggiorna comunque, e l'ancora di
@@ -78,8 +103,8 @@ nel `CHANGELOG.md`, coordina i tempi della disclosure sul thread della segnalazi
   per la rotazione).
 - **La radice di fiducia del fingerprint-feed è un path separato e fissato** con la
   propria chiave, non è mai raggiungibile tramite il path di module-update qui sopra.
-- **La baseline è un seme locale fidato.** `baseline.json` arriva dentro lo zip flashato -
-  il confine di fiducia dell'installazione - quindi è non firmata e senza chiave e **non**
+- **La baseline è un seme locale fidato.** `baseline.json` arriva dentro lo zip flashato
+  (il confine di fiducia dell'installazione), quindi è non firmata e senza chiave e **non**
   passa per `vdlu-verify`, solo un manifest **recuperato** dal feed viene verificato.
   Questo tiene la chiave di firma fuori dalla CI.
 
@@ -92,23 +117,23 @@ nel `CHANGELOG.md`, coordina i tempi della disclosure sul thread della segnalazi
   Nessun campo ostile raggiunge una shell, e `cmd_check` non porta alcuna interpolazione
   `system()`.
 - **Contenimento del path.** Ogni scrittura ed eliminazione è confinata in `MODULE_DIR`
-  tramite `contained()` - apply, delete, e lo `stage_file` del reboot passano tutti per lo
+  tramite `contained()`: apply, delete, e lo `stage_file` del reboot passano tutti per lo
   stesso guard. I symlink nell'albero vengono saltati dal producer (non fanno mai
   trapelare contenuto da fuori).
 - **Due profiles, fail-closed per inversione.** `trusted` (privato, sorgente SSH-staged)
-  è l'**unico** opt-in al verify best-effort, **qualsiasi** altro valore - incluso un
-  typo, uno spazio/CR finale, o un case diverso - viene trattato come `hardened`, dove una
+  è l'**unico** opt-in al verify best-effort, **qualsiasi** altro valore (incluso un
+  typo, uno spazio/CR finale, o un case diverso) viene trattato come `hardened`, dove una
   firma valida è **obbligatoria** e un fallimento aborta. Lo `sha256` di ogni blob viene
   controllato in entrambi i profiles.
 - **Firma + hash prima di ogni exec di tool.** Il `curl` statico recuperato gira come
   root, quindi `install-tool` verifica la firma del tools-manifest (ed25519-mini,
   obbligatoria in **qualsiasi** profile) e l'hash del curl **prima** che venga installato
-  ed eseguito - sig+hash prima dell'exec chiude la RCE.
+  ed eseguito. Sig+hash prima dell'exec chiude la RCE.
 - **Transazione ripristinabile e pin-safe.** Il manifest in volo è fissato in
   `target.json`, un crash, una perdita di rete, o un reboot riprende dal journal senza
   ri-decidere il piano. Il downgrade è bloccato (`version` monotona), il campo `module`
   firmato deve essere uguale a `MODID`, e `delete[]` gira solo a `finalize_done` (un
-  `PENDING_REBOOT` non elimina nulla). Niente è mai "concluso" senza un re-hash completo;
+  `PENDING_REBOOT` non elimina nulla). Niente è mai "concluso" senza un re-hash completo,
   niente viene sovrascritto senza prima un backup `rollback/<v>/`.
 
 ## Hardening (difesa in profondità)

@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · [العربية](../ar/WEBUI.md) · [Čeština](../cs/WEBUI.md) · [Deutsch](../de/WEBUI.md) · [Español](../es/WEBUI.md) · [فارسی](../fa/WEBUI.md) · [Français](../fr/WEBUI.md) · [हिन्दी](../hi/WEBUI.md) · [Bahasa Indonesia](../id/WEBUI.md) · [Italiano](../it/WEBUI.md) · [日本語](../ja/WEBUI.md) · [한국어](../ko/WEBUI.md) · [Nederlands](../nl/WEBUI.md) · [Polski](../pl/WEBUI.md) · [Português](../pt/WEBUI.md) · Русский · [Svenska](../sv/WEBUI.md) · [ไทย](../th/WEBUI.md) · [Türkçe](../tr/WEBUI.md) · [Українська](../uk/WEBUI.md) · [Tiếng Việt](../vi/WEBUI.md) · [中文](../zh/WEBUI.md)
 
 ---
 
-# VDLU - WebUI-виджет (flashless обновление)
+# VDLU: WebUI-виджет (flashless обновление)
 
 Интерфейс VDLU (VD Live Update) для WebUI root-менеджера KernelSU/APatch. Vanilla JS, без фреймворка, без
 сборки, без CDN. Drop-in: хостовый `index.html` загружает 2 файла и вызывает API.
@@ -55,7 +80,7 @@
 
 Если опущены, виджет использует свои собственные:
 - **`exec(cmd)`** должен вернуть `Promise`, который **резолвится** с stdout (rc 0) и **реджектится** с stderr
-  (rc≠0) - точно сигнатура `ex()` из `webroot/index.html` Demo. Внутренний fallback вызывает
+  (rc≠0), точно сигнатура `ex()` из `webroot/index.html` Demo. Внутренний fallback вызывает
   `ksu.exec(cmd, '{}', cb)` с тем же контрактом.
 - **`toast(msg)`** = короткое транзиентное уведомление (fallback внедряет свой собственный мини-тост).
 - **`confirm(title,msg,ok,danger,fn)`** = модальное окно (сегодня используется только хостом, виджет не требует
@@ -78,7 +103,7 @@ WebUI.
 | `refreshBanner()` | переоценивает постоянный баннер pending-reboot. |
 
 Тост (угловой оверлей, неблокирующий) и баннер (сверху, постоянный) внедряются виджетом в
-`document.body` - хосту не нужен HTML для них. Вкладка "Updates" это единственная точка, которую хост выделяет (пустой
+`document.body`. Хосту не нужен HTML для них. Вкладка "Updates" это единственная точка, которую хост выделяет (пустой
 `<div>`).
 
 ### Поток состояний, который отражает тост (journal.json, §4)
@@ -116,7 +141,7 @@ WebUI.
 ## Единый источник (паритет между модулями)
 
 Эти `vdlu.js`/`vdlu.css` это **каноническая копия**. Каждый модуль, встраивающий виджет,
-**пере-вендорит** эту копию байт-в-байт в свой `webroot/` - он **никогда** не редактирует
+**пере-вендорит** эту копию байт-в-байт в свой `webroot/` и **никогда** не редактирует
 свою на месте. Новая функция виджета рождается здесь и спускается вниз через пере-вендоринг, обратное производит
 бесшумный дрейф (это случалось на практике: вендоренная копия отстала и была без `net_policy`, тоста
 `DEFERRED` и полей `boot_retry`).

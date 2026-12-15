@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · [العربية](../ar/WEBUI.md) · [Čeština](../cs/WEBUI.md) · Deutsch · [Español](../es/WEBUI.md) · [فارسی](../fa/WEBUI.md) · [Français](../fr/WEBUI.md) · [हिन्दी](../hi/WEBUI.md) · [Bahasa Indonesia](../id/WEBUI.md) · [Italiano](../it/WEBUI.md) · [日本語](../ja/WEBUI.md) · [한국어](../ko/WEBUI.md) · [Nederlands](../nl/WEBUI.md) · [Polski](../pl/WEBUI.md) · [Português](../pt/WEBUI.md) · [Русский](../ru/WEBUI.md) · [Svenska](../sv/WEBUI.md) · [ไทย](../th/WEBUI.md) · [Türkçe](../tr/WEBUI.md) · [Українська](../uk/WEBUI.md) · [Tiếng Việt](../vi/WEBUI.md) · [中文](../zh/WEBUI.md)
 
 ---
 
-# VDLU - WebUI-Widget (flashloses Update)
+# VDLU: WebUI-Widget (flashloses Update)
 
 Die VDLU-(VD Live Update-)Oberfläche für eine KernelSU/APatch-Root-Manager-WebUI. Vanilla JS, kein Framework, kein
 Build, kein CDN. Drop-in: das Host-`index.html` lädt die 2 Dateien und ruft die API auf.
@@ -55,7 +80,7 @@ Das Widget baut den Engine-Befehl zusammen, der bereits die env des Vertrags tr�
 
 Falls weggelassen, verwendet das Widget seine eigenen:
 - **`exec(cmd)`** muss ein `Promise` zurückgeben, das mit stdout **auflöst** (rc 0) und mit stderr **ablehnt**
-  (rc≠0) - genau die Signatur des `ex()` von `webroot/index.html` der Demo. Der interne Fallback ruft
+  (rc≠0), genau die Signatur des `ex()` von `webroot/index.html` der Demo. Der interne Fallback ruft
   `ksu.exec(cmd, '{}', cb)` mit demselben Vertrag auf.
 - **`toast(msg)`** = eine kurze flüchtige Benachrichtigung (der Fallback injiziert seinen eigenen Mini-Toast).
 - **`confirm(title,msg,ok,danger,fn)`** = ein Modal (heute nur vom Host verwendet, das Widget verlangt in keinem Flow eine
@@ -78,7 +103,7 @@ WebUI sprechen.
 | `refreshBanner()` | re-evaluiert das persistente Pending-Reboot-Banner. |
 
 Der Toast (Ecken-Overlay, nicht-blockierend) und das Banner (oben, persistent) werden vom Widget in
-`document.body` injiziert - der Host braucht kein HTML dafür. Der "Updates"-Tab ist der einzige Punkt, den der Host zuteilt (ein
+`document.body` injiziert. Der Host braucht kein HTML dafür. Der "Updates"-Tab ist der einzige Punkt, den der Host zuteilt (ein
 leeres `<div>`).
 
 ### Der Zustandsfluss, den der Toast widerspiegelt (journal.json, §4)
@@ -116,7 +141,7 @@ jeden Schlüssel, indem er eine Map in `init` übergibt:
 ## Einzige Quelle (Parität über Module hinweg)
 
 Diese `vdlu.js`/`vdlu.css` sind die **kanonische Kopie**. Jedes Modul, das das Widget einbettet,
-**re-vendored** diese Kopie Byte für Byte in sein `webroot/` - es **editiert** seine eigene niemals an Ort und Stelle.
+**re-vendored** diese Kopie Byte für Byte in sein `webroot/` und **editiert** seine eigene niemals an Ort und Stelle.
 Ein neues Widget-Feature wird hier geboren und fließt per Re-Vendor nach unten, der umgekehrte Weg erzeugt stillen
 Drift (es ist in der Praxis passiert: eine eingebettete Kopie fiel zurück und es fehlten `net_policy`, der `DEFERRED`-
 Toast und die `boot_retry`-Felder).

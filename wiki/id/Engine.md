@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Engine
 
 Engine adalah sisi perangkat dari VDLU: bagian yang berjalan di ponsel, memutuskan apa yang berubah, mengunduhnya, dan menerapkannya. Ia adalah satu skrip shell POSIX, `engine/update.sh`, ditambah pemeriksa signature mungil, `engine/vdlu-verify`. Keduanya di-vendor ke dalam modul host di `<module>/vdlu/` dan dijalankan oleh root.
@@ -23,7 +48,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   sh "$MODULE_DIR/vdlu/update.sh" <cmd>
 ```
 
-Exit code `0` berarti sukses; kode lain apa pun berarti error, dengan alasan dicetak ke stderr.
+Exit code `0` berarti sukses. Kode lain apa pun berarti error, dengan alasan dicetak ke stderr.
 
 | Perintah | Yang dilakukannya |
 |---|---|
@@ -46,9 +71,9 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 
 **DIFF.** Engine mengambil `manifest.json`, memvalidasi setiap field (lihat di bawah dan [[Security and Trust Model]]), dan mendiff tree target yang ditandatangani terhadap `current.json`, manifest dari versi yang sudah terpasang. Hasilnya adalah plan per-file yang ditulis ke `plan.tsv`: satu baris per file, membawa class, hash target, mode, dan state progresnya. File yang sudah pada hash target ditandai untuk dilewati.
 
-**FETCH.** Untuk setiap file yang masih dibutuhkan, engine mengunduh blob content-addressed-nya dari `<source>/blobs/<sha>` (atau `<sha>.gz` ketika terkompresi), ke dalam file `.part`. Jika blob di-gzip, ia didekompres, lalu SHA-256-nya diperiksa terhadap manifest. Hanya pada kecocokan ia secara atomik `mv` ke `blobs/<sha>`. Blob yang sudah di-cache dengan hash yang benar dilewati sepenuhnya, dan file lokal yang tidak berubah dapat men-seed cache tanpa download apa pun. Tiga kegagalan pada blob yang sama membatalkan fase tanpa apa pun yang diterapkan. Fase mencapai `FETCHED` hanya setelah setiap blob dalam plan hadir dan terverifikasi. Untuk [[Feed Format]] asal blob-blob ini, lihat halaman itu. Saat penyiapan toolchain engine mencatat trust TLS yang diselesaikan - path CA dan apakah ia terbaca, ditambah ukuran bundle dan jumlah sertifikatnya - sehingga sebuah curl `rc 77` saat boot menjelaskan dirinya sendiri di `boot.log` (ia membedakan trust store kosong dari yang tidak terbaca, kasus konteks-SELinux boot).
+**FETCH.** Untuk setiap file yang masih dibutuhkan, engine mengunduh blob content-addressed-nya dari `<source>/blobs/<sha>` (atau `<sha>.gz` ketika terkompresi), ke dalam file `.part`. Jika blob di-gzip, ia didekompres, lalu SHA-256-nya diperiksa terhadap manifest. Hanya pada kecocokan ia secara atomik `mv` ke `blobs/<sha>`. Blob yang sudah di-cache dengan hash yang benar dilewati sepenuhnya, dan file lokal yang tidak berubah dapat men-seed cache tanpa download apa pun. Tiga kegagalan pada blob yang sama membatalkan fase tanpa apa pun yang diterapkan. Fase mencapai `FETCHED` hanya setelah setiap blob dalam plan hadir dan terverifikasi. Untuk [[Feed Format]] asal blob-blob ini, lihat halaman itu. Saat penyiapan toolchain engine mencatat trust TLS yang diselesaikan (path CA dan apakah ia terbaca, ditambah ukuran bundle dan jumlah sertifikatnya) sehingga sebuah curl `rc 77` saat boot menjelaskan dirinya sendiri di `boot.log` (ia membedakan trust store kosong dari yang tidak terbaca, kasus konteks-SELinux boot).
 
-Fetch di-gate oleh kebijakan jaringan: sebuah feed dapat dibatasi ke Wi-Fi saja, mobile saja, atau jaringan apa pun. Ketika jaringan saat ini tidak diizinkan, fetch tidak gagal; ia memasuki state `DEFERRED` yang benign, mempertahankan plan dan target yang di-pin, dan dilanjutkan pada check atau boot berikutnya begitu jaringan yang tepat muncul. Tidak ada data yang dihabiskan sementara itu.
+Fetch di-gate oleh kebijakan jaringan: sebuah feed dapat dibatasi ke Wi-Fi saja, mobile saja, atau jaringan apa pun. Ketika jaringan saat ini tidak diizinkan, fetch tidak gagal. Ia memasuki state `DEFERRED` yang benign, mempertahankan plan dan target yang di-pin, dan dilanjutkan pada check atau boot berikutnya begitu jaringan yang tepat muncul. Tidak ada data yang dihabiskan sementara itu.
 
 **APPLY.** Hanya pernah dimasuki dari `FETCHED`. Untuk setiap file engine bertindak per class:
 
@@ -56,21 +81,21 @@ Fetch di-gate oleh kebijakan jaringan: sebuah feed dapat dibatasi ke Wi-Fi saja,
 - File `reboot` (sebuah `.so`, sebuah overlay `/system`, sebuah `sepolicy.rule`): dimaterialisasi ke dalam `staged/<path>.vdlu-new`. Inode live tidak pernah disentuh di sini. Lihat [[Reboot Handling]].
 - penghapusan: backup, lalu hapus. Penghapusan hanya diterapkan di paling akhir, pada `DONE` yang bersih, tidak pernah selagi reboot masih tertunda.
 
-**COMMIT.** Engine me-re-hash setiap file live dan soft yang disentuhnya. Hanya ketika semuanya cocok ia menulis `current.json`, menjadikan versi baru sebagai basis diff. Jika ada file kelas reboot yang di-stage, state menjadi `PENDING_REBOOT` alih-alih `DONE`; swap dan re-verify akhir terjadi kemudian di bawah perintah `boot`.
+**COMMIT.** Engine me-re-hash setiap file live dan soft yang disentuhnya. Hanya ketika semuanya cocok ia menulis `current.json`, menjadikan versi baru sebagai basis diff. Jika ada file kelas reboot yang di-stage, state menjadi `PENDING_REBOOT` alih-alih `DONE`, dan swap serta re-verify akhir terjadi kemudian di bawah perintah `boot`.
 
 ## Fail-safe by construction
 
 Jaminan yang membuat ini aman dijalankan tanpa pengawasan:
 
 - **Tidak ada yang ditandai `DONE` tanpa re-hash yang cocok.** `DONE` dicapai hanya setelah setiap file yang diterapkan dibaca kembali dan SHA-256-nya dibandingkan dengan manifest. File reboot yang di-stage memaksa `PENDING_REBOOT`, tidak pernah `DONE` palsu.
-- **Tidak ada yang hilang.** Setiap file dibackup ke `rollback/<version>/` sebelum ditimpa, dan tiga versi terakhir disimpan. Jika sebuah apply gagal, file live di-revert dari backup; modul tidak pernah dibiarkan setengah diterapkan sambil berbohong tentangnya. `apply_live` membatalkan secara langsung jika langkah backup gagal, alih-alih menimpa tanpa jalan kembali.
+- **Tidak ada yang hilang.** Setiap file dibackup ke `rollback/<version>/` sebelum ditimpa, dan tiga versi terakhir disimpan. Jika sebuah apply gagal, file live di-revert dari backup, dan modul tidak pernah dibiarkan setengah diterapkan sambil berbohong tentangnya. `apply_live` membatalkan secara langsung jika langkah backup gagal, alih-alih menimpa tanpa jalan kembali.
 - **Semuanya atomik.** Konten baru mendarat melalui `rename`/`mv` di atas target, jadi pembaca hanya pernah melihat file lama atau file baru, tidak pernah penulisan yang terpotong.
-- **Resumable setelah crash atau kill.** Sebuah crash, jaringan yang hilang, atau reboot di tengah jalan meninggalkan journal yang valid; `resume` (atau `boot`) melanjutkan dari fase yang tercatat. Desain berasumsi ia akan terinterupsi.
+- **Resumable setelah crash atau kill.** Sebuah crash, jaringan yang hilang, atau reboot di tengah jalan meninggalkan journal yang valid, dan `resume` (atau `boot`) melanjutkan dari fase yang tercatat. Desain berasumsi ia akan terinterupsi.
 - **Menurun dengan rapi.** Biner yang hilang, jaringan yang mati, atau disk penuh menghasilkan error yang jelas di stderr dan `state:ERROR` dalam journal, tanpa merusak modul.
-- **Trust anchor dikecualikan (`ENGINE_VERSION` 5).** Engine mengabaikan setiap path `vdlu/` dalam sebuah plan yang diambil - `update.sh`-nya sendiri, `vdlu-verify`, biner `verify/`, keyring dan config - sehingga sebuah feed tidak pernah dapat menukar verifier atau signing key lewat kabel; anchor hanya berubah melalui re-flash bertanda tangan penuh. Lihat [[Security and Trust Model]].
-- **Sebuah update menunda selagi modul sibuk.** Dengan opt-in `apply_busy_file` disetel ke sebuah path absolut yang disentuh modul host selama operasinya sendiri (misalnya sebuah backup yang berjalan), APPLY menunggu selama path itu ada, sehingga file tidak pernah di-swap di tengah operasi; blob sudah diambil, sehingga trigger berikutnya menerapkan tanpa unduh ulang.
+- **Trust anchor dikecualikan (`ENGINE_VERSION` 5).** Engine mengabaikan setiap path `vdlu/` dalam sebuah plan yang diambil (`update.sh`-nya sendiri, `vdlu-verify`, biner `verify/`, keyring dan config) sehingga sebuah feed tidak pernah dapat menukar verifier atau signing key lewat kabel. Anchor hanya berubah melalui re-flash bertanda tangan penuh. Lihat [[Security and Trust Model]].
+- **Sebuah update menunda selagi modul sibuk.** Dengan opt-in `apply_busy_file` disetel ke sebuah path absolut yang disentuh modul host selama operasinya sendiri (misalnya sebuah backup yang berjalan), APPLY menunggu selama path itu ada, sehingga file tidak pernah di-swap di tengah operasi. Blob sudah diambil, sehingga trigger berikutnya menerapkan tanpa unduh ulang.
 - **Batas ukuran.** Sebuah file dibatasi pada **128 MiB** dan manifest pada **2 MiB**, ditegakkan sebelum keduanya dibaca di `update.sh` dan `vdlu-verify` (anti decompression-bomb / anti-OOM).
-- **Sebuah modul yang lebih maju dari feed tidak pernah dikembalikan (`ENGINE_VERSION` 7).** `versionCode` yang terpasang langsung, dibaca dari `module.prop` milik modul sendiri, menjadi batas bawah versi "from", sehingga perangkat yang diperbarui manual melampaui feed usang terbaca sebagai *lebih maju*: penjaga downgrade mengembalikan hasil jinak, tanpa plan dan tanpa pengembalian. `boot` juga menyembuhkan sendiri instalasi yang sudah ada - sebuah plan tersimpan yang target-nya di bawah versi terpasang, atau journal usang dengan `target <= 0` (`ENGINE_VERSION` 6), dibersihkan sebelum resume apa pun.
+- **Sebuah modul yang lebih maju dari feed tidak pernah dikembalikan (`ENGINE_VERSION` 7).** `versionCode` yang terpasang langsung, dibaca dari `module.prop` milik modul sendiri, menjadi batas bawah versi "from", sehingga perangkat yang diperbarui manual melampaui feed usang terbaca sebagai *lebih maju*: penjaga downgrade mengembalikan hasil jinak, tanpa plan dan tanpa pengembalian. `boot` juga menyembuhkan sendiri instalasi yang sudah ada: sebuah plan tersimpan yang target-nya di bawah versi terpasang, atau journal usang dengan `target <= 0` (`ENGINE_VERSION` 6), dibersihkan sebelum resume apa pun.
 
 ## Lock
 
@@ -86,15 +111,15 @@ Retry boot-time yang sabar (dipakai ketika perangkat offline saat boot) **tidak*
 vdlu-verify <manifest.json> <keyring_dir>
 ```
 
-Exit `0` berarti signature manifest valid terhadap public key keyring yang id-nya cocok dengan `key_id` manifest; kode lain apa pun adalah penolakan.
+Exit `0` berarti signature manifest valid terhadap public key keyring yang id-nya cocok dengan `key_id` manifest. Kode lain apa pun adalah penolakan.
 
 Yang membuatnya ramping adalah ia memakai **tanpa `openssl` di perangkat**. Ia membaca public key keyring sebagai file **raw 32-byte**, mengkanonikalisasi manifest (teks manifest dengan field `sig` dihilangkan), meng-hash-nya dengan toybox `sha256sum`, meng-base64-decode signature, dan menyerahkan raw key, message, dan signature 64-byte ke biner `ed25519-mini` yang tertanam. Pemeriksa juga menolak apa pun yang cacat sebelum ia pernah memverifikasi: `key_id` atau `sig` yang hilang atau kosong, `key_id` yang mengandung pemisah path, public key yang bukan tepat 32 byte, atau signature yang bukan tepat 64 byte.
 
-Sebelum ia memilih key sama sekali, engine menegakkan sebuah **allowlist `key_id`**: `key_id` manifest harus merupakan key yang diizinkan config untuk menandatangani sebuah *update modul*, dan key yang sekadar ada di keyring tetapi tidak di-allowlist ditolak sebelum pubkey-nya pernah dimuat. Keyring satu-key otomatis mengunci satu key itu tanpa config; keyring banyak-key wajib mengunci `key_id` atau engine fail-closed. Himpunan yang diizinkan diteruskan ke `vdlu-verify` sebagai `VDLU_KEYID_ALLOW`, dan berlaku di kedua profil. Ini menghentikan sebuah key berkepercayaan-lebih-rendah, seperti key feed fingerprint yang berbagi keyring, dari menandatangani update root penuh; feed fingerprint yang terpisah mempertahankan key ter-pin-nya sendiri, `FEED_KEY_ID`. Cerita lengkapnya ada di [[Security and Trust Model]].
+Sebelum ia memilih key sama sekali, engine menegakkan sebuah **allowlist `key_id`**: `key_id` manifest harus merupakan key yang diizinkan config untuk menandatangani sebuah *update modul*, dan key yang sekadar ada di keyring tetapi tidak di-allowlist ditolak sebelum pubkey-nya pernah dimuat. Keyring satu-key otomatis mengunci satu key itu tanpa config. Keyring banyak-key wajib mengunci `key_id` atau engine fail-closed. Himpunan yang diizinkan diteruskan ke `vdlu-verify` sebagai `VDLU_KEYID_ALLOW`, dan berlaku di kedua profil. Ini menghentikan sebuah key berkepercayaan-lebih-rendah, seperti key feed fingerprint yang berbagi keyring, dari menandatangani update root penuh. Feed fingerprint yang terpisah mempertahankan key ter-pin-nya sendiri, `FEED_KEY_ID`. Cerita lengkapnya ada di [[Security and Trust Model]].
 
-Kanonikalisasi itu byte demi byte identik dengan signer producer, yang itulah yang membuat sebuah signature terverifikasi lintas tool. Private key yang cocok tidak pernah menyentuh perangkat atau CI; hanya raw public key yang tertanam. Cerita trust lengkap, kedua profil, dan mengapa `hardened` fail-closed melalui inversi ada di [[Security and Trust Model]].
+Kanonikalisasi itu byte demi byte identik dengan signer producer, yang itulah yang membuat sebuah signature terverifikasi lintas tool. Private key yang cocok tidak pernah menyentuh perangkat atau CI, dan hanya raw public key yang tertanam. Cerita trust lengkap, kedua profil, dan mengapa `hardened` fail-closed melalui inversi ada di [[Security and Trust Model]].
 
-Engine memanggil `vdlu-verify` selama fase diff. Di bawah profil `hardened` verifikasi yang gagal membatalkan seluruh update; di bawah `trusted` verifikasi bersifat best-effort, tetapi hash setiap blob tetap selalu diperiksa, jadi konten yang rusak tertangkap terlepas dari profil.
+Engine memanggil `vdlu-verify` selama fase diff. Di bawah profil `hardened` verifikasi yang gagal membatalkan seluruh update. Di bawah `trusted` verifikasi bersifat best-effort, tetapi hash setiap blob tetap selalu diperiksa, jadi konten yang rusak tertangkap terlepas dari profil.
 
 ## State di disk
 

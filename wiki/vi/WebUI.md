@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # WebUI
 
 VDLU ship kèm một widget WebUI chèn-vào tùy chọn: một bảng "Updates" nhỏ cho một WebUI root-manager của KernelSU hoặc APatch. Nó cho người dùng một nút Check, một nút Update now, một toast tiến trình trực tiếp kèm hủy, một biểu ngữ khởi động lại, và một bảng cài đặt, tất cả mà người dùng không bao giờ phải chạm vào một terminal.
@@ -10,7 +35,7 @@ Nó là **vanilla JavaScript**: không framework, không bước build, không C
 | `vdlu.css` | các kiểu cho toast, biểu ngữ và bảng (giao diện tối, kế thừa các biến CSS của host) |
 | `demo.html` | một trang độc lập giả lập cầu nối thiết bị để toàn bộ giao diện chạy trong một trình duyệt thường |
 
-Widget hoàn toàn tùy chọn. [[Engine]] chạy ổn một mình từ các trigger lúc boot; WebUI chỉ là một bộ mặt thân thiện phủ lên trên nó. Xem [[Quick Start]] để biết cách nối nó vào một module.
+Widget hoàn toàn tùy chọn. [[Engine]] chạy ổn một mình từ các trigger lúc boot. WebUI chỉ là một bộ mặt thân thiện phủ lên trên nó. Xem [[Quick Start]] để biết cách nối nó vào một module.
 
 ---
 
@@ -54,9 +79,9 @@ Nó vẽ một thanh tiến trình cộng với một dòng `phase done/total - 
 - **PENDING_REBOOT** -> một toast xanh lá cộng với một biểu ngữ khởi động lại dai dẳng (bên dưới).
 - **ERROR** -> một toast đỏ kèm lý do từ `journal.error` hoặc stderr, kèm nút Retry. Nó không bao giờ giả vờ thành công.
 - **Cancelled** -> một toast hổ phách, "cancelled - N/M applied, resumable", kèm nút **Resume**.
-- **DEFERRED** -> một toast thông tin xanh dương nhẹ nhàng, "download deferred, waiting for the allowed network". Đây là một lần chờ chính sách mạng lành tính, không phải lỗi; nó tiếp tục ở lần check hoặc boot tiếp theo trên mạng đúng.
+- **DEFERRED** -> một toast thông tin xanh dương nhẹ nhàng, "download deferred, waiting for the allowed network". Đây là một lần chờ chính sách mạng lành tính, không phải lỗi. Nó tiếp tục ở lần check hoặc boot tiếp theo trên mạng đúng.
 
-Việc thăm dò mang tính phòng vệ. Một nhật ký ghi dở dang (engine ghi đồng thời) bị bỏ qua cho nhịp (tick) đó thay vì bị phân tích sai. Nếu nhật ký biến mất sau khi đã thấy tiến trình, điều đó nghĩa là commit đã xóa nó: widget báo cáo DONE. Nếu nhật ký vắng mặt ngay từ đầu trong 8 nhịp, nó báo cáo "no response". Và nếu nhật ký đóng băng ở cùng các giá trị trong 20 nhịp, widget kiểm tra `lock.d` của engine: nếu khóa còn sống thì đó chỉ là một lần fetch một-blob chậm và toast tiếp tục chờ; nếu khóa đã chết thì lần chạy đã chết giữa chừng, nên widget nổi lên một lỗi kèm nút Resume thay vì quay mãi ở "updating".
+Việc thăm dò mang tính phòng vệ. Một nhật ký ghi dở dang (engine ghi đồng thời) bị bỏ qua cho nhịp (tick) đó thay vì bị phân tích sai. Nếu nhật ký biến mất sau khi đã thấy tiến trình, điều đó nghĩa là commit đã xóa nó: widget báo cáo DONE. Nếu nhật ký vắng mặt ngay từ đầu trong 8 nhịp, nó báo cáo "no response". Và nếu nhật ký đóng băng ở cùng các giá trị trong 20 nhịp, widget kiểm tra `lock.d` của engine: nếu khóa còn sống thì đó chỉ là một lần fetch một-blob chậm và toast tiếp tục chờ. Nếu khóa đã chết thì lần chạy đã chết giữa chừng, nên widget nổi lên một lỗi kèm nút Resume thay vì quay mãi ở "updating".
 
 ---
 
@@ -105,8 +130,8 @@ Mọi chuỗi giao diện mặc định là **tiếng Anh**, vốn là lựa ch�
 ```
 
 - Một bản đồ **một phần** là ổn: bất kỳ khóa nào thiếu sẽ quay về mặc định tiếng Anh.
-- Các nhãn pha và trạng thái dùng các khóa `ph_<phase>` và `st_<STATE>`; phần còn lại là các khóa phẳng như `cancel`, `updateNow`.
-- Một bản dịch đã thực hiện (`i18n/pt-BR.js`) ship như một mẫu; một ngôn ngữ mới chỉ là một tệp `i18n/<lang>.js` có cùng hình dạng, hoặc host dựng bản đồ từ hệ thống i18n của riêng nó.
+- Các nhãn pha và trạng thái dùng các khóa `ph_<phase>` và `st_<STATE>`. Phần còn lại là các khóa phẳng như `cancel`, `updateNow`.
+- Một bản dịch đã thực hiện (`i18n/pt-BR.js`) ship như một mẫu. Một ngôn ngữ mới chỉ là một tệp `i18n/<lang>.js` có cùng hình dạng, hoặc host dựng bản đồ từ hệ thống i18n của riêng nó.
 
 ---
 
@@ -145,11 +170,11 @@ Bản giả lập mô phỏng `update.sh` và một `journal.json` đang tiến 
 </script>
 ```
 
-Host chỉ cần cung cấp các đường dẫn Tier-2 và cấp phát một `<div>` rỗng cho bảng; toast và biểu ngữ được widget chèn vào `document.body`. `onWebUIOpen()` là trigger mở-WebUI: nó là thứ đánh giá biểu ngữ khởi động lại, đề nghị Resume trên một giao dịch bị gián đoạn, và chạy bản cập nhật tự động im lặng khi `auto_on_webui_open` được đặt.
+Host chỉ cần cung cấp các đường dẫn Tier-2 và cấp phát một `<div>` rỗng cho bảng. Toast và biểu ngữ được widget chèn vào `document.body`. `onWebUIOpen()` là trigger mở-WebUI: nó là thứ đánh giá biểu ngữ khởi động lại, đề nghị Resume trên một giao dịch bị gián đoạn, và chạy bản cập nhật tự động im lặng khi `auto_on_webui_open` được đặt.
 
 ### Một nguồn duy nhất, được re-vendor từng byte
 
-`vdlu.js` và `vdlu.css` là **bản sao chuẩn tắc**. Một module nhúng widget sẽ re-vendor các tệp này không đổi vào `webroot/` của nó; nó không bao giờ chỉnh sửa bản sao của riêng nó tại chỗ. Một tính năng mới sinh ra trong các tệp chuẩn tắc và chảy xuống bằng cách re-vendor. Chỉnh sửa một bản sao đã vendor sẽ tạo ra sự trôi dạt âm thầm (điều này đã xảy ra: một bản sao cũ thiếu `net_policy`, toast DEFERRED và các ô thử lại lúc boot). Một người gác chẵn lẻ (parity guardian) trong cây nguồn tìm mọi bản sao và gắn cờ hoặc re-vendor những bản đã phân kỳ, chỉ bao phủ widget; keyring có nhịp verify-not-copy của riêng nó.
+`vdlu.js` và `vdlu.css` là **bản sao chuẩn tắc**. Một module nhúng widget sẽ re-vendor các tệp này không đổi vào `webroot/` của nó. Nó không bao giờ chỉnh sửa bản sao của riêng nó tại chỗ. Một tính năng mới sinh ra trong các tệp chuẩn tắc và chảy xuống bằng cách re-vendor. Chỉnh sửa một bản sao đã vendor sẽ tạo ra sự trôi dạt âm thầm (điều này đã xảy ra: một bản sao cũ thiếu `net_policy`, toast DEFERRED và các ô thử lại lúc boot). Một người gác chẵn lẻ (parity guardian) trong cây nguồn tìm mọi bản sao và gắn cờ hoặc re-vendor những bản đã phân kỳ, chỉ bao phủ widget. Keyring có nhịp verify-not-copy của riêng nó.
 
 ---
 

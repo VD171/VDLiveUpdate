@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · فارسی · [Français](../fr/TRUST-MODEL.md) · [हिन्दी](../hi/TRUST-MODEL.md) · [Bahasa Indonesia](../id/TRUST-MODEL.md) · [Italiano](../it/TRUST-MODEL.md) · [日本語](../ja/TRUST-MODEL.md) · [한국어](../ko/TRUST-MODEL.md) · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · [Русский](../ru/TRUST-MODEL.md) · [Svenska](../sv/TRUST-MODEL.md) · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,15 +31,15 @@
 
 VDLiveUpdate (VDLU) **به‌روزرسانی‌های root flashless** را روی یک ماژولِ زنده اعمال می‌کند: در
 `/data/adb/modules/<mod>` می‌نویسد و یک `.so`ِ Zygisk را هنگام boot swap می‌کند. هر فیلدِ یک
-مانیفستِ واکشی‌شده (`path`، `sha256`، `delete[]`، `mode`، ...) یک **ورودیِ خصمانه** است - یک
+مانیفستِ واکشی‌شده (`path`، `sha256`، `delete[]`، `mode`، ...) یک **ورودیِ خصمانه** است. یک
 feedِ مسموم یا یک MITM آن را تحویل می‌دهد. این صفحه مدلِ اعتماد و سیاستِ افشای مسئولانه است.
 برای قراردادِ کاملِ درز نگاه کنید به [`INTERFACES.md`](INTERFACES.md)، و بواطنِ engine/producer در
-[`ENGINE.md`](ENGINE.md) و [`PRODUCER.md`](PRODUCER.md)؛ صفحه‌ی ویکیِ
+[`ENGINE.md`](ENGINE.md) و [`PRODUCER.md`](PRODUCER.md)، و صفحه‌ی ویکیِ
 **Security-and-Trust-Model** همین مدل را برای خوانندگانِ بیرونِ مخزن حمل می‌کند.
 
 ## نسخه‌های پشتیبانی‌شده
 
-رفع‌های امنیتی در تازه‌ترین `ENGINE_VERSION` فرود می‌آیند؛ یک مانیفستِ امضاشده حداقلِ موتوری را که
+رفع‌های امنیتی در تازه‌ترین `ENGINE_VERSION` فرود می‌آیند، و یک مانیفستِ امضاشده حداقلِ موتوری را که
 نیاز دارد از طریقِ `engine_min` اعلام می‌کند، و موتورِ روی دستگاه مانیفستی را که بیش از آنچه
 پیاده کرده بخواهد رد می‌کند. انتظار می‌رود موتورهای vendorشده‌ی قدیمی‌تر برای برداشتنِ یک رفع
 **re-vendor** شوند، نه اینکه درجا patch شوند.
@@ -39,21 +64,21 @@ feedِ مسموم یا یک MITM آن را تحویل می‌دهد. این صف
 - ایمیل: **vd.priv8@pm.me**
 
 لطفاً نسخه‌ی موتور، `profile`ِ در استفاده، و یک مانیفست یا feed که مسئله را بازتولید کند بگنجان.
-رفع‌ها به‌صورتِ یک `ENGINE_VERSION`ِ تازه با یک ورودی در `CHANGELOG.md` عرضه می‌شوند؛ زمان‌بندیِ
+رفع‌ها به‌صورتِ یک `ENGINE_VERSION`ِ تازه با یک ورودی در `CHANGELOG.md` عرضه می‌شوند، و زمان‌بندیِ
 افشا را روی رشته‌ی گزارش هماهنگ کن.
 
 ## مدلِ اعتماد
 
 - **امضاهای ed25519ِ جدا (detached).** producer، مانیفستِ canonical را روی PC امضا می‌کند
-  (openssl)؛ دستگاه با `ed25519-mini`ِ تعبیه‌شده تایید می‌کند - **بدون openssl روی دستگاه**.
+  (openssl)، دستگاه با `ed25519-mini`ِ تعبیه‌شده تایید می‌کند، **بدون openssl روی دستگاه**.
   پیامِ امضاشده همان sha256 هگزِ مانیفست بدونِ فیلدِ `sig`ِ آن است (کلیدها مرتب، فشرده، UTF-8)،
   پس امضا و verify روی دو runtime همان بایت‌ها را بدونِ کتابخانه‌ی JSON روی دستگاه مشتق می‌کنند.
 - **keyring = pubkeyهای RAWِ ۳۲ بایتی**، فقط-فلش. keyringِ دستگاه `<key_id>.pub` را به‌صورتِ کلیدِ
-  rawِ ۳۲ بایتی عرضه می‌کند (هرگز PEM)؛ `vdlu-pack`، keyring و باینری‌های `verify/` را از feed
+  rawِ ۳۲ بایتی عرضه می‌کند (هرگز PEM)، و `vdlu-pack`، keyring و باینری‌های `verify/` را از feed
   **کنار می‌گذارد**، پس یک مانیفست هرگز نمی‌تواند لنگرِ اعتمادِ روی دستگاه را از طریقِ شبکه بازنویسی کند.
 - **کنارگذاریِ لنگرِ اعتماد در سمتِ موتور (VDLU#2).** مستقل از کنارگذاریِ سمتِ producerِ بالا، موتورِ
   روی دستگاه هر pathِ `vdlu/` (`update.sh`، `vdlu-verify`، `verify/*`، `keyring/*`، config) را در یک
-  planِ واکشی‌شده **نادیده می‌گیرد** - هرگز آن‌ها را واکشی، اعمال، یا حذف نمی‌کند، حتی اگر یک feed آن‌ها
+  planِ واکشی‌شده **نادیده می‌گیرد**. هرگز آن‌ها را واکشی، اعمال، یا حذف نمی‌کند، حتی اگر یک feed آن‌ها
   را حمل کند. یک feedِ منتشرشده کلِ درختِ ماژول، از جمله `vdlu/`، را عرضه می‌کند، پس موتور به‌جای ردِ
   مانیفست آن path‌ها را بی‌صدا کنار می‌گذارد: ماژول همچنان به‌روز می‌شود، و لنگرِ اعتماد تنها از طریقِ یک
   فلشِ مجددِ کاملِ امضاشده تغییر می‌کند. یک کلیدِ امضای نشت‌یافته‌ی تنها دیگر نمی‌تواند تأییدکننده یا
@@ -65,35 +90,35 @@ feedِ مسموم یا یک MITM آن را تحویل می‌دهد. این صف
   حل‌شده را از طریقِ `VDLU_KEYID_ALLOW` به `vdlu-verify` منعکس می‌کند. این یک دور زدن را می‌بندد که
   در آن یک کلیدِ کم‌اعتمادترِ نشت‌یافته می‌توانست وگرنه یک به‌روزرسانیِ کاملِ flashless root را امضا
   کند. در حالتِ تنظیم‌نشده به‌طورِ پیش‌فرض امن: یک keyringِ **تک‌کلیدی** به‌طورِ خودکار به همان یک
-  کلید پین می‌شود؛ یک keyringِ **چندکلیدی** تا پین‌شدنِ `key_id` رد می‌شود (برای چرخش با کاما جدا).
-- **ریشه‌ی اعتمادِ fingerprint-feed یک pathِ جدا و پین‌شده** با کلیدِ خودش است؛ هرگز از طریقِ
+  کلید پین می‌شود، و یک keyringِ **چندکلیدی** تا پین‌شدنِ `key_id` رد می‌شود (برای چرخش با کاما جدا).
+- **ریشه‌ی اعتمادِ fingerprint-feed یک pathِ جدا و پین‌شده** با کلیدِ خودش است، و هرگز از طریقِ
   pathِ module-updateِ بالا قابلِ دسترسی نیست.
-- **baseline یک بذرِ محلیِ موردِ اعتماد است.** `baseline.json` درونِ zipِ فلش‌شده می‌آید - مرزِ
-  اعتمادِ نصب - پس بدون امضا و بدون کلید است و از `vdlu-verify` **نمی‌گذرد**؛ تنها مانیفستِ
+- **baseline یک بذرِ محلیِ موردِ اعتماد است.** `baseline.json` درونِ zipِ فلش‌شده می‌آید (مرزِ
+  اعتمادِ نصب)، پس بدون امضا و بدون کلید است و از `vdlu-verify` **نمی‌گذرد**، و تنها مانیفستِ
   **واکشی‌شده** از feed تایید می‌شود. این کلیدِ امضا را بیرونِ CI نگه می‌دارد.
 
 ## تضمین‌های fail-closed
 
 - **`validate_plan` پیش از هر fetch یا apply اجرا می‌شود.** در `do_diff`، به‌صورتِ fail-closed،
   **کلِ** مانیفست را رد می‌کند اگر هر `path` مطلق باشد، شاملِ یک segmentِ `..` یا `.` باشد، به
-  `/` ختم شود، یا یک کاراکترِ کنترلی داشته باشد؛ اگر هر `sha256` برابرِ `^[0-9a-f]{64}$` نباشد؛
+  `/` ختم شود، یا یک کاراکترِ کنترلی داشته باشد، اگر هر `sha256` برابرِ `^[0-9a-f]{64}$` نباشد،
   یا اگر هر `mode`/`class`/`enc` نامعتبر باشد. هیچ فیلدِ خصمانه‌ای به یک shell نمی‌رسد، و
   `cmd_check` هیچ درون‌یابیِ `system()` حمل نمی‌کند.
-- **مهارِ path.** هر نوشتن و حذف از طریقِ `contained()` به `MODULE_DIR` محدود است - apply، delete،
+- **مهارِ path.** هر نوشتن و حذف از طریقِ `contained()` به `MODULE_DIR` محدود است: apply، delete،
   و `stage_file`ِ reboot همگی از همان نگهبان می‌گذرند. symlinkهای درونِ درخت را producer رد می‌کند
   (هرگز محتوایی از بیرونِ آن نشت نمی‌دهند).
 - **دو profiles، fail-closed با وارونگی.** `trusted` (خصوصی، منبعِ staged از طریقِ SSH) **تنها**
-  opt-in به verifyِ best-effort است؛ **هر** مقدارِ دیگر - از جمله یک typo، یک فاصله/CRِ انتهایی،
-  یا حروفِ متفاوت - به‌عنوانِ `hardened` تلقی می‌شود، که در آن یک امضای معتبر **الزامی** است و یک
+  opt-in به verifyِ best-effort است، و **هر** مقدارِ دیگر (از جمله یک typo، یک فاصله/CRِ انتهایی،
+  یا حروفِ متفاوت) به‌عنوانِ `hardened` تلقی می‌شود، که در آن یک امضای معتبر **الزامی** است و یک
   شکست abort می‌کند. `sha256`ِ هر blob در هر دو profiles بررسی می‌شود.
 - **امضا + هش پیش از هر اجرای ابزار.** `curl`ِ استاتیکِ واکشی‌شده به‌عنوانِ root اجرا می‌شود، پس
   `install-tool` امضای tools-manifest (ed25519-mini، الزامی در **هر** profile) و هشِ curl را
-  **پیش از** نصب و اجرای آن تایید می‌کند - sig+hash پیش از exec، RCE را می‌بندد.
-- **تراکنشِ ازسرگیری‌پذیر و pin-safe.** مانیفستِ در جریان در `target.json` پین می‌شود؛ یک crash،
+  **پیش از** نصب و اجرای آن تایید می‌کند. sig+hash پیش از exec، RCE را می‌بندد.
+- **تراکنشِ ازسرگیری‌پذیر و pin-safe.** مانیفستِ در جریان در `target.json` پین می‌شود. یک crash،
   قطعِ شبکه، یا reboot از journal ازسر گرفته می‌شود بدونِ تصمیم‌گیریِ دوباره‌ی plan. downgrade
   مسدود است (`version`ِ یکنوا)، فیلدِ `module`ِ امضاشده باید برابرِ `MODID` باشد، و `delete[]` تنها
   در `finalize_done` اجرا می‌شود (یک `PENDING_REBOOT` هیچ‌چیز حذف نمی‌کند). هیچ‌چیز هرگز بدونِ یک
-  re-hashِ کامل «انجام‌شده» نیست؛ هیچ‌چیز بدونِ یک پشتیبانِ `rollback/<v>/` از پیش بازنویسی نمی‌شود.
+  re-hashِ کامل «انجام‌شده» نیست، و هیچ‌چیز بدونِ یک پشتیبانِ `rollback/<v>/` از پیش بازنویسی نمی‌شود.
 
 ## سخت‌سازی (دفاع در عمق)
 
@@ -106,7 +131,7 @@ feedِ مسموم یا یک MITM آن را تحویل می‌دهد. این صف
 - **مهارِ staging.** `stage_file` همان نگهبانِ `contained()` را دارد که primitiveهای applyِ زنده
   دارند، پس یک pathِ reboot-hardِ staged نیز نمی‌تواند از `MODULE_DIR` بگریزد.
 - **TLS دفاع در عمق است، نه ریشه‌ی اعتماد.** curlِ استاتیک از mbedTLS با trust storeِ اندروید
-  استفاده می‌کند (`--capath`، overrideِ `ca_path`)؛ تضمینِ یکپارچگی امضای ed25519 است، بررسیِ cert
+  استفاده می‌کند (`--capath`، overrideِ `ca_path`)، و تضمینِ یکپارچگی امضای ed25519 است، بررسیِ cert
   یک لایه‌ی دوم است.
 
 ## همچنین نگاه کنید
@@ -120,4 +145,4 @@ feedِ مسموم یا یک MITM آن را تحویل می‌دهد. این صف
 
 ---
 
-> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. اصلاحات و بهبودها خوش‌آمد است؛ به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._
+> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. اصلاحات و بهبودها خوش‌آمد است، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._

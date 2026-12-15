@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** English · [العربية](ar/WEBUI.md) · [Čeština](cs/WEBUI.md) · [Deutsch](de/WEBUI.md) · [Español](es/WEBUI.md) · [فارسی](fa/WEBUI.md) · [Français](fr/WEBUI.md) · [हिन्दी](hi/WEBUI.md) · [Bahasa Indonesia](id/WEBUI.md) · [Italiano](it/WEBUI.md) · [日本語](ja/WEBUI.md) · [한국어](ko/WEBUI.md) · [Nederlands](nl/WEBUI.md) · [Polski](pl/WEBUI.md) · [Português](pt/WEBUI.md) · [Русский](ru/WEBUI.md) · [Svenska](sv/WEBUI.md) · [ไทย](th/WEBUI.md) · [Türkçe](tr/WEBUI.md) · [Українська](uk/WEBUI.md) · [Tiếng Việt](vi/WEBUI.md) · [中文](zh/WEBUI.md)
 
 ---
 
-# VDLU - WebUI widget (flashless update)
+# VDLU webui widget (flashless update)
 
 The VDLU (VD Live Update) interface for a KernelSU/APatch root manager WebUI. Vanilla JS, no framework, no
 build, no CDN. Drop-in: the host `index.html` loads the 2 files and calls the API.
@@ -13,9 +38,9 @@ Convergence: `INTERFACES.md` §9 (WEBUI↔ENGINE), §4 (journal.json), §5 (conf
 
 | File | What |
 |---|---|
-| `vdlu.js` | the component - exposes `window.VDLU` |
+| `vdlu.js` | the component that exposes `window.VDLU` |
 | `vdlu.css` | progress toast, reboot banner, "Updates" tab (dark theme, inherits the host's variables) |
-| `demo.html` | standalone page with a mocked `ksu.exec` - opens in a browser, no device |
+| `demo.html` | standalone page with a mocked `ksu.exec` that opens in a browser, no device |
 
 ## Integration into the host `index.html`
 
@@ -55,7 +80,7 @@ The widget assembles the engine command already carrying the contract's env (§1
 
 If omitted, the widget uses its own:
 - **`exec(cmd)`** must return a `Promise` that **resolves** with stdout (rc 0) and **rejects** with stderr
-  (rc≠0) - exactly the signature of the Demo `webroot/index.html`'s `ex()`. The internal fallback calls
+  (rc≠0), exactly the signature of the Demo `webroot/index.html`'s `ex()`. The internal fallback calls
   `ksu.exec(cmd, '{}', cb)` with the same contract.
 - **`toast(msg)`** = a short transient notification (the fallback injects its own mini-toast).
 - **`confirm(title,msg,ok,danger,fn)`** = a modal (today used only by the host, the widget requires no
@@ -69,7 +94,7 @@ WebUI.
 | Function | Does |
 |---|---|
 | `init(opts)` | configures (see above). Returns `window.VDLU`. |
-| `onWebUIOpen()` | call it on load: shows the banner if `reboot_pending`; offers **Resume** if there is a non-terminal transaction; with `auto_on_webui_open=1` it runs a **QUIET auto-update** (a silent `check()` first; only fires `run`+persistent toast if `update && fetch>0` - up-to-date/ahead = inline result in the panel, zero toast). |
+| `onWebUIOpen()` | call it on load: shows the banner if `reboot_pending`; offers **Resume** if there is a non-terminal transaction; with `auto_on_webui_open=1` it runs a **QUIET auto-update** (a silent `check()` first; only fires `run`+persistent toast if `update && fetch>0`, otherwise up-to-date/ahead = an inline result in the panel, with zero toast). |
 | `mountUpdatesPanel(el)` | renders the "Updates" tab inside `el` (string id or element): **Check for update**, **Update now**, the `auto_on_webui_open`/`auto_on_reboot` toggles, the boot-retry fields, the **Network** select (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) and the `source`/`channel`/`profile` fields. |
 | `check()` | runs `update.sh check`; `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | fires `run` in the background + a progress toast with **Cancel**. |
@@ -78,7 +103,7 @@ WebUI.
 | `refreshBanner()` | re-evaluates the persistent pending-reboot banner. |
 
 The toast (corner overlay, non-blocking) and the banner (top, persistent) are injected by the widget into
-`document.body` - the host needs no HTML for them. The "Updates" tab is the only point the host allocates (an
+`document.body`. The host needs no HTML for them. The "Updates" tab is the only point the host allocates (an
 empty `<div>`).
 
 ### The state flow the toast reflects (journal.json, §4)
@@ -116,7 +141,7 @@ any key by passing a map in `init`:
 ## Single source (parity across modules)
 
 These `vdlu.js`/`vdlu.css` are the **canonical copy**. Every module that embeds the widget
-**re-vendors** this copy byte-for-byte into its `webroot/` - it **never** edits
+**re-vendors** this copy byte-for-byte into its `webroot/` and **never** edits
 its own in place. A new widget feature is born here and flows down by re-vendor, the reverse produces silent
 drift (it has happened in practice: a vendored copy fell behind and was missing `net_policy`, the `DEFERRED`
 toast and the `boot_retry` fields).

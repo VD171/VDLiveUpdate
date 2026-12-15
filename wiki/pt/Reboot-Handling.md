@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Reboot Handling
 
 O propósito inteiro do VDLU é atualizar um módulo sem reflashá-lo e, sempre que possível, sem reiniciar de forma alguma. A maioria dos arquivos em um módulo pode ser substituída enquanto o dispositivo está rodando. Alguns genuinamente não podem, porque o kernel ou o processo zygote já os mapeou e não notará uma mudança até o próximo boot.
@@ -18,7 +43,7 @@ Todo arquivo no feed recebe uma classe. O producer pode defini-la explicitamente
 
 **LIVE** é o caso comum: assets de web UI, binários, scripts lidos sob demanda, arquivos de config, `module.prop` e qualquer outra coisa não correspondida pelas regras abaixo. Um arquivo live é salvo em backup e então atomicamente renomeado sobre o alvo enquanto o sistema roda. Sem reinício, e a mudança está em vigor no momento em que o rename aterrissa.
 
-**SOFT** são os scripts de ciclo de vida do próprio módulo: `service.sh`, `post-fs-data.sh` e `boot-completed.sh`. Esses são aplicados ao vivo exatamente como arquivos LIVE, então a nova cópia já está em disco. A razão de eles ganharem sua própria classe é que o sistema rodando já executou a cópia antiga neste boot; a nova simplesmente roda no próximo boot, sem staging e sem banner. Não há nada a adiar, apenas um repasse natural.
+**SOFT** são os scripts de ciclo de vida do próprio módulo: `service.sh`, `post-fs-data.sh` e `boot-completed.sh`. Esses são aplicados ao vivo exatamente como arquivos LIVE, então a nova cópia já está em disco. A razão de eles ganharem sua própria classe é que o sistema rodando já executou a cópia antiga neste boot. A nova simplesmente roda no próximo boot, sem staging e sem banner. Não há nada a adiar, apenas um repasse natural.
 
 **REBOOT-hard** é o pequeno conjunto que não pode mudar sob um sistema rodando:
 
@@ -72,13 +97,13 @@ Os arquivos estagiados são aplicados pelo comando `boot`, que o módulo host li
 5. re-hasha o arquivo agora no lugar, para confirmar que a troca aterrissou corretamente;
 6. marca como aplicado.
 
-Apenas depois que todo arquivo estagiado trocou e re-verificou a transação fecha de `PENDING_REBOOT` para `DONE`. Se qualquer passo falha, o journal registra o erro e o módulo mantém seus arquivos anteriores; nada é deixado meio trocado.
+Apenas depois que todo arquivo estagiado trocou e re-verificou a transação fecha de `PENDING_REBOOT` para `DONE`. Se qualquer passo falha, o journal registra o erro e o módulo mantém seus arquivos anteriores. Nada é deixado meio trocado.
 
 Como a troca é uma sequência de re-hashes e renames atômicos, rodar `boot` é seguro mesmo se ele foi interrompido da última vez. Ele simplesmente pega os arquivos estagiados de volta.
 
 ## auto_on_reboot
 
-O staging é apenas metade de uma sensação sem reinício; a outra metade é que o usuário nunca deveria ter que lembrar de rodar a troca. Com `auto_on_reboot=1` na config, o `post-fs-data.sh` do módulo host chama `update.sh boot` em todo boot. Isso significa:
+O staging é apenas metade de uma sensação sem reinício. A outra metade é que o usuário nunca deveria ter que lembrar de rodar a troca. Com `auto_on_reboot=1` na config, o `post-fs-data.sh` do módulo host chama `update.sh boot` em todo boot. Isso significa:
 
 - se uma transação está pendente de reinício, os arquivos estagiados são trocados automaticamente antes de o zygote iniciar, e o usuário simplesmente se encontra inteiramente na nova versão;
 - se não há nada pendente, `boot` pode rodar um ciclo novo e aplicar tudo, incluindo um `.so`, naquele único boot, já que ele já está rodando pré-zygote.
@@ -94,7 +119,7 @@ Em outras palavras, um `.so` estagiado não custa nada ao usuário além de um r
 - antes de cada tentativa ele confere se a rede é permitida com um lookup de rota do kernel que não envia pacote e não acorda o rádio;
 - ele nunca retenta uma falha determinística como uma assinatura ruim ou um downgrade bloqueado, apenas uma condição genuína de rede-ausente.
 
-O check do manifesto em si permanece gratuito em qualquer rede, então você sempre descobre que uma atualização existe; apenas o download espera a política de rede ser satisfeita, adiando de forma limpa em vez de errar.
+O check do manifesto em si permanece gratuito em qualquer rede, então você sempre descobre que uma atualização existe. Apenas o download espera a política de rede ser satisfeita, adiando de forma limpa em vez de errar.
 
 ## Veja também
 

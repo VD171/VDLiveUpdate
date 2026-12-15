@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Feed Format
 
 Der **Feed** ist das, was VDLU über die Leitung serviert und wovon das Gerät aktualisiert. Es ist ein schlichtes statisches Verzeichnis, servierbar von allem (GitHub Pages, ein rsync-Ziel, ein `file://`-Pfad):
@@ -9,7 +34,7 @@ Der **Feed** ist das, was VDLU über die Leitung serviert und wovon das Gerät a
   blobs/<sha256>.gz      # (when the blob is stored gzipped)
 ```
 
-Das Modul selbst liefert zudem eine zusätzliche Datei, `baseline.json`, innerhalb des `.zip` aus (nicht aus dem Feed serviert). Der Producer, der all dies baut, ist in [[Producer]] beschrieben; diese Seite ist der On-wire-Vertrag.
+Das Modul selbst liefert zudem eine zusätzliche Datei, `baseline.json`, innerhalb des `.zip` aus (nicht aus dem Feed serviert). Der Producer, der all dies baut, ist in [[Producer]] beschrieben. Diese Seite ist der On-wire-Vertrag.
 
 ---
 
@@ -58,7 +83,7 @@ Das Manifest ist die vollständige Beschreibung eines Release: jede Datei im Zie
 | `delete[]` | Pfade, die im vorherigen Release vorhanden waren, aber jetzt fort sind, damit das Gerät sie entfernt. |
 | `sig` | Die ed25519-Signatur, base64. Siehe die Kanonisierung unten. |
 
-`files[]` beschreibt den **gesamten** Baum, kein Delta. Das Gerät berechnet das Delta selbst, indem es das Manifest mit dem vergleicht, was es bereits hat, und lädt nur die Blobs, deren `sha256` ihm fehlt. Der `sha256` ist immer vom originalen (unkomprimierten) Inhalt; `enc` sagt nur, wie dieser Blob in `blobs/` gespeichert ist. Die Bedeutung von `class` und was das Gerät mit jedem Wert tut, ist in [[Reboot Handling]] behandelt.
+`files[]` beschreibt den **gesamten** Baum, kein Delta. Das Gerät berechnet das Delta selbst, indem es das Manifest mit dem vergleicht, was es bereits hat, und lädt nur die Blobs, deren `sha256` ihm fehlt. Der `sha256` ist immer vom originalen (unkomprimierten) Inhalt. `enc` sagt nur, wie dieser Blob in `blobs/` gespeichert ist. Die Bedeutung von `class` und was das Gerät mit jedem Wert tut, ist in [[Reboot Handling]] behandelt.
 
 ---
 

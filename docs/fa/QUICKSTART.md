@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../QUICKSTART.md) · [العربية](../ar/QUICKSTART.md) · [Čeština](../cs/QUICKSTART.md) · [Deutsch](../de/QUICKSTART.md) · [Español](../es/QUICKSTART.md) · فارسی · [Français](../fr/QUICKSTART.md) · [हिन्दी](../hi/QUICKSTART.md) · [Bahasa Indonesia](../id/QUICKSTART.md) · [Italiano](../it/QUICKSTART.md) · [日本語](../ja/QUICKSTART.md) · [한국어](../ko/QUICKSTART.md) · [Nederlands](../nl/QUICKSTART.md) · [Polski](../pl/QUICKSTART.md) · [Português](../pt/QUICKSTART.md) · [Русский](../ru/QUICKSTART.md) · [Svenska](../sv/QUICKSTART.md) · [ไทย](../th/QUICKSTART.md) · [Türkçe](../tr/QUICKSTART.md) · [Українська](../uk/QUICKSTART.md) · [Tiếng Việt](../vi/QUICKSTART.md) · [中文](../zh/QUICKSTART.md)
 
 ---
@@ -34,7 +59,7 @@
 ```
 
 وضعیتِ تغییرپذیرِ موتور (`config`، `current.json`، journal، lock) در Tier-2،
-`/data/adb/<modid>/vdlu/`، بیرونِ دایرکتوریِ ماژول زندگی می‌کند؛ `config.default` در نخستین اجرا
+`/data/adb/<modid>/vdlu/`، بیرونِ دایرکتوریِ ماژول زندگی می‌کند، و `config.default` در نخستین اجرا
 آن را بذر می‌کند.
 
 ## ۱. vendorکردنِ موتور
@@ -48,7 +73,7 @@ cp engine/vdlu-verify    <module>/vdlu/vdlu-verify
 cp -r verify/<abi>       <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
 ```
 
-تنها ABIهایی را که پشتیبانی می‌کنی عرضه کن؛ `customize.sh` می‌تواند `verify/` را هنگامِ نصب به
+تنها ABIهایی را که پشتیبانی می‌کنی عرضه کن، و `customize.sh` می‌تواند `verify/` را هنگامِ نصب به
 ABIِ دستگاه هرس کند.
 
 ## ۲. تولیدِ یک کلیدِ امضا (یک‌بار)
@@ -88,7 +113,7 @@ pubkey_dir=keyring
 # apply_busy_file=/data/adb/<modid>/.busy   # OPT-IN: defer APPLY while this path exists (e.g. a running backup)
 ```
 
-`profile=trusted` را تنها برای یک منبعِ خصوصیِ `file://`/SSH به کار ببر (verify best-effort؛
+`profile=trusted` را تنها برای یک منبعِ خصوصیِ `file://`/SSH به کار ببر (verify best-effort، اما
 sha256ِ هر blob همچنان بررسی می‌شود). هر مقداری جز `trusted`ِ تحت‌اللفظی به‌عنوانِ `hardened`
 تلقی می‌شود (fail-closed).
 
@@ -122,7 +147,7 @@ sh "$MODDIR/vdlu/update.sh" boot
 </script>
 ```
 
-(`vdlu.js` / `vdlu.css` از `webui/` vendor می‌شوند؛ یک ترجمه را می‌توان با
+(`vdlu.js` / `vdlu.css` از `webui/` vendor می‌شوند، و یک ترجمه را می‌توان با
 `i18n: window.VDLU_I18N_<LANG>` افزود.)
 
 ## ۶. امضای feed در workflowِ releaseِ خود
@@ -153,11 +178,11 @@ cp ./seed/manifest.json <module>/vdlu/baseline.json
 
 ---
 
-این کلِ پذیرش است. `sh -n <module>/vdlu/update.sh` باید pass شود؛ producer و موتور را همان‌طور که
+این کلِ پذیرش است. `sh -n <module>/vdlu/update.sh` باید pass شود. producer و موتور را همان‌طور که
 در [`PRODUCER.md`](PRODUCER.md) و READMEِ ریشه نشان داده شده، پیش از عرضه سرتاسری تست کن.
 
 <!-- doc-footer -->
 
 ---
 
-> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. اصلاحات و بهبودها خوش‌آمد است؛ به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._
+> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. اصلاحات و بهبودها خوش‌آمد است، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._

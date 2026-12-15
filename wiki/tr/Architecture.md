@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Mimari
 
 VDLU, ortadaki tek bir şeyle birleştirilmiş iki tarafa sahiptir. PC'de, [[Producer]] bir modül ağacını imzalı, içerik adresli bir feed'e dönüştürür. Cihazda, [[Engine]] bu feed'i okur, neyin değiştiğini hesaplar ve uygular. Aralarındaki dikiş **imzalı manifesto artı blob deposudur** (bkz. [[Feed Format]]). Boşluğu başka hiçbir şey geçmez.
@@ -19,7 +44,7 @@ VDLU, ortadaki tek bir şeyle birleştirilmiş iki tarafa sahiptir. PC'de, [[Pro
                                                        +------------+
 ```
 
-İki taraf asla bir çalışma zamanını paylaşmaz. Producer `python3` ve `openssl` kullanır; Engine, toybox ve gömülü bir `ed25519-mini` ile saf POSIX `sh`'dir. Yalnızca her ikisi de bir manifestodan **aynı kanonik baytları** türettiği için anlaşırlar (bkz. [[Security and Trust Model]]). WebUI, motoru kök yöneticisi köprüsü üzerinden çalıştıran ve ilerleme günlüğünü okuyan ince, vanilla JS bir paneldir; kendi güncelleme mantığını barındırmaz. Bkz. [[WebUI]].
+İki taraf asla bir çalışma zamanını paylaşmaz. Producer `python3` ve `openssl` kullanır. Engine, toybox ve gömülü bir `ed25519-mini` ile saf POSIX `sh`'dir. Yalnızca her ikisi de bir manifestodan **aynı kanonik baytları** türettiği için anlaşırlar (bkz. [[Security and Trust Model]]). WebUI, motoru kök yöneticisi köprüsü üzerinden çalıştıran ve ilerleme günlüğünü okuyan ince, vanilla JS bir paneldir. Kendi güncelleme mantığını barındırmaz. Bkz. [[WebUI]].
 
 ## İki taraf
 
@@ -45,15 +70,15 @@ Her güncelleme tek bir işlemdir, sabit bir sırada çalıştırılır:
 - **DIFF** (`update.sh check` bu aşamadır, salt okunur). Motor yalnızca manifestoyu indirir, herhangi bir şeye dokunmadan **önce** her alan üzerinde `validate_plan()` çalıştırır, ardından dosya başına bir plan oluşturmak için feed'i `current.json` ile karşılaştırır. Diskte hiçbir şeyi değiştirmez. Feed'in ilerisinde olan bir cihaz zararsız bir "ahead" (ileride) sonucudur, bir hata değil.
 - **FETCH.** Yalnızca planın eksik olduğu blob'ları `<sha>.part` içine indirir, `gz`'yi açar, `sha256sum`'ı manifesto ile kontrol eder ve her doğrulanmış blob'u atomik olarak önbelleğe `mv` eder. Zaten önbelleğe alınmış (veya değişmemiş yerel bir dosyadan tohumlanmış) bir blob atlanır, böylece bir geri alma veya paylaşılan bir dosya hiçbir maliyet getirmez. Tek bir blob üzerinde üç başarısızlık, hiçbir şey uygulanmadan aşamayı iptal eder. Ağ politikası tarafından engellenen bir indirme bir hata olarak değil, `DEFERRED` (devam ettirilebilir) olarak çıkar.
 - **APPLY.** Sıradan (`live` / `soft`) dosyalar şimdi yazılır: `rollback/<v>/`'ye yedekle, bir `.vdlu-tmp` yaz, `chmod` et, doğrula, ardından hedefin üzerine atomik `rename` yap. Yeniden başlatma sınıfı dosyalar `staged/<path>.vdlu-new` içine maddeleştirilir ve canlı inode'a dokunulmaz. Bir `delete[]` girdisi yedeklenir, ardından kaldırılır. Her adım idempotenttir: hedef hash'te zaten bulunan bir dosya atlanır.
-- **COMMIT.** Her canlı dosyayı yeniden hashle; yalnızca her şey eşleşirse motor `target.json`'u `current.json`'a yükseltir. Herhangi bir şey aşamalanmışsa işlem `PENDING_REBOOT` ile biter; aksi halde `DONE`.
+- **COMMIT.** Her canlı dosyayı yeniden hashle. Yalnızca her şey eşleşirse motor `target.json`'u `current.json`'a yükseltir. Herhangi bir şey aşamalanmışsa işlem `PENDING_REBOOT` ile biter, aksi halde `DONE`.
 
 ## İçerik adresli manifesto ve blob'lar
 
 Feed içerik adreslidir: manifesto, her dosyanın kendi `sha256`'sı ile taşındığı **tüm** hedef ağacı listeler ve blob deposu, her farklı içeriğin bir kopyasını `blobs/<sha256>` (veya `blobs/<sha256>.gz`) altında tutar.
 
 - **Tekilleştirme (dedup).** Ağacın herhangi bir yerinde veya yayınlar arasında aynı içerik tek bir blob'dur. Yayınlama artımlıdır: `sha256`'sı sunucuda zaten bulunan bir blob asla yeniden gönderilmez ve cihaz zaten sahip olduğu içeriği asla yeniden almaz.
-- **sha256 orijinaline aittir.** Hash her zaman sıkıştırılmamış içeriği adlandırır; `enc` (`raw` veya `gz`) yalnızca o blob'un nasıl depolandığını kaydeder. Cihaz `gz`'yi toybox `gunzip` ile açar, bu yüzden ekstra bir sıkıştırıcı paketlenmez.
-- **Çeşit-kararlı.** Cihaz, gerçekten kurulu olana karşı fark aldığı için, feed tüm bir modül ailesini taşıyabilir; her kurulum yalnızca kendi çeşidini tamamlayan blob'ları çeker.
+- **sha256 orijinaline aittir.** Hash her zaman sıkıştırılmamış içeriği adlandırır. `enc` (`raw` veya `gz`) yalnızca o blob'un nasıl depolandığını kaydeder. Cihaz `gz`'yi toybox `gunzip` ile açar, bu yüzden ekstra bir sıkıştırıcı paketlenmez.
+- **Çeşit-kararlı.** Cihaz, gerçekten kurulu olana karşı fark aldığı için, feed tüm bir modül ailesini taşıyabilir. Her kurulum yalnızca kendi çeşidini tamamlayan blob'ları çeker.
 
 Tam alan-alan düzeni [[Feed Format]] içindedir.
 
@@ -76,7 +101,7 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `ERROR` | Sert başarısızlık; modül bozulmadan bırakıldı, canlı dosyalar `rollback/`'tan geri alındı |
 | `DEFERRED` | İndirme ağ politikasıyla geri tutuldu; plan devam eder, sonra sürdürülür |
 
-`DONE` yalnızca her şeyin yeniden hash'i eşleştiğinde **ulaşılır**, bu yüzden günlük asla yarı uygulanmış bir güncellemenin tamamlandığını iddia etmez. Bir çökme, kopan bir ağ veya ortada bir yeniden başlatma devam ettirilebilir bir günlük bırakır; `update.sh resume` (veya `boot`) mevcut aşamadan devam eder. Komut seti ve cihaz üzerindeki durum dosyaları için bkz. [[Engine]].
+`DONE` yalnızca her şeyin yeniden hash'i eşleştiğinde **ulaşılır**, bu yüzden günlük asla yarı uygulanmış bir güncellemenin tamamlandığını iddia etmez. Bir çökme, kopan bir ağ veya ortada bir yeniden başlatma devam ettirilebilir bir günlük bırakır ve `update.sh resume` (veya `boot`) mevcut aşamadan devam eder. Komut seti ve cihaz üzerindeki durum dosyaları için bkz. [[Engine]].
 
 ## Atomiklik ve geri alma
 

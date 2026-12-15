@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # WebUI
 
 VDLU, isteğe bağlı bir yerleştirilebilir (drop-in) WebUI widget'ı ile gelir: bir KernelSU veya APatch kök yöneticisi WebUI'si için küçük bir "Updates" paneli. Kullanıcıya bir Check düğmesi, bir Update now düğmesi, iptalli canlı bir ilerleme bildirimi (toast), bir yeniden başlatma afişi ve bir ayarlar paneli verir, hepsi kullanıcı asla bir terminale dokunmadan.
@@ -10,13 +35,13 @@ Bu **vanilla JavaScript**'tir: çerçeve yok, yapı adımı yok, CDN yok. Üç d
 | `vdlu.css` | bildirim, afiş ve panel için stiller (koyu tema, ana bilgisayarın CSS değişkenlerini miras alır) |
 | `demo.html` | tüm arayüzün düz bir tarayıcıda çalışması için cihaz köprüsünü taklit eden bağımsız bir sayfa |
 
-Widget tamamen isteğe bağlıdır. [[Engine]] önyükleme tetikleyicilerinden kendi başına gayet iyi çalışır; WebUI sadece üzerine dostça bir yüzdür. Bir modüle bağlama için bkz. [[Quick Start]].
+Widget tamamen isteğe bağlıdır. [[Engine]] önyükleme tetikleyicilerinden kendi başına gayet iyi çalışır. WebUI sadece üzerine dostça bir yüzdür. Bir modüle bağlama için bkz. [[Quick Start]].
 
 ---
 
 ## Arayüz motorla nasıl konuşur: `ksu.exec` köprüsü
 
-Widget asla kendisi ayrıcalıklı bir şey yapmaz. Bir kabuk komutu oluşturur ve onu kök yöneticisinin `ksu.exec` köprüsüne teslim eder; bu köprü onu kök olarak çalıştırır ve stdout / stderr / çıkış kodunu döndürür. Panelin gösterdiği her şey motorun yazdığı dosyalardan geri okunur.
+Widget asla kendisi ayrıcalıklı bir şey yapmaz. Bir kabuk komutu oluşturur ve onu kök yöneticisinin `ksu.exec` köprüsüne teslim eder. Bu köprü onu kök olarak çalıştırır ve stdout / stderr / çıkış kodunu döndürür. Panelin gösterdiği her şey motorun yazdığı dosyalardan geri okunur.
 
 Widget o köprüyü bir `Promise` döndüren tek bir `exec(cmd)` fonksiyonuna sarar:
 
@@ -54,9 +79,9 @@ Bir ilerleme çubuğu artı bir `phase done/total - current file - bytes` satır
 - **PENDING_REBOOT** -> yeşil bir bildirim artı kalıcı bir yeniden başlatma afişi (aşağıda).
 - **ERROR** -> `journal.error` veya stderr'den gelen nedenle kırmızı bir bildirim, Retry sunar. Asla başarıyı taklit etmez.
 - **Cancelled** -> kehribar bir bildirim, "cancelled - N/M applied, resumable", **Resume** sunar.
-- **DEFERRED** -> yumuşak mavi bir bilgi bildirimi, "download deferred, waiting for the allowed network". Bu zararsız bir ağ politikası beklemesidir, bir hata değil; doğru ağda bir sonraki kontrol veya önyüklemede devam eder.
+- **DEFERRED** -> yumuşak mavi bir bilgi bildirimi, "download deferred, waiting for the allowed network". Bu zararsız bir ağ politikası beklemesidir, bir hata değil. Doğru ağda bir sonraki kontrol veya önyüklemede devam eder.
 
-Yoklama savunmacıdır. Yarı yazılmış bir günlük (motor eşzamanlı yazar), yanlış ayrıştırılmak yerine o tik için göz ardı edilir. İlerleme görüldükten sonra günlük yok olursa, bu commit'in onu temizlediği anlamına gelir: widget DONE bildirir. Günlük baştan 8 tik boyunca yoksa, "no response" bildirir. Ve günlük 20 tik boyunca aynı değerlerde donarsa, widget motorun `lock.d`'sini kontrol eder: kilit canlıysa bu sadece yavaş bir tek blob alışıdır ve bildirim beklemeye devam eder; kilit ölüyse çalıştırma ortada ölmüştür, bu yüzden widget "updating"de sonsuza dek dönmek yerine bir Resume düğmesiyle bir hata yüzeye çıkarır.
+Yoklama savunmacıdır. Yarı yazılmış bir günlük (motor eşzamanlı yazar), yanlış ayrıştırılmak yerine o tik için göz ardı edilir. İlerleme görüldükten sonra günlük yok olursa, bu commit'in onu temizlediği anlamına gelir: widget DONE bildirir. Günlük baştan 8 tik boyunca yoksa, "no response" bildirir. Ve günlük 20 tik boyunca aynı değerlerde donarsa, widget motorun `lock.d`'sini kontrol eder: kilit canlıysa bu sadece yavaş bir tek blob alışıdır ve bildirim beklemeye devam eder. Kilit ölüyse çalıştırma ortada ölmüştür, bu yüzden widget "updating"de sonsuza dek dönmek yerine bir Resume düğmesiyle bir hata yüzeye çıkarır.
 
 ---
 
@@ -105,8 +130,8 @@ Her arayüz dizesi varsayılan olarak **İngilizce**'dir, bu da herkese açık �
 ```
 
 - **Kısmi** bir harita uygundur: eksik herhangi bir anahtar İngilizce varsayılana geri döner.
-- Aşama ve durum etiketleri `ph_<phase>` ve `st_<STATE>` anahtarlarını kullanır; geri kalanlar `cancel`, `updateNow` gibi düz anahtarlardır.
-- İşlenmiş bir çeviri (`i18n/pt-BR.js`) bir şablon olarak gönderilir; yeni bir dil sadece aynı şekilde bir `i18n/<lang>.js` dosyasıdır veya ana bilgisayar haritayı kendi i18n sisteminden oluşturur.
+- Aşama ve durum etiketleri `ph_<phase>` ve `st_<STATE>` anahtarlarını kullanır. Geri kalanlar `cancel`, `updateNow` gibi düz anahtarlardır.
+- İşlenmiş bir çeviri (`i18n/pt-BR.js`) bir şablon olarak gönderilir. Yeni bir dil sadece aynı şekilde bir `i18n/<lang>.js` dosyasıdır veya ana bilgisayar haritayı kendi i18n sisteminden oluşturur.
 
 ---
 
@@ -145,11 +170,11 @@ Ana bilgisayarın `index.html`'si iki dosyayı yükler ve üç fonksiyon çağı
 </script>
 ```
 
-Ana bilgisayarın yalnızca Tier-2 yollarını sağlaması ve panel için bir boş `<div>` ayırması gerekir; bildirim ve afiş widget tarafından `document.body`'ye enjekte edilir. `onWebUIOpen()` WebUI açılış tetikleyicisidir: yeniden başlatma afişini değerlendiren, kesintiye uğramış bir işlemde Resume sunan ve `auto_on_webui_open` ayarlandığında sessiz otomatik güncellemeyi çalıştıran şeydir.
+Ana bilgisayarın yalnızca Tier-2 yollarını sağlaması ve panel için bir boş `<div>` ayırması gerekir. Bildirim ve afiş widget tarafından `document.body`'ye enjekte edilir. `onWebUIOpen()` WebUI açılış tetikleyicisidir: yeniden başlatma afişini değerlendiren, kesintiye uğramış bir işlemde Resume sunan ve `auto_on_webui_open` ayarlandığında sessiz otomatik güncellemeyi çalıştıran şeydir.
 
 ### Tek kaynak, bayt bayt yeniden gömülmüş
 
-`vdlu.js` ve `vdlu.css`, **kanonik kopyadır**. Widget'ı gömen bir modül, bu dosyaları değiştirilmeden kendi `webroot/`'una yeniden gömer; kendi kopyasını asla yerinde düzenlemez. Yeni bir özellik kanonik dosyalarda doğar ve yeniden gömme ile aşağı akar. Gömülü bir kopyayı düzenlemek sessiz kayma (drift) üretir (bu oldu: bayat bir kopyada `net_policy`, DEFERRED bildirimi ve önyükleme yeniden deneme alanları eksikti). Kaynak ağacındaki bir eşlik gardiyanı her kopyayı bulur ve sapanları işaretler veya yeniden gömer, yalnızca widget'ı kapsar; keyring'in kendi doğrula-kopyalama cadansı vardır.
+`vdlu.js` ve `vdlu.css`, **kanonik kopyadır**. Widget'ı gömen bir modül, bu dosyaları değiştirilmeden kendi `webroot/`'una yeniden gömer. Kendi kopyasını asla yerinde düzenlemez. Yeni bir özellik kanonik dosyalarda doğar ve yeniden gömme ile aşağı akar. Gömülü bir kopyayı düzenlemek sessiz kayma (drift) üretir (bu oldu: bayat bir kopyada `net_policy`, DEFERRED bildirimi ve önyükleme yeniden deneme alanları eksikti). Kaynak ağacındaki bir eşlik gardiyanı her kopyayı bulur ve sapanları işaretler veya yeniden gömer, yalnızca widget'ı kapsar. Keyring'in kendi doğrula-kopyalama cadansı vardır.
 
 ---
 

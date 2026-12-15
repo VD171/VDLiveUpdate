@@ -16,7 +16,7 @@
 #  Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
 #  E-mail         : vd.priv8@pm.me
 # ======================================================================
-# vdlu-sign <manifest.json> <privkey.pem> <key_id> - sign a VDLU manifest in place.
+# vdlu-sign <manifest.json> <privkey.pem> <key_id>, sign a VDLU manifest in place.
 # Injects key_id + ed25519 signature (base64) over the sha256 of the canonical form.
 # POSIX sh + openssl. The canonical form MUST match engine/vdlu-verify byte for byte
 # (see producer/README.md "Canonicalization"). INTERFACES.md §6.

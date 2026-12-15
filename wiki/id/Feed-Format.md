@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Feed Format
 
 **Feed** adalah apa yang VDLU sajikan melalui kabel dan apa yang perangkat jadikan sumber update. Ia adalah direktori statis biasa, yang dapat disajikan oleh apa pun (GitHub Pages, target rsync, sebuah path `file://`):
@@ -9,7 +34,7 @@
   blobs/<sha256>.gz      # (when the blob is stored gzipped)
 ```
 
-Modul itu sendiri juga mengirim satu file ekstra, `baseline.json`, di dalam `.zip` (tidak disajikan dari feed). Producer yang membangun semua ini dideskripsikan di [[Producer]]; halaman ini adalah kontrak on-wire.
+Modul itu sendiri juga mengirim satu file ekstra, `baseline.json`, di dalam `.zip` (tidak disajikan dari feed). Producer yang membangun semua ini dideskripsikan di [[Producer]]. Halaman ini adalah kontrak on-wire.
 
 ---
 
@@ -58,7 +83,7 @@ Manifest adalah deskripsi lengkap dari satu rilis: setiap file dalam tree target
 | `delete[]` | Path yang hadir di rilis sebelumnya tetapi hilang sekarang, untuk dihapus perangkat. |
 | `sig` | Signature ed25519, base64. Lihat kanonikalisasi di bawah. |
 
-`files[]` mendeskripsikan tree **keseluruhan**, bukan delta. Perangkat menghitung delta itu sendiri dengan membandingkan manifest terhadap apa yang sudah dimilikinya, dan mengambil hanya blob yang `sha256`-nya hilang. `sha256` selalu dari konten asli (tidak terkompresi); `enc` hanya mengatakan bagaimana blob itu disimpan di `blobs/`. Arti `class` dan apa yang perangkat lakukan dengan setiap nilai dibahas di [[Reboot Handling]].
+`files[]` mendeskripsikan tree **keseluruhan**, bukan delta. Perangkat menghitung delta itu sendiri dengan membandingkan manifest terhadap apa yang sudah dimilikinya, dan mengambil hanya blob yang `sha256`-nya hilang. `sha256` selalu dari konten asli (tidak terkompresi). `enc` hanya mengatakan bagaimana blob itu disimpan di `blobs/`. Arti `class` dan apa yang perangkat lakukan dengan setiap nilai dibahas di [[Reboot Handling]].
 
 ---
 

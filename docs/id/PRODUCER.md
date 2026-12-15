@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../PRODUCER.md) · [العربية](../ar/PRODUCER.md) · [Čeština](../cs/PRODUCER.md) · [Deutsch](../de/PRODUCER.md) · [Español](../es/PRODUCER.md) · [فارسی](../fa/PRODUCER.md) · [Français](../fr/PRODUCER.md) · [हिन्दी](../hi/PRODUCER.md) · Bahasa Indonesia · [Italiano](../it/PRODUCER.md) · [日本語](../ja/PRODUCER.md) · [한국어](../ko/PRODUCER.md) · [Nederlands](../nl/PRODUCER.md) · [Polski](../pl/PRODUCER.md) · [Português](../pt/PRODUCER.md) · [Русский](../ru/PRODUCER.md) · [Svenska](../sv/PRODUCER.md) · [ไทย](../th/PRODUCER.md) · [Türkçe](../tr/PRODUCER.md) · [Українська](../uk/PRODUCER.md) · [Tiếng Việt](../vi/PRODUCER.md) · [中文](../zh/PRODUCER.md)
 
 ---
@@ -45,7 +70,7 @@ ditulis ulang, sehingga publikasi bersifat inkremental dan konten yang tidak ber
 Sebuah blob disimpan sekali, dalam satu format: `blobs/<sha256>` (raw) atau `blobs/<sha256>.gz` (gz). Perangkat
 mendekompresi dengan toybox `gunzip` (selalu ada), jadi tidak ada zstd yang dibundel.
 
-### Keputusan `class` (vdlu-pack) - taksonomi reboot
+### Keputusan `class` (vdlu-pack): taksonomi reboot
 
 Diturunkan dari path (INTERFACES §3, doc §4). Hanya default, sebuah aturan path tidak pernah men-downgrade `reboot`->`live`.
 
@@ -60,14 +85,14 @@ Symlink **tidak diikuti** (tidak pernah membocorkan konten dari luar pohon, mis.
 File non-reguler (dir, fifo, device) dilewati. `built` menghormati `SOURCE_DATE_EPOCH` untuk
 manifest yang reproducible.
 
-### Baseline (benih instalasi) - tidak ditandatangani, tanpa kunci
+### Baseline (benih instalasi): tidak ditandatangani, tanpa kunci
 
 `baseline.json` (dikirim di `vdlu/baseline.json` dalam zip modul) menyemai `current.json` pada instalasi segar
 sehingga perangkat lahir "terkini" (tanpa from:0, tanpa re-fetch). Engine memperlakukannya sebagai **benih lokal yang dipercaya**
-(ia tiba dalam zip yang di-flash, yang merupakan batas kepercayaan instalasi) dan **TIDAK memverifikasi tanda tangannya** -
-hanya manifest yang DIAMBIL dari feed yang melewati `vdlu-verify`. Jadi baseline tidak membutuhkan **kunci apa pun**: ia
+(ia tiba dalam zip yang di-flash, yang merupakan batas kepercayaan instalasi) dan **TIDAK memverifikasi tanda tangannya**.
+Hanya manifest yang DIAMBIL dari feed yang melewati `vdlu-verify`. Jadi baseline tidak membutuhkan **kunci apa pun**: ia
 hanyalah output `vdlu-pack` atas pohon yang dikirim (tidak ditandatangani, `sig`/`key_id` tetap kosong). Sebuah CI karena itu dapat
-menghasilkannya **tanpa kunci**, menjaga kunci penandatanganan 100% di luar CI - hanya FEED yang dipublikasikan yang ditandatangani (operator,
+menghasilkannya **tanpa kunci**, menjaga kunci penandatanganan 100% di luar CI. Hanya FEED yang dipublikasikan yang ditandatangani (operator,
 secara lokal). `vdlu-pack` mengecualikan `baseline.json` dari manifest-nya sendiri (anti referensi-diri). Tidak fatal jika
 tidak ada: perangkat cukup mulai dari from:0 pada pembaruan pertama, tidak pernah rusak.
 
@@ -103,7 +128,7 @@ printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
 hashing. Placeholder nilai yang kosong (`"sig":""`, saat sign) atau terisi (saat verify) menghasilkan byte kanonik
 yang identik, jadi sign dan verify sepakat secara konstruksi.
 
-Python mereproduksinya sebagai `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` lalu sha256 - digunakan
+Python mereproduksinya sebagai `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` lalu sha256, digunakan
 hanya untuk cross-check, produsen yang otoritatif adalah dua tool sh.
 
 ## Tanda tangan (ed25519)
@@ -112,24 +137,24 @@ hanya untuk cross-check, produsen yang otoritatif adalah dua tool sh.
   untuk penandatanganan/openssl) + `openssl pkey -pubout -outform DER | tail -c 32` -> **`.pub.raw` (RAW 32B)** (DER SPKI
   ed25519 adalah prefiks 12-byte + kunci 32-byte, jadi `tail -c 32` ADALAH kunci). Ia memancarkan KEDUANYA.
 - `vdlu-sign` (PC): `openssl pkeyutl -sign -rawin` atas sha256 heksadesimal kanonik, tanda tangan disimpan base64.
-- `vdlu-verify` (**perangkat, ramping**): `ed25519-mini <pubkey32> <msg> <sig64>` - membaca keyring sebagai pubkey **RAW 32B**,
+- `vdlu-verify` (**perangkat, ramping**): `ed25519-mini <pubkey32> <msg> <sig64>`, membaca keyring sebagai pubkey **RAW 32B**,
   TANPA openssl di perangkat. `key_id` disanitasi sebagai path (tanpa `/`, `.`, `..`, `"`). 🚨 Keyring mengirim
   **`.pub.raw` (32B)**, tidak pernah `.pub` PEM (113B): PEM hanya untuk sisi-PC dan `ed25519-mini` tidak dapat membacanya.
 
-Model kepercayaan (INTERFACES §6, doc §11/§13): `profile=hardened` (publik) membuat verify wajib - sebuah
+Model kepercayaan (INTERFACES §6, doc §11/§13): `profile=hardened` (publik) membuat verify wajib. Sebuah
 tanda tangan yang gagal atau hilang membatalkan pembaruan. `profile=trusted` (privat, sumber SSH-staged) memperlakukan
 verify sebagai best-effort, tetapi sha256 setiap blob tetap diperiksa.
 
 ## Keyring + rotasi
 
 Keyring adalah sebuah direktori berisi file `<key_id>.pub`, masing-masing pubkey ed25519 **RAW 32B** (dari `.pub.raw`
-milik `keygen`), BUKAN PEM - `ed25519-mini` membaca 32 byte mentah. Kirim pubkey mentah saat ini **dan** yang sebelumnya
+milik `keygen`), BUKAN PEM, karena `ed25519-mini` membaca 32 byte mentah. Kirim pubkey mentah saat ini **dan** yang sebelumnya
 (doc §13) sehingga kunci yang dirotasi tidak mem-brick instalasi yang lebih lama. `vdlu-sign` dengan `key_id` baru dan perangkat
-memilih `<keyring>/<key_id>.pub` (mentah) adalah keseluruhan mekanisme rotasi - tanpa perubahan engine. Keyring bersifat
+memilih `<keyring>/<key_id>.pub` (mentah) adalah keseluruhan mekanisme rotasi, tanpa perubahan engine. Keyring bersifat
 **stabil** lintas release (hanya rotasi kunci yang mengubahnya): sebuah re-vendor harus **verifikasi-bukan-salin**, dan tidak pernah
 menimpanya dengan `.pub` PEM sisi-PC.
 
-**Keyring multi-kunci WAJIB mem-pin kunci modul.** Engine membatasi `key_id` mana yang boleh menandatangani MODULE-UPDATE ke allowlist `key_id` config (INTERFACES §5/§6), diperiksa fail-closed sebelum pubkey dipilih. Keyring kunci tunggal aman-secara-default (satu kunci itu diterima). Tetapi sebuah modul yang keyring-nya JUGA membawa kunci kepercayaan lebih rendah - mis. kunci fingerprint-feed di samping kunci release - ditolak sampai `config`-nya mendeklarasikan kunci modul, mis. `key_id=vd-2026` (dipisah koma untuk rotasi, mis. `key_id=vd-2026,vd-2027`). Ini mencegah kunci kepercayaan lebih rendah yang bocor menandatangani pembaruan flashless root.
+**Keyring multi-kunci WAJIB mem-pin kunci modul.** Engine membatasi `key_id` mana yang boleh menandatangani MODULE-UPDATE ke allowlist `key_id` config (INTERFACES §5/§6), diperiksa fail-closed sebelum pubkey dipilih. Keyring kunci tunggal aman-secara-default (satu kunci itu diterima). Tetapi sebuah modul yang keyring-nya JUGA membawa kunci kepercayaan lebih rendah (mis. kunci fingerprint-feed di samping kunci release) ditolak sampai `config`-nya mendeklarasikan kunci modul, mis. `key_id=vd-2026` (dipisah koma untuk rotasi, mis. `key_id=vd-2026,vd-2027`). Ini mencegah kunci kepercayaan lebih rendah yang bocor menandatangani pembaruan flashless root.
 
 `vdlu-pack` **mengecualikan keyring dan biner `verify/` dari feed** (akar kepercayaan bersifat hanya-flash, tidak pernah disajikan lewat kabel), bersama `baseline.json`, scaffolding installer (`META-INF/`, `customize.sh`), gerbang flash `.vd/`, `update.json`/`update-mmrl.json` yang diisi CI, dan pendamping `.sha256` per file. Hanya konten milik modul itu sendiri yang dapat diperbarui lewat feed, sehingga sebuah manifest tidak pernah dapat menulis ulang jangkar kepercayaan di perangkat.
 

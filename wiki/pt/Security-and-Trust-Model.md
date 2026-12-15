@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Security and Trust Model
 
 O VDLU atualiza um módulo no lugar, pela rede, como root. Isso é muito poder apontado para um arquivo que vem de um feed, então todo o motor é construído sobre uma única premissa:
@@ -12,7 +37,7 @@ Esta página é a história completa de confiança. Veja [[Feed Format]] para o 
 
 ## Versões suportadas
 
-Correções de segurança entram no `ENGINE_VERSION` mais recente; um manifesto assinado
+Correções de segurança entram no `ENGINE_VERSION` mais recente. Um manifesto assinado
 declara o engine mínimo de que precisa via `engine_min`, e o engine on-device recusa um
 manifesto que peça mais do que ele implementa. Espera-se que engines vendorizados mais
 antigos sejam **re-vendorizados** para pegar uma correção, não corrigidos no lugar.
@@ -53,7 +78,7 @@ A segunda metade da regra: mesmo depois que um valor passa na validação, ele n
 
 ### Uma segunda linha de defesa no momento do apply
 
-`validate_plan()` bloqueia `..` **lexicamente**, mas um symlink pré-existente já dentro da árvore ainda poderia redirecionar uma escrita. Então no momento do apply o `contained()` resolve o caminho de alvo real e confirma que ele está sob a base do módulo, falhando closed quando não consegue resolver. Escritas são atômicas (escreve em um nome temporário, depois `rename` sobre o alvo) e toda sobrescrita é salva em backup para `rollback/` primeiro; um backup que falha aborta o apply em vez de sobrescrever sem rede de segurança.
+`validate_plan()` bloqueia `..` **lexicamente**, mas um symlink pré-existente já dentro da árvore ainda poderia redirecionar uma escrita. Então no momento do apply o `contained()` resolve o caminho de alvo real e confirma que ele está sob a base do módulo, falhando closed quando não consegue resolver. Escritas são atômicas (escreve em um nome temporário, depois `rename` sobre o alvo) e toda sobrescrita é salva em backup para `rollback/` primeiro. Um backup que falha aborta o apply em vez de sobrescrever sem rede de segurança.
 
 ---
 
@@ -114,7 +139,7 @@ O VDLU fecha isso com um vínculo: o campo assinado `module` dentro do manifesto
 
 A verificação no dispositivo usa **ed25519-mini**, um checador minúsculo somente de verificação construído sobre o TweetNaCl (domínio público). **Não há `openssl` no dispositivo**.
 
-- A entrada de keyring é a **chave pública de 32 bytes brutos**, armazenada como `keyring/<key_id>.pub`. (A chave pública PEM é um artefato do lado do PC apenas; copiar um PEM para o keyring do dispositivo quebra a verificação, já que o verificador espera exatamente 32 bytes brutos.)
+- A entrada de keyring é a **chave pública de 32 bytes brutos**, armazenada como `keyring/<key_id>.pub`. (A chave pública PEM é um artefato do lado do PC apenas. Copiar um PEM para o keyring do dispositivo quebra a verificação, já que o verificador espera exatamente 32 bytes brutos.)
 - `vdlu-verify <manifest.json> <keyring_dir>` reconstrói a forma canônica (o texto do manifesto com o campo `sig` removido, compacto, chaves ordenadas), faz o hash dele para a mensagem hex de 64 caracteres que a assinatura cobre, decodifica a assinatura base64, confere que ela tem 64 bytes e pergunta a `ed25519-mini <pub32> <msg> <sig64>` por um veredito. rc 0 = válido, qualquer outra coisa = rejeitar.
 - O binário é estático por ABI (arm64-v8a, armeabi-v7a, x86, x86_64), com um `PROVENANCE.json` fixando as fontes exatas do TweetNaCl, o hash do wrapper e as flags de build, de modo que a coisa rodando como root é auditável.
 - O `key_id` do manifesto é ele próprio sanitizado (sem `/`, sem `..`, sem aspas) antes de ser usado para escolher um arquivo de keyring, então ele não pode escapar do diretório de keyring.
@@ -125,7 +150,7 @@ O keyring vem dentro do módulo no momento do flash e não é reescrito pelo mot
 
 ### A rotação de chave não brica instalações antigas
 
-Quando uma chave de assinatura é rotacionada, o keyring traz **tanto a chave pública bruta atual quanto a anterior**. O verificador seleciona o arquivo de chave pelo `key_id` do manifesto, então um feed ainda assinado pela chave antiga verifica contra a pubkey antiga, e um feed assinado pela chave nova verifica contra a nova. Um dispositivo que não atualizou além da rotação continua funcionando; nada fica órfão.
+Quando uma chave de assinatura é rotacionada, o keyring traz **tanto a chave pública bruta atual quanto a anterior**. O verificador seleciona o arquivo de chave pelo `key_id` do manifesto, então um feed ainda assinado pela chave antiga verifica contra a pubkey antiga, e um feed assinado pela chave nova verifica contra a nova. Um dispositivo que não atualizou além da rotação continua funcionando. Nada fica órfão.
 
 ---
 
@@ -148,7 +173,7 @@ O feed de fingerprint mantém sua própria raiz de confiança fixada separada, `
 
 ## A exclusão da âncora de confiança no engine
 
-A lista de permissão acima decide *qual* chave pode assinar uma atualização de módulo. Uma mudança posterior (`ENGINE_VERSION` 5) fecha o risco adjacente pelo outro lado: o que um feed validamente assinado tem sequer permissão de tocar. Um feed publicado carrega a árvore inteira do módulo, e essa árvore inclui o próprio diretório `vdlu/` do módulo - o motor, o shim `vdlu-verify`, os binários `verify/`, o keyring e a config. Esses são a âncora de confiança. Se uma atualização pudesse reescrevê-los, uma única chave de assinatura vazada poderia enviar um novo verificador ou um novo keyring e persistir root indefinidamente.
+A lista de permissão acima decide *qual* chave pode assinar uma atualização de módulo. Uma mudança posterior (`ENGINE_VERSION` 5) fecha o risco adjacente pelo outro lado: o que um feed validamente assinado tem sequer permissão de tocar. Um feed publicado carrega a árvore inteira do módulo, e essa árvore inclui o próprio diretório `vdlu/` do módulo: o motor, o shim `vdlu-verify`, os binários `verify/`, o keyring e a config. Esses são a âncora de confiança. Se uma atualização pudesse reescrevê-los, uma única chave de assinatura vazada poderia enviar um novo verificador ou um novo keyring e persistir root indefinidamente.
 
 Então o motor **ignora** todo path `vdlu/` em um plano buscado. Ele nunca os busca, aplica ou deleta, mesmo quando o manifesto os lista, e também não rejeita o manifesto: o resto do módulo ainda atualiza normalmente, e apenas os paths `vdlu/` são silenciosamente descartados. A âncora de confiança pode mudar **apenas** por um re-flash assinado completo do zip do módulo, nunca pela rede. Isso complementa a exclusão no lado do producer em `vdlu-pack` (que mantém esses paths fora do feed em primeiro lugar) com uma segunda guarda, independente, no dispositivo. A mesma mudança também baixou os tetos de hardening para **128 MiB por arquivo** e **2 MiB por manifesto**. Reportado por Solomag (VD-Modules#1).
 
@@ -156,7 +181,7 @@ Então o motor **ignora** todo path `vdlu/` em um plano buscado. Ele nunca os bu
 
 ## O que o tools-manifest fecha
 
-O bootstrap enxuto de fetch baixa um `curl` estático no primeiro uso para módulos que não trazem o seu próprio. Como esse binário roda como root, sua própria assinatura de manifesto (ed25519-mini) e seu hash são **obrigatórios em qualquer perfil**, incluindo `trusted`, antes de ele ser instalado ou executado. A webview é apenas transporte; a confiança vem da assinatura e da checagem de hash no dispositivo, nunca do fato de que um download teve sucesso.
+O bootstrap enxuto de fetch baixa um `curl` estático no primeiro uso para módulos que não trazem o seu próprio. Como esse binário roda como root, sua própria assinatura de manifesto (ed25519-mini) e seu hash são **obrigatórios em qualquer perfil**, incluindo `trusted`, antes de ele ser instalado ou executado. A webview é apenas transporte. A confiança vem da assinatura e da checagem de hash no dispositivo, nunca do fato de que um download teve sucesso.
 
 ---
 
@@ -166,14 +191,14 @@ Mesmo sendo dono do feed, ou sentado no fio como um MITM completo, um atacante n
 
 - **Escrever fora do módulo.** Caminhos absolutos, `..`, `.`, caracteres de controle e barras finais são todos rejeitados antes de qualquer apply, e o redirecionamento por symlink é pego de novo no momento do apply.
 - **Deletar fora do módulo.** Entradas de `delete[]` passam pela mesma validação de caminho.
-- **Injetar um comando.** Nenhum valor de manifesto é interpolado em um shell ou `awk system()`; `sha256` deve ser hex puro de 64 ou o manifesto inteiro é rejeitado.
+- **Injetar um comando.** Nenhum valor de manifesto é interpolado em um shell ou `awk system()`. `sha256` deve ser hex puro de 64 ou o manifesto inteiro é rejeitado.
 - **Enviar código não assinado para uma instalação pública.** O `hardened` torna a assinatura obrigatória, e o perfil é fail-closed por inversão, então nenhum typo ou valor adulterado rebaixa isso.
 - **Assinar uma atualização de módulo com uma chave de menor confiança.** O `key_id` de atualização de módulo é fixado a uma lista de permissão fail-closed, conferida antes de a pubkey ser selecionada, então uma chave de feed de fingerprint vazada compartilhando o keyring não pode assinar uma atualização root completa.
 - **Servir o feed assinado de outro módulo aqui.** O campo assinado `module` deve ser igual a este `MODID`.
 - **Revertê-lo.** Downgrade é bloqueado em `hardened`.
-- **Corromper um blob sem detecção.** Todo blob baixado é re-hasheado contra o `sha256` do manifesto em ambos os perfis; uma divergência depois de três tentativas aborta a fase sem nada aplicado.
+- **Corromper um blob sem detecção.** Todo blob baixado é re-hasheado contra o `sha256` do manifesto em ambos os perfis. Uma divergência depois de três tentativas aborta a fase sem nada aplicado.
 - **Trocar por um fetcher root falso.** O `curl` bootstrapado tem a assinatura e o hash conferidos antes de ser instalado ou executado, em todo perfil.
-- **Aplicar pela metade uma atualização corrompida.** A transação só alcança `DONE` quando um re-hash de tudo bate; um apply que falha reverte em vez de sobrescrever sem um backup.
+- **Aplicar pela metade uma atualização corrompida.** A transação só alcança `DONE` quando um re-hash de tudo bate. Um apply que falha reverte em vez de sobrescrever sem um backup.
 
 ---
 

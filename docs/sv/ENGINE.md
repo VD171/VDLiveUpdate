@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../ENGINE.md) · [العربية](../ar/ENGINE.md) · [Čeština](../cs/ENGINE.md) · [Deutsch](../de/ENGINE.md) · [Español](../es/ENGINE.md) · [فارسی](../fa/ENGINE.md) · [Français](../fr/ENGINE.md) · [हिन्दी](../hi/ENGINE.md) · [Bahasa Indonesia](../id/ENGINE.md) · [Italiano](../it/ENGINE.md) · [日本語](../ja/ENGINE.md) · [한국어](../ko/ENGINE.md) · [Nederlands](../nl/ENGINE.md) · [Polski](../pl/ENGINE.md) · [Português](../pt/ENGINE.md) · [Русский](../ru/ENGINE.md) · Svenska · [ไทย](../th/ENGINE.md) · [Türkçe](../tr/ENGINE.md) · [Українська](../uk/ENGINE.md) · [Tiếng Việt](../vi/ENGINE.md) · [中文](../zh/ENGINE.md)
 
 ---
@@ -46,14 +71,14 @@ check/boot (WebUI visar en blå infotoast "väntar på X-nätverk", inte ett fel
 
 ## Rigor-garantier
 
-- **FETCH:** grindas av `net_policy` (any/wifi/mobile, endast http/https, `file://` aldrig) - ett ej tillåtet nätverk ⇒
+- **FETCH:** grindas av `net_policy` (any/wifi/mobile, endast http/https, `file://` aldrig). Ett ej tillåtet nätverk ⇒
   `DEFERRED` (återupptagbart), utan att spendera data. Laddar bara ner det som saknas till `<sha>.part` (curl med
   `--connect-timeout` + `--speed-time`, hänger aldrig), dekomprimerar `gz` (toybox `gunzip`), kontrollerar `sha256sum` ==
   manifest, atomisk `mv` till `blobs/<sha>`. En cachad+ok blob hoppas över. Den kan seeda bloben från en oförändrad
   lokal fil (dedup/offline). **3 misslyckanden på samma blob = fasen avbryter utan att tillämpa något.** Den
   blir `FETCHED` först när ALLA planens blobbar finns+verifierade. Vid toolchain-uppsättning
   loggar den den upplösta TLS-tilliten (CA-sökväg + läsbarhet, buntstorlek och certantal) så att
-  ett curl-`rc 77` vid boot är självförklarande i `boot.log` - den skiljer ett tomt lager från ett
+  ett curl-`rc 77` vid boot är självförklarande i `boot.log`, vilket skiljer ett tomt lager från ett
   oläsbart (boot-fallet med SELinux-kontext).
 - **APPLY** (endast från `FETCHED`): `live`/`soft` → backup till `rollback/<v>/` → `.vdlu-tmp` → `chmod` → verifiera →
   atomisk `rename`. `reboot` → materialiseras i `staged/<path>.vdlu-new` (rör INTE den levande inoden).
@@ -65,18 +90,18 @@ check/boot (WebUI visar en blå infotoast "väntar på X-nätverk", inte ett fel
   lämnar journalen återupptagbar (`cancelled:true`, `error:null`).
 - **mkdir-lås `$VDLU_DIR/lock.d`** serialiserar (flock är ogörligt på toybox, stale-recovery efter PID). Den
   TÅLMODIGA boot-retryn håller varken låset medan den väntar (`acquire_lock_try`+release mellan försök) eller ett
-  wakelock - batterisäker. En krasch/nätverk/omstart mitt i → `resume`/`boot` fortsätter.
+  wakelock, så den förblir batterisäker. En krasch/nätverk/omstart mitt i → `resume`/`boot` fortsätter.
 - **profile=hardened** ⇒ `vdlu-verify` obligatoriskt på manifestet INNAN användning, fel = avbryt, nedgradering blockerad
   (monoton version). **trusted** ⇒ verify är best-effort, men varje blobs hash kontrolleras ALLTID.
 - **Allowlist för module-update-nyckel (båda profiles):** `verify_manifest` avvisar, fail-closed, varje manifest vars `key_id` inte finns i den konfigurerade `key_id`-allowlisten (se INTERFACES §5/§6) INNAN pubnyckeln väljs, så att en nyckel med lägre tillit som bara ligger i keyringen (t.ex. en fingerprint-feed-nyckel) aldrig kan signera en flashless root-uppdatering. Standardsäkert när osatt: keyring med en nyckel = bara den enda nyckeln, keyring med flera nycklar = avvisad tills `key_id` är fastnålad.
 - **Exkludering av tillitsankaret (VDLU#2):** engine IGNORERAR varje `vdlu/`-sökväg i en hämtad plan
-  (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) - aldrig hämtad, tillämpad eller
-  raderad - även om ett signerat flöde bär dem. Ett flöde kan aldrig byta ut verifieraren eller
+  (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). De hämtas, tillämpas eller raderas
+  aldrig, även om ett signerat flöde bär dem. Ett flöde kan aldrig byta ut verifieraren eller
   signeringsnyckeln på enheten, tillitsankaret ändras bara genom en fullständig signerad om-flash, så
   en enda läckt signeringsnyckel kan inte bevara root över nätet.
 - **Busy-defer (opt-in `apply_busy_file`):** med `apply_busy_file` satt (en absolut sökväg som
   värdmodulen rör vid under sina egna operationer, t.ex. en pågående backup) skjuts APPLY upp så länge
-  den sökvägen finns - en uppdatering byter aldrig modulfiler mitt i en operation. Blobbarna är redan
+  den sökvägen finns, så att en uppdatering aldrig byter modulfiler mitt i en operation. Blobbarna är redan
   hämtade, så nästa trigger tillämpar utan någon om-nedladdning.
 - **Storlekstak:** 128 MiB per fil (`MAX_FILE_BYTES`) och 2 MiB per manifest (`MAX_MANIFEST_BYTES`),
   upprätthållna före läsning i både `update.sh` och `vdlu-verify` (anti dekompressionsbomb / anti-OOM).

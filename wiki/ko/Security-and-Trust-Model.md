@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Security and Trust Model
 
 VDLU는 모듈을 그 자리에서, 네트워크를 통해, 루트로 업데이트합니다. 그것은 피드에서 온 파일을 겨누는 상당한 권한이므로, 엔진 전체는 단 하나의 가정 위에 세워집니다:
@@ -148,7 +173,7 @@ keyring은 flash 시점에 모듈 안에 배포되고 업데이트 엔진에 의
 
 ## 엔진 측 신뢰 앵커 제외
 
-위의 허용 목록은 *어느* 키가 모듈 업데이트에 서명할 수 있는지를 결정합니다. 나중의 변경 (`ENGINE_VERSION` 5)은 인접한 위험을 반대편에서 닫습니다: 유효하게 서명된 피드가 애초에 무엇을 건드리도록 허용되는가 하는 점입니다. 퍼블리시된 피드는 모듈 트리 전체를 실어 나르고, 그 트리에는 모듈 자신의 `vdlu/` 디렉터리 - 엔진, `vdlu-verify` shim, `verify/` 바이너리, keyring, 그리고 config - 가 포함됩니다. 그것들이 신뢰 앵커입니다. 업데이트가 그것들을 다시 쓸 수 있다면, 유출된 단일 서명 키가 새로운 검증기나 새로운 keyring을 출시하여 무기한으로 root를 지속시킬 수 있을 것입니다.
+위의 허용 목록은 *어느* 키가 모듈 업데이트에 서명할 수 있는지를 결정합니다. 나중의 변경 (`ENGINE_VERSION` 5)은 인접한 위험을 반대편에서 닫습니다: 유효하게 서명된 피드가 애초에 무엇을 건드리도록 허용되는가 하는 점입니다. 퍼블리시된 피드는 모듈 트리 전체를 실어 나르고, 그 트리에는 모듈 자신의 `vdlu/` 디렉터리(엔진, `vdlu-verify` shim, `verify/` 바이너리, keyring, 그리고 config)가 포함됩니다. 그것들이 신뢰 앵커입니다. 업데이트가 그것들을 다시 쓸 수 있다면, 유출된 단일 서명 키가 새로운 검증기나 새로운 keyring을 출시하여 무기한으로 root를 지속시킬 수 있을 것입니다.
 
 그래서 엔진은 가져온 계획 안의 모든 `vdlu/` 경로를 **무시합니다**. 매니페스트가 그것들을 나열하더라도 결코 가져오거나, 적용하거나, 삭제하지 않으며, 매니페스트를 거부하지도 않습니다: 모듈의 나머지는 여전히 정상적으로 업데이트되고, `vdlu/` 경로만 조용히 버려집니다. 신뢰 앵커는 모듈 zip의 완전한 서명된 재플래시로만 바뀔 수 **있을 뿐**, 결코 회선 너머로는 바뀌지 않습니다. 이것은 `vdlu-pack`의 프로듀서 측 제외 (애초에 그 경로들을 피드에서 빼두는 것)를 기기 상의 두 번째의 독립적인 가드로 보완합니다. 같은 변경은 또한 하드닝 상한을 **파일당 128 MiB**와 **매니페스트당 2 MiB**로 낮췄습니다. Solomag에 의해 보고되었습니다 (VD-Modules#1).
 

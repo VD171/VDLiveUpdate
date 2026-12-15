@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Motor
 
 Motorn är enhetssidan av VDLU: den del som körs på telefonen, avgör vad som ändrats, laddar ner det och tillämpar det. Det är ett enda POSIX-skalskript, `engine/update.sh`, plus en pytteliten signaturkontrollerare, `engine/vdlu-verify`. Båda bäddas in i värdmodulen vid `<module>/vdlu/` och körs av root.
@@ -23,7 +48,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   sh "$MODULE_DIR/vdlu/update.sh" <cmd>
 ```
 
-Returkod `0` betyder framgång; vilken annan kod som helst betyder ett fel, med orsaken utskriven till stderr.
+Returkod `0` betyder framgång. Vilken annan kod som helst betyder ett fel, med orsaken utskriven till stderr.
 
 | Kommando | Vad det gör |
 |---|---|
@@ -46,9 +71,9 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 
 **DIFF.** Motorn hämtar `manifest.json`, validerar varje fält (se nedan och [[Security and Trust Model]]), och jämför det signerade målträdet mot `current.json`, manifestet för den redan installerade versionen. Resultatet är en plan per fil skriven till `plan.tsv`: en rad per fil, som bär dess klass, målhash, läge och förloppstillstånd. Filer som redan har målets hash markeras att hoppas över.
 
-**FETCH.** För varje fil som fortfarande behövs laddar motorn ner dess innehållsadresserade blob från `<source>/blobs/<sha>` (eller `<sha>.gz` när den är komprimerad), till en `.part`-fil. Om blobben är gzippad dekomprimeras den, sedan kontrolleras dess SHA-256 mot manifestet. Bara vid en träff flyttas den atomärt med `mv` till `blobs/<sha>`. En blob som redan finns i cachen med en korrekt hash hoppas över helt, och en oförändrad lokal fil kan seeda cachen utan någon nedladdning. Tre misslyckanden på samma blob avbryter fasen utan att något tillämpas. Fasen når `FETCHED` bara när varje blob i planen finns och är verifierad. För det [[Feed Format]] dessa blobbar kommer från, se den sidan. Vid toolchain-uppsättning loggar engine den upplösta TLS-tilliten - CA-sökvägen och om den är läsbar, plus buntens storlek och certifikatantal - så att ett curl-`rc 77` vid boot är självförklarande i `boot.log` (det skiljer ett tomt tillitslager från ett oläsbart, boot-fallet med SELinux-kontext).
+**FETCH.** För varje fil som fortfarande behövs laddar motorn ner dess innehållsadresserade blob från `<source>/blobs/<sha>` (eller `<sha>.gz` när den är komprimerad), till en `.part`-fil. Om blobben är gzippad dekomprimeras den, sedan kontrolleras dess SHA-256 mot manifestet. Bara vid en träff flyttas den atomärt med `mv` till `blobs/<sha>`. En blob som redan finns i cachen med en korrekt hash hoppas över helt, och en oförändrad lokal fil kan seeda cachen utan någon nedladdning. Tre misslyckanden på samma blob avbryter fasen utan att något tillämpas. Fasen når `FETCHED` bara när varje blob i planen finns och är verifierad. För det [[Feed Format]] dessa blobbar kommer från, se den sidan. Vid toolchain-uppsättning loggar engine den upplösta TLS-tilliten (CA-sökvägen och om den är läsbar, plus buntens storlek och certifikatantal), så att ett curl-`rc 77` vid boot är självförklarande i `boot.log` (det skiljer ett tomt tillitslager från ett oläsbart, boot-fallet med SELinux-kontext).
 
-Hämtningen regleras av nätverkspolicyn: ett flöde kan begränsas till endast Wi-Fi, endast mobildata eller valfritt nätverk. När det aktuella nätverket inte är tillåtet misslyckas inte hämtningen; den går in i det ofarliga `DEFERRED`-tillståndet, behåller planen och målet fastställda, och återupptas vid nästa kontroll eller boot så fort rätt nätverk dyker upp. Ingen data förbrukas under tiden.
+Hämtningen regleras av nätverkspolicyn: ett flöde kan begränsas till endast Wi-Fi, endast mobildata eller valfritt nätverk. När det aktuella nätverket inte är tillåtet misslyckas inte hämtningen. Den går in i det ofarliga `DEFERRED`-tillståndet, behåller planen och målet fastställda, och återupptas vid nästa kontroll eller boot så fort rätt nätverk dyker upp. Ingen data förbrukas under tiden.
 
 **APPLY.** Nås bara någonsin från `FETCHED`. För varje fil agerar motorn efter klass:
 
@@ -56,21 +81,21 @@ Hämtningen regleras av nätverkspolicyn: ett flöde kan begränsas till endast 
 - `reboot`-filer (en `.so`, ett `/system`-överlägg, en `sepolicy.rule`): materialisera till `staged/<path>.vdlu-new`. Den aktiva inoden vidrörs aldrig här. Se [[Reboot Handling]].
 - borttagningar: säkerhetskopiera, ta sedan bort. Borttagningar tillämpas bara allra sist, vid ett rent `DONE`, aldrig medan en omstart fortfarande är väntande.
 
-**COMMIT.** Motorn omhashar varje `live`- och `soft`-fil den vidrörde. Bara när alla stämmer skriver den `current.json` och gör den nya versionen till diff-basen. Om någon omstartsklass-fil förbereddes blir tillståndet `PENDING_REBOOT` i stället för `DONE`; bytet och den slutliga omverifieringen sker senare under `boot`-kommandot.
+**COMMIT.** Motorn omhashar varje `live`- och `soft`-fil den vidrörde. Bara när alla stämmer skriver den `current.json` och gör den nya versionen till diff-basen. Om någon omstartsklass-fil förbereddes blir tillståndet `PENDING_REBOOT` i stället för `DONE`, och bytet och den slutliga omverifieringen sker senare under `boot`-kommandot.
 
 ## Felsäker genom konstruktion
 
 De garantier som gör detta säkert att köra utan övervakning:
 
 - **Inget markeras `DONE` utan en matchande omhashning.** `DONE` nås bara efter att varje tillämpad fil lästs tillbaka och dess SHA-256 jämförts med manifestet. En förberedd omstartsfil tvingar fram `PENDING_REBOOT`, aldrig ett falskt `DONE`.
-- **Inget går förlorat.** Varje fil säkerhetskopieras till `rollback/<version>/` innan den skrivs över, och de senaste tre versionerna behålls. Om en tillämpning misslyckas återställs de aktiva filerna från säkerhetskopian; modulen lämnas aldrig halvtillämpad medan den ljuger om det. `apply_live` avbryter direkt om säkerhetskopieringssteget misslyckas, i stället för att skriva över utan väg tillbaka.
+- **Inget går förlorat.** Varje fil säkerhetskopieras till `rollback/<version>/` innan den skrivs över, och de senaste tre versionerna behålls. Om en tillämpning misslyckas återställs de aktiva filerna från säkerhetskopian, och modulen lämnas aldrig halvtillämpad medan den ljuger om det. `apply_live` avbryter direkt om säkerhetskopieringssteget misslyckas, i stället för att skriva över utan väg tillbaka.
 - **Allt är atomärt.** Nytt innehåll landar via `rename`/`mv` över målet, så en läsare ser antingen den gamla filen eller den nya, aldrig en avhuggen skrivning.
-- **Återupptagbar efter krasch eller dödande.** En krasch, ett tappat nätverk eller en omstart mitt i lämnar en giltig journal; `resume` (eller `boot`) fortsätter från den nedtecknade fasen. Designen utgår från att den kommer att avbrytas.
+- **Återupptagbar efter krasch eller dödande.** En krasch, ett tappat nätverk eller en omstart mitt i lämnar en giltig journal, och `resume` (eller `boot`) fortsätter från den nedtecknade fasen. Designen utgår från att den kommer att avbrytas.
 - **Degraderar rent.** En saknad binär, ett nedkopplat nätverk eller en full disk ger ett tydligt fel på stderr och `state:ERROR` i journalen, utan att korrumpera modulen.
-- **Förtroendeankaret är exkluderat (`ENGINE_VERSION` 5).** Engine ignorerar varje `vdlu/`-sökväg i en hämtad plan - dess egen `update.sh`, `vdlu-verify`, `verify/`-binärerna, nyckelringen och konfigurationen - så att ett flöde aldrig kan byta ut verifieraren eller signeringsnyckeln över nätet; ankaret ändras bara genom en fullständig signerad om-flash. Se [[Security and Trust Model]].
-- **En uppdatering skjuts upp medan modulen är upptagen.** Med opt-in `apply_busy_file` satt till en absolut sökväg som värdmodulen rör vid under sina egna operationer (till exempel en pågående backup) väntar APPLY så länge den sökvägen finns, så filer byts aldrig mitt i en operation; blobbarna är redan hämtade, så nästa trigger tillämpar utan någon om-nedladdning.
+- **Förtroendeankaret är exkluderat (`ENGINE_VERSION` 5).** Engine ignorerar varje `vdlu/`-sökväg i en hämtad plan (dess egen `update.sh`, `vdlu-verify`, `verify/`-binärerna, nyckelringen och konfigurationen), så att ett flöde aldrig kan byta ut verifieraren eller signeringsnyckeln över nätet. Ankaret ändras bara genom en fullständig signerad om-flash. Se [[Security and Trust Model]].
+- **En uppdatering skjuts upp medan modulen är upptagen.** Med opt-in `apply_busy_file` satt till en absolut sökväg som värdmodulen rör vid under sina egna operationer (till exempel en pågående backup) väntar APPLY så länge den sökvägen finns, så filer byts aldrig mitt i en operation. Blobbarna är redan hämtade, så nästa trigger tillämpar utan någon om-nedladdning.
 - **Storlekstak.** En fil är begränsad till **128 MiB** och manifestet till **2 MiB**, upprätthållet innan någondera läses i både `update.sh` och `vdlu-verify` (anti dekompressionsbomb / anti-OOM).
-- **En modul som ligger före flödet återställs aldrig (`ENGINE_VERSION` 7).** Den live-installerade `versionCode`, läst från modulens egen `module.prop`, utgör golvet för "from"-versionen, så en enhet som manuellt uppdaterats förbi ett inaktuellt flöde läses som *före*: downgrade-vakten returnerar benignt, utan plan och utan återställning. `boot` självläker även en befintlig installation - en sparad plan vars target ligger under den installerade versionen, eller en inaktuell `target <= 0`-journal (`ENGINE_VERSION` 6), rensas före varje resume.
+- **En modul som ligger före flödet återställs aldrig (`ENGINE_VERSION` 7).** Den live-installerade `versionCode`, läst från modulens egen `module.prop`, utgör golvet för "from"-versionen, så en enhet som manuellt uppdaterats förbi ett inaktuellt flöde läses som *före*: downgrade-vakten returnerar benignt, utan plan och utan återställning. `boot` självläker även en befintlig installation: en sparad plan vars target ligger under den installerade versionen, eller en inaktuell `target <= 0`-journal (`ENGINE_VERSION` 6), rensas före varje resume.
 
 ## Låset
 
@@ -86,15 +111,15 @@ Det tålmodiga återförsöket vid boot (som används när enheten är offline v
 vdlu-verify <manifest.json> <keyring_dir>
 ```
 
-Returkod `0` betyder att manifestets signatur är giltig mot nyckelringens publika nyckel vars id matchar manifestets `key_id`; vilken annan kod som helst är ett avslag.
+Returkod `0` betyder att manifestets signatur är giltig mot nyckelringens publika nyckel vars id matchar manifestets `key_id`. Vilken annan kod som helst är ett avslag.
 
 Det som gör den slimmad är att den använder **inget `openssl` på enheten**. Den läser nyckelringens publika nyckel som en **rå 32-byte**-fil, kanoniserar manifestet (manifesttexten med `sig`-fältet borttaget), hashar det med toybox `sha256sum`, base64-avkodar signaturen och överlämnar den råa nyckeln, meddelandet och den 64-byte långa signaturen till den inbäddade `ed25519-mini`-binären. Kontrolleraren vägrar också allt felformat innan den ens verifierar: ett saknat eller tomt `key_id` eller `sig`, ett `key_id` som innehåller sökvägsseparatorer, en publik nyckel som inte är exakt 32 byte, eller en signatur som inte är exakt 64 byte.
 
-Innan den ens väljer en nyckel upprätthåller motorn en **`key_id`-tillåtlista**: manifestets `key_id` måste vara en som konfigurationen tillåter att signera en *moduluppdatering*, och en nyckel som bara finns i nyckelringen men inte är tillåtlistad förkastas innan dess pubnyckel någonsin laddas. En nyckelring med en enda nyckel nålar automatiskt fast den nyckeln utan konfiguration; en nyckelring med flera nycklar måste nåla fast `key_id` annars fallerar motorn stängt. Den tillåtna mängden skickas ner till `vdlu-verify` som `VDLU_KEYID_ALLOW`, och den gäller i båda profilerna. Detta hindrar en nyckel med lägre förtroende, som en fingeravtrycksflödesnyckel som delar nyckelringen, från att signera en full root-uppdatering; det separata fingeravtrycksflödet behåller sin egen fastnålade nyckel, `FEED_KEY_ID`. Hela berättelsen finns i [[Security and Trust Model]].
+Innan den ens väljer en nyckel upprätthåller motorn en **`key_id`-tillåtlista**: manifestets `key_id` måste vara en som konfigurationen tillåter att signera en *moduluppdatering*, och en nyckel som bara finns i nyckelringen men inte är tillåtlistad förkastas innan dess pubnyckel någonsin laddas. En nyckelring med en enda nyckel nålar automatiskt fast den nyckeln utan konfiguration. En nyckelring med flera nycklar måste nåla fast `key_id`, annars fallerar motorn stängt. Den tillåtna mängden skickas ner till `vdlu-verify` som `VDLU_KEYID_ALLOW`, och den gäller i båda profilerna. Detta hindrar en nyckel med lägre förtroende, som en fingeravtrycksflödesnyckel som delar nyckelringen, från att signera en full root-uppdatering. Det separata fingeravtrycksflödet behåller sin egen fastnålade nyckel, `FEED_KEY_ID`. Hela berättelsen finns i [[Security and Trust Model]].
 
-Kanoniseringen är byte-för-byte identisk med producentens signerare, vilket är det som gör att en signatur verifieras tvärs över verktyg. Den matchande privata nyckeln vidrör aldrig en enhet eller CI; bara den råa publika nyckeln bäddas in. Hela förtroendeberättelsen, de två profilerna och varför `hardened` är fail-closed genom inversion finns i [[Security and Trust Model]].
+Kanoniseringen är byte-för-byte identisk med producentens signerare, vilket är det som gör att en signatur verifieras tvärs över verktyg. Den matchande privata nyckeln vidrör aldrig en enhet eller CI, och bara den råa publika nyckeln bäddas in. Hela förtroendeberättelsen, de två profilerna och varför `hardened` är fail-closed genom inversion finns i [[Security and Trust Model]].
 
-Motorn anropar `vdlu-verify` under diff-fasen. Under `hardened`-profilen avbryter en misslyckad verifiering hela uppdateringen; under `trusted` är verifieringen efter bästa förmåga, men varje blobs hash kontrolleras ändå alltid, så korrumperat innehåll fångas oavsett profil.
+Motorn anropar `vdlu-verify` under diff-fasen. Under `hardened`-profilen avbryter en misslyckad verifiering hela uppdateringen. Under `trusted` är verifieringen efter bästa förmåga, men varje blobs hash kontrolleras ändå alltid, så korrumperat innehåll fångas oavsett profil.
 
 ## Tillstånd på disk
 

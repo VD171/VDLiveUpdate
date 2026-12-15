@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Producer
 
 **Producent** to strona VDLU po stronie PC / wydania: niewielki zestaw narzędzi, które zamieniają gotowe drzewo modułu w podpisany, adresowany treścią kanał, z którego urządzenie może się aktualizować. Nic tutaj nie działa na telefonie. Te narzędzia działają na Twojej maszynie wydawniczej (lub, dla części, które są do tego bezpieczne, w CI).
@@ -47,7 +72,7 @@ Dla każdego pliku `vdlu-pack` decyduje, jak przechować blob:
 - `raw` w przeciwnym razie (małe pliki, które gzip na łączu i tak już pokrywa, lub już nieskompresowalne dane).
 - Jeśli `gzip` brakuje na hoście budowania, wszystko jest przechowywane jako `raw`. Pakowanie nigdy nie zawodzi z tego powodu.
 
-`sha256` w manifeście jest **zawsze** z oryginalnej treści; `enc` jedynie nazywa, jak blob akurat jest przechowywany. Urządzenie dekompresuje bloby `gz` za pomocą `gunzip` z toybox, a następnie sprawdza skrót względem oryginału.
+`sha256` w manifeście jest **zawsze** z oryginalnej treści. `enc` jedynie nazywa, jak blob akurat jest przechowywany. Urządzenie dekompresuje bloby `gz` za pomocą `gunzip` z toybox, a następnie sprawdza skrót względem oryginału.
 
 ### Klasa reboot i bezpieczeństwo
 
@@ -84,7 +109,7 @@ Zapisuje trzy pliki:
 
 Surowy 32-bajtowy klucz publiczny jest tym, co odczytuje weryfikator na urządzeniu (nie niesie `openssl`, więc nie może odczytać PEM). Osadzasz `<id>.pub.raw` w module jako `vdlu/keyring/<id>.pub`. PEM jest tylko do użytku po stronie PC. Ten podział i to, jak działa rotacja kluczy, są wyjaśnione w [[Security and Trust Model]].
 
-> **Keyring z wieloma kluczami musi przypiąć `key_id`.** Jeśli keyring modułu dostarcza więcej niż jeden klucz (na przykład klucz wydania plus klucz kanału fingerprint o niższym zaufaniu), silnik nie będzie zgadywać, który może podpisać aktualizację modułu. Ustaw konfigurację `key_id` na klucz, lub rozdzielone przecinkami klucze podczas okna rotacji, który może podpisywać aktualizacje; keyring z jednym kluczem przypina automatycznie i nie potrzebuje konfiguracji. To jest lista dozwolonych aktualizacji modułu, omówiona w [[Security and Trust Model]].
+> **Keyring z wieloma kluczami musi przypiąć `key_id`.** Jeśli keyring modułu dostarcza więcej niż jeden klucz (na przykład klucz wydania plus klucz kanału fingerprint o niższym zaufaniu), silnik nie będzie zgadywać, który może podpisać aktualizację modułu. Ustaw konfigurację `key_id` na klucz, lub rozdzielone przecinkami klucze podczas okna rotacji, który może podpisywać aktualizacje. Keyring z jednym kluczem przypina automatycznie i nie potrzebuje konfiguracji. To jest lista dozwolonych aktualizacji modułu, omówiona w [[Security and Trust Model]].
 
 > Prywatny `.pem` to jedyny sekret w całym systemie. Trzymaj go z dala od każdego urządzenia i poza każdym pushem do repozytorium. Zobacz uwagę o CI poniżej.
 
@@ -104,7 +129,7 @@ Klucz prywatny jest odczytywany tylko tutaj, na Twojej maszynie, i nigdy jej nie
 
 ### Klucz podpisujący pozostaje poza CI
 
-To celowy punkt projektowy. CI może uruchomić `vdlu-pack` i wyprodukować doskonale ważną **bazową linię bez klucza** (niepodpisany manifest zalążkowy; zobacz [[Feed Format]]), więc świeża instalacja rodzi się aktualna, a CI nigdy nie dotyka klucza prywatnego. Faktyczne podpisywanie opublikowanego kanału wykonujesz Ty, lokalnie, za pomocą `vdlu-sign`. W ten sposób klucz podpisujący jest w 100 procentach poza CI, a podpisany jest tylko kanał, który publikujesz ręcznie.
+To celowy punkt projektowy. CI może uruchomić `vdlu-pack` i wyprodukować doskonale ważną **bazową linię bez klucza** (niepodpisany manifest zalążkowy, zobacz [[Feed Format]]), więc świeża instalacja rodzi się aktualna, a CI nigdy nie dotyka klucza prywatnego. Faktyczne podpisywanie opublikowanego kanału wykonujesz Ty, lokalnie, za pomocą `vdlu-sign`. W ten sposób klucz podpisujący jest w 100 procentach poza CI, a podpisany jest tylko kanał, który publikujesz ręcznie.
 
 ---
 
@@ -116,7 +141,7 @@ Ponieważ bloby są adresowane treścią i niezmienne, `blobs/` tylko rośnie: `
 vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 ```
 
-Buduje **zbiór zachowany** manifestów: bieżący `manifest.json`, plus ostatnie `N` zarchiwizowanych manifestów według wersji (domyślnie `N=3`, dając margines wycofania), plus wszystkie, które nazwiesz za pomocą `--keep`. Blob, do którego odwołuje się **żaden** zachowany manifest, jest sierotą i jest kandydatem do usunięcia. Zbiór zachowany to suma, więc blob pozostaje tak długo, jak dowolne zachowane wydanie wciąż go potrzebuje; urządzenie siedzące na starszej zachowanej wersji nigdy nie traci swojego pobierania.
+Buduje **zbiór zachowany** manifestów: bieżący `manifest.json`, plus ostatnie `N` zarchiwizowanych manifestów według wersji (domyślnie `N=3`, dając margines wycofania), plus wszystkie, które nazwiesz za pomocą `--keep`. Blob, do którego odwołuje się **żaden** zachowany manifest, jest sierotą i jest kandydatem do usunięcia. Zbiór zachowany to suma, więc blob pozostaje tak długo, jak dowolne zachowane wydanie wciąż go potrzebuje, a urządzenie siedzące na starszej zachowanej wersji nigdy nie traci swojego pobierania.
 
 `vdlu-gc` jest zbudowany tak, aby być bezpiecznym:
 

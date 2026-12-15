@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../ENGINE.md) · [العربية](../ar/ENGINE.md) · [Čeština](../cs/ENGINE.md) · [Deutsch](../de/ENGINE.md) · [Español](../es/ENGINE.md) · [فارسی](../fa/ENGINE.md) · [Français](../fr/ENGINE.md) · [हिन्दी](../hi/ENGINE.md) · [Bahasa Indonesia](../id/ENGINE.md) · [Italiano](../it/ENGINE.md) · [日本語](../ja/ENGINE.md) · [한국어](../ko/ENGINE.md) · [Nederlands](../nl/ENGINE.md) · Polski · [Português](../pt/ENGINE.md) · [Русский](../ru/ENGINE.md) · [Svenska](../sv/ENGINE.md) · [ไทย](../th/ENGINE.md) · [Türkçe](../tr/ENGINE.md) · [Українська](../uk/ENGINE.md) · [Tiếng Việt](../vi/ENGINE.md) · [中文](../zh/ENGINE.md)
 
 ---
@@ -46,14 +71,14 @@ trwają i wznawia się przy następnym check/boot (WebUI pokazuje niebieski info
 
 ## Gwarancje rygoru
 
-- **FETCH:** bramkowany przez `net_policy` (any/wifi/mobile, tylko http/https, `file://` nigdy) - niedozwolona sieć ⇒
+- **FETCH:** bramkowany przez `net_policy` (any/wifi/mobile, tylko http/https, `file://` nigdy). Niedozwolona sieć ⇒
   `DEFERRED` (wznawialne), bez wydawania danych. Pobiera tylko brakujące do `<sha>.part` (curl z
   `--connect-timeout` + `--speed-time`, nigdy się nie zawiesza), rozpakowuje `gz` (toybox `gunzip`), sprawdza `sha256sum` ==
   manifest, atomowy `mv` do `blobs/<sha>`. Blob z cache+ok jest pomijany. Może zasiać bloba z niezmienionego
   pliku lokalnego (dedup/offline). **3 awarie na tym samym blobie = faza przerywa się bez stosowania czegokolwiek.** Staje
   się `FETCHED` tylko gdy WSZYSTKIE bloby planu są obecne+zweryfikowane. Przy konfiguracji
   toolchainu loguje rozwiązane zaufanie TLS (ścieżka CA + czytelność, rozmiar bundla i liczba
-  certyfikatów), więc bootowy curl `rc 77` sam się tłumaczy w `boot.log` - odróżnia pusty
+  certyfikatów), więc bootowy curl `rc 77` sam się tłumaczy w `boot.log`, odróżniając pusty
   magazyn od nieczytelnego (przypadek kontekstu SELinux przy boot).
 - **APPLY** (tylko z `FETCHED`): `live`/`soft` → kopia zapasowa do `rollback/<v>/` → `.vdlu-tmp` → `chmod` → verify →
   atomowy `rename`. `reboot` → materializuje do `staged/<path>.vdlu-new` (NIE dotyka żywego inode).
@@ -65,12 +90,12 @@ trwają i wznawia się przy następnym check/boot (WebUI pokazuje niebieski info
   pozostawia journal wznawialny (`cancelled:true`, `error:null`).
 - **mkdir-lock `$VDLU_DIR/lock.d`** serializuje (flock niewykonalny na toybox, odzysk przestarzałego po PID).
   CIERPLIWY boot-retry nie trzyma locka podczas oczekiwania (`acquire_lock_try`+release między próbami) ani
-  wakelocka - bezpieczny dla baterii. Crash/sieć/reboot w środku → `resume`/`boot` kontynuuje.
+  wakelocka, więc jest bezpieczny dla baterii. Crash/sieć/reboot w środku → `resume`/`boot` kontynuuje.
 - **profile=hardened** ⇒ `vdlu-verify` obowiązkowy na manifeście PRZED użyciem, awaria = przerwanie, downgrade zablokowany
   (wersja monotoniczna). **trusted** ⇒ verify jest best-effort, ale hash każdego bloba jest ZAWSZE sprawdzany.
 - **Allowlist klucza module-update (oba profiles):** `verify_manifest` odrzuca, fail-closed, każdy manifest, którego `key_id` nie ma w skonfigurowanej allowliście `key_id` (zob. INTERFACES §5/§6), ZANIM zostanie wybrany pubkey, więc klucz niższego zaufania, który jedynie leży w keyringu (np. klucz fingerprint-feedu), nigdy nie może podpisać flashless aktualizacji root. Domyślnie bezpieczne, gdy nieustawione: keyring z jednym kluczem = tylko ten jeden klucz, keyring wielokluczowy = odrzucony, dopóki `key_id` nie zostanie przypięte.
-- **Wykluczenie kotwicy zaufania (VDLU#2):** engine IGNORUJE każdą ścieżkę `vdlu/` w pobranym planie (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) - nigdy nie pobierana, stosowana ani usuwana - nawet jeśli podpisany feed je niesie. Feed nigdy nie może podmienić weryfikatora na urządzeniu ani klucza podpisującego, kotwica zaufania zmienia się tylko przez pełny podpisany re-flash, więc pojedynczy wyciekły klucz podpisujący nie może utrwalić roota po kablu.
-- **Odroczenie przy zajętości (opcjonalne `apply_busy_file`):** z ustawionym `apply_busy_file` (bezwzględna ścieżka, którą moduł-host dotyka podczas własnych operacji, np. trwającego backupu), APPLY jest odraczane, dopóki ta ścieżka istnieje - aktualizacja nigdy nie podmienia plików modułu w trakcie operacji. Bloby są już pobrane, więc następny trigger stosuje bez ponownego pobierania.
+- **Wykluczenie kotwicy zaufania (VDLU#2):** engine IGNORUJE każdą ścieżkę `vdlu/` w pobranym planie (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Nigdy ich nie pobiera, nie stosuje ani nie usuwa, nawet jeśli podpisany feed je niesie. Feed nigdy nie może podmienić weryfikatora na urządzeniu ani klucza podpisującego, kotwica zaufania zmienia się tylko przez pełny podpisany re-flash, więc pojedynczy wyciekły klucz podpisujący nie może utrwalić roota po kablu.
+- **Odroczenie przy zajętości (opcjonalne `apply_busy_file`):** z ustawionym `apply_busy_file` (bezwzględna ścieżka, którą moduł-host dotyka podczas własnych operacji, np. trwającego backupu), APPLY jest odraczane, dopóki ta ścieżka istnieje, więc aktualizacja nigdy nie podmienia plików modułu w trakcie operacji. Bloby są już pobrane, więc następny trigger stosuje bez ponownego pobierania.
 - **Pułapy rozmiaru:** 128 MiB na plik (`MAX_FILE_BYTES`) i 2 MiB na manifest (`MAX_MANIFEST_BYTES`), egzekwowane przed odczytem zarówno w `update.sh`, jak i `vdlu-verify` (anty bomba-dekompresyjna / anty-OOM).
 - Degraduje z gracją: brakujący binary / sieć padła / dysk pełny → jasny błąd na stderr + `state:ERROR` w
   journal, bez uszkodzenia modułu.

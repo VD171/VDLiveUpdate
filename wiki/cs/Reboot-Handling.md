@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Reboot Handling
 
 Celým smyslem VDLU je aktualizovat modul bez jeho znovu-flashování a, kdykoli je to možné, bez restartu vůbec. Většinu souborů v modulu lze nahradit, zatímco zařízení běží. Pár skutečně nelze, protože kernel nebo proces zygote je již namapoval a změnu si nevšimne až do příštího bootu.
@@ -18,7 +43,7 @@ Každému souboru ve feedu je přiřazena třída. Producer ji může nastavit e
 
 **LIVE** je běžný případ: aktiva web UI, binární soubory, skripty čtené na vyžádání, konfigurační soubory, `module.prop` a cokoli jiného nezachyceného pravidly níže. Živý soubor se zálohuje a pak atomicky přejmenuje přes cíl, zatímco systém běží. Žádný restart a změna je v platnosti ve chvíli, kdy rename přistane.
 
-**SOFT** jsou vlastní skripty životního cyklu modulu: `service.sh`, `post-fs-data.sh` a `boot-completed.sh`. Ty se aplikují naostro přesně jako soubory LIVE, takže nová kopie je už na disku. Důvod, proč dostávají vlastní třídu, je, že běžící systém již starou kopii tento boot provedl; nová prostě běží příští boot, bez inscenace a bez banneru. Není co odkládat, jen přirozené předání.
+**SOFT** jsou vlastní skripty životního cyklu modulu: `service.sh`, `post-fs-data.sh` a `boot-completed.sh`. Ty se aplikují naostro přesně jako soubory LIVE, takže nová kopie je už na disku. Důvod, proč dostávají vlastní třídu, je, že běžící systém již starou kopii tento boot provedl. Nová prostě běží příští boot, bez inscenace a bez banneru. Není co odkládat, jen přirozené předání.
 
 **REBOOT-hard** je malá sada, která se nemůže změnit pod běžícím systémem:
 
@@ -72,13 +97,13 @@ Inscenované soubory aplikuje příkaz `boot`, který hostitelský modul zapojuj
 5. znovu zahashuje soubor nyní na místě, pro potvrzení, že výměna přistala správně;
 6. označí ho jako aplikovaný.
 
-Až jakmile je každý inscenovaný soubor vyměněn a znovu ověřen, transakce se uzavře z `PENDING_REBOOT` na `DONE`. Pokud jakýkoli krok selže, žurnál zaznamená chybu a modul si ponechá své předchozí soubory; nic nezůstane napůl vyměněno.
+Až jakmile je každý inscenovaný soubor vyměněn a znovu ověřen, transakce se uzavře z `PENDING_REBOOT` na `DONE`. Pokud jakýkoli krok selže, žurnál zaznamená chybu a modul si ponechá své předchozí soubory. Nic nezůstane napůl vyměněno.
 
 Protože výměna je sekvence opětovných zahashování a atomických přejmenování, spuštění `boot` je bezpečné, i když bylo minule přerušeno. Prostě znovu zvedne inscenované soubory.
 
 ## auto_on_reboot
 
-Inscenace je jen polovina pocitu bez restartu; druhá polovina je, že by si uživatel nikdy neměl pamatovat spustit výměnu. S `auto_on_reboot=1` v konfiguraci `post-fs-data.sh` hostitelského modulu volá `update.sh boot` při každém bootu. To znamená:
+Inscenace je jen polovina pocitu bez restartu. Druhá polovina je, že by si uživatel nikdy neměl pamatovat spustit výměnu. S `auto_on_reboot=1` v konfiguraci `post-fs-data.sh` hostitelského modulu volá `update.sh boot` při každém bootu. To znamená:
 
 - pokud transakce čeká na restart, inscenované soubory se automaticky vymění dříve, než zygote nastartuje, a uživatel se prostě ocitne plně na nové verzi;
 - pokud nic nečeká, `boot` může spustit čerstvý cyklus a aplikovat vše, včetně `.so`, v tomto jediném bootu, protože už běží pre-zygote.
@@ -94,7 +119,7 @@ Někdy `boot` chce zkontrolovat feed, ale zařízení ještě nemá síť. VDLU 
 - před každým pokusem kontroluje, zda je síť povolena, vyhledáním kernel route, které neposílá žádný paket a nebudí radio;
 - nikdy neopakuje deterministické selhání, jako špatný podpis nebo zablokovaný downgrade, jen skutečný stav nepřítomné sítě.
 
-Samotná kontrola manifestu zůstává zdarma na jakékoli síti, takže se vždy dozvíte, že aktualizace existuje; jen stažení čeká na splnění síťové politiky, odkládajíc se čistě místo chybování.
+Samotná kontrola manifestu zůstává zdarma na jakékoli síti, takže se vždy dozvíte, že aktualizace existuje. Jen stažení čeká na splnění síťové politiky, odkládajíc se čistě místo chybování.
 
 ## Viz také
 

@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · [العربية](../ar/WEBUI.md) · [Čeština](../cs/WEBUI.md) · [Deutsch](../de/WEBUI.md) · [Español](../es/WEBUI.md) · [فارسی](../fa/WEBUI.md) · [Français](../fr/WEBUI.md) · [हिन्दी](../hi/WEBUI.md) · [Bahasa Indonesia](../id/WEBUI.md) · [Italiano](../it/WEBUI.md) · [日本語](../ja/WEBUI.md) · [한국어](../ko/WEBUI.md) · [Nederlands](../nl/WEBUI.md) · [Polski](../pl/WEBUI.md) · [Português](../pt/WEBUI.md) · [Русский](../ru/WEBUI.md) · [Svenska](../sv/WEBUI.md) · [ไทย](../th/WEBUI.md) · [Türkçe](../tr/WEBUI.md) · Українська · [Tiếng Việt](../vi/WEBUI.md) · [中文](../zh/WEBUI.md)
 
 ---
 
-# VDLU - WebUI віджет (flashless update)
+# WebUI-віджет VDLU (flashless update)
 
 Інтерфейс VDLU (VD Live Update) для WebUI root-менеджера KernelSU/APatch. Vanilla JS, без фреймворку, без
 збірки, без CDN. Drop-in: хостовий `index.html` завантажує 2 файли і викликає API.
@@ -55,7 +80,7 @@
 
 Якщо опущено, віджет використовує свої власні:
 - **`exec(cmd)`** має повертати `Promise`, що **resolves** зі stdout (rc 0) і **rejects** зі stderr
-  (rc≠0) - точно сигнатура `ex()` з Demo `webroot/index.html`. Внутрішній fallback викликає
+  (rc≠0), точно сигнатура `ex()` з Demo `webroot/index.html`. Внутрішній fallback викликає
   `ksu.exec(cmd, '{}', cb)` з тим самим контрактом.
 - **`toast(msg)`** = коротке транзієнтне сповіщення (fallback впорскує власний міні-тост).
 - **`confirm(title,msg,ok,danger,fn)`** = модалка (сьогодні використовується лише хостом, віджет не вимагає жодного
@@ -78,7 +103,7 @@ WebUI.
 | `refreshBanner()` | повторно оцінює постійний банер pending-reboot. |
 
 Тост (кутовий оверлей, неблокуючий) і банер (зверху, постійний) впорскуються віджетом у
-`document.body` - хост не потребує для них HTML. Вкладка "Updates" - єдина точка, яку хост виділяє (порожній
+`document.body`. Хост не потребує для них HTML. Вкладка "Updates" є єдиною точкою, яку хост виділяє (порожній
 `<div>`).
 
 ### Потік станів, який відображає тост (journal.json, §4)
@@ -108,7 +133,7 @@ WebUI.
 ```
 
 - **Часткове** злиття підходить: відсутній ключ повертається до англійського значення за замовчуванням.
-- Ключі phase/state - це `ph_<phase>` / `st_<STATE>`, решта пласка (`cancel`, `updateNow`, …).
+- Ключі phase/state є `ph_<phase>` / `st_<STATE>`, решта пласка (`cancel`, `updateNow`, …).
 - Повний map ключів = об'єкт `DEFAULT_I18N` у `vdlu.js` (також експонований як `VDLU.i18n`).
 - Готовий переклад надається як пророблений приклад: `i18n/pt-BR.js`. Нові мови = файл
   `i18n/<lang>.js` у тому ж шаблоні, або хост будує map зі своєї власної системи i18n.
@@ -116,21 +141,21 @@ WebUI.
 ## Єдине джерело (паритет між модулями)
 
 Ці `vdlu.js`/`vdlu.css` є **канонічною копією**. Кожен модуль, що вбудовує віджет,
-**повторно вендоризує** цю копію байт-у-байт у свій `webroot/` - він **ніколи** не редагує
+**повторно вендоризує** цю копію байт-у-байт у свій `webroot/` і **ніколи** не редагує
 свою власну на місці. Нова функція віджета народжується тут і тече вниз через повторну вендоризацію, зворотнє породжує тихий
 drift (це траплялося на практиці: вендоризована копія відстала і їй бракувало `net_policy`, тосту `DEFERRED`
 і полів `boot_retry`).
 
 Вартовий: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) знаходить кожну копію в дереві джерела і помічає
-ті, що розходяться з канонічною (лише `vdlu.js`/`vdlu.css`, keyring - це "verify, not copy").
+ті, що розходяться з канонічною (лише `vdlu.js`/`vdlu.css`, keyring є "verify, not copy").
 
 ```sh
 tools/webui-parity.sh         # report; exits 1 if there is drift
 tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
 ```
 
-> 🪤 Keyring (`keyring/<id>.pub` RAW 32B) та engine (`vdlu/update.sh`) мають свій власний ритм повторної вендоризації;
-> цей вартовий покриває **лише** WebUI-віджет.
+> 🪤 Keyring (`keyring/<id>.pub` RAW 32B) та engine (`vdlu/update.sh`) мають свій власний ритм повторної вендоризації.
+> Цей вартовий покриває **лише** WebUI-віджет.
 
 <!-- doc-footer -->
 

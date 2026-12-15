@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Yeniden Başlatma Yönetimi
 
 VDLU'nun tüm amacı, bir modülü yeniden flash etmeden ve mümkün olduğunda hiç yeniden başlatmadan güncellemektir. Bir modüldeki çoğu dosya, cihaz çalışırken değiştirilebilir. Birkaçı gerçekten değiştirilemez, çünkü çekirdek veya zygote süreci bunları zaten eşlemiştir ve bir sonraki önyüklemeye kadar bir değişikliği fark etmez.
@@ -18,7 +43,7 @@ Feed'deki her dosyaya bir sınıf atanır. Üretici bunu manifestoda açıkça a
 
 **LIVE** yaygın durumdur: web arayüzü varlıkları, ikililer, isteğe bağlı okunan betikler, yapılandırma dosyaları, `module.prop` ve aşağıdaki kurallarla eşleşmeyen başka her şey. Bir canlı dosya yedeklenir ve ardından sistem çalışırken hedefin üzerine atomik olarak yeniden adlandırılır. Yeniden başlatma yok ve değişiklik yeniden adlandırma yerine oturduğu anda yürürlüktedir.
 
-**SOFT**, modülün kendi yaşam döngüsü betikleridir: `service.sh`, `post-fs-data.sh` ve `boot-completed.sh`. Bunlar tam olarak LIVE dosyalar gibi canlı uygulanır, bu yüzden yeni kopya zaten disktedir. Kendi sınıflarını almalarının nedeni, çalışan sistemin bu önyüklemede eski kopyayı zaten yürütmüş olmasıdır; yenisi basitçe bir sonraki önyüklemede çalışır, aşamalama olmadan ve afiş olmadan. Ertelenecek bir şey yok, sadece doğal bir devir teslim.
+**SOFT**, modülün kendi yaşam döngüsü betikleridir: `service.sh`, `post-fs-data.sh` ve `boot-completed.sh`. Bunlar tam olarak LIVE dosyalar gibi canlı uygulanır, bu yüzden yeni kopya zaten disktedir. Kendi sınıflarını almalarının nedeni, çalışan sistemin bu önyüklemede eski kopyayı zaten yürütmüş olmasıdır. Yenisi basitçe bir sonraki önyüklemede çalışır, aşamalama olmadan ve afiş olmadan. Ertelenecek bir şey yok, sadece doğal bir devir teslim.
 
 **REBOOT-hard**, çalışan bir sistemde değiştirilemeyen küçük kümedir:
 
@@ -72,13 +97,13 @@ Aşamalanmış dosyalar, ana modülün senkron ve **zygote öncesi** çalışmas
 5. değişimin doğru yere oturduğunu onaylamak için şimdi yerindeki dosyayı yeniden hashler;
 6. uygulanmış olarak işaretler.
 
-Yalnızca her aşamalanmış dosya değiştirilip yeniden doğrulandığında işlem `PENDING_REBOOT`'tan `DONE`'a kapanır. Herhangi bir adım başarısız olursa, günlük hatayı kaydeder ve modül önceki dosyalarını korur; hiçbir şey yarı değiştirilmiş bırakılmaz.
+Yalnızca her aşamalanmış dosya değiştirilip yeniden doğrulandığında işlem `PENDING_REBOOT`'tan `DONE`'a kapanır. Herhangi bir adım başarısız olursa, günlük hatayı kaydeder ve modül önceki dosyalarını korur. Hiçbir şey yarı değiştirilmiş bırakılmaz.
 
 Değişim bir yeniden hash'ler ve atomik yeniden adlandırmalar dizisi olduğundan, `boot`'u çalıştırmak son seferinde kesintiye uğramış olsa bile güvenlidir. Aşamalanmış dosyaları basitçe tekrar alır.
 
 ## auto_on_reboot
 
-Aşamalama, yeniden başlatmasız bir hissin yalnızca yarısıdır; diğer yarısı, kullanıcının değişimi çalıştırmayı asla hatırlamak zorunda kalmaması gerektiğidir. Yapılandırmada `auto_on_reboot=1` ile, ana modülün `post-fs-data.sh`'si her önyüklemede `update.sh boot`'u çağırır. Bu şu anlama gelir:
+Aşamalama, yeniden başlatmasız bir hissin yalnızca yarısıdır. Diğer yarısı, kullanıcının değişimi çalıştırmayı asla hatırlamak zorunda kalmaması gerektiğidir. Yapılandırmada `auto_on_reboot=1` ile, ana modülün `post-fs-data.sh`'si her önyüklemede `update.sh boot`'u çağırır. Bu şu anlama gelir:
 
 - bir işlem yeniden başlatma bekliyorsa, aşamalanmış dosyalar zygote başlamadan önce otomatik olarak değiştirilir ve kullanıcı kendini basitçe tamamen yeni sürümde bulur;
 - bekleyen bir şey yoksa, `boot` yeni bir döngü çalıştırabilir ve zaten zygote öncesi çalıştığı için o tek önyüklemede `.so` dahil her şeyi uygulayabilir.
@@ -94,7 +119,7 @@ Bazen `boot` feed'i kontrol etmek ister ama cihazın henüz ağı yoktur. VDLU o
 - her denemeden önce, hiçbir paket göndermeyen ve radyoyu uyandırmayan bir çekirdek rota araması ile ağa izin verilip verilmediğini kontrol eder;
 - kötü bir imza veya engellenmiş bir alt sürüm gibi belirlenimci bir başarısızlığı asla yeniden denemez, yalnızca gerçek bir ağ-yokluğu durumunu.
 
-Manifesto kontrolünün kendisi herhangi bir ağda ücretsiz kalır, böylece bir güncellemenin var olduğunu her zaman öğrenirsiniz; yalnızca indirme, ağ politikasının karşılanmasını bekler, hata vermek yerine temiz bir şekilde erteler.
+Manifesto kontrolünün kendisi herhangi bir ağda ücretsiz kalır, böylece bir güncellemenin var olduğunu her zaman öğrenirsiniz. Yalnızca indirme, ağ politikasının karşılanmasını bekler, hata vermek yerine temiz bir şekilde erteler.
 
 ## Ayrıca bakınız
 

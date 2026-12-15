@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · [Français](../fr/TRUST-MODEL.md) · [हिन्दी](../hi/TRUST-MODEL.md) · [Bahasa Indonesia](../id/TRUST-MODEL.md) · [Italiano](../it/TRUST-MODEL.md) · 日本語 · [한국어](../ko/TRUST-MODEL.md) · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · [Русский](../ru/TRUST-MODEL.md) · [Svenska](../sv/TRUST-MODEL.md) · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,7 +31,7 @@
 
 VDLiveUpdate (VDLU) はライブなモジュールに **flashless root 更新**を適用する: `/data/adb/modules/<mod>` に
 書き込み、boot で Zygisk の `.so` を swap する。取得された manifest のすべてのフィールド (`path`、`sha256`、
-`delete[]`、`mode`、...) は**敵対的な入力**である - 汚染されたフィードや MITM がそれを配信する。このページは
+`delete[]`、`mode`、...) は**敵対的な入力**である。汚染されたフィードや MITM がそれを配信する。このページは
 信頼モデルと責任ある開示ポリシーである。完全な seam 契約については [`INTERFACES.md`](INTERFACES.md) を、
 エンジン/プロデューサの内部については [`ENGINE.md`](ENGINE.md) と [`PRODUCER.md`](PRODUCER.md) を参照。wiki
 ページの **Security-and-Trust-Model** は、リポジトリ外の読者向けに同じモデルを提供する。
@@ -43,7 +68,7 @@ VDLiveUpdate (VDLU) はライブなモジュールに **flashless root 更新**�
 ## 信頼モデル
 
 - **分離された ed25519 署名。** プロデューサは PC 上で正規の manifest に署名する (openssl)。デバイスは組み込みの
-  `ed25519-mini` で検証する - **デバイス上に openssl なし**。署名されるメッセージは `sig` フィールドを除いた
+  `ed25519-mini` で検証する。**デバイス上に openssl なし**。署名されるメッセージは `sig` フィールドを除いた
   manifest の sha256 16 進 (キーをソート、コンパクト、UTF-8) であるため、署名と検証はデバイス上に JSON
   ライブラリなしで 2 つのランタイム上で同じバイト列を導出する。
 - **keyring = RAW 32 バイトの公開鍵**、フラッシュ専用。デバイスの keyring は `<key_id>.pub` を生の 32 バイト鍵
@@ -51,7 +76,7 @@ VDLiveUpdate (VDLU) はライブなモジュールに **flashless root 更新**�
   manifest がワイヤ越しにデバイス上の信頼アンカーを書き換えることは決してできない。
 - **エンジン側の信頼アンカー除外 (VDLU#2)。** 上記のプロデューサ側の除外とは独立に、デバイス上のエンジンは
   取得された plan 内のすべての `vdlu/` パス (`update.sh`、`vdlu-verify`、`verify/*`、`keyring/*`、config) を
-  **無視する** - フィードがそれらを運んでも、決して取得・適用・削除しない。公開されたフィードは `vdlu/` を含む
+  **無視する**。フィードがそれらを運んでも、決して取得・適用・削除しない。公開されたフィードは `vdlu/` を含む
   モジュールツリー全体を出荷するため、エンジンは manifest を拒否するのではなく、それらのパスを黙って捨てる:
   モジュールは依然として更新され、信頼アンカーはフルの署名付き再フラッシュを通じてのみ変わる。漏洩した単一の
   署名鍵が、ワイヤ越しに検証器や署名鍵をすり替えて root を永続化することは、もはやできない。
@@ -64,8 +89,8 @@ VDLiveUpdate (VDLU) はライブなモジュールに **flashless root 更新**�
   カンマ区切り) まで拒否される。
 - **fingerprint-feed の信頼ルートは、独自の鍵を持つ別個の固定されたパスである。** 上記の module-update の
   パスを通じて到達することは決してできない。
-- **ベースラインはローカルの信頼された seed である。** `baseline.json` はフラッシュされた zip の中に届く -
-  インストールの信頼境界 - ため、署名なし・鍵なしであり、`vdlu-verify` を**通さない**。フィードから**取得された**
+- **ベースラインはローカルの信頼された seed である。** `baseline.json` はフラッシュされた zip の中に届く
+  (インストールの信頼境界) ため、署名なし・鍵なしであり、`vdlu-verify` を**通さない**。フィードから**取得された**
   manifest だけが検証される。これにより署名鍵を CI の外に保つ。
 
 ## Fail-closed の保証
@@ -75,16 +100,16 @@ VDLiveUpdate (VDLU) はライブなモジュールに **flashless root 更新**�
   `sha256` が `^[0-9a-f]{64}$` でない場合、あるいはいずれかの `mode`/`class`/`enc` が不正な場合に、manifest
   **全体**を拒否する。敵対的なフィールドがシェルに到達することはなく、`cmd_check` は `system()` の補間を一切
   持たない。
-- **パスの封じ込め。** すべての書き込みと削除は `contained()` を介して `MODULE_DIR` に限定される - apply、delete、
+- **パスの封じ込め。** すべての書き込みと削除は `contained()` を介して `MODULE_DIR` に限定される: apply、delete、
   そして reboot の `stage_file` はすべて同じガードを通る。ツリー内のシンボリックリンクはプロデューサによって
   スキップされる (その外部の内容を決してリークしない)。
 - **2 つの profiles、反転による fail-closed。** `trusted` (私的、SSH でステージされたソース) はベストエフォート
-  検証への**唯一の**オプトインである。**その他の**値は - タイプミス、末尾のスペース/CR、大文字小文字の違いを含め -
+  検証への**唯一の**オプトインである。**その他の**値は (タイプミス、末尾のスペース/CR、大文字小文字の違いを含め)
   `hardened` として扱われ、そこでは有効な署名が**必須**であり、失敗すると中止する。すべての blob の `sha256` は
   両方の profiles でチェックされる。
 - **あらゆるツール実行の前に署名+ハッシュ。** 取得された静的な `curl` は root として走るため、`install-tool` は、
   それがインストール・実行される**前に**、tools-manifest の署名 (ed25519-mini、**どの** profile でも必須) と
-  curl のハッシュを検証する - 実行前の sig+hash が RCE を塞ぐ。
+  curl のハッシュを検証する。実行前の sig+hash が RCE を塞ぐ。
 - **再開可能で、ピン留めに安全なトランザクション。** 進行中の manifest は `target.json` にピン留めされる。
   クラッシュ、ネットワーク喪失、reboot は、plan を再決定せずに journal から再開する。ダウングレードはブロックされ
   (単調な `version`)、署名された `module` フィールドは `MODID` と等しくなければならず、`delete[]` は

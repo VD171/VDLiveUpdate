@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 Câu trả lời ngắn cho những câu hỏi hay gặp nhất. Mỗi câu liên kết tới trang có
@@ -53,7 +78,7 @@ keyring thiết bị bên cạnh khóa trước đó, và bắt đầu ký với
 Ship cả khóa công khai hiện tại lẫn khóa trước đó nghĩa là một khóa đã luân chuyển
 không bao giờ làm hỏng (brick) các bản cài cũ. Vì một lần luân chuyển để lại nhiều hơn một khóa trong keyring, bạn cũng phải ghim khóa nào có thể ký một cập nhật module: đặt cấu hình `key_id` (phân tách bằng dấu phẩy trong cửa sổ luân chuyển). Một keyring một khóa tự động ghim và không cần cấu hình. Xem [[Security and Trust Model]].
 
-## hardened so với trusted - tôi dùng cái nào?
+## hardened so với trusted: tôi dùng cái nào?
 
 Dùng `hardened` cho bất kỳ feed công khai nào (phục vụ qua `https`, ví dụ GitHub Pages).
 Nó khiến chữ ký là bắt buộc và chặn các lần hạ cấp. Chỉ dùng `trusted` cho một
@@ -66,7 +91,7 @@ nó là mặc định fail-closed, và bất kỳ giá trị không-`trusted` n�
 
 Bản cập nhật bị hủy và không có gì được áp dụng. Một manifest dị dạng bị từ chối toàn bộ
 bởi `validate_plan()` trước bất kỳ lần fetch nào. Một blob có sha256 không khớp
-manifest sẽ bị từ chối; ba lần thất bại trên cùng một blob sẽ hủy pha fetch mà
+manifest sẽ bị từ chối. Ba lần thất bại trên cùng một blob sẽ hủy pha fetch mà
 không áp dụng gì. Khi có bất kỳ thất bại nặng nào, nhật ký ghi `ERROR` và module
 được giữ nguyên vẹn. Xem [[Engine]].
 
@@ -89,7 +114,7 @@ KernelSU, APatch và Magisk như nhau. Nó dùng cầu nối WebUI của root ma
 
 ## Dấu chân trên thiết bị lớn cỡ nào?
 
-Nhỏ. Engine là các script; các nhị phân duy nhất là bộ xác minh `ed25519-mini`
+Nhỏ. Engine là các script. Các nhị phân duy nhất là bộ xác minh `ed25519-mini`
 theo từng ABI (tí hon) và, cho một nguồn `https`, một `curl` tĩnh (~1MB) được
 fetch một lần và cache. Một module đã bó sẵn `curl` của riêng nó sẽ tái sử dụng nó
 và không thêm lần tải nào cả. Cache blob Tier-2 giữ nội dung đã xác minh cộng với

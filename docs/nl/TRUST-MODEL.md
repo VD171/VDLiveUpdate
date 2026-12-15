@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · [Français](../fr/TRUST-MODEL.md) · [हिन्दी](../hi/TRUST-MODEL.md) · [Bahasa Indonesia](../id/TRUST-MODEL.md) · [Italiano](../it/TRUST-MODEL.md) · [日本語](../ja/TRUST-MODEL.md) · [한국어](../ko/TRUST-MODEL.md) · Nederlands · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · [Русский](../ru/TRUST-MODEL.md) · [Svenska](../sv/TRUST-MODEL.md) · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,7 +31,7 @@
 
 VDLiveUpdate (VDLU) past **flashless root-updates** toe op een live module: het schrijft
 naar `/data/adb/modules/<mod>` en swapt een Zygisk `.so` bij boot. Elk veld van een
-opgehaald manifest (`path`, `sha256`, `delete[]`, `mode`, ...) is **vijandige invoer** - een
+opgehaald manifest (`path`, `sha256`, `delete[]`, `mode`, ...) is **vijandige invoer**. Een
 vergiftigde feed of een MITM levert het aan. Deze pagina is het vertrouwensmodel en het
 beleid voor verantwoorde openbaarmaking. Voor het volledige naadcontract zie
 [`INTERFACES.md`](INTERFACES.md), en de engine/producer-interne werking in
@@ -47,7 +72,7 @@ die het probleem reproduceert. Fixes worden geleverd als een nieuwe `ENGINE_VERS
 ## Vertrouwensmodel
 
 - **Losgekoppelde ed25519-handtekeningen.** De producer tekent het canonieke manifest op de
-  PC (openssl), het toestel verifieert met de ingebedde `ed25519-mini` - **geen openssl op
+  PC (openssl), het toestel verifieert met de ingebedde `ed25519-mini`, **geen openssl op
   het toestel**. Het getekende bericht is de sha256-hex van het manifest zonder zijn `sig`-
   veld (sleutels gesorteerd, compact, UTF-8), zodat signeren en verifiëren dezelfde bytes
   afleiden op twee runtimes zonder een JSON-bibliotheek op het toestel.
@@ -57,7 +82,7 @@ die het probleem reproduceert. Fixes worden geleverd als een nieuwe `ENGINE_VERS
   toestel nooit over de draad kan herschrijven.
 - **Engine-zijdige uitsluiting van het vertrouwensanker (VDLU#2).** Onafhankelijk van de producer-zijdige
   uitsluiting hierboven **negeert** de engine op het toestel elk `vdlu/`-pad (`update.sh`, `vdlu-verify`,
-  `verify/*`, `keyring/*`, config) in een opgehaald plan - het haalt ze nooit op, past ze nooit toe en
+  `verify/*`, `keyring/*`, config) in een opgehaald plan. Het haalt ze nooit op, past ze nooit toe en
   verwijdert ze nooit, zelfs als een feed ze meedraagt. Een gepubliceerde feed levert de hele moduleboom mee,
   `vdlu/` inbegrepen, dus de engine laat die paden stil vallen in plaats van het manifest te weigeren: de module
   wordt nog steeds geüpdatet, en het vertrouwensanker verandert alleen door een volledige getekende re-flash. Een
@@ -76,7 +101,7 @@ die het probleem reproduceert. Fixes worden geleverd als een nieuwe `ENGINE_VERS
 - **De vertrouwenswortel van de fingerprint-feed is een afzonderlijk, vastgepind pad** met zijn
   eigen sleutel, het is nooit bereikbaar via het module-update-pad hierboven.
 - **De baseline is een lokale vertrouwde seed.** `baseline.json` arriveert binnen de geflashte
-  zip - de installatie-vertrouwensgrens - dus het is ongetekend en sleutelloos en gaat **niet**
+  zip (de installatie-vertrouwensgrens), dus het is ongetekend en sleutelloos en gaat **niet**
   door `vdlu-verify`, alleen een manifest dat van de feed is **opgehaald** wordt geverifieerd.
   Dit houdt de signeersleutel buiten CI.
 
@@ -88,17 +113,17 @@ die het probleem reproduceert. Fixes worden geleverd als een nieuwe `ENGINE_VERS
   `mode`/`class`/`enc` ongeldig is. Geen vijandig veld bereikt een shell, en `cmd_check` draagt
   geen `system()`-interpolatie.
 - **Padinperking.** Elke schrijf- en verwijderactie is tot `MODULE_DIR` beperkt via
-  `contained()` - apply, delete, en de reboot-`stage_file` passeren allemaal dezelfde bewaking.
+  `contained()`: apply, delete, en de reboot-`stage_file` passeren allemaal dezelfde bewaking.
   Symlinks in de boom worden door de producer overgeslagen (lekken nooit inhoud van erbuiten).
 - **Twee profiles, fail-closed door inversie.** `trusted` (privé, SSH-gestagede bron) is de
-  **enige** opt-in naar best-effort-verify, **elke** andere waarde - inclusief een typefout, een
-  afsluitende spatie/CR, of een ander lettergeval - wordt behandeld als `hardened`, waar een
+  **enige** opt-in naar best-effort-verify, **elke** andere waarde (inclusief een typefout, een
+  afsluitende spatie/CR, of een ander lettergeval) wordt behandeld als `hardened`, waar een
   geldige handtekening **verplicht** is en een mislukking afbreekt. De `sha256` van elke blob
   wordt in beide profiles gecontroleerd.
 - **Handtekening + hash vóór elke tool-exec.** De opgehaalde statische `curl` draait als root,
   dus `install-tool` verifieert de handtekening van het tools-manifest (ed25519-mini, verplicht
-  in **elk** profile) en de hash van de curl **voordat** het wordt geïnstalleerd en uitgevoerd -
-  sig+hash vóór exec sluit de RCE.
+  in **elk** profile) en de hash van de curl **voordat** het wordt geïnstalleerd en uitgevoerd.
+  Sig+hash vóór exec sluit de RCE.
 - **Hervatbare, pin-veilige transactie.** Het lopende manifest wordt vastgepind in
   `target.json`, een crash, netwerkverlies, of reboot hervat vanuit het journal zonder het plan
   opnieuw te beslissen. Downgrade is geblokkeerd (monotone `version`), het getekende `module`-

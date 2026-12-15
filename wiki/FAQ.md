@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 Short answers to the questions that come up most. Each one links to the page with
@@ -56,7 +81,7 @@ than one key in the keyring, you must also pin which key may sign a module updat
 set the `key_id` config (comma-separated during the rotation window). A single-key
 keyring auto-pins and needs no config. See [[Security and Trust Model]].
 
-## hardened vs trusted - which do I use?
+## hardened vs trusted: which do I use?
 
 Use `hardened` for any public feed (served over `https`, e.g. GitHub Pages).
 It makes the signature mandatory and blocks downgrades. Use `trusted` only for a
@@ -69,8 +94,8 @@ it is the fail-closed default, and any non-`trusted` value is treated as
 
 The update aborts and nothing is applied. A malformed manifest is rejected whole
 by `validate_plan()` before any fetch. A blob whose sha256 does not match the
-manifest is rejected; three failures on the same blob abort the fetch phase with
-nothing applied. On any hard failure the journal records `ERROR` and the module
+manifest is rejected, and three failures on the same blob abort the fetch phase
+with nothing applied. On any hard failure the journal records `ERROR` and the module
 is left intact. See [[Engine]].
 
 ## Can an update delete my files or brick the device?
@@ -92,7 +117,7 @@ KernelSU, APatch and Magisk alike. It uses the root manager's WebUI bridge
 
 ## How big is the on-device footprint?
 
-Small. The engine is scripts; the only binaries are the per-ABI `ed25519-mini`
+Small. The engine is scripts. The only binaries are the per-ABI `ed25519-mini`
 verifier (tiny) and, for an `https` source, a static `curl` (~1MB) that is
 fetched once and cached. A module that already bundles its own `curl` reuses it
 and adds no download at all. The Tier-2 blob cache holds verified content plus

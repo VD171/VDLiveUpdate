@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../PRODUCER.md) · [العربية](../ar/PRODUCER.md) · Čeština · [Deutsch](../de/PRODUCER.md) · [Español](../es/PRODUCER.md) · [فارسی](../fa/PRODUCER.md) · [Français](../fr/PRODUCER.md) · [हिन्दी](../hi/PRODUCER.md) · [Bahasa Indonesia](../id/PRODUCER.md) · [Italiano](../it/PRODUCER.md) · [日本語](../ja/PRODUCER.md) · [한국어](../ko/PRODUCER.md) · [Nederlands](../nl/PRODUCER.md) · [Polski](../pl/PRODUCER.md) · [Português](../pt/PRODUCER.md) · [Русский](../ru/PRODUCER.md) · [Svenska](../sv/PRODUCER.md) · [ไทย](../th/PRODUCER.md) · [Türkçe](../tr/PRODUCER.md) · [Українська](../uk/PRODUCER.md) · [Tiếng Việt](../vi/PRODUCER.md) · [中文](../zh/PRODUCER.md)
 
 ---
@@ -45,7 +70,7 @@ nepřepisuje, takže publikování je inkrementální a nezměněný / vrácený
 Blob je uložen jednou, v jednom formátu: `blobs/<sha256>` (raw) nebo `blobs/<sha256>.gz` (gz). Zařízení
 dekomprimuje toyboxovým `gunzip` (vždy přítomný), takže se nebundluje žádný zstd.
 
-### Rozhodnutí `class` (vdlu-pack) - reboot taxonomie
+### Rozhodnutí `class` (vdlu-pack): reboot taxonomie
 
 Odvozeno z cesty (INTERFACES §3, doc §4). Jen výchozí, pravidlo cesty nikdy nesnižuje `reboot`->`live`.
 
@@ -60,14 +85,14 @@ Symlinky se **nenásledují** (nikdy neleakují obsah zvenčí stromu, např. od
 Neregulární soubory (adresáře, fify, zařízení) se přeskakují. `built` respektuje `SOURCE_DATE_EPOCH` pro
 reprodukovatelné manifesty.
 
-### Baseline (seed instalace) - nepodepsané, bez klíče
+### Baseline (seed instalace): nepodepsané, bez klíče
 
 `baseline.json` (dodané v `vdlu/baseline.json` v zipu modulu) naseeduje `current.json` při čerstvé instalaci,
 aby se zařízení narodilo "current" (žádný from:0, žádný re-fetch). Engine ho bere jako **lokální důvěryhodný seed**
-(přišel v flashnutém zipu, což je instalační hranice důvěry) a **NEověřuje jeho podpis** -
-jen manifest STAŽENÝ z feedu projde `vdlu-verify`. Baseline tedy nepotřebuje **žádný klíč**: je to
+(přišel v flashnutém zipu, což je instalační hranice důvěry) a **NEověřuje jeho podpis**.
+Jen manifest STAŽENÝ z feedu projde `vdlu-verify`. Baseline tedy nepotřebuje **žádný klíč**: je to
 prostě výstup `vdlu-pack` nad dodaným stromem (nepodepsané, `sig`/`key_id` zůstávají prázdné). CI ho tedy může
-generovat **bez klíče** a držet podpisový klíč 100% mimo CI - jen publikovaný FEED se podepisuje (operátor,
+generovat **bez klíče** a držet podpisový klíč 100% mimo CI. Jen publikovaný FEED se podepisuje (operátor,
 lokálně). `vdlu-pack` vylučuje `baseline.json` z vlastního manifestu (anti self-reference). Nefatální pokud
 chybí: zařízení prostě začne from:0 při prvním updatu, nikdy rozbité.
 
@@ -103,7 +128,7 @@ printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
 hashováním. Placeholder hodnoty, ať prázdný (`"sig":""`, čas podpisu) nebo vyplněný (čas ověření), dává
 identické kanonické bajty, takže podpis a ověření se shodují konstrukcí.
 
-Python to reprodukuje jako `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` pak sha256 - použito
+Python to reprodukuje jako `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` pak sha256, použito
 jen pro křížovou kontrolu, autoritativní producenti jsou dva sh nástroje.
 
 ## Podpis (ed25519)
@@ -112,24 +137,24 @@ jen pro křížovou kontrolu, autoritativní producenti jsou dva sh nástroje.
   pro podepisování/openssl) + `openssl pkey -pubout -outform DER | tail -c 32` -> **`.pub.raw` (RAW 32B)** (ed25519
   SPKI DER je 12bajtový prefix + 32bajtový klíč, takže `tail -c 32` JE klíč). Emituje OBĚ.
 - `vdlu-sign` (PC): `openssl pkeyutl -sign -rawin` nad kanonickým sha256 hexem, podpis uložen base64.
-- `vdlu-verify` (**zařízení, štíhlé**): `ed25519-mini <pubkey32> <msg> <sig64>` - čte keyring jako **RAW 32B**
+- `vdlu-verify` (**zařízení, štíhlé**): `ed25519-mini <pubkey32> <msg> <sig64>`, čte keyring jako **RAW 32B**
   veřejný klíč, ŽÁDNÝ openssl na zařízení. `key_id` je path-sanitizován (žádné `/`, `.`, `..`, `"`). 🚨 Keyring dodává
   **`.pub.raw` (32B)**, nikdy `.pub` PEM (113B): PEM je jen PC-side a `ed25519-mini` ho neumí přečíst.
 
-Model důvěry (INTERFACES §6, doc §11/§13): `profile=hardened` (public) činí verify povinné - selhaný
+Model důvěry (INTERFACES §6, doc §11/§13): `profile=hardened` (public) činí verify povinné. Selhaný
 nebo chybějící podpis abortuje update. `profile=trusted` (privátní, SSH-stageovaný zdroj) bere
 verify jako best-effort, ale sha256 každého blobu se kontroluje bez ohledu na to.
 
 ## Keyring + rotace
 
 Keyring je adresář souborů `<key_id>.pub`, každý **RAW 32B** ed25519 veřejný klíč (z `keygen`ova
-`.pub.raw`), NE PEM - `ed25519-mini` čte holých 32 bajtů. Dodávejte aktuální **i** předchozí raw veřejný klíč
+`.pub.raw`), NE PEM, protože `ed25519-mini` čte holých 32 bajtů. Dodávejte aktuální **i** předchozí raw veřejný klíč
 (doc §13), aby rotovaný klíč nebrickoval starší instalace. `vdlu-sign` s novým `key_id` a zařízení
-vybírající `<keyring>/<key_id>.pub` (raw) je celý rotační mechanismus - žádná změna enginu. Keyring je
+vybírající `<keyring>/<key_id>.pub` (raw) je celý rotační mechanismus, bez změny enginu. Keyring je
 **stabilní** napříč releasy (mění ho jen rotace klíče): re-vendor musí **ověřit-ne-kopírovat** a nikdy ho
 nepřepsat PC-side `.pub` PEM.
 
-**Víceklíčové keyringy MUSÍ připnout klíč modulu.** Engine omezuje, který `key_id` smí podepsat MODULE-UPDATE, na `key_id` allowlist z configu (INTERFACES §5/§6), kontrolovaný fail-closed před výběrem pubkey. Keyring s jedním klíčem je bezpečný ve výchozím stavu (ten jeden klíč je přijat). Ale modul, jehož keyring NESE i klíč nižší důvěry - např. klíč fingerprint-feedu vedle release klíče - je odmítnut, dokud jeho `config` nedeklaruje klíč modulu, např. `key_id=vd-2026` (oddělené čárkou pro rotaci, např. `key_id=vd-2026,vd-2027`). To zabrání, aby uniklý klíč nižší důvěry podepsal flashless root aktualizaci.
+**Víceklíčové keyringy MUSÍ připnout klíč modulu.** Engine omezuje, který `key_id` smí podepsat MODULE-UPDATE, na `key_id` allowlist z configu (INTERFACES §5/§6), kontrolovaný fail-closed před výběrem pubkey. Keyring s jedním klíčem je bezpečný ve výchozím stavu (ten jeden klíč je přijat). Ale modul, jehož keyring NESE i klíč nižší důvěry (např. klíč fingerprint-feedu vedle release klíče) je odmítnut, dokud jeho `config` nedeklaruje klíč modulu, např. `key_id=vd-2026` (oddělené čárkou pro rotaci, např. `key_id=vd-2026,vd-2027`). To zabrání, aby uniklý klíč nižší důvěry podepsal flashless root aktualizaci.
 
 `vdlu-pack` **vylučuje keyring a `verify/` binárky z feedu** (kořen důvěry je flash-only, nikdy se neservíruje po síti), vedle `baseline.json`, lešení instalátoru (`META-INF/`, `customize.sh`), `.vd/` flash brány, CI-vyplněných `update.json`/`update-mmrl.json` a per-file `.sha256` společníků. Feedem aktualizovatelný je jen vlastní obsah modulu, takže manifest nikdy nemůže přepsat kotvu důvěry na zařízení.
 

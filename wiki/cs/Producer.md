@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Producer
 
 **Producer** je strana VDLU na PC / release: malá sada nástrojů, které promění hotový strom modulu na podepsaný, obsahově adresovaný feed, ze kterého může zařízení aktualizovat. Nic zde neběží na telefonu. Tyto nástroje běží na vašem release stroji (nebo, pro části, pro které je to bezpečné, v CI).
@@ -47,7 +72,7 @@ Pro každý soubor `vdlu-pack` rozhodne, jak blob uložit:
 - `raw` jinak (malé soubory, které gzip na drátě stejně pokrývá, nebo již nekomprimovatelná data).
 - Pokud na build hostu chybí `gzip`, vše se ukládá `raw`. Balení na tom nikdy neselže.
 
-`sha256` v manifestu je **vždy** z originálního obsahu; `enc` jen pojmenovává, jak je blob náhodou uložen. Zařízení dekomprimuje `gz` bloby pomocí toybox `gunzip` a pak zkontroluje hash proti originálu.
+`sha256` v manifestu je **vždy** z originálního obsahu. `enc` jen pojmenovává, jak je blob náhodou uložen. Zařízení dekomprimuje `gz` bloby pomocí toybox `gunzip` a pak zkontroluje hash proti originálu.
 
 ### Třída reboot a bezpečnost
 
@@ -84,7 +109,7 @@ Zapíše tři soubory:
 
 Syrový 32-bajtový veřejný klíč je to, co čte ověřovač na zařízení (nenese `openssl`, takže PEM přečíst nemůže). Vložíte `<id>.pub.raw` do modulu jako `vdlu/keyring/<id>.pub`. PEM je jen pro použití na straně PC. Toto rozdělení a jak funguje rotace klíčů, je vysvětleno v [[Security and Trust Model]].
 
-> **Keyring s více klíči musí připnout `key_id`.** Pokud keyring modulu dodává více než jeden klíč (například release klíč plus klíč fingerprint feedu nižší důvěry), engine nebude hádat, který smí podepsat aktualizaci modulu. Nastavte konfiguraci `key_id` na klíč, nebo klíče oddělené čárkami během okna rotace, kterému je povoleno podepisovat aktualizace; keyring s jediným klíčem se připne automaticky a nepotřebuje konfiguraci. Toto je allowlist aktualizace modulu, popsaný v [[Security and Trust Model]].
+> **Keyring s více klíči musí připnout `key_id`.** Pokud keyring modulu dodává více než jeden klíč (například release klíč plus klíč fingerprint feedu nižší důvěry), engine nebude hádat, který smí podepsat aktualizaci modulu. Nastavte konfiguraci `key_id` na klíč, nebo klíče oddělené čárkami během okna rotace, kterému je povoleno podepisovat aktualizace. Keyring s jediným klíčem se připne automaticky a nepotřebuje konfiguraci. Toto je allowlist aktualizace modulu, popsaný v [[Security and Trust Model]].
 
 > Privátní `.pem` je jediné tajemství v celém systému. Držte ho mimo každé zařízení a mimo každý push do repozitáře. Viz poznámku o CI níže.
 
@@ -104,7 +129,7 @@ Privátní klíč se čte jen zde, na vašem stroji, a nikdy ho neopustí.
 
 ### Podpisový klíč zůstává mimo CI
 
-To je záměrný návrhový bod. CI může spustit `vdlu-pack` a vyprodukovat dokonale platný **bezklíčový baseline** (nepodepsaný semínkový manifest; viz [[Feed Format]]), takže čerstvá instalace se narodí aktuální, aniž by se CI kdy dotklo privátního klíče. Samotné podepsání publikovaného feedu provádíte vy, lokálně, pomocí `vdlu-sign`. Tak je podpisový klíč ze 100 procent mimo CI a podepsán je jen feed, který publikujete ručně.
+To je záměrný návrhový bod. CI může spustit `vdlu-pack` a vyprodukovat dokonale platný **bezklíčový baseline** (nepodepsaný semínkový manifest, viz [[Feed Format]]), takže čerstvá instalace se narodí aktuální, aniž by se CI kdy dotklo privátního klíče. Samotné podepsání publikovaného feedu provádíte vy, lokálně, pomocí `vdlu-sign`. Tak je podpisový klíč ze 100 procent mimo CI a podepsán je jen feed, který publikujete ručně.
 
 ---
 
@@ -116,7 +141,7 @@ Protože bloby jsou obsahově adresované a neměnné, `blobs/` jen vždy roste:
 vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 ```
 
-Sestaví **zachovanou sadu** manifestů: aktuální `manifest.json`, plus posledních `N` archivovaných manifestů podle verze (výchozí `N=3`, což dává rezervu pro rollback), plus jakékoli, které pojmenujete pomocí `--keep`. Blob referencovaný **žádným** zachovaným manifestem je sirotek a je kandidátem na odstranění. Zachovaná sada je sjednocení, takže blob zůstává, dokud ho jakékoli zachované vydání ještě potřebuje; zařízení sedící na starší zachované verzi nikdy nepřijde o své stažení.
+Sestaví **zachovanou sadu** manifestů: aktuální `manifest.json`, plus posledních `N` archivovaných manifestů podle verze (výchozí `N=3`, což dává rezervu pro rollback), plus jakékoli, které pojmenujete pomocí `--keep`. Blob referencovaný **žádným** zachovaným manifestem je sirotek a je kandidátem na odstranění. Zachovaná sada je sjednocení, takže blob zůstává, dokud ho jakékoli zachované vydání ještě potřebuje. Zařízení sedící na starší zachované verzi nikdy nepřijde o své stažení.
 
 `vdlu-gc` je postaven tak, aby byl bezpečný:
 

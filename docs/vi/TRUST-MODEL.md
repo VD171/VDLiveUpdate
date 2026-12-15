@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · [Français](../fr/TRUST-MODEL.md) · [हिन्दी](../hi/TRUST-MODEL.md) · [Bahasa Indonesia](../id/TRUST-MODEL.md) · [Italiano](../it/TRUST-MODEL.md) · [日本語](../ja/TRUST-MODEL.md) · [한국어](../ko/TRUST-MODEL.md) · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · [Русский](../ru/TRUST-MODEL.md) · [Svenska](../sv/TRUST-MODEL.md) · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · Tiếng Việt · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,7 +31,7 @@
 
 VDLiveUpdate (VDLU) áp dụng **cập nhật root flashless** cho một module đang chạy: nó ghi vào
 `/data/adb/modules/<mod>` và hoán đổi một `.so` của Zygisk lúc boot. Mọi trường của một manifest được tải về
-(`path`, `sha256`, `delete[]`, `mode`, ...) đều là **đầu vào thù địch** - một feed bị đầu độc hoặc một MITM
+(`path`, `sha256`, `delete[]`, `mode`, ...) đều là **đầu vào thù địch**. Một feed bị đầu độc hoặc một MITM
 chuyển nó đến. Trang này là mô hình tin cậy và chính sách công bố có trách nhiệm. Về hợp đồng seam đầy đủ, xem
 [`INTERFACES.md`](INTERFACES.md), và nội bộ engine/producer trong [`ENGINE.md`](ENGINE.md) và
 [`PRODUCER.md`](PRODUCER.md), trang wiki **Security-and-Trust-Model** mang cùng mô hình này cho người đọc bên
@@ -45,7 +70,7 @@ công bố trên luồng báo cáo.
 ## Mô hình tin cậy
 
 - **Chữ ký ed25519 tách rời.** Producer ký manifest chuẩn trên PC (openssl), thiết bị xác minh bằng
-  `ed25519-mini` nhúng - **không có openssl trên thiết bị**. Thông điệp được ký là sha256 hex của manifest khi
+  `ed25519-mini` nhúng, **không có openssl trên thiết bị**. Thông điệp được ký là sha256 hex của manifest khi
   bỏ trường `sig` của nó (khóa được sắp xếp, compact, UTF-8), nên sign và verify suy ra cùng các byte trên hai
   runtime mà không cần thư viện JSON trên thiết bị.
 - **Keyring = các pubkey RAW 32 byte**, chỉ-flash. Keyring của thiết bị phát hành `<key_id>.pub` dưới dạng khóa
@@ -53,7 +78,7 @@ công bố trên luồng báo cáo.
   một manifest không bao giờ có thể ghi đè neo tin cậy trên thiết bị qua mạng.
 - **Loại trừ neo tin cậy phía engine (VDLU#2).** Độc lập với việc loại trừ phía producer ở trên, engine trên
   thiết bị **bỏ qua** mọi path `vdlu/` (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) trong một
-  kế hoạch được tải về - nó không bao giờ tải, apply hay xóa chúng, ngay cả khi một feed mang chúng. Một feed
+  kế hoạch được tải về. Nó không bao giờ tải, apply hay xóa chúng, ngay cả khi một feed mang chúng. Một feed
   đã phát hành gửi toàn bộ cây module, gồm cả `vdlu/`, nên engine lặng lẽ loại bỏ các path đó thay vì từ chối
   manifest: module vẫn cập nhật, và neo tin cậy chỉ thay đổi qua một lần re-flash có ký đầy đủ. Một khóa ký bị
   rò rỉ duy nhất không còn có thể hoán đổi verifier hay khóa ký qua mạng và duy trì root.
@@ -67,8 +92,8 @@ công bố trên luồng báo cáo.
   bằng dấu phẩy để luân chuyển).
 - **Gốc tin cậy fingerprint-feed là một path riêng, được ghim** với khóa riêng của nó, nó không bao giờ với tới
   được qua đường module-update ở trên.
-- **Baseline là một hạt giống tin cậy cục bộ.** `baseline.json` đến bên trong zip đã flash - ranh giới tin cậy
-  của việc cài - nên nó chưa ký và không khóa và **không** được chạy qua `vdlu-verify`, chỉ một manifest được
+- **Baseline là một hạt giống tin cậy cục bộ.** `baseline.json` đến bên trong zip đã flash (ranh giới tin cậy
+  của việc cài) nên nó chưa ký và không khóa và **không** được chạy qua `vdlu-verify`, chỉ một manifest được
   **tải** từ feed mới được xác minh. Điều này giữ khóa ký ở ngoài CI.
 
 ## Các bảo đảm fail-closed
@@ -78,17 +103,17 @@ công bố trên luồng báo cáo.
   một ký tự điều khiển, nếu bất kỳ `sha256` nào không khớp `^[0-9a-f]{64}$`, hoặc nếu bất kỳ `mode`/`class`/`enc`
   nào không hợp lệ. Không trường thù địch nào chạm tới một shell, và `cmd_check` không mang nội suy `system()`
   nào.
-- **Chứa đựng path.** Mọi ghi và xóa đều bị giới hạn trong `MODULE_DIR` qua `contained()` - apply, delete, và
+- **Chứa đựng path.** Mọi ghi và xóa đều bị giới hạn trong `MODULE_DIR` qua `contained()`: apply, delete, và
   `stage_file` lúc reboot đều qua cùng một bộ bảo vệ. Các symlink trong cây bị producer bỏ qua (không bao giờ
   rò rỉ nội dung từ bên ngoài nó).
 - **Hai profiles, fail-closed bằng phép đảo.** `trusted` (riêng tư, nguồn được SSH-staged) là opt-in **duy
-  nhất** vào verify best-effort, **bất kỳ** giá trị nào khác - bao gồm một lỗi gõ, một trailing space/CR, hoặc
-  một kiểu chữ hoa thường khác - được xử lý như `hardened`, nơi một chữ ký hợp lệ là **bắt buộc** và một thất
+  nhất** vào verify best-effort, **bất kỳ** giá trị nào khác (bao gồm một lỗi gõ, một trailing space/CR, hoặc
+  một kiểu chữ hoa thường khác) được xử lý như `hardened`, nơi một chữ ký hợp lệ là **bắt buộc** và một thất
   bại sẽ abort. `sha256` của mỗi blob được kiểm tra trong cả hai profiles.
 - **Chữ ký + băm trước bất kỳ exec tool nào.** `curl` tĩnh được tải chạy với tư cách root, nên `install-tool`
   xác minh chữ ký của tools-manifest (ed25519-mini, bắt buộc trong **bất kỳ** profile nào) và băm của curl
-  **trước khi** nó được cài và exec - sig+hash trước exec đóng lỗ RCE.
-- **Giao dịch có thể tiếp tục, an toàn-pin.** Manifest đang bay được ghim trong `target.json`, một crash, mất
+  **trước khi** nó được cài và exec. Sig+hash trước exec đóng lỗ RCE.
+- **Giao dịch có thể tiếp tục, an toàn-pin.** Manifest đang bay được ghim trong `target.json`. Một crash, mất
   mạng, hay reboot sẽ tiếp tục từ journal mà không quyết định lại kế hoạch. Downgrade bị chặn (`version` đơn
   điệu), trường `module` đã ký phải bằng `MODID`, và `delete[]` chỉ chạy tại `finalize_done` (một
   `PENDING_REBOOT` không xóa gì). Không gì từng "xong" mà không có một lần re-hash đầy đủ, không gì bị ghi đè mà

@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · [Français](../fr/TRUST-MODEL.md) · [हिन्दी](../hi/TRUST-MODEL.md) · [Bahasa Indonesia](../id/TRUST-MODEL.md) · [Italiano](../it/TRUST-MODEL.md) · [日本語](../ja/TRUST-MODEL.md) · [한국어](../ko/TRUST-MODEL.md) · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · [Русский](../ru/TRUST-MODEL.md) · Svenska · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,7 +31,7 @@
 
 VDLiveUpdate (VDLU) tillämpar **flashless root-uppdateringar** på en levande modul: den
 skriver till `/data/adb/modules/<mod>` och byter en Zygisk `.so` vid boot. Varje fält i ett
-hämtat manifest (`path`, `sha256`, `delete[]`, `mode`, ...) är **fientlig indata** - ett
+hämtat manifest (`path`, `sha256`, `delete[]`, `mode`, ...) är **fientlig indata**. Ett
 förgiftat flöde eller en MITM levererar det. Denna sida är tillitsmodellen och policyn för
 ansvarsfullt avslöjande. För det fullständiga sömkontraktet se
 [`INTERFACES.md`](INTERFACES.md), och engine/producer-interna detaljer i
@@ -40,13 +65,13 @@ Använd projektkontakterna (se [`CONTRIBUTING.md`](../CONTRIBUTING.md)):
 - E-post: **vd.priv8@pm.me**
 
 Inkludera gärna engine-versionen, den `profile` som används, och ett manifest eller flöde som
-reproducerar problemet. Fixar levereras som en ny `ENGINE_VERSION` med en `CHANGELOG.md`-post;
-samordna tidpunkten för avslöjandet i rapporttråden.
+reproducerar problemet. Fixar levereras som en ny `ENGINE_VERSION` med en `CHANGELOG.md`-post, samordna
+tidpunkten för avslöjandet i rapporttråden.
 
 ## Tillitsmodell
 
 - **Fristående ed25519-signaturer.** Producern signerar det kanoniska manifestet på PC:n
-  (openssl), enheten verifierar med den inbäddade `ed25519-mini` - **ingen openssl på
+  (openssl), enheten verifierar med den inbäddade `ed25519-mini`, **utan openssl på
   enheten**. Det signerade meddelandet är sha256-hexen av manifestet utan dess `sig`-fält
   (nycklar sorterade, kompakt, UTF-8), så signering och verifiering härleder samma byte på två
   körtider utan ett JSON-bibliotek på enheten.
@@ -56,7 +81,7 @@ samordna tidpunkten för avslöjandet i rapporttråden.
   enheten över nätet.
 - **Engine-sidig exkludering av tillitsankaret (VDLU#2).** Oberoende av producent-sidans
   exkludering ovan **ignorerar** engine på enheten varje `vdlu/`-sökväg (`update.sh`,
-  `vdlu-verify`, `verify/*`, `keyring/*`, config) i en hämtad plan - den hämtar, tillämpar
+  `vdlu-verify`, `verify/*`, `keyring/*`, config) i en hämtad plan. Den hämtar, tillämpar
   eller raderar dem aldrig, även om ett flöde bär dem. Ett publicerat flöde levererar hela
   modulträdet, `vdlu/` inkluderat, så engine släpper tyst de sökvägarna i stället för att
   avvisa manifestet: modulen uppdateras ändå, och tillitsankaret ändras bara genom en
@@ -73,8 +98,8 @@ samordna tidpunkten för avslöjandet i rapporttråden.
   fastnålad (kommaseparerade för rotation).
 - **Fingerprint-feedens tillitsrot är en separat, fastnålad sökväg** med sin egen nyckel, den är
   aldrig nåbar via module-update-sökvägen ovan.
-- **Baseline är en lokal betrodd seed.** `baseline.json` anländer inuti den flashade zippen -
-  installationens tillitsgräns - så den är osignerad och nyckellös och går **inte** genom
+- **Baseline är en lokal betrodd seed.** `baseline.json` anländer inuti den flashade zippen
+  (installationens tillitsgräns), så den är osignerad och nyckellös och går **inte** genom
   `vdlu-verify`, endast ett manifest som **hämtats** från flödet verifieras. Detta håller
   signeringsnyckeln borta från CI.
 
@@ -86,18 +111,18 @@ samordna tidpunkten för avslöjandet i rapporttråden.
   någon `mode`/`class`/`enc` är ogiltig. Inget fientligt fält når ett shell, och `cmd_check` bär
   ingen `system()`-interpolation.
 - **Sökvägsinneslutning.** Varje skrivning och radering begränsas till `MODULE_DIR` via
-  `contained()` - apply, delete, och reboot-`stage_file` passerar alla samma vakt. Symlänkar i
+  `contained()`: apply, delete, och reboot-`stage_file` passerar alla samma vakt. Symlänkar i
   trädet hoppas över av producern (läcker aldrig innehåll utanför det).
 - **Två profiles, fail-closed genom inversion.** `trusted` (privat, SSH-scenlagd källa) är den
-  **enda** opt-in till best-effort-verify, **varje** annat värde - inklusive ett stavfel, ett
-  avslutande mellanslag/CR, eller en annan skiftläge - behandlas som `hardened`, där en giltig
+  **enda** opt-in till best-effort-verify, **varje** annat värde (inklusive ett stavfel, ett
+  avslutande mellanslag/CR, eller en annan skiftläge) behandlas som `hardened`, där en giltig
   signatur är **obligatorisk** och ett fel avbryter. Varje blobs `sha256` kontrolleras i båda
   profiles.
 - **Signatur + hash före varje verktygs-exec.** Den hämtade statiska `curl` körs som root, så
   `install-tool` verifierar tools-manifestets signatur (ed25519-mini, obligatorisk i **varje**
-  profile) och curlens hash **innan** den installeras och körs - sig+hash före exec stänger RCE:n.
-- **Återupptagbar, pin-säker transaktion.** Det pågående manifestet nålas fast i `target.json`;
-  en krasch, nätverksförlust, eller omstart återupptar från journalen utan att besluta om planen
+  profile) och curlens hash **innan** den installeras och körs. Sig+hash före exec stänger RCE:n.
+- **Återupptagbar, pin-säker transaktion.** Det pågående manifestet nålas fast i `target.json`.
+  En krasch, nätverksförlust eller omstart återupptar från journalen utan att besluta om planen
   på nytt. Downgrade är blockerad (monoton `version`), det signerade `module`-fältet måste vara
   lika med `MODID`, och `delete[]` körs endast vid `finalize_done` (en `PENDING_REBOOT` raderar
   inget). Inget är någonsin "klart" utan en fullständig om-hashning, inget skrivs över utan en

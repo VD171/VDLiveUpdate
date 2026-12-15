@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../ENGINE.md) · [العربية](../ar/ENGINE.md) · [Čeština](../cs/ENGINE.md) · [Deutsch](../de/ENGINE.md) · [Español](../es/ENGINE.md) · [فارسی](../fa/ENGINE.md) · [Français](../fr/ENGINE.md) · [हिन्दी](../hi/ENGINE.md) · Bahasa Indonesia · [Italiano](../it/ENGINE.md) · [日本語](../ja/ENGINE.md) · [한국어](../ko/ENGINE.md) · [Nederlands](../nl/ENGINE.md) · [Polski](../pl/ENGINE.md) · [Português](../pt/ENGINE.md) · [Русский](../ru/ENGINE.md) · [Svenska](../sv/ENGINE.md) · [ไทย](../th/ENGINE.md) · [Türkçe](../tr/ENGINE.md) · [Українська](../uk/ENGINE.md) · [Tiếng Việt](../vi/ENGINE.md) · [中文](../zh/ENGINE.md)
 
 ---
@@ -46,14 +71,14 @@ check/boot berikutnya (WebUI menampilkan toast info biru "menunggu jaringan X", 
 
 ## Jaminan ketat
 
-- **FETCH:** diatur oleh `net_policy` (any/wifi/mobile, hanya http/https, `file://` tidak pernah) - jaringan yang tidak diizinkan ⇒
+- **FETCH:** diatur oleh `net_policy` (any/wifi/mobile, hanya http/https, `file://` tidak pernah). Jaringan yang tidak diizinkan ⇒
   `DEFERRED` (dapat dilanjutkan), tanpa menghabiskan data. Mengunduh hanya yang hilang ke `<sha>.part` (curl dengan
   `--connect-timeout` + `--speed-time`, tidak pernah menggantung), mendekompresi `gz` (toybox `gunzip`), memeriksa `sha256sum` ==
   manifest, `mv` atomik ke `blobs/<sha>`. Sebuah blob cache+ok dilewati. Ia dapat menyemai blob dari file
   lokal yang tidak berubah (dedup/offline). **3 kegagalan pada blob yang sama = fase dibatalkan tanpa menerapkan apa pun.** Ia
   baru menjadi `FETCHED` ketika SEMUA blob dari plan ada+terverifikasi. Saat penyiapan toolchain ia mencatat
   trust TLS yang diselesaikan (path CA + keterbacaan, ukuran bundle dan jumlah sertifikat) sehingga sebuah
-  curl `rc 77` saat boot menjelaskan dirinya sendiri di `boot.log` - ia membedakan store kosong dari yang
+  curl `rc 77` saat boot menjelaskan dirinya sendiri di `boot.log`, ia membedakan store kosong dari yang
   tidak terbaca (kasus konteks-SELinux boot).
 - **APPLY** (hanya dari `FETCHED`): `live`/`soft` -> backup ke `rollback/<v>/` -> `.vdlu-tmp` -> `chmod` -> verify ->
   `rename` atomik. `reboot` -> mematerialisasikan ke `staged/<path>.vdlu-new` (TIDAK menyentuh inode live).
@@ -65,12 +90,12 @@ check/boot berikutnya (WebUI menampilkan toast info biru "menunggu jaringan X", 
   meninggalkan journal dalam keadaan dapat dilanjutkan (`cancelled:true`, `error:null`).
 - **mkdir-lock `$VDLU_DIR/lock.d`** menserialisasi (flock tidak praktis di toybox, pemulihan stale berdasarkan PID). 
   boot-retry SABAR tidak menahan lock selama menunggu (`acquire_lock_try`+release di antara percobaan) maupun
-  wakelock - hemat baterai. Sebuah crash/jaringan/reboot di tengah jalan -> `resume`/`boot` melanjutkan.
+  wakelock, sehingga hemat baterai. Sebuah crash/jaringan/reboot di tengah jalan -> `resume`/`boot` melanjutkan.
 - **profile=hardened** ⇒ `vdlu-verify` wajib atas manifest SEBELUM digunakan, kegagalan = abort, downgrade diblokir
   (versi monotonik). **trusted** ⇒ verify bersifat best-effort, tetapi hash setiap blob SELALU diperiksa.
 - **allowlist kunci module-update (kedua profiles):** `verify_manifest` menolak, fail-closed, setiap manifest yang `key_id`-nya tidak ada dalam allowlist `key_id` yang dikonfigurasi (lihat INTERFACES §5/§6) SEBELUM pubkey dipilih, sehingga kunci kepercayaan lebih rendah yang hanya berada di keyring (mis. kunci fingerprint-feed) tidak pernah dapat menandatangani pembaruan flashless root. Aman-secara-default saat tidak disetel: keyring kunci tunggal = hanya satu kunci itu, keyring multi-kunci = ditolak sampai `key_id` dipin.
-- **Pengecualian jangkar-kepercayaan (VDLU#2):** engine MENGABAIKAN setiap path `vdlu/` dalam sebuah plan yang diambil (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) - tidak pernah diambil, diterapkan, atau dihapus - bahkan jika sebuah feed bertanda tangan membawanya. Sebuah feed tidak pernah dapat menukar verifier atau kunci penandatanganan di perangkat, jangkar kepercayaan hanya berubah melalui re-flash bertanda tangan penuh, sehingga sebuah kunci penandatanganan tunggal yang bocor tidak dapat mempertahankan root lewat kabel.
-- **Busy-defer (opt-in `apply_busy_file`):** dengan `apply_busy_file` disetel (sebuah path absolut yang disentuh modul host selama operasinya sendiri, mis. sebuah backup yang berjalan), APPLY ditunda selama path itu ada - sebuah pembaruan tidak pernah menukar file modul di tengah operasi. Blob sudah diambil, sehingga trigger berikutnya menerapkan tanpa unduh ulang.
+- **Pengecualian jangkar-kepercayaan (VDLU#2):** engine MENGABAIKAN setiap path `vdlu/` dalam sebuah plan yang diambil (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Path-path itu tidak pernah diambil, diterapkan, atau dihapus, bahkan jika sebuah feed bertanda tangan membawanya. Sebuah feed tidak pernah dapat menukar verifier atau kunci penandatanganan di perangkat, jangkar kepercayaan hanya berubah melalui re-flash bertanda tangan penuh, sehingga sebuah kunci penandatanganan tunggal yang bocor tidak dapat mempertahankan root lewat kabel.
+- **Busy-defer (opt-in `apply_busy_file`):** dengan `apply_busy_file` disetel (sebuah path absolut yang disentuh modul host selama operasinya sendiri, mis. sebuah backup yang berjalan), APPLY ditunda selama path itu ada, sehingga sebuah pembaruan tidak pernah menukar file modul di tengah operasi. Blob sudah diambil, sehingga trigger berikutnya menerapkan tanpa unduh ulang.
 - **Batas ukuran:** 128 MiB per file (`MAX_FILE_BYTES`) dan 2 MiB per manifest (`MAX_MANIFEST_BYTES`), ditegakkan sebelum dibaca di `update.sh` dan `vdlu-verify` (anti decompression-bomb / anti-OOM).
 - Menurun secara anggun: biner hilang / jaringan mati / disk penuh -> error jelas di stderr + `state:ERROR` di
   journal, tanpa merusak modul.

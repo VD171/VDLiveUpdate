@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Motor
 
 Motor, VDLU'nun cihaz tarafıdır: telefonda çalışan, neyin değiştiğine karar veren, onu indiren ve uygulayan kısım. Tek bir POSIX kabuk betiği olan `engine/update.sh` artı küçük bir imza denetleyicisi olan `engine/vdlu-verify`'den oluşur. Her ikisi de ana modüle `<module>/vdlu/`'da gömülür ve kök (root) tarafından çalıştırılır.
@@ -23,7 +48,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   sh "$MODULE_DIR/vdlu/update.sh" <cmd>
 ```
 
-Çıkış kodu `0` başarı anlamına gelir; başka herhangi bir kod, nedeni stderr'e yazdırılan bir hata anlamına gelir.
+Çıkış kodu `0` başarı anlamına gelir. Başka herhangi bir kod, nedeni stderr'e yazdırılan bir hata anlamına gelir.
 
 | Komut | Yaptığı şey |
 |---|---|
@@ -46,9 +71,9 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 
 **DIFF.** Motor `manifest.json`'u alır, her alanı doğrular (aşağıya ve [[Security and Trust Model]]'e bakın) ve imzalı hedef ağacı, zaten kurulu olan sürümün manifestosu olan `current.json` ile karşılaştırır. Sonuç, `plan.tsv`'ye yazılan dosya başına bir plandır: dosya başına bir satır, sınıfını, hedef hash'ini, modunu ve ilerleme durumunu taşır. Zaten hedef hash'te olan dosyalar atlanmak üzere işaretlenir.
 
-**FETCH.** Hâlâ gereken her dosya için motor, içerik adresli blob'unu `<source>/blobs/<sha>`'dan (veya sıkıştırıldığında `<sha>.gz`) bir `.part` dosyasına indirir. Blob gzip'lenmişse açılır, ardından SHA-256'sı manifesto ile kontrol edilir. Yalnızca bir eşleşmede atomik olarak `blobs/<sha>`'ya `mv` edilir. Doğru bir hash ile zaten önbelleğe alınmış bir blob tamamen atlanır ve değişmemiş bir yerel dosya hiçbir indirme olmadan önbelleği tohumlayabilir. Aynı blob üzerinde üç başarısızlık, hiçbir şey uygulanmadan aşamayı iptal eder. Aşama yalnızca plandaki her blob mevcut ve doğrulanmış olduğunda `FETCHED`'e ulaşır. Bu blob'ların geldiği [[Feed Format]] için o sayfaya bakın. Araç zinciri kurulumunda motor, çözümlenen TLS güvenini - CA yolu ve okunabilir olup olmadığı, artı paketin boyutu ve sertifika sayısı - günlükler, böylece boot zamanındaki bir curl `rc 77`'si `boot.log`'ta kendi kendini açıklar (boş bir güven deposunu okunamaz olandan, yani boot SELinux-context durumundan ayırt eder).
+**FETCH.** Hâlâ gereken her dosya için motor, içerik adresli blob'unu `<source>/blobs/<sha>`'dan (veya sıkıştırıldığında `<sha>.gz`) bir `.part` dosyasına indirir. Blob gzip'lenmişse açılır, ardından SHA-256'sı manifesto ile kontrol edilir. Yalnızca bir eşleşmede atomik olarak `blobs/<sha>`'ya `mv` edilir. Doğru bir hash ile zaten önbelleğe alınmış bir blob tamamen atlanır ve değişmemiş bir yerel dosya hiçbir indirme olmadan önbelleği tohumlayabilir. Aynı blob üzerinde üç başarısızlık, hiçbir şey uygulanmadan aşamayı iptal eder. Aşama yalnızca plandaki her blob mevcut ve doğrulanmış olduğunda `FETCHED`'e ulaşır. Bu blob'ların geldiği [[Feed Format]] için o sayfaya bakın. Araç zinciri kurulumunda motor, çözümlenen TLS güvenini (CA yolu ve okunabilir olup olmadığı, artı paketin boyutu ve sertifika sayısı) günlükler, böylece boot zamanındaki bir curl `rc 77`'si `boot.log`'ta kendi kendini açıklar (boş bir güven deposunu okunamaz olandan, yani boot SELinux-context durumundan ayırt eder).
 
-Fetch, ağ politikasıyla kapılanır: bir feed yalnızca Wi-Fi'ye, yalnızca mobile veya herhangi bir ağa kısıtlanabilir. Mevcut ağa izin verilmediğinde, fetch başarısız olmaz; zararsız `DEFERRED` durumuna girer, planı ve hedefi sabitlenmiş tutar ve doğru ağ göründüğünde bir sonraki kontrol veya önyüklemede devam eder. Bu arada hiçbir veri harcanmaz.
+Fetch, ağ politikasıyla kapılanır: bir feed yalnızca Wi-Fi'ye, yalnızca mobile veya herhangi bir ağa kısıtlanabilir. Mevcut ağa izin verilmediğinde, fetch başarısız olmaz. Zararsız `DEFERRED` durumuna girer, planı ve hedefi sabitlenmiş tutar ve doğru ağ göründüğünde bir sonraki kontrol veya önyüklemede devam eder. Bu arada hiçbir veri harcanmaz.
 
 **APPLY.** Yalnızca `FETCHED`'den girilir. Her dosya için motor sınıfa göre hareket eder:
 
@@ -56,21 +81,21 @@ Fetch, ağ politikasıyla kapılanır: bir feed yalnızca Wi-Fi'ye, yalnızca mo
 - `reboot` dosyalar (bir `.so`, bir `/system` katmanı, bir `sepolicy.rule`): `staged/<path>.vdlu-new` içine maddeleştir. Canlı inode'a burada asla dokunulmaz. Bkz. [[Reboot Handling]].
 - silmeler: yedekle, ardından kaldır. Silmeler yalnızca en sonda, temiz bir `DONE`'da uygulanır, asla bir yeniden başlatma hâlâ beklerken değil.
 
-**COMMIT.** Motor, dokunduğu her `live` ve `soft` dosyayı yeniden hashler. Yalnızca hepsi eşleştiğinde `current.json`'u yazar ve yeni sürümü fark temeli yapar. Herhangi bir yeniden başlatma sınıfı dosya aşamalanmışsa, durum `DONE` yerine `PENDING_REBOOT` olur; değişim ve son yeniden doğrulama daha sonra `boot` komutu altında gerçekleşir.
+**COMMIT.** Motor, dokunduğu her `live` ve `soft` dosyayı yeniden hashler. Yalnızca hepsi eşleştiğinde `current.json`'u yazar ve yeni sürümü fark temeli yapar. Herhangi bir yeniden başlatma sınıfı dosya aşamalanmışsa, durum `DONE` yerine `PENDING_REBOOT` olur. Değişim ve son yeniden doğrulama daha sonra `boot` komutu altında gerçekleşir.
 
 ## Yapı gereği güvenli
 
 Bunu gözetimsiz çalıştırmayı güvenli kılan garantiler:
 
 - **Eşleşen bir yeniden hash olmadan hiçbir şey `DONE` olarak işaretlenmez.** `DONE`'a yalnızca her uygulanan dosya geri okunduktan ve SHA-256'sı manifesto ile karşılaştırıldıktan sonra ulaşılır. Aşamalanmış bir yeniden başlatma dosyası `PENDING_REBOOT`'u zorlar, asla sahte bir `DONE` değil.
-- **Hiçbir şey kaybolmaz.** Her dosya üzerine yazılmadan önce `rollback/<version>/`'ye yedeklenir ve son üç sürüm tutulur. Bir uygulama başarısız olursa, canlı dosyalar yedekten geri alınır; modül asla yarı uygulanmış halde bunun hakkında yalan söyleyerek bırakılmaz. `apply_live`, yedek adımı başarısız olursa, geri dönüş olmadan üzerine yazmak yerine doğrudan iptal eder.
+- **Hiçbir şey kaybolmaz.** Her dosya üzerine yazılmadan önce `rollback/<version>/`'ye yedeklenir ve son üç sürüm tutulur. Bir uygulama başarısız olursa, canlı dosyalar yedekten geri alınır ve modül asla yarı uygulanmış halde bunun hakkında yalan söyleyerek bırakılmaz. `apply_live`, yedek adımı başarısız olursa, geri dönüş olmadan üzerine yazmak yerine doğrudan iptal eder.
 - **Her şey atomiktir.** Yeni içerik hedefin üzerine `rename`/`mv` ile yerine konur, böylece bir okuyucu ya eski dosyayı ya da yeni dosyayı görür, asla kesik bir yazmayı değil.
-- **Bir çökme veya öldürmeden sonra devam ettirilebilir.** Bir çökme, kopan bir ağ veya ortada bir yeniden başlatma geçerli bir günlük bırakır; `resume` (veya `boot`) kaydedilen aşamadan devam eder. Tasarım, kesintiye uğrayacağını varsayar.
+- **Bir çökme veya öldürmeden sonra devam ettirilebilir.** Bir çökme, kopan bir ağ veya ortada bir yeniden başlatma geçerli bir günlük bırakır ve `resume` (veya `boot`) kaydedilen aşamadan devam eder. Tasarım, kesintiye uğrayacağını varsayar.
 - **Temiz bir şekilde azalır.** Eksik bir ikili, çökmüş bir ağ veya dolu bir disk, modülü bozmadan stderr'de net bir hata ve günlükte `state:ERROR` üretir.
-- **Güven çıpası hariç tutulur (`ENGINE_VERSION` 5).** Motor, getirilen bir plandaki her `vdlu/` yolunu - kendi `update.sh`, `vdlu-verify`, `verify/` ikilileri, keyring ve config - yok sayar, bu yüzden bir feed doğrulayıcıyı veya imzalama anahtarını asla ağ üzerinden değiştiremez; çıpa yalnızca tam imzalı bir yeniden-flaş ile değişir. Bkz. [[Security and Trust Model]].
-- **Modül meşgulken bir güncelleme ertelenir.** Opt-in `apply_busy_file`, host modülün kendi işlemleri sırasında dokunduğu mutlak bir yola (örneğin çalışan bir yedekleme) ayarlandığında, o yol var olduğu sürece APPLY bekler, bu yüzden dosyalar asla işlem ortasında değiştirilmez; blob'lar zaten getirilmiştir, bu yüzden sonraki tetikleme yeniden indirme olmadan uygular.
+- **Güven çıpası hariç tutulur (`ENGINE_VERSION` 5).** Motor, getirilen bir plandaki her `vdlu/` yolunu (kendi `update.sh`, `vdlu-verify`, `verify/` ikilileri, keyring ve config) yok sayar, bu yüzden bir feed doğrulayıcıyı veya imzalama anahtarını asla ağ üzerinden değiştiremez. Çıpa yalnızca tam imzalı bir yeniden-flaş ile değişir. Bkz. [[Security and Trust Model]].
+- **Modül meşgulken bir güncelleme ertelenir.** Opt-in `apply_busy_file`, host modülün kendi işlemleri sırasında dokunduğu mutlak bir yola (örneğin çalışan bir yedekleme) ayarlandığında, o yol var olduğu sürece APPLY bekler, bu yüzden dosyalar asla işlem ortasında değiştirilmez. Blob'lar zaten getirilmiştir, bu yüzden sonraki tetikleme yeniden indirme olmadan uygular.
 - **Boyut tavanları.** Bir dosya **128 MiB** ile ve manifest **2 MiB** ile sınırlıdır, her ikisi de hem `update.sh` hem de `vdlu-verify`'da okunmadan önce uygulanır (anti decompression-bomb / anti-OOM).
-- **Feed'in ilerisindeki bir modül asla geri alınmaz (`ENGINE_VERSION` 7).** Modülün kendi `module.prop` dosyasından okunan canlı kurulu `versionCode`, "from" sürümünün tabanını belirler, böylece eski bir feed'in ötesine elle güncellenmiş bir cihaz *ileride* olarak okunur: downgrade koruması zararsız döner, plan yok ve geri alma yok. `boot` ayrıca mevcut bir kurulumu kendi kendine onarır - hedefi kurulu sürümün altında olan kalıcı bir plan ya da `target <= 0` olan eski bir journal (`ENGINE_VERSION` 6), herhangi bir resume'den önce temizlenir.
+- **Feed'in ilerisindeki bir modül asla geri alınmaz (`ENGINE_VERSION` 7).** Modülün kendi `module.prop` dosyasından okunan canlı kurulu `versionCode`, "from" sürümünün tabanını belirler, böylece eski bir feed'in ötesine elle güncellenmiş bir cihaz *ileride* olarak okunur: downgrade koruması zararsız döner, plan yok ve geri alma yok. `boot` ayrıca mevcut bir kurulumu kendi kendine onarır: hedefi kurulu sürümün altında olan kalıcı bir plan ya da `target <= 0` olan eski bir journal (`ENGINE_VERSION` 6), herhangi bir resume'den önce temizlenir.
 
 ## Kilit
 
@@ -86,15 +111,15 @@ Sabırlı önyükleme zamanı yeniden deneme (cihaz önyüklemede çevrimdışı
 vdlu-verify <manifest.json> <keyring_dir>
 ```
 
-Çıkış `0`, manifestonun imzasının, id'si manifestonun `key_id`'siyle eşleşen keyring açık anahtarına karşı geçerli olduğu anlamına gelir; başka herhangi bir kod bir reddir.
+Çıkış `0`, manifestonun imzasının, id'si manifestonun `key_id`'siyle eşleşen keyring açık anahtarına karşı geçerli olduğu anlamına gelir. Başka herhangi bir kod bir reddir.
 
 Onu ince kılan şey, **cihazda `openssl` kullanmamasıdır**. Keyring açık anahtarını **ham 32 baytlık** bir dosya olarak okur, manifestoyu kanonikleştirir (`sig` alanı kaldırılmış manifesto metni), toybox `sha256sum` ile hashler, imzayı base64 çözer ve ham anahtarı, mesajı ve 64 baytlık imzayı gömülü `ed25519-mini` ikilisine teslim eder. Denetleyici ayrıca doğrulamadan önce herhangi bir hatalı biçimlendirilmişi reddeder: eksik veya boş bir `key_id` veya `sig`, yol ayırıcıları içeren bir `key_id`, tam olarak 32 bayt olmayan bir açık anahtar veya tam olarak 64 bayt olmayan bir imza.
 
-Bir anahtar seçmeden önce bile, motor bir **`key_id` izin listesi** uygular: manifestonun `key_id`'si, yapılandırmanın bir *modül güncellemesi* imzalamasına izin verdiği bir anahtar olmalıdır ve yalnızca keyring'de bulunan ama izin listesinde olmayan bir anahtar, pubkey'i hiç yüklenmeden reddedilir. Tek anahtarlı bir keyring o anahtarı yapılandırma olmadan otomatik olarak sabitler; çok anahtarlı bir keyring `key_id`'yi sabitlemelidir yoksa motor kapalı başarısız olur. İzin verilen küme `vdlu-verify`'a `VDLU_KEYID_ALLOW` olarak aktarılır ve her iki profilde de geçerlidir. Bu, keyring'i paylaşan bir parmak izi feed'i anahtarı gibi daha düşük güvenli bir anahtarın tam bir root güncellemesi imzalamasını durdurur; ayrı parmak izi feed'i kendi sabitlenmiş anahtarını, `FEED_KEY_ID`'yi korur. Tam hikaye [[Security and Trust Model]] içindedir.
+Bir anahtar seçmeden önce bile, motor bir **`key_id` izin listesi** uygular: manifestonun `key_id`'si, yapılandırmanın bir *modül güncellemesi* imzalamasına izin verdiği bir anahtar olmalıdır ve yalnızca keyring'de bulunan ama izin listesinde olmayan bir anahtar, pubkey'i hiç yüklenmeden reddedilir. Tek anahtarlı bir keyring o anahtarı yapılandırma olmadan otomatik olarak sabitler. Çok anahtarlı bir keyring `key_id`'yi sabitlemelidir yoksa motor kapalı başarısız olur. İzin verilen küme `vdlu-verify`'a `VDLU_KEYID_ALLOW` olarak aktarılır ve her iki profilde de geçerlidir. Bu, keyring'i paylaşan bir parmak izi feed'i anahtarı gibi daha düşük güvenli bir anahtarın tam bir root güncellemesi imzalamasını durdurur. Ayrı parmak izi feed'i kendi sabitlenmiş anahtarını, `FEED_KEY_ID`'yi korur. Tam hikaye [[Security and Trust Model]] içindedir.
 
-Kanonikleştirme, üreticinin imzalayıcısıyla bayt-bayt aynıdır, bu da bir imzanın araçlar arasında doğrulanmasını sağlayan şeydir. Eşleşen özel anahtar asla bir cihaza veya CI'ya dokunmaz; yalnızca ham açık anahtar gömülüdür. Tam güven hikayesi, iki profil ve `hardened`'in neden tersine çevirme yoluyla hata durumunda kapalı olduğu [[Security and Trust Model]] içindedir.
+Kanonikleştirme, üreticinin imzalayıcısıyla bayt-bayt aynıdır, bu da bir imzanın araçlar arasında doğrulanmasını sağlayan şeydir. Eşleşen özel anahtar asla bir cihaza veya CI'ya dokunmaz ve yalnızca ham açık anahtar gömülüdür. Tam güven hikayesi, iki profil ve `hardened`'in neden tersine çevirme yoluyla hata durumunda kapalı olduğu [[Security and Trust Model]] içindedir.
 
-Motor, fark aşaması sırasında `vdlu-verify`'ı çağırır. `hardened` profili altında başarısız bir doğrulama tüm güncellemeyi iptal eder; `trusted` altında doğrulama elden geldiğince (best-effort) yapılır, ancak her blob'un hash'i yine de her zaman kontrol edilir, böylece bozuk içerik profilden bağımsız olarak yakalanır.
+Motor, fark aşaması sırasında `vdlu-verify`'ı çağırır. `hardened` profili altında başarısız bir doğrulama tüm güncellemeyi iptal eder. `trusted` altında doğrulama elden geldiğince (best-effort) yapılır, ancak her blob'un hash'i yine de her zaman kontrol edilir, böylece bozuk içerik profilden bağımsız olarak yakalanır.
 
 ## Diskteki durum
 

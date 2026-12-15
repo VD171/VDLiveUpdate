@@ -19,12 +19,13 @@
  * ======================================================================
  */
 /*
- * VDLU - flashless update widget for a root-manager WebUI (KernelSU/APatch).
+ * VDLU, flashless update widget for a root-manager WebUI (KernelSU/APatch).
  * Vanilla JS, no framework, no build, no CDN. Drop-in into a host index.html.
  * Contract: VDLiveUpdate/docs/INTERFACES.md §4 (journal.json), §5 (config), §9 (WEBUI<->ENGINE).
  *
  * Public API (window.VDLU):
  *   init(opts)             configure the widget (see defaults + i18n below).
+ *   applyI18n(i18n)        runtime language switch: re-merge strings + re-render visible nodes (no re-init).
  *   onWebUIOpen()          call on host load: evaluates journal/banner + auto_on_webui_open.
  *   mountUpdatesPanel(el)  renders the "Updates" tab inside `el`.
  *   check()               -> Promise<{update,from,to,fetch,reboot}>  (update.sh check).
@@ -67,7 +68,7 @@
       ahead: 'Newer than the feed', aheadSub: 'your version is ahead of the published update',
       deferred: 'Download deferred', deferredSub: 'waiting for the allowed network, resumes at the next check',
     updateAvail: 'Update available', install: 'install', fileOne: 'file', fileMany: 'files',
-    requiresReboot: 'requires reboot', checkFail: 'Check failed', ksuUnavailable: 'KSU API unavailable',
+    requiresReboot: 'requires reboot', checkFail: 'Check failed', offline: 'Offline', busy: 'A check is already running', ksuUnavailable: 'KSU API unavailable',
     pendingUpdate: 'Pending update', notNow: 'Not now', srcPlaceholder: 'https://…/&lt;module&gt;'
   };
   var I = {};
@@ -91,7 +92,7 @@
 
   var elToast = null, elBanner = null, panelEl = null;
   var pollTimer = null, cancelRequested = false, running = false;
-  var lastJournal = null, emptyTicks = 0, staleTicks = 0, lastSig = null, cfgCache = null;
+  var lastJournal = null, emptyTicks = 0, staleTicks = 0, lastSig = null, cfgCache = null, lastToast = null;
 
   function ex(cmd) {
     if (typeof C.exec === 'function') return C.exec(cmd);
@@ -176,7 +177,7 @@
     return elBanner;
   }
   // Update-bar (reboot banner) control + persistence. The "x" dismissal must SURVIVE a WebUI restart, so it
-  // is persisted per-module (localStorage) keyed by the dismissed target version - a LATER version re-shows
+  // is persisted per-module (localStorage) keyed by the dismissed target version, a LATER version re-shows
   // the bar (its version != the stored one). `silent_update` in the config suppresses the bar entirely; the
   // update still applies in the background (engine-side behavior is unchanged, this is WebUI-only chrome).
   function barKey() { return 'vdlu:' + (C.modid || 'vdlu') + ':barDismissed'; }
@@ -241,7 +242,7 @@
 
     var ln = tr('ln');
     if (opts.line != null) {
-      ln.innerHTML = opts.line;
+      ln.innerHTML = (typeof opts.line === 'function') ? opts.line() : opts.line;   // a function line re-resolves T() on re-render (applyI18n)
     } else {
       var ph = phaseLabel(j && j.phase) || stateLabel(j && j.state) || (j && j.state) || T('processing');
       var cur = (j && j.current) ? ' · ' + esc(j.current) : '';
@@ -257,6 +258,7 @@
       el.textContent = b.label; el.addEventListener('click', b.on);
       ft.appendChild(el);
     });
+    lastToast = { j: j, opts: opts };   // remembered so applyI18n can re-render this toast on a language switch
     showToast();
     if (typeof C.onState === 'function') { try { C.onState(j, opts); } catch (e) {} }
   }
@@ -273,7 +275,7 @@
     var v = j && j.target != null ? j.target : (lastJournal && lastJournal.target);
     renderToast(j || lastJournal || {}, {
       kind: 'ok',
-      line: '<b>' + (v != null ? 'v' + esc(v) + ' ' + esc(T('appliedV')) : esc(T('updated'))) + '</b> · ' + esc(T('allVerified')),
+      line: function () { return '<b>' + (v != null ? 'v' + esc(v) + ' ' + esc(T('appliedV')) : esc(T('updated'))) + '</b> · ' + esc(T('allVerified')); },
       buttons: [{ label: T('ok'), cls: 'ghost', on: hideToast }]
     });
     hideBanner();
@@ -283,7 +285,7 @@
     var v = j && j.target != null ? j.target : null;
     renderToast(j, {
       kind: 'ok',
-      line: '<b>' + (v != null ? 'v' + esc(v) + ' ' + esc(T('appliedLive')) : esc(T('appliedShort'))) + '</b> · ' + T('needRebootSo'),
+      line: function () { return '<b>' + (v != null ? 'v' + esc(v) + ' ' + esc(T('appliedLive')) : esc(T('appliedShort'))) + '</b> · ' + T('needRebootSo'); },
       buttons: [{ label: T('ok'), cls: 'ghost', on: hideToast }]
     });
     showBanner(v);
@@ -293,7 +295,7 @@
     var err = (j && j.error) ? j.error : T('engineFail');
     renderToast(j || {}, {
       kind: 'err',
-      line: '<b>' + esc(T('error')) + '</b> · ' + esc(err),
+      line: function () { return '<b>' + esc(T('error')) + '</b> · ' + esc(err); },
       buttons: [
         { label: T('retry'), cls: 'ghost', on: function () { startUpdate(); } },
         { label: T('close'), cls: 'ghost', on: hideToast }
@@ -313,7 +315,7 @@
       ]
     });
   }
-  // net_policy deferred the download to the allowed network - a benign wait, NOT an error. Gentle toast,
+  // net_policy deferred the download to the allowed network, a benign wait, NOT an error. Gentle toast,
   // resumes on the next check/boot (or a manual retry) when the device is on the right network.
   function finishDeferred(j) {
     stopPoll(); running = false; cancelRequested = false;
@@ -385,7 +387,7 @@
   // verifies the manifest signature (ed25519-mini) AND the binary hash BEFORE adopting it into Tier-2
   // ($VDLU_DIR/tools/<abi>). Persisted there, it survives module updates: never re-fetched. A file://
   // (private/staging) source needs no curl, so this is a no-op there. The webview `fetch()` is just
-  // transport - trust comes from the on-device signature/hash check, never from the download.
+  // transport, trust comes from the on-device signature/hash check, never from the download.
   var _abi = null;
   function curAbi() {
     if (_abi != null) return Promise.resolve(_abi);
@@ -434,10 +436,10 @@
       return curAbi().then(function (abi) {
         if (!abi) return true;                             // unknown ABI: let the engine try
         // curl already available? Tier-2 (slim bootstrap), OR the host module's own bin/<abi> (a host
-        // module may bundle curl/restic/rclone for its OWN features - VDLU reuses it), OR system.
+        // module may bundle curl/restic/rclone for its OWN features, VDLU reuses it), OR system.
         var probe = '{ [ -x ' + q(C.vdluDir + '/tools/' + abi + '/curl') + ' ] || [ -x ' + q(C.moduleDir + '/bin/' + abi + '/curl') + ' ] || command -v curl >/dev/null 2>&1 ; } && echo Y || echo N';
         return ex(probe).then(function (o) {
-          if (String(o).trim() === 'Y') return true;       // present (Tier-2 / bundled / system) - no bootstrap
+          if (String(o).trim() === 'Y') return true;       // present (Tier-2 / bundled / system), no bootstrap
           return bootstrapTool(abi, cfg);
         });
       });
@@ -488,7 +490,10 @@
     return ensureToolchain().then(function () {
       return ex(envPrefix() + engine() + ' check 2>&1');
     }).then(function (out) {
-      var line = String(out).trim().split('\n').filter(function (l) { return l.trim(); }).pop() || '';
+      // 2>&1 merges the engine's stderr log with its stdout JSON; pick the LAST JSON object line so a
+      // trailing diagnostic can never shadow the result (the engine always emits one, even on failure).
+      var lines = String(out).trim().split('\n').filter(function (l) { return l.trim(); });
+      var line = ''; for (var li = lines.length - 1; li >= 0; li--) { if (/^\s*\{/.test(lines[li])) { line = lines[li]; break; } }
       var r;
       try { r = JSON.parse(line); } catch (e) { throw new Error(out.trim() || T('checkFail')); }
       return r;
@@ -580,6 +585,7 @@
     if (!box) return;
     box.hidden = false; box.className = 'vdlu-result';
     if (err) { box.classList.add('err'); box.innerHTML = '<b>' + esc(T('checkFail')) + '</b><br>' + esc(err && err.message ? err.message : err); return; }
+    if (r && r.ok === false) { box.classList.add('err'); box.innerHTML = '<b>' + esc(r.error === 'offline' ? T('offline') : r.error === 'busy' ? T('busy') : T('checkFail')) + '</b>'; return; }
     if (r.ahead) { box.classList.add('ok'); box.innerHTML = '<b>' + esc(T('ahead')) + '</b> · ' + esc(T('aheadSub')) + (r.from != null ? ' (v' + esc(r.from) + (r.to != null ? ' &gt; v' + esc(r.to) : '') + ')' : ''); return; }
     if (!r.update) { box.classList.add('ok'); box.innerHTML = '<b>' + esc(T('upToDate')) + '</b> · ' + esc(T('nothingNew')) + (r.from != null ? ' (v' + esc(r.from) + ')' : ''); return; }
     box.classList.add('upd');
@@ -597,7 +603,7 @@
     check().then(function (r) { renderCheckResult(r); }, function (e) { renderCheckResult(null, e); });
   }
   // auto_on_webui_open: quiet check first; the persistent progress toast (and auto-apply) only when a real
-  // download will happen (update && fetch>0). Otherwise the result shows inline in the panel - no toast left.
+  // download will happen (update && fetch>0). Otherwise the result shows inline in the panel, no toast left.
   function autoUpdate() {
     return check().then(function (r) {
       if (r.update && Number(r.fetch) > 0) { startUpdate(); return; }
@@ -627,7 +633,7 @@
     return readConfig().then(function (cfg) {
       return readJournal().then(function (j) {
         // A target<=0 journal is a stale placeholder (removed stub's baseline 0): treat as no
-        // transaction - never banner/resume a bogus v0; let autoUpdate run as a clean idle state.
+        // transaction, never banner/resume a bogus v0; let autoUpdate run as a clean idle state.
         var stale = staleTarget(j);
         lastJournal = (j && !stale) ? j : null;
         if (!stale && j && j.state === 'PENDING_REBOOT') { showBanner(j.target); }
@@ -635,7 +641,7 @@
           // non-terminal transaction left by a previous session/boot: offer to resume
           renderToast(j, {
             kind: 'warn',
-            line: '<b>' + esc(T('pendingUpdate')) + '</b> · ' + (Number(j.done) || 0) + '/' + (Number(j.total) || '?') + ' · ' + esc(T('resumable')),
+            line: function () { return '<b>' + esc(T('pendingUpdate')) + '</b> · ' + (Number(j.done) || 0) + '/' + (Number(j.total) || '?') + ' · ' + esc(T('resumable')); },
             buttons: [{ label: T('resume'), cls: 'pri', on: function () { resume(); } }, { label: T('notNow'), cls: 'ghost', on: hideToast }]
           });
         }
@@ -643,6 +649,17 @@
         return j;
       });
     });
+  }
+
+  // Runtime language switch: the host shell/i18n calls this when the UI language changes. Re-merges the
+  // strings into the active table and RE-RENDERS every visible surface (config panel, reboot banner, live
+  // toast) so the widget follows the new language WITHOUT a re-init or a page reload. Idempotent.
+  function applyI18n(dict) {
+    if (dict) { Object.keys(dict).forEach(function (k) { if (dict[k] != null) I[k] = dict[k]; }); }
+    if (panelEl) mountUpdatesPanel(panelEl);                                                   // panel re-built with fresh T()
+    refreshBanner();                                                                           // reboot banner re-translated if shown
+    if (elToast && !elToast.hidden && lastToast) renderToast(lastToast.j, lastToast.opts);     // live toast re-rendered (function lines re-resolve T())
+    return window.VDLU;
   }
 
   function init(opts) {
@@ -656,6 +673,7 @@
 
   window.VDLU = {
     init: init,
+    applyI18n: applyI18n,
     onWebUIOpen: onWebUIOpen,
     mountUpdatesPanel: mountUpdatesPanel,
     check: check,

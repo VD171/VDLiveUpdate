@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # WebUI
 
 VDLU incluye un widget WebUI opcional de inserción directa: un pequeño panel "Updates" para una WebUI de gestor de root de KernelSU o APatch. Le da al usuario un botón Check, un botón Update now, un toast de progreso en vivo con cancelación, un banner de reinicio y un panel de ajustes, todo sin que el usuario toque jamás una terminal.
@@ -10,7 +35,7 @@ Es **JavaScript plano**: sin framework, sin paso de build, sin CDN. Tres archivo
 | `vdlu.css` | los estilos para el toast, el banner y el panel (tema oscuro, hereda las variables CSS del anfitrión) |
 | `demo.html` | una página autónoma que simula el puente del dispositivo, de modo que toda la UI corre en un navegador normal |
 
-El widget es enteramente opcional. El [[Engine]] corre bien por sí solo desde los disparadores de arranque; la WebUI es solo una cara amigable encima de él. Ver [[Quick Start]] para conectarlo en un módulo.
+El widget es enteramente opcional. El [[Engine]] corre bien por sí solo desde los disparadores de arranque. La WebUI es solo una cara amigable encima de él. Ver [[Quick Start]] para conectarlo en un módulo.
 
 ---
 
@@ -54,9 +79,9 @@ Renderiza una barra de progreso más una línea de `phase done/total - current f
 - **PENDING_REBOOT** -> un toast verde más un banner de reinicio persistente (abajo).
 - **ERROR** -> un toast rojo con la razón de `journal.error` o stderr, ofreciendo Retry. Nunca finge éxito.
 - **Cancelled** -> un toast ámbar, "cancelled - N/M applied, resumable", ofreciendo **Resume**.
-- **DEFERRED** -> un toast informativo azul suave, "download deferred, waiting for the allowed network". Esta es una espera benigna de política de red, no un error; se reanuda en el siguiente check o arranque en la red correcta.
+- **DEFERRED** -> un toast informativo azul suave, "download deferred, waiting for the allowed network". Esta es una espera benigna de política de red, no un error. Se reanuda en el siguiente check o arranque en la red correcta.
 
-El sondeo es defensivo. Un diario a medio escribir (el motor escribe de forma concurrente) se ignora en ese tick en vez de malinterpretarlo. Si el diario desaparece después de que se vio progreso, eso significa que el commit lo limpió: el widget reporta DONE. Si el diario está ausente desde el inicio durante 8 ticks, reporta "no response". Y si el diario se congela en los mismos valores durante 20 ticks, el widget comprueba el `lock.d` del motor: si el lock está vivo es solo un fetch lento de un único blob y el toast sigue esperando; si el lock está muerto la ejecución murió a mitad de camino, así que el widget muestra un error con un botón Resume en vez de girar en "updating" para siempre.
+El sondeo es defensivo. Un diario a medio escribir (el motor escribe de forma concurrente) se ignora en ese tick en vez de malinterpretarlo. Si el diario desaparece después de que se vio progreso, eso significa que el commit lo limpió: el widget reporta DONE. Si el diario está ausente desde el inicio durante 8 ticks, reporta "no response". Y si el diario se congela en los mismos valores durante 20 ticks, el widget comprueba el `lock.d` del motor: si el lock está vivo es solo un fetch lento de un único blob y el toast sigue esperando. Si el lock está muerto la ejecución murió a mitad de camino, así que el widget muestra un error con un botón Resume en vez de girar en "updating" para siempre.
 
 ---
 
@@ -105,8 +130,8 @@ Cada cadena de la UI tiene por defecto **inglés**, que es la elección neutral 
 ```
 
 - Un mapa **parcial** está bien: cualquier clave faltante recae en el valor por defecto en inglés.
-- Las etiquetas de fase y estado usan las claves `ph_<phase>` y `st_<STATE>`; el resto son claves planas como `cancel`, `updateNow`.
-- Una traducción trabajada (`i18n/pt-BR.js`) se incluye como plantilla; un idioma nuevo es simplemente un archivo `i18n/<lang>.js` con la misma forma, o el anfitrión construye el mapa desde su propio sistema de i18n.
+- Las etiquetas de fase y estado usan las claves `ph_<phase>` y `st_<STATE>`. El resto son claves planas como `cancel`, `updateNow`.
+- Una traducción trabajada (`i18n/pt-BR.js`) se incluye como plantilla. Un idioma nuevo es simplemente un archivo `i18n/<lang>.js` con la misma forma, o el anfitrión construye el mapa desde su propio sistema de i18n.
 
 ---
 
@@ -145,11 +170,11 @@ El `index.html` del anfitrión carga los dos archivos y llama a tres funciones:
 </script>
 ```
 
-El anfitrión solo necesita suministrar las rutas Tier-2 y asignar un `<div>` vacío para el panel; el toast y el banner son inyectados en `document.body` por el widget. `onWebUIOpen()` es el disparador de apertura de WebUI: es lo que evalúa el banner de reinicio, ofrece Resume en una transacción interrumpida, y ejecuta la autoactualización silenciosa cuando `auto_on_webui_open` está activado.
+El anfitrión solo necesita suministrar las rutas Tier-2 y asignar un `<div>` vacío para el panel. El toast y el banner son inyectados en `document.body` por el widget. `onWebUIOpen()` es el disparador de apertura de WebUI: es lo que evalúa el banner de reinicio, ofrece Resume en una transacción interrumpida, y ejecuta la autoactualización silenciosa cuando `auto_on_webui_open` está activado.
 
 ### Fuente única, re-incorporada byte a byte
 
-`vdlu.js` y `vdlu.css` son la **copia canónica**. Un módulo que embebe el widget re-incorpora estos archivos sin cambios en su `webroot/`; nunca edita su propia copia en su sitio. Una función nueva nace en los archivos canónicos y fluye hacia abajo por re-incorporación. Editar una copia incorporada produce una deriva silenciosa (ha pasado: a una copia obsoleta le faltaba `net_policy`, el toast DEFERRED y los campos de reintento de arranque). Un guardián de paridad en el árbol de fuente encuentra cada copia y marca o re-incorpora las que divergen, cubriendo solo el widget; el keyring tiene su propia cadencia de verificar-no-copiar.
+`vdlu.js` y `vdlu.css` son la **copia canónica**. Un módulo que embebe el widget re-incorpora estos archivos sin cambios en su `webroot/`. Nunca edita su propia copia en su sitio. Una función nueva nace en los archivos canónicos y fluye hacia abajo por re-incorporación. Editar una copia incorporada produce una deriva silenciosa (ha pasado: a una copia obsoleta le faltaba `net_policy`, el toast DEFERRED y los campos de reintento de arranque). Un guardián de paridad en el árbol de fuente encuentra cada copia y marca o re-incorpora las que divergen, cubriendo solo el widget. El keyring tiene su propia cadencia de verificar-no-copiar.
 
 ---
 

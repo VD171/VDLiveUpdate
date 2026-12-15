@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Security and Trust Model
 
 VDLU aktualizuje modul na místě, přes síť, jako root. To je spousta síly namířené na soubor, který pochází z feedu, takže celý engine je postaven na jediném předpokladu:
@@ -12,7 +37,7 @@ Tato stránka je úplný příběh důvěry. Viz [[Feed Format]] pro schéma man
 
 ## Podporované verze
 
-Bezpečnostní opravy přistávají v nejnovějším `ENGINE_VERSION`; podepsaný manifest deklaruje
+Bezpečnostní opravy přistávají v nejnovějším `ENGINE_VERSION`. Podepsaný manifest deklaruje
 minimální engine, který potřebuje, přes `engine_min`, a engine na zařízení odmítne manifest,
 který žádá víc, než implementuje. Od starších vendorovaných enginů se očekává, že udělají
 **re-vendor**, aby pobraly opravu, ne že se budou patchovat na místě.
@@ -53,7 +78,7 @@ Druhá polovina pravidla: i poté, co hodnota projde validací, se nikdy neinter
 
 ### Druhá linie obrany v čase aplikace
 
-`validate_plan()` blokuje `..` **lexikálně**, ale již existující symbolický odkaz uvnitř stromu by stále mohl přesměrovat zápis. Takže v čase aplikace `contained()` vyřeší skutečnou cílovou cestu a potvrdí, že sedí pod základnou modulu, selhávajíc fail-closed, když ji nemůže vyřešit. Zápisy jsou atomické (zápis do dočasného jména, pak `rename` přes cíl) a každé přepsání se nejprve zálohuje do `rollback/`; neúspěšná záloha přeruší aplikaci místo přepsání bez záchranné sítě.
+`validate_plan()` blokuje `..` **lexikálně**, ale již existující symbolický odkaz uvnitř stromu by stále mohl přesměrovat zápis. Takže v čase aplikace `contained()` vyřeší skutečnou cílovou cestu a potvrdí, že sedí pod základnou modulu, selhávajíc fail-closed, když ji nemůže vyřešit. Zápisy jsou atomické (zápis do dočasného jména, pak `rename` přes cíl) a každé přepsání se nejprve zálohuje do `rollback/`. Neúspěšná záloha přeruší aplikaci místo přepsání bez záchranné sítě.
 
 ---
 
@@ -114,7 +139,7 @@ VDLU to uzavírá vazbou: podepsané pole `module` uvnitř manifestu se musí ro
 
 Ověření na zařízení používá **ed25519-mini**, nepatrný kontrolér jen pro ověření postavený na TweetNaCl (public domain). Na zařízení **není žádný `openssl`**.
 
-- Záznam keyringu je **syrový 32-bajtový veřejný klíč**, uložený jako `keyring/<key_id>.pub`. (PEM veřejný klíč je artefakt jen na straně PC; kopírování PEM do keyringu zařízení rozbije ověření, protože ověřovač očekává přesně 32 syrových bajtů.)
+- Záznam keyringu je **syrový 32-bajtový veřejný klíč**, uložený jako `keyring/<key_id>.pub`. (PEM veřejný klíč je artefakt jen na straně PC. Kopírování PEM do keyringu zařízení rozbije ověření, protože ověřovač očekává přesně 32 syrových bajtů.)
 - `vdlu-verify <manifest.json> <keyring_dir>` rekonstruuje kanonickou formu (text manifestu s odstraněným polem `sig`, kompaktní, seřazené klíče), zahashuje ji na 64-znakovou hex zprávu, kterou podpis pokrývá, dekóduje base64 podpis, zkontroluje, že má 64 bajtů, a požádá `ed25519-mini <pub32> <msg> <sig64>` o verdikt. rc 0 = platný, cokoli jiného = zamítnutí.
 - Binární soubor je statický na ABI (arm64-v8a, armeabi-v7a, x86, x86_64), s `PROVENANCE.json` připínajícím přesně zdroje TweetNaCl, hash wrapperu a build flagy, takže věc běžící jako root je auditovatelná.
 - `key_id` z manifestu je sám sanitizován (žádné `/`, žádné `..`, žádné uvozovky) dříve, než se použije k výběru souboru keyringu, takže nemůže uniknout z adresáře keyringu.
@@ -125,7 +150,7 @@ Keyring se dodává uvnitř modulu v čase flashe a update engine ho nepřepisuj
 
 ### Rotace klíče nezabije starší instalace
 
-Když se podpisový klíč rotuje, keyring dodává **jak aktuální, tak předchozí syrový veřejný klíč**. Ověřovač vybírá soubor klíče podle `key_id` manifestu, takže feed stále podepsaný starým klíčem se ověří proti starému pubkey a feed podepsaný novým klíčem se ověří proti novému. Zařízení, které neaktualizovalo za rotaci, funguje dál; nic nezůstane uvízlé.
+Když se podpisový klíč rotuje, keyring dodává **jak aktuální, tak předchozí syrový veřejný klíč**. Ověřovač vybírá soubor klíče podle `key_id` manifestu, takže feed stále podepsaný starým klíčem se ověří proti starému pubkey a feed podepsaný novým klíčem se ověří proti novému. Zařízení, které neaktualizovalo za rotaci, funguje dál. Nic nezůstane uvízlé.
 
 ---
 
@@ -148,7 +173,7 @@ Fingerprint feed si drží vlastní samostatný připnutý kořen důvěry, `FEE
 
 ## Vyloučení kotvy důvěry na straně enginu
 
-Výše uvedený allowlist rozhoduje, *který* klíč smí podepsat aktualizaci modulu. Pozdější změna (`ENGINE_VERSION` 5) uzavírá sousední riziko z druhé strany: čeho se platně podepsaný feed vůbec smí dotknout. Publikovaný feed nese celý strom modulu a tento strom zahrnuje modulův vlastní adresář `vdlu/` - engine, shim `vdlu-verify`, binárky `verify/`, keyring a config. To je kotva důvěry. Kdyby je aktualizace mohla přepsat, jediný uniklý podepisovací klíč by mohl dodat nový ověřovač nebo nový keyring a přetrvat root donekonečna.
+Výše uvedený allowlist rozhoduje, *který* klíč smí podepsat aktualizaci modulu. Pozdější změna (`ENGINE_VERSION` 5) uzavírá sousední riziko z druhé strany: čeho se platně podepsaný feed vůbec smí dotknout. Publikovaný feed nese celý strom modulu a tento strom zahrnuje modulův vlastní adresář `vdlu/`: engine, shim `vdlu-verify`, binárky `verify/`, keyring a config. To je kotva důvěry. Kdyby je aktualizace mohla přepsat, jediný uniklý podepisovací klíč by mohl dodat nový ověřovač nebo nový keyring a přetrvat root donekonečna.
 
 Engine proto **ignoruje** každou cestu `vdlu/` ve staženém plánu. Nikdy je nestahuje, neaplikuje ani nemaže, i když je manifest uvádí, a manifest ani neodmítne: zbytek modulu se přesto aktualizuje normálně a jen cesty `vdlu/` se tiše zahodí. Kotva důvěry se může změnit **jen** úplným podepsaným re-flashem zipu modulu, nikdy po síti. To doplňuje vyloučení na straně produceru v `vdlu-pack` (které tyto cesty vůbec drží mimo feed) o druhou, nezávislou pojistku na zařízení. Táž změna také snížila stropy zpevnění na **128 MiB na soubor** a **2 MiB na manifest**. Nahlásil Solomag (VD-Modules#1).
 
@@ -156,7 +181,7 @@ Engine proto **ignoruje** každou cestu `vdlu/` ve staženém plánu. Nikdy je n
 
 ## Co uzavírá tools-manifest
 
-Štíhlý bootstrap fetche stáhne statické `curl` při prvním použití pro moduly, které nedodávají vlastní. Protože ten binární soubor běží jako root, jeho vlastní podpis manifestu (ed25519-mini) a jeho hash jsou **povinné v jakémkoli profilu**, včetně `trusted`, dříve než se kdy nainstaluje nebo spustí. Webview je jen transport; důvěra pochází z podpisu a kontroly hashe na zařízení, nikdy z faktu, že stažení uspělo.
+Štíhlý bootstrap fetche stáhne statické `curl` při prvním použití pro moduly, které nedodávají vlastní. Protože ten binární soubor běží jako root, jeho vlastní podpis manifestu (ed25519-mini) a jeho hash jsou **povinné v jakémkoli profilu**, včetně `trusted`, dříve než se kdy nainstaluje nebo spustí. Webview je jen transport. Důvěra pochází z podpisu a kontroly hashe na zařízení, nikdy z faktu, že stažení uspělo.
 
 ---
 
@@ -166,14 +191,14 @@ I když vlastní feed, nebo sedí na drátě jako plný MITM, útočník nemůž
 
 - **Zapsat mimo modul.** Absolutní cesty, `..`, `.`, řídicí znaky a koncová lomítka jsou všechny zamítnuty dříve než jakákoli aplikace a přesměrování symbolického odkazu je znovu zachyceno v čase aplikace.
 - **Smazat mimo modul.** Záznamy `delete[]` procházejí stejnou validací cest.
-- **Vložit příkaz.** Žádná hodnota manifestu se neinterpoluje do shellu nebo `awk system()`; `sha256` musí být čistý 64-hex nebo je celý manifest zamítnut.
+- **Vložit příkaz.** Žádná hodnota manifestu se neinterpoluje do shellu nebo `awk system()`. `sha256` musí být čistý 64-hex nebo je celý manifest zamítnut.
 - **Dodat nepodepsaný kód veřejné instalaci.** `hardened` činí podpis povinným a profil je fail-closed inverze, takže žádný překlep nebo zkomolená hodnota to nesníží.
 - **Podepsat aktualizaci modulu klíčem nižší důvěry.** `key_id` aktualizace modulu je připnut na fail-closed allowlist, kontrolovanou dříve, než je pubkey vybrán, takže uniklý klíč fingerprint feedu sdílející keyring nemůže podepsat plnou root aktualizaci.
 - **Servírovat zde podepsaný feed jiného modulu.** Podepsané pole `module` se musí rovnat tomuto `MODID`.
 - **Vrátit vás zpět.** Downgrade je v `hardened` zablokován.
-- **Poškodit blob nezjištěně.** Každý stažený blob se znovu zahashuje proti manifestovému `sha256` v obou profilech; neshoda po třech pokusech fázi přeruší, aniž by se cokoli aplikovalo.
+- **Poškodit blob nezjištěně.** Každý stažený blob se znovu zahashuje proti manifestovému `sha256` v obou profilech. Neshoda po třech pokusech fázi přeruší, aniž by se cokoli aplikovalo.
 - **Vyměnit falešný root fetcher.** Bootstrapované `curl` se kontroluje podpisem a hashem dříve, než se nainstaluje nebo spustí, v každém profilu.
-- **Napůl aplikovat poškozenou aktualizaci.** Transakce dosáhne `DONE` jen tehdy, když opětovné zahashování všeho souhlasí; neúspěšná aplikace se vrátí zpět místo přepsání bez zálohy.
+- **Napůl aplikovat poškozenou aktualizaci.** Transakce dosáhne `DONE` jen tehdy, když opětovné zahashování všeho souhlasí. Neúspěšná aplikace se vrátí zpět místo přepsání bez zálohy.
 
 ---
 

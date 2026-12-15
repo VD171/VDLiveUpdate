@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Contributing
 
 Kontribusi sangat diterima. VDLU adalah engine self-update inkremental tanpa flash yang
 di-vendor ke dalam modul KernelSU / APatch / Magisk. Halaman ini adalah workflow dev
-praktis; untuk bagaimana bagian-bagiannya berpadu, baca [[Architecture]], [[Engine]] dan
+praktis. Untuk bagaimana bagian-bagiannya berpadu, baca [[Architecture]], [[Engine]] dan
 [[Producer]] lebih dulu.
 
 ## Tidak ada yang dikompilasi
@@ -59,13 +84,13 @@ dan banner reboot tanpa perangkat. Lihat [[WebUI]].
 
 - **POSIX sh di perangkat.** Tanpa bashisme di luar `local`, dan tanpa `jq`. Ia harus
   berjalan di toybox / busybox.
-- **Keamanan tidak dapat ditawar.** Setiap field manifest adalah input yang bermusuhan;
+- **Keamanan tidak dapat ditawar.** Setiap field manifest adalah input yang bermusuhan.
   `validate_plan()` tetap fail-closed, dan private signing key tidak pernah menyentuh
   CI atau perangkat. Jangan longgarkan sebuah pemeriksaan untuk membuat test lolos.
 - **Ketat pada kegagalan.** Jaga transaksi tetap resumable: tidak ada yang melaporkan "done"
   tanpa re-hash yang cocok, tidak ada yang ditimpa tanpa backup, dan
   apply tetap atomik.
-- **Selalu kualitas release.** Jaga komentar tetap ringkas; tidak ada komentar yang berlebihan.
+- **Selalu kualitas release.** Jaga komentar tetap ringkas, tanpa komentar yang berlebihan.
 - **Satu perubahan logis per PR.** Katakan apa yang berubah dan mengapa.
 
 ## Mengajukan issue

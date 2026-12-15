@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Architecture
 
 VDLU comporte deux côtés reliés par une seule chose au milieu. Sur le PC, le [[Producer]] transforme l'arborescence d'un module en un feed signé et adressé par contenu. Sur l'appareil, le [[Engine]] lit ce feed, détermine ce qui a changé et l'applique. La couture entre les deux est le **manifeste signé plus le magasin de blobs** (le [[Feed Format]]). Rien d'autre ne traverse l'écart.
@@ -19,7 +44,7 @@ VDLU comporte deux côtés reliés par une seule chose au milieu. Sur le PC, le 
                                                        +------------+
 ```
 
-Les deux côtés ne partagent jamais de runtime. Le Producer utilise `python3` et `openssl` ; le Engine est du `sh` POSIX pur avec toybox et un `ed25519-mini` embarqué. Ils ne concordent que parce que les deux dérivent les **mêmes octets canoniques** d'un manifeste (voir [[Security and Trust Model]]). La WebUI est un panneau mince en JS vanilla qui pilote le moteur via le pont du gestionnaire root et lit son journal de progression ; elle ne contient aucune logique de mise à jour propre. Voir [[WebUI]].
+Les deux côtés ne partagent jamais de runtime. Le Producer utilise `python3` et `openssl`. Le Engine est du `sh` POSIX pur avec toybox et un `ed25519-mini` embarqué. Ils ne concordent que parce que les deux dérivent les **mêmes octets canoniques** d'un manifeste (voir [[Security and Trust Model]]). La WebUI est un panneau mince en JS vanilla qui pilote le moteur via le pont du gestionnaire root et lit son journal de progression, ne contenant aucune logique de mise à jour propre. Voir [[WebUI]].
 
 ## Les deux côtés
 
@@ -45,15 +70,15 @@ Chaque mise à jour est une transaction, exécutée dans un ordre fixe :
 - **DIFF** (`update.sh check` correspond à cette phase, en lecture seule). Le moteur ne télécharge que le manifeste, exécute `validate_plan()` sur chaque champ **avant** de toucher à quoi que ce soit, puis compare le feed à `current.json` pour construire un plan fichier par fichier. Il ne change rien sur le disque. Un appareil en avance sur le feed est un résultat bénin "ahead", pas une erreur.
 - **FETCH.** Télécharge uniquement les blobs manquants au plan, vers `<sha>.part`, décompresse `gz`, vérifie `sha256sum` par rapport au manifeste, et déplace de manière atomique (`mv`) chaque blob vérifié dans le cache. Un blob déjà en cache (ou amorcé depuis un fichier local inchangé) est sauté, de sorte qu'un retour en arrière ou un fichier partagé ne coûte rien. Trois échecs sur un même blob interrompent la phase sans rien appliquer. Un téléchargement bloqué par la politique réseau se termine en `DEFERRED` (reprenable), pas en erreur.
 - **APPLY.** Les fichiers ordinaires (`live` / `soft`) sont écrits maintenant : sauvegarde vers `rollback/<v>/`, écriture d'un `.vdlu-tmp`, `chmod`, vérification, puis `rename` atomique par-dessus la cible. Les fichiers de classe reboot sont matérialisés dans `staged/<path>.vdlu-new` et l'inode en direct est laissé intact. Une entrée `delete[]` est sauvegardée, puis supprimée. Chaque étape est idempotente : un fichier déjà au hachage cible est sauté.
-- **COMMIT.** Re-hacher chaque fichier en direct ; ce n'est que si tout correspond que le moteur promeut `target.json` en `current.json`. Si quelque chose a été échelonné, la transaction se termine en `PENDING_REBOOT` ; sinon `DONE`.
+- **COMMIT.** Re-hacher chaque fichier en direct. Ce n'est que si tout correspond que le moteur promeut `target.json` en `current.json`. Si quelque chose a été échelonné, la transaction se termine en `PENDING_REBOOT`, sinon `DONE`.
 
 ## Manifeste et blobs adressés par contenu
 
 Le feed est adressé par contenu : le manifeste liste l'arborescence cible **complète**, chaque fichier porté par son `sha256`, et le magasin de blobs conserve une copie de chaque contenu distinct sous `blobs/<sha256>` (ou `blobs/<sha256>.gz`).
 
 - **Déduplication.** Un contenu identique n'importe où dans l'arborescence, ou entre releases, est un seul blob. La publication est incrémentale : un blob dont le `sha256` existe déjà sur l'hôte n'est jamais repoussé, et l'appareil ne retélécharge jamais un contenu qu'il possède déjà.
-- **Le sha256 est celui de l'original.** Le hachage nomme toujours le contenu non compressé ; `enc` (`raw` ou `gz`) n'enregistre que la manière dont ce blob se trouve stocké. L'appareil décompresse `gz` avec le `gunzip` de toybox, de sorte qu'aucun compresseur supplémentaire n'est embarqué.
-- **Stable par variante.** Parce que l'appareil compare à ce qui est réellement installé, le feed peut porter toute une famille de modules ; chaque installation ne récupère que les blobs qui complètent sa propre variante.
+- **Le sha256 est celui de l'original.** Le hachage nomme toujours le contenu non compressé. `enc` (`raw` ou `gz`) n'enregistre que la manière dont ce blob se trouve stocké. L'appareil décompresse `gz` avec le `gunzip` de toybox, de sorte qu'aucun compresseur supplémentaire n'est embarqué.
+- **Stable par variante.** Parce que l'appareil compare à ce qui est réellement installé, le feed peut porter toute une famille de modules. Chaque installation ne récupère que les blobs qui complètent sa propre variante.
 
 La disposition champ par champ complète figure dans [[Feed Format]].
 
@@ -76,7 +101,7 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `ERROR` | Échec dur ; le module reste non corrompu, les fichiers en direct revenus depuis `rollback/` |
 | `DEFERRED` | Téléchargement retenu par la politique réseau ; le plan persiste, reprend plus tard |
 
-`DONE` n'est atteint **que** lorsqu'un re-hachage de tout correspond, de sorte que le journal ne prétend jamais qu'une mise à jour appliquée à moitié est complète. Une panne, une coupure réseau ou un redémarrage à mi-chemin laisse un journal reprenable ; `update.sh resume` (ou `boot`) reprend à partir de la phase courante. Voir [[Engine]] pour le jeu de commandes et les fichiers d'état sur l'appareil.
+`DONE` n'est atteint **que** lorsqu'un re-hachage de tout correspond, de sorte que le journal ne prétend jamais qu'une mise à jour appliquée à moitié est complète. Une panne, une coupure réseau ou un redémarrage à mi-chemin laisse un journal reprenable, et `update.sh resume` (ou `boot`) reprend à partir de la phase courante. Voir [[Engine]] pour le jeu de commandes et les fichiers d'état sur l'appareil.
 
 ## Atomicité et rollback
 

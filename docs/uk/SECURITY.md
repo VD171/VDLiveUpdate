@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../../SECURITY.md) · [العربية](../ar/SECURITY.md) · [Čeština](../cs/SECURITY.md) · [Deutsch](../de/SECURITY.md) · [Español](../es/SECURITY.md) · [فارسی](../fa/SECURITY.md) · [Français](../fr/SECURITY.md) · [हिन्दी](../hi/SECURITY.md) · [Bahasa Indonesia](../id/SECURITY.md) · [Italiano](../it/SECURITY.md) · [日本語](../ja/SECURITY.md) · [한국어](../ko/SECURITY.md) · [Nederlands](../nl/SECURITY.md) · [Polski](../pl/SECURITY.md) · [Português](../pt/SECURITY.md) · [Русский](../ru/SECURITY.md) · [Svenska](../sv/SECURITY.md) · [ไทย](../th/SECURITY.md) · [Türkçe](../tr/SECURITY.md) · Українська · [Tiếng Việt](../vi/SECURITY.md) · [中文](../zh/SECURITY.md)
 
 ---
@@ -25,7 +50,7 @@ VDLiveUpdate (VDLU) застосовує flashless root-оновлення до 
 
 ## Зауваження щодо обсягу
 
-- Оновлення - це content-addressed блоби плюс `manifest.json`, підписаний за допомогою
+- Оновлення є content-addressed блобами плюс `manifest.json`, підписаним за допомогою
   ed25519. Пристрій перевіряє підпис за допомогою вбудованого `ed25519-mini` (без openssl
   на пристрої), і кожен блоб звіряється зі своїм `sha256` перед використанням.
 - Профіль hardened (публічне значення за замовчуванням) вимагає дійсний підпис і блокує
@@ -41,7 +66,7 @@ VDLiveUpdate (VDLU) застосовує flashless root-оновлення до 
 - Engine виконується у власному root-контексті модуля і ніколи його не послаблює. Він не
   додає привілеїв і не підставляє жодного поля маніфесту в shell, кожне значення `path`,
   `sha256`, `mode` і `delete[]` перевіряється як ворожий ввід перед використанням.
-- Позиція - fail-closed. Пошкоджене або невідоме значення `profile` ніколи не провалюється
+- Позиція є fail-closed. Пошкоджене або невідоме значення `profile` ніколи не провалюється
   до приймання непідписаного вмісту (усе, що не є точно `trusted`, трактується як
   `hardened`), і резервна копія записується до перезапису будь-якого файлу, тому невдалий
   apply ніколи не знищує встановлену версію.

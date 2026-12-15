@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Reboot Handling
 
 Inti dari VDLU adalah memperbarui modul tanpa mem-flash ulangnya, dan, sedapat mungkin, tanpa reboot sama sekali. Sebagian besar file dalam sebuah modul dapat diganti selagi perangkat berjalan. Beberapa benar-benar tidak bisa, karena kernel atau proses zygote telah memetakannya dan tidak akan menyadari perubahan sampai boot berikutnya.
@@ -18,7 +43,7 @@ Setiap file dalam feed diberi sebuah class. Producer dapat mengaturnya secara ek
 
 **LIVE** adalah kasus umum: aset web UI, biner, skrip yang dibaca sesuai permintaan, file config, `module.prop`, dan apa pun lainnya yang tidak cocok dengan aturan di bawah. File live dibackup lalu secara atomik di-rename di atas target selagi sistem berjalan. Tanpa reboot, dan perubahan berlaku pada saat rename mendarat.
 
-**SOFT** adalah skrip lifecycle milik modul sendiri: `service.sh`, `post-fs-data.sh`, dan `boot-completed.sh`. Ini diterapkan live persis seperti file LIVE, jadi salinan baru sudah ada di disk. Alasan mereka mendapat class sendiri adalah bahwa sistem yang berjalan telah mengeksekusi salinan lama pada boot ini; yang baru cukup berjalan pada boot berikutnya, tanpa staging dan tanpa banner. Tidak ada yang perlu ditunda, hanya serah terima yang alami.
+**SOFT** adalah skrip lifecycle milik modul sendiri: `service.sh`, `post-fs-data.sh`, dan `boot-completed.sh`. Ini diterapkan live persis seperti file LIVE, jadi salinan baru sudah ada di disk. Alasan mereka mendapat class sendiri adalah bahwa sistem yang berjalan telah mengeksekusi salinan lama pada boot ini. Yang baru cukup berjalan pada boot berikutnya, tanpa staging dan tanpa banner. Tidak ada yang perlu ditunda, hanya serah terima yang alami.
 
 **REBOOT-hard** adalah himpunan kecil yang tidak dapat berubah di bawah sistem yang berjalan:
 
@@ -72,13 +97,13 @@ File yang di-stage diterapkan oleh perintah `boot`, yang disambungkan host modul
 5. me-re-hash file yang sekarang di tempat, untuk memastikan swap mendarat dengan benar;
 6. menandainya diterapkan.
 
-Hanya setelah setiap file yang di-stage telah di-swap dan di-re-verify transaksi menutup dari `PENDING_REBOOT` ke `DONE`. Jika ada langkah yang gagal, journal mencatat error dan modul mempertahankan file sebelumnya; tidak ada yang dibiarkan setengah-swap.
+Hanya setelah setiap file yang di-stage telah di-swap dan di-re-verify transaksi menutup dari `PENDING_REBOOT` ke `DONE`. Jika ada langkah yang gagal, journal mencatat error dan modul mempertahankan file sebelumnya. Tidak ada yang dibiarkan setengah-swap.
 
 Karena swap adalah sekuens re-hash dan rename atomik, menjalankan `boot` aman bahkan jika ia terinterupsi terakhir kali. Ia cukup mengambil kembali file yang di-stage.
 
 ## auto_on_reboot
 
-Staging hanyalah separuh dari rasa bebas-reboot; separuh lainnya adalah bahwa pengguna seharusnya tidak pernah harus ingat untuk menjalankan swap. Dengan `auto_on_reboot=1` dalam config, `post-fs-data.sh` host module memanggil `update.sh boot` pada setiap boot. Itu berarti:
+Staging hanyalah separuh dari rasa bebas-reboot. Separuh lainnya adalah bahwa pengguna seharusnya tidak pernah harus ingat untuk menjalankan swap. Dengan `auto_on_reboot=1` dalam config, `post-fs-data.sh` host module memanggil `update.sh boot` pada setiap boot. Itu berarti:
 
 - jika sebuah transaksi tertunda reboot, file yang di-stage di-swap masuk secara otomatis sebelum zygote mulai, dan pengguna sekadar mendapati dirinya sepenuhnya di versi baru;
 - jika tidak ada yang tertunda, `boot` dapat menjalankan siklus baru dan menerapkan segalanya, termasuk sebuah `.so`, dalam satu boot itu, karena ia sudah berjalan pre-zygote.
@@ -94,7 +119,7 @@ Terkadang `boot` ingin memeriksa feed tetapi perangkat belum punya jaringan. VDL
 - sebelum setiap percobaan ia memeriksa apakah jaringan diizinkan dengan kernel route lookup yang tidak mengirim paket dan tidak membangunkan radio;
 - ia tidak pernah mencoba ulang kegagalan deterministik seperti signature buruk atau downgrade yang diblokir, hanya kondisi jaringan-absen yang asli.
 
-Pemeriksaan manifest itu sendiri tetap gratis di jaringan apa pun, jadi Anda selalu tahu sebuah update ada; hanya download yang menunggu kebijakan jaringan dipenuhi, menunda dengan rapi alih-alih error.
+Pemeriksaan manifest itu sendiri tetap gratis di jaringan apa pun, jadi Anda selalu tahu sebuah update ada. Hanya download yang menunggu kebijakan jaringan dipenuhi, menunda dengan rapi alih-alih error.
 
 ## Lihat juga
 

@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../PRODUCER.md) · [العربية](../ar/PRODUCER.md) · [Čeština](../cs/PRODUCER.md) · [Deutsch](../de/PRODUCER.md) · [Español](../es/PRODUCER.md) · [فارسی](../fa/PRODUCER.md) · [Français](../fr/PRODUCER.md) · [हिन्दी](../hi/PRODUCER.md) · [Bahasa Indonesia](../id/PRODUCER.md) · Italiano · [日本語](../ja/PRODUCER.md) · [한국어](../ko/PRODUCER.md) · [Nederlands](../nl/PRODUCER.md) · [Polski](../pl/PRODUCER.md) · [Português](../pt/PRODUCER.md) · [Русский](../ru/PRODUCER.md) · [Svenska](../sv/PRODUCER.md) · [ไทย](../th/PRODUCER.md) · [Türkçe](../tr/PRODUCER.md) · [Українська](../uk/PRODUCER.md) · [Tiếng Việt](../vi/PRODUCER.md) · [中文](../zh/PRODUCER.md)
 
 ---
@@ -45,7 +70,7 @@ riscritto, quindi la pubblicazione è incrementale e il contenuto invariato / ri
 Un blob viene memorizzato una volta, in un formato: `blobs/<sha256>` (raw) oppure `blobs/<sha256>.gz` (gz). Il dispositivo
 decomprime con toybox `gunzip` (sempre presente), quindi non viene imbarcato zstd.
 
-### Decisione `class` (vdlu-pack) - tassonomia del reboot
+### Decisione `class` (vdlu-pack): tassonomia del reboot
 
 Derivata dal path (INTERFACES §3, doc §4). Solo default, una regola di path non fa mai il downgrade `reboot`->`live`.
 
@@ -60,14 +85,14 @@ I symlink **non vengono seguiti** (non fa mai trapelare contenuto da fuori dell'
 I file non regolari (dir, fifo, device) vengono saltati. `built` rispetta `SOURCE_DATE_EPOCH` per
 manifest riproducibili.
 
-### Baseline (il seme di installazione) - non firmata, senza chiave
+### Baseline (il seme di installazione): non firmata, senza chiave
 
 `baseline.json` (spedito a `vdlu/baseline.json` nello zip del modulo) semina `current.json` a un'installazione pulita
 così il dispositivo nasce "corrente" (niente da:0, niente re-fetch). L'engine lo tratta come un **seme locale fidato**
-(è arrivato nello zip flashato, che è il confine di fiducia dell'installazione) e **NON ne verifica la firma** -
-solo il manifest RECUPERATO dal feed passa per `vdlu-verify`. Quindi la baseline non ha bisogno di **nessuna chiave**: è
+(è arrivato nello zip flashato, che è il confine di fiducia dell'installazione) e **NON ne verifica la firma**.
+Solo il manifest RECUPERATO dal feed passa per `vdlu-verify`. Quindi la baseline non ha bisogno di **nessuna chiave**: è
 semplicemente l'output di `vdlu-pack` sull'albero spedito (non firmata, `sig`/`key_id` restano vuoti). Una CI può quindi
-generarla **senza chiave**, tenendo la chiave di firma al 100% fuori dalla CI - solo il FEED pubblicato viene firmato (operatore,
+generarla **senza chiave**, tenendo la chiave di firma al 100% fuori dalla CI. Solo il FEED pubblicato viene firmato (operatore,
 localmente). `vdlu-pack` esclude `baseline.json` dal proprio manifest (anti auto-riferimento). Non fatale se
 assente: il dispositivo parte semplicemente da:0 al primo aggiornamento, mai rotto.
 
@@ -103,7 +128,7 @@ printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
 dell'hashing. Il segnaposto del valore, vuoto (`"sig":""`, al momento della firma) o riempito (al momento del verify), produce gli
 identici byte canonici, quindi sign e verify concordano per costruzione.
 
-Python lo riproduce come `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` poi sha256 - usato
+Python lo riproduce come `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` poi sha256, usato
 solo per cross-check, i produttori autoritativi sono i due tool sh.
 
 ## Firma (ed25519)
@@ -112,24 +137,24 @@ solo per cross-check, i produttori autoritativi sono i due tool sh.
   per firma/openssl) + `openssl pkey -pubout -outform DER | tail -c 32` -> **`.pub.raw` (RAW 32B)** (il DER SPKI
   ed25519 è un prefisso di 12 byte + la chiave di 32 byte, quindi `tail -c 32` È la chiave). Emette ENTRAMBE.
 - `vdlu-sign` (PC): `openssl pkeyutl -sign -rawin` sullo sha256 esadecimale canonico, firma memorizzata base64.
-- `vdlu-verify` (**dispositivo, snello**): `ed25519-mini <pubkey32> <msg> <sig64>` - legge il keyring come la pubkey **RAW 32B**,
+- `vdlu-verify` (**dispositivo, snello**): `ed25519-mini <pubkey32> <msg> <sig64>`, legge il keyring come la pubkey **RAW 32B**,
   NIENTE openssl sul dispositivo. `key_id` è sanificato come path (niente `/`, `.`, `..`, `"`). 🚨 Il keyring spedisce la
   **`.pub.raw` (32B)**, mai la `.pub` PEM (113B): il PEM è solo PC-side e `ed25519-mini` non può leggerlo.
 
-Modello di fiducia (INTERFACES §6, doc §11/§13): `profile=hardened` (pubblico) rende il verify obbligatorio - una
+Modello di fiducia (INTERFACES §6, doc §11/§13): `profile=hardened` (pubblico) rende il verify obbligatorio. Una
 firma fallita o mancante aborta l'aggiornamento. `profile=trusted` (privato, sorgente SSH-staged) tratta
 il verify come best-effort, ma lo sha256 di ogni blob viene controllato comunque.
 
 ## Keyring + rotazione
 
 Il keyring è una directory di file `<key_id>.pub`, ognuno la pubkey ed25519 **RAW 32B** (dalla `.pub.raw`
-di `keygen`), NON PEM - `ed25519-mini` legge 32 byte grezzi. Spedisci la pubkey grezza corrente **e** la precedente
+di `keygen`), NON PEM, poiché `ed25519-mini` legge 32 byte grezzi. Spedisci la pubkey grezza corrente **e** la precedente
 (doc §13) così una chiave ruotata non brickizza le installazioni più vecchie. `vdlu-sign` con il nuovo `key_id` e il dispositivo
-che sceglie `<keyring>/<key_id>.pub` (grezza) sono l'intero meccanismo di rotazione - nessuna modifica all'engine. Il keyring è
+che sceglie `<keyring>/<key_id>.pub` (grezza) sono l'intero meccanismo di rotazione, senza modifiche all'engine. Il keyring è
 **stabile** tra le release (solo la rotazione delle chiavi lo cambia): un re-vendor deve **verificare-non-copiare**, e mai
 sovrascriverlo con la `.pub` PEM PC-side.
 
-**I keyring multichiave DEVONO fissare la chiave del modulo.** L'engine restringe quale `key_id` può firmare un MODULE-UPDATE all'allowlist `key_id` della config (INTERFACES §5/§6), controllata fail-closed prima che la pubkey venga selezionata. Un keyring a chiave singola è sicuro di default (quella singola chiave è accettata). Ma un modulo il cui keyring porta ANCHE una chiave a fiducia inferiore - es. una chiave di fingerprint-feed accanto alla chiave di release - è rifiutato finché il suo `config` non dichiara la chiave del modulo, es. `key_id=vd-2026` (separate da virgola per la rotazione, es. `key_id=vd-2026,vd-2027`). Questo impedisce a una chiave a fiducia inferiore trapelata di firmare un aggiornamento root flashless.
+**I keyring multichiave DEVONO fissare la chiave del modulo.** L'engine restringe quale `key_id` può firmare un MODULE-UPDATE all'allowlist `key_id` della config (INTERFACES §5/§6), controllata fail-closed prima che la pubkey venga selezionata. Un keyring a chiave singola è sicuro di default (quella singola chiave è accettata). Ma un modulo il cui keyring porta ANCHE una chiave a fiducia inferiore (es. una chiave di fingerprint-feed accanto alla chiave di release) è rifiutato finché il suo `config` non dichiara la chiave del modulo, es. `key_id=vd-2026` (separate da virgola per la rotazione, es. `key_id=vd-2026,vd-2027`). Questo impedisce a una chiave a fiducia inferiore trapelata di firmare un aggiornamento root flashless.
 
 `vdlu-pack` **esclude il keyring e i binari `verify/` dal feed** (la radice di fiducia è solo-flash, mai servita via cavo), insieme a `baseline.json`, l'impalcatura dell'installer (`META-INF/`, `customize.sh`), il gate di flash `.vd/`, gli `update.json`/`update-mmrl.json` riempiti dalla CI, e i compagni `.sha256` per-file. Solo il contenuto proprio del modulo è aggiornabile via feed, quindi un manifest non può mai riscrivere l'ancora di fiducia sul dispositivo.
 

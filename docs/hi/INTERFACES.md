@@ -1,14 +1,39 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · [العربية](../ar/INTERFACES.md) · [Čeština](../cs/INTERFACES.md) · [Deutsch](../de/INTERFACES.md) · [Español](../es/INTERFACES.md) · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · हिन्दी · [Bahasa Indonesia](../id/INTERFACES.md) · [Italiano](../it/INTERFACES.md) · [日本語](../ja/INTERFACES.md) · [한국어](../ko/INTERFACES.md) · [Nederlands](../nl/INTERFACES.md) · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · [Русский](../ru/INTERFACES.md) · [Svenska](../sv/INTERFACES.md) · [ไทย](../th/INTERFACES.md) · [Türkçe](../tr/INTERFACES.md) · [Українська](../uk/INTERFACES.md) · [Tiếng Việt](../vi/INTERFACES.md) · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - इंटरफ़ेस अनुबंध (घटकों के बीच की सीवन)
+# VDLU इंटरफ़ेस अनुबंध (घटकों के बीच की सीवन)
 
-**अभिसरण का नियम:** हर घटक इस फ़ाइल के अनुरूप होता है। 4 एजेंटों के टुकड़ों को **एक-दूसरे में फ़िट होना** चाहिए - नीचे दिए गए
+**अभिसरण का नियम:** हर घटक इस फ़ाइल के अनुरूप होता है। 4 एजेंटों के टुकड़ों को **एक-दूसरे में फ़िट होना** चाहिए। नीचे दिए गए
 CLI हस्ताक्षर, फ़ाइल नाम और JSON कुंजियाँ **अपरिवर्तनीय** हैं (बदलाव का अर्थ है पहले यहाँ संरेखण करना)।
 
 रिपॉज़ से विरासत में मिले सिद्धांत: डिवाइस पर **शुद्ध POSIX sh** (कोई bashism नहीं, toybox/busybox +
-toybox के `sha256sum`/`gzip`/`base64` + fetch किया गया `curl` + अंतर्निहित `ed25519-mini` के साथ चलता है - दुबला, कोई बाइनरी
+toybox के `sha256sum`/`gzip`/`base64` + fetch किया गया `curl` + अंतर्निहित `ed25519-mini` के साथ चलता है, दुबला, कोई बाइनरी
 बंडल नहीं), **शून्य व्यर्थ टिप्पणियाँ**, **हमेशा release**, **विफलता पर कठोरता** (पुनः आरंभ करने योग्य ट्रांज़ैक्शन, कुछ भी
 झूठा "पूर्ण" नहीं, कुछ भी खोया नहीं), **कुछ भी ढीला नहीं**।
 
@@ -37,7 +62,7 @@ null ही रहता है)।
 
 ## 2. Engine CLI (ENGINE घटक)
 
-`sh update.sh <cmd>` - rc 0 = ठीक, !=0 = त्रुटि (stderr में कारण होता है):
+`sh update.sh <cmd>` rc लौटाता है, 0 = ठीक, !=0 = त्रुटि (stderr में कारण होता है):
 
 | cmd | करता है |
 |---|---|
@@ -66,9 +91,9 @@ Blob/manifest स्रोत: config से `source`। `<source>` + `/manifest
 - `enc`: `gz` (gzip `-9 -n`, नियतात्मक, डिवाइस पर toybox gunzip) केवल तब जब यह अच्छी तरह संपीड़ित होता है और
   आकार महत्वपूर्ण होता है, `sha256` हमेशा मूल सामग्री का होता है।
 - `sig`: `sig` फ़ील्ड के बिना कैनोनिकल manifest का हस्ताक्षर (verify का §4)।
-- **Trust-anchor exclusion (engine-side, VDLU#2):** engine plan से `vdlu/` के नीचे किसी भी `files[]`/`delete[]` path (इसके अपने `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config) को गिरा देता है - कभी fetch, apply, या delete नहीं - भले ही एक signed feed उन्हें ढोए। on-device trust anchor सिर्फ एक पूर्ण signed re-flash से बदलता है, wire पर नहीं, `vdlu-pack` भी `vdlu/` को producer-side बाहर करता है, तो यह एक leak हुई signing key के विरुद्ध एक दूसरा, engine-side guard है।
+- **Trust-anchor exclusion (engine-side, VDLU#2):** engine plan से `vdlu/` के नीचे किसी भी `files[]`/`delete[]` path (इसके अपने `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config) को गिरा देता है, कभी fetch, apply, या delete नहीं, भले ही एक signed feed उन्हें ढोए। on-device trust anchor सिर्फ एक पूर्ण signed re-flash से बदलता है, wire पर नहीं, `vdlu-pack` भी `vdlu/` को producer-side बाहर करता है, तो यह एक leak हुई signing key के विरुद्ध एक दूसरा, engine-side guard है।
 
-## 4. journal.json (ENGINE लिखता है, WEBUI पढ़ता है - प्रगति अनुबंध)
+## 4. journal.json (ENGINE लिखता है, WEBUI पढ़ता है, प्रगति अनुबंध)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -80,7 +105,7 @@ Blob/manifest स्रोत: config से `source`। `<source>` + `/manifest
 
 State मशीन (निश्चित क्रम): `PLANNED->FETCHING->FETCHED->APPLYING->APPLIED_LIVE->(PENDING_REBOOT|DONE)`।
 `DONE` केवल तब जब सब कुछ का पुनः-हैश मेल खाता है। एक stage किया गया REBOOT-hard ⇒ `PENDING_REBOOT` (`DONE` नहीं)। `fetch`
-चरण से निकास: `ERROR` (कठोर विफलता) या `DEFERRED` (net_policy ने डाउनलोड अवरुद्ध किया - सौम्य/पुनः आरंभ करने योग्य,
+चरण से निकास: `ERROR` (कठोर विफलता) या `DEFERRED` (net_policy ने डाउनलोड अवरुद्ध किया, सौम्य/पुनः आरंभ करने योग्य,
 कोई त्रुटि नहीं)।
 
 ## 5. config (key=value, प्रति पंक्ति एक, WEBUI में संपादन योग्य)
@@ -108,7 +133,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**Boot retry (offline) - धैर्यवान, बैटरी-सुरक्षित:** केवल `boot` पर (कभी check/auto-open पर नहीं)। यदि manifest
+**Boot retry (offline), धैर्यवान, बैटरी-सुरक्षित:** केवल `boot` पर (कभी check/auto-open पर नहीं)। यदि manifest
 fetch नेटवर्क के कारण विफल होता है (`fetch_offline` fetcher के exit द्वारा वर्गीकृत करता है), तो यह प्रतीक्षा करता है और सफलता तक
 पुनः प्रयास करता है या `boot_retry_minutes` का AWAKE-समय समाप्त होने तक। एक ऐसा डिज़ाइन जो **कुछ नहीं पकड़े रहता और बैटरी नहीं खींचता**:
 - **शून्य wakelock:** प्रयासों के बीच यह `sleep` है, जो deep-sleep में जम जाता है -> डिवाइस सामान्य रूप से सोता है
@@ -116,13 +141,13 @@ fetch नेटवर्क के कारण विफल होता है
 - **शून्य पकड़ा हुआ lock:** प्रयासों के बीच `acquire_lock_try`+release (प्रतीक्षा के दौरान lock नहीं पकड़े रहता) ->
   `run`/मैन्युअल check कभी अवरुद्ध नहीं होते, यदि इस बीच कोई मैन्युअल run एक TARGET stage करता है, तो boot स्थगित कर देता है।
 - **व्यर्थ में radio नहीं जगाता:** एक `net_allowed` probe (`net_type`/`ip route get` के माध्यम से, एक kernel route
-  lookup जो Android की policy-routing का सम्मान करता है, कोई packet नहीं) हर प्रयास को नियंत्रित करता है - यह केवल तब एक fetch खर्च करता है जब
+  lookup जो Android की policy-routing का सम्मान करता है, कोई packet नहीं) हर प्रयास को नियंत्रित करता है, यह केवल तब एक fetch खर्च करता है जब
   नेटवर्क प्रकट हो गया हो।
 - एक नियतात्मक विफलता (manifest/sig/downgrade) को कभी पुनः प्रयास नहीं करता। fetch पर `--connect-timeout 15` (captive portal पर
   अटकता नहीं)। `service.sh` इसे background में डालता है (boot कभी अटकता नहीं)।
 - ⛔ **HARD: `boot_retry_minutes>0` चालू करने के लिए धैर्यवान engine आवश्यक है** (वह जिसमें
   `net_allowed`+`acquire_lock_try` है, कैनोनिकल `da7115f4`+)। पिछला boot-retry (पूरी विंडो के दौरान lock पकड़े रहता है +
-  अंधाधुंध curl offline पुनः प्रयास करता है) **बैटरी खींचता है/radio जगाता है** - पुराने engine में retry चालू करना
+  अंधाधुंध curl offline पुनः प्रयास करता है) **बैटरी खींचता है/radio जगाता है**। पुराने engine में retry चालू करना
   एक आत्मघाती कदम है। इसे सक्षम करते समय, वर्तमान engine को vendor करें।
 
 **`net_policy` (any|wifi|mobile):** नेटवर्क प्रकार द्वारा **डाउनलोड** को नियंत्रित करता है। `net_type()` `ip route get`
@@ -144,11 +169,11 @@ Engine `97baf887`+ (`file://` को कभी नियंत्रित न�
   `ed25519-mini` बाइनरी (CLI `ed25519-mini <pub32> <msg> <sig64>`, rc 0=वैध/1=अमान्य/2=उपयोग)।
   rc!=0 = अस्वीकार। **`profile=hardened` ⇒ verify अनिवार्य, विफलता = abort।**
   `profile=trusted` ⇒ verify best-effort है (स्रोत पहले से SSH के माध्यम से विश्वसनीय), लेकिन हर blob का हैश हमेशा जाँचा जाता है।
-- **module-update कुंजी allowlist (fail-closed, pubkey चयन से पहले):** manifest का `key_id` एक स्वीकृत MODULE-UPDATE कुंजी होना चाहिए, इससे पहले कि `<key_id>.pub` चुना जाए - config का `key_id` (§5) वही allowlist है। keyring एक कम-भरोसे वाली कुंजी भी रख सकता है (जैसे एक fingerprint-feed कुंजी, स्वचालित, अलग खाता), allowlist के बिना, उस कुंजी से हस्ताक्षरित manifest लीक होने पर सत्यापित हो जाएगा और एक पूर्ण flashless root अपडेट लागू कर देगा। `verify_manifest` इसे दोनों profiles में लागू करता है और हल किए गए सेट को env `VDLU_KEYID_ALLOW` के माध्यम से `vdlu-verify` को देता है (ताकि standalone verifier भी सहमत हो)। अनसेट डिफ़ॉल्ट-सुरक्षित है (एकल-कुंजी keyring: केवल वही कुंजी, बहु-कुंजी keyring: `key_id` पिन होने तक अस्वीकृत)। fingerprint-feed trust root एक अलग पथ है जिसकी अपनी पिन की गई कुंजी है और यह प्रभावित नहीं होता।
+- **module-update कुंजी allowlist (fail-closed, pubkey चयन से पहले):** manifest का `key_id` एक स्वीकृत MODULE-UPDATE कुंजी होना चाहिए, इससे पहले कि `<key_id>.pub` चुना जाए। config का `key_id` (§5) वही allowlist है। keyring एक कम-भरोसे वाली कुंजी भी रख सकता है (जैसे एक fingerprint-feed कुंजी, स्वचालित, अलग खाता), allowlist के बिना, उस कुंजी से हस्ताक्षरित manifest लीक होने पर सत्यापित हो जाएगा और एक पूर्ण flashless root अपडेट लागू कर देगा। `verify_manifest` इसे दोनों profiles में लागू करता है और हल किए गए सेट को env `VDLU_KEYID_ALLOW` के माध्यम से `vdlu-verify` को देता है (ताकि standalone verifier भी सहमत हो)। अनसेट डिफ़ॉल्ट-सुरक्षित है (एकल-कुंजी keyring: केवल वही कुंजी, बहु-कुंजी keyring: `key_id` पिन होने तक अस्वीकृत)। fingerprint-feed trust root एक अलग पथ है जिसकी अपनी पिन की गई कुंजी है और यह प्रभावित नहीं होता।
 - `producer/vdlu-keygen <id> <out>` -> `<id>.pem` (priv) + `<id>.pub` (PEM, PC पर tooling के लिए) +
   `<id>.pub.raw` (**RAW 32B** = डिवाइस पर slim keyring का `<id>.pub`) उत्पन्न करता है। openssl `genpkey -algorithm ed25519`।
 
-## 7. Blob - सत्यापन (ENGINE)
+## 7. Blob सत्यापन (ENGINE)
 
 `<source>/blobs/<sha>` डाउनलोड करता है (या `.gz` यदि `enc=gz`), `.part` लिखता है, यदि `gz` तो डीकंप्रेस करता है (`gunzip`),
 `sha256sum` == manifest के `sha256` की जाँच करता है, मेल -> `$VDLU_DIR/blobs/<sha>` में atomic `mv`। एक ही blob पर 3
@@ -173,7 +198,7 @@ Engine `97baf887`+ (`file://` को कभी नियंत्रित न�
 - Toast: बार + `phase done/total · current`, `reboot_pending` के साथ समाप्ति पर ⇒ एक स्थायी banner "reboot to activate the .so"।
 - Auto-open (`auto_on_webui_open=1`): पहले एक QUIET `check()` करता है (कोई प्रगति toast नहीं), `run`+स्थायी toast केवल तब चलाता है जब `update && fetch>0`। अप-टू-डेट/ahead/कुछ-नया-नहीं = panel में एक inline परिणाम, शून्य बचा हुआ toast। मैन्युअल बटन की तरह गैर-घुसपैठी (toast केवल तब दिखता है जब एक वास्तविक डाउनलोड हो)। curl bootstrap एक-बार का है।
 
-## 10. डेमो में एकीकरण (INTEGRATION घटक) - SNIPPETS, live फ़ाइलों को संपादित न करें
+## 10. डेमो में एकीकरण (INTEGRATION घटक): SNIPPETS, live फ़ाइलों को संपादित न करें
 
 `integration/demo/` में उत्पादित करता है, snippets + एक `INTEGRATION.md` जो बताता है कि प्रत्येक कहाँ जाता है (लागू किए बिना):
 - `post-fs-data`/`service.sh` में `auto_on_reboot` hook (pre-zygote -> `update.sh boot`) और `auto_on_webui_open`।
@@ -208,7 +233,7 @@ curl root के रूप में चलता है -> exec से पह�
 `.work` में लिखता है (`ksu.exec` के माध्यम से chunked base64), `install-tool` को कॉल करता है। विश्वास = ऑन-डिवाइस जाँच, डाउनलोड नहीं।
 
 > 🪤 **Slim (fetch-bootstrap) ≠ अनिवार्य।** एक मॉड्यूल जिसका `bin/` उसकी अपनी सुविधाओं के लिए मौजूद है (उदा. यह
-> restic/rclone/age/tar/curl... बंडल करता है) ~2MB तक **दुबला नहीं होता** न ही curl डाउनलोड करता है - VDLU slim engine
+> restic/rclone/age/tar/curl... बंडल करता है) ~2MB तक **दुबला नहीं होता** न ही curl डाउनलोड करता है। VDLU slim engine
 > (gz, mini, baseline, fixes) को अपनाता है और अंतर्निहित toolchain का **पुनः उपयोग** करता है। केवल अपनी toolchain के बिना वाले मॉड्यूल
 > ~2MB प्राप्त करते हैं।
 

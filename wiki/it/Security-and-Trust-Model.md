@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Modello di Sicurezza e Fiducia
 
 VDLU aggiorna un modulo in loco, tramite rete, come root. È parecchio potere puntato su un file che proviene da un feed, quindi l'intero engine è costruito su un'unica assunzione:
@@ -12,7 +37,7 @@ Questa pagina è la storia completa della fiducia. Vedi [[Feed Format]] per lo s
 
 ## Versioni supportate
 
-Le correzioni di sicurezza arrivano nell'ultima `ENGINE_VERSION`; un manifest firmato
+Le correzioni di sicurezza arrivano nell'ultima `ENGINE_VERSION`. Un manifest firmato
 dichiara l'engine minimo di cui ha bisogno tramite `engine_min`, e l'engine on-device
 rifiuta un manifest che chiede più di quanto implementa. Gli engine vendorizzati più
 vecchi devono fare **re-vendor** per ottenere una correzione, non essere back-patchati
@@ -40,7 +65,7 @@ Un manifest viene accettato solo se **tutte** queste condizioni valgono per **og
 | Campo | Regola | Perché |
 |---|---|---|
 | `path` | non assoluto, nessun componente `..`, nessun componente `.`, nessun `./` iniziale, nessun `/./` incorporato, nessuno slash finale, nessun carattere di controllo (tab / newline) | un path deve restare dentro `MODULE_DIR`; un path assoluto o con `..` è write-anywhere |
-| `sha256` | corrisponde a `^[0-9a-f]{64}$` esattamente | uno sha non esadecimale verrebbe altrimenti interpolato in un path di shell; e l'indirizzo del contenuto, quindi deve essere un digest esadecimale puro e nient'altro |
+| `sha256` | corrisponde a `^[0-9a-f]{64}$` esattamente | uno sha non esadecimale verrebbe altrimenti interpolato in un path di shell; è l'indirizzo del contenuto, quindi deve essere un digest esadecimale puro e nient'altro |
 | `mode` | solo ottale (`[0-7]`) | una stringa mode diventa un argomento di `chmod` |
 | `size` | solo cifre, e `<=` al tetto di dimensione dell'engine | limita il download e la decompressione |
 | `class` | esattamente `live`, `soft` o `reboot` | la classe decide se un file si applica dal vivo o viene messo in staging per il reboot |
@@ -55,7 +80,7 @@ La seconda metà della regola: anche dopo che un valore passa la validazione, no
 
 ### Una seconda linea di difesa in fase di apply
 
-`validate_plan()` blocca `..` **lessicalmente**, ma un symlink preesistente già dentro l'albero potrebbe comunque reindirizzare una scrittura. Quindi in fase di apply `contained()` risolve il path target reale e conferma che si trovi sotto la base del modulo, fallendo closed quando non può risolvere. Le scritture sono atomiche (scrivi su un nome temp, poi `rename` sopra il target) e ogni sovrascrittura viene prima salvata in backup in `rollback/`; un backup fallito aborta l'apply invece di sovrascrivere senza una rete di sicurezza.
+`validate_plan()` blocca `..` **lessicalmente**, ma un symlink preesistente già dentro l'albero potrebbe comunque reindirizzare una scrittura. Quindi in fase di apply `contained()` risolve il path target reale e conferma che si trovi sotto la base del modulo, fallendo closed quando non può risolvere. Le scritture sono atomiche (scrivi su un nome temp, poi `rename` sopra il target) e ogni sovrascrittura viene prima salvata in backup in `rollback/`. Un backup fallito aborta l'apply invece di sovrascrivere senza una rete di sicurezza.
 
 ---
 
@@ -98,7 +123,7 @@ Quindi **qualsiasi cosa** diversa dal letterale `trusted` si risolve in comporta
 - `Trusted` con il case sbagliato -> hardened
 - un valore manomesso da MITM -> hardened
 
-Una versione precedente faceva defaultare a hardened una riga *mancante*, il che lasciava comunque un *valore* corrotto cadere nel percorso aperto. Quello era un fail-open: una stringa di profilo manomessa poteva accettare silenziosamente un manifest non firmato, e un manifest non firmato significa un `.so` fornito dall'attaccante scambiato in sotto MITM, che è esecuzione di codice remoto a livello root. L'inversione lo chiude. L'unico modo di ottenere la verifica rilassata e scrivere `trusted` esattamente, e anche allora gli hash dei blob vengono controllati. L'engine non è mai a un typo di distanza dall'accettare codice non firmato. (Il `tr -d` elimina gli spazi vaganti così un legittimo `trusted` con spaziatura sciatta non viene erroneamente rifiutato, senza riaprire il buco.)
+Una versione precedente faceva defaultare a hardened una riga *mancante*, il che lasciava comunque un *valore* corrotto cadere nel percorso aperto. Quello era un fail-open: una stringa di profilo manomessa poteva accettare silenziosamente un manifest non firmato, e un manifest non firmato significa un `.so` fornito dall'attaccante scambiato in sotto MITM, che è esecuzione di codice remoto a livello root. L'inversione lo chiude. L'unico modo di ottenere la verifica rilassata è scrivere `trusted` esattamente, e anche allora gli hash dei blob vengono controllati. L'engine non è mai a un typo di distanza dall'accettare codice non firmato. (Il `tr -d` elimina gli spazi vaganti così un legittimo `trusted` con spaziatura sciatta non viene erroneamente rifiutato, senza riaprire il buco.)
 
 **Questo test è load-bearing. Deve restare `!= trusted` e mai diventare `== hardened`.**
 
@@ -116,7 +141,7 @@ VDLU chiude questo con un vincolo: il campo `module` firmato dentro il manifest 
 
 La verifica sul dispositivo usa **ed25519-mini**, un minuscolo verificatore solo-verifica costruito su TweetNaCl (public domain). **Non c'è `openssl` sul dispositivo**.
 
-- La voce del keyring è la **chiave pubblica raw di 32 byte**, memorizzata come `keyring/<key_id>.pub`. (La chiave pubblica PEM è un artefatto solo lato PC; copiare un PEM nel keyring del dispositivo rompe la verifica, poiché il verificatore si aspetta esattamente 32 byte raw.)
+- La voce del keyring è la **chiave pubblica raw di 32 byte**, memorizzata come `keyring/<key_id>.pub`. (La chiave pubblica PEM è un artefatto solo lato PC. Copiare un PEM nel keyring del dispositivo rompe la verifica, poiché il verificatore si aspetta esattamente 32 byte raw.)
 - `vdlu-verify <manifest.json> <keyring_dir>` ricostruisce la forma canonica (il testo del manifest con il campo `sig` rimosso, compatto, chiavi ordinate), lo hasha nel messaggio esadecimale di 64 caratteri che la firma copre, decodifica la firma base64, controlla che sia di 64 byte, e chiede a `ed25519-mini <pub32> <msg> <sig64>` un verdetto. rc 0 = valido, qualsiasi altra cosa = rifiuto.
 - Il binario è statico per ABI (arm64-v8a, armeabi-v7a, x86, x86_64), con un `PROVENANCE.json` che fissa le esatte sorgenti TweetNaCl, l'hash del wrapper e i flag di build, così la cosa che gira come root è auditabile.
 - Il `key_id` dal manifest è esso stesso sanificato (nessun `/`, nessun `..`, nessuna virgoletta) prima di essere usato per scegliere un file del keyring, così non può evadere dalla directory del keyring.
@@ -127,7 +152,7 @@ Il keyring viene spedito dentro il modulo in fase di flash e non viene riscritto
 
 ### La rotazione della chiave non bricka le installazioni più vecchie
 
-Quando una chiave di firma viene ruotata, il keyring spedisce **sia la chiave pubblica raw corrente che quella precedente**. Il verificatore seleziona il file di chiave in base al `key_id` del manifest, così un feed ancora firmato dalla vecchia chiave verifica rispetto alla vecchia pubkey, e un feed firmato dalla nuova chiave verifica rispetto a quella nuova. Un dispositivo che non ha aggiornato oltre la rotazione continua a funzionare; nulla resta bloccato.
+Quando una chiave di firma viene ruotata, il keyring spedisce **sia la chiave pubblica raw corrente che quella precedente**. Il verificatore seleziona il file di chiave in base al `key_id` del manifest, così un feed ancora firmato dalla vecchia chiave verifica rispetto alla vecchia pubkey, e un feed firmato dalla nuova chiave verifica rispetto a quella nuova. Un dispositivo che non ha aggiornato oltre la rotazione continua a funzionare. Nulla resta bloccato.
 
 ---
 
@@ -150,7 +175,7 @@ Il feed di fingerprint mantiene la propria radice di fiducia vincolata separata,
 
 ## L'esclusione dell'ancora di fiducia lato-engine
 
-L'allowlist di cui sopra decide *quale* chiave può firmare un aggiornamento di modulo. Una modifica successiva (`ENGINE_VERSION` 5) chiude il rischio adiacente dall'altro lato: cosa un feed validamente firmato è persino autorizzato a toccare. Un feed pubblicato porta l'intero albero del modulo, e quell'albero include la directory `vdlu/` propria del modulo - l'engine, lo shim `vdlu-verify`, i binari `verify/`, il keyring e la config. Quelle sono l'ancora di fiducia. Se un aggiornamento potesse riscriverle, una singola chiave di firma trapelata potrebbe spedire un nuovo verificatore o un nuovo keyring e persistere root indefinitamente.
+L'allowlist di cui sopra decide *quale* chiave può firmare un aggiornamento di modulo. Una modifica successiva (`ENGINE_VERSION` 5) chiude il rischio adiacente dall'altro lato: cosa un feed validamente firmato è persino autorizzato a toccare. Un feed pubblicato porta l'intero albero del modulo, e quell'albero include la directory `vdlu/` propria del modulo: l'engine, lo shim `vdlu-verify`, i binari `verify/`, il keyring e la config. Quelle sono l'ancora di fiducia. Se un aggiornamento potesse riscriverle, una singola chiave di firma trapelata potrebbe spedire un nuovo verificatore o un nuovo keyring e persistere root indefinitamente.
 
 Quindi l'engine **ignora** ogni path `vdlu/` in un piano recuperato. Non li recupera, applica o elimina mai, anche quando il manifest li elenca, e non rifiuta nemmeno il manifest: il resto del modulo si aggiorna comunque normalmente, e solo i path `vdlu/` vengono scartati silenziosamente. L'ancora di fiducia può cambiare **solo** tramite un re-flash firmato completo dello zip del modulo, mai via cavo. Questo completa l'esclusione lato-producer in `vdlu-pack` (che tiene quei path fuori dal feed in primo luogo) con un secondo guard indipendente sul dispositivo. La stessa modifica ha anche abbassato le soglie di hardening a **128 MiB per file** e **2 MiB per manifest**. Segnalato da Solomag (VD-Modules#1).
 
@@ -158,7 +183,7 @@ Quindi l'engine **ignora** ogni path `vdlu/` in un piano recuperato. Non li recu
 
 ## Cosa chiude il tools-manifest
 
-Il bootstrap di fetch leggero scarica un `curl` statico al primo uso per i moduli che non ne spediscono uno proprio. Poiché quel binario gira come root, la firma del suo stesso manifest (ed25519-mini) e il suo hash sono **obbligatori in qualsiasi profilo**, incluso `trusted`, prima che venga mai installato o eseguito. La webview è solo trasporto; la fiducia viene dal controllo di firma e hash sul dispositivo, mai dal fatto che un download sia riuscito.
+Il bootstrap di fetch leggero scarica un `curl` statico al primo uso per i moduli che non ne spediscono uno proprio. Poiché quel binario gira come root, la firma del suo stesso manifest (ed25519-mini) e il suo hash sono **obbligatori in qualsiasi profilo**, incluso `trusted`, prima che venga mai installato o eseguito. La webview è solo trasporto. La fiducia viene dal controllo di firma e hash sul dispositivo, mai dal fatto che un download sia riuscito.
 
 ---
 
@@ -168,14 +193,14 @@ Anche possedendo il feed, o sedendo sul filo come MITM completo, un attaccante n
 
 - **Scrivere fuori dal modulo.** Path assoluti, `..`, `.`, caratteri di controllo e slash finali sono tutti rifiutati prima di qualsiasi apply, e il reindirizzamento via symlink viene colto di nuovo in fase di apply.
 - **Cancellare fuori dal modulo.** Le voci `delete[]` passano la stessa validazione di path.
-- **Iniettare un comando.** Nessun valore del manifest viene interpolato in una shell o in `awk system()`; `sha256` deve essere esadecimale puro a 64 cifre o l'intero manifest viene rifiutato.
+- **Iniettare un comando.** Nessun valore del manifest viene interpolato in una shell o in `awk system()`. `sha256` deve essere esadecimale puro a 64 cifre o l'intero manifest viene rifiutato.
 - **Spedire codice non firmato a un'installazione pubblica.** `hardened` rende la firma obbligatoria, e il profilo è fail-closed per inversione, così nessun typo o valore manomesso lo declassa.
 - **Firmare un aggiornamento di modulo con una chiave a minore fiducia.** Il `key_id` di aggiornamento modulo è vincolato a una allowlist fail-closed, controllata prima che la pubkey venga selezionata, così una chiave di feed di fingerprint trapelata che condivide il keyring non può firmare un aggiornamento root completo.
 - **Servire qui il feed firmato di un altro modulo.** Il campo `module` firmato deve essere uguale a questo `MODID`.
 - **Riportarti indietro.** Il downgrade è bloccato in `hardened`.
-- **Corrompere un blob non rilevato.** Ogni blob scaricato viene ri-hashato rispetto allo `sha256` del manifest in entrambi i profili; una non corrispondenza dopo tre tentativi aborta la fase senza nulla applicato.
+- **Corrompere un blob non rilevato.** Ogni blob scaricato viene ri-hashato rispetto allo `sha256` del manifest in entrambi i profili. Una non corrispondenza dopo tre tentativi aborta la fase senza nulla applicato.
 - **Scambiare in un falso fetcher root.** Il `curl` bootstrappato viene controllato per firma e hash prima di essere installato o eseguito, in ogni profilo.
-- **Applicare a metà un aggiornamento corrotto.** La transazione raggiunge `DONE` solo quando un re-hash di tutto corrisponde; un apply fallito fa rollback invece di sovrascrivere senza un backup.
+- **Applicare a metà un aggiornamento corrotto.** La transazione raggiunge `DONE` solo quando un re-hash di tutto corrisponde. Un apply fallito fa rollback invece di sovrascrivere senza un backup.
 
 ---
 

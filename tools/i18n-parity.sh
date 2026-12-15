@@ -17,7 +17,7 @@
 #  Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
 #  E-mail         : vd.priv8@pm.me
 # ======================================================================
-# i18n-parity.sh - assert every WebUI translation defines the SAME key set.
+# i18n-parity.sh, assert every WebUI translation defines the SAME key set.
 #
 # Each webui/i18n/<lang>.js must carry exactly the key set of the English base.
 # The base is webui/i18n/en.js if present, else the DEFAULT_I18N object in

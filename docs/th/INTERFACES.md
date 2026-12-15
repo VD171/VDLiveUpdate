@@ -1,14 +1,39 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · [العربية](../ar/INTERFACES.md) · [Čeština](../cs/INTERFACES.md) · [Deutsch](../de/INTERFACES.md) · [Español](../es/INTERFACES.md) · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · [हिन्दी](../hi/INTERFACES.md) · [Bahasa Indonesia](../id/INTERFACES.md) · [Italiano](../it/INTERFACES.md) · [日本語](../ja/INTERFACES.md) · [한국어](../ko/INTERFACES.md) · [Nederlands](../nl/INTERFACES.md) · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · [Русский](../ru/INTERFACES.md) · [Svenska](../sv/INTERFACES.md) · ไทย · [Türkçe](../tr/INTERFACES.md) · [Українська](../uk/INTERFACES.md) · [Tiếng Việt](../vi/INTERFACES.md) · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - สัญญาอินเทอร์เฟซ (รอยต่อระหว่างคอมโพเนนต์)
+# VDLU สัญญาอินเทอร์เฟซ (รอยต่อระหว่างคอมโพเนนต์)
 
-**กฎแห่งการบรรจบ (Law of convergence):** ทุกคอมโพเนนต์ต้องสอดคล้องกับไฟล์นี้ ชิ้นส่วนจาก 4 เอเจนต์ต้อง **ประกอบเข้ากันได้** - ลายเซ็น
+**กฎแห่งการบรรจบ (Law of convergence):** ทุกคอมโพเนนต์ต้องสอดคล้องกับไฟล์นี้ ชิ้นส่วนจาก 4 เอเจนต์ต้อง **ประกอบเข้ากันได้** ลายเซ็น
 CLI, ชื่อไฟล์ และคีย์ JSON ด้านล่างนี้ **เปลี่ยนแปลงไม่ได้** (การเปลี่ยนแปลงหมายถึงต้องปรับให้ตรงกันที่นี่ก่อน)
 
 หลักการที่สืบทอดมาจากรีโพ: **pure POSIX sh** บนอุปกรณ์ (ไม่มี bashism, รันด้วย toybox/busybox +
-`sha256sum`/`gzip`/`base64` ของ toybox + `curl` ที่ดึงมา + `ed25519-mini` ที่ฝังไว้ - เรียว ไม่มีชุด bin
+`sha256sum`/`gzip`/`base64` ของ toybox + `curl` ที่ดึงมา + `ed25519-mini` ที่ฝังไว้ เรียว ไม่มีชุด bin
 ติดมาด้วย), **ไม่มีคอมเมนต์ที่ไม่จำเป็น**, **เป็น release เสมอ**, **เข้มงวดเมื่อล้มเหลว** (ทรานแซกชันที่กลับมาทำต่อได้, ไม่มีอะไร
 "เสร็จแล้ว" แบบปลอม ๆ, ไม่มีอะไรสูญหาย), **ไม่ผ่อนปรนอะไร**
 
@@ -37,7 +62,7 @@ $VDLU_DIR = /data/adb/<module>/vdlu
 
 ## 2. CLI ของเอนจิน (คอมโพเนนต์ ENGINE)
 
-`sh update.sh <cmd>` - rc 0 = ok, !=0 = error (stderr มีเหตุผลอยู่):
+`sh update.sh <cmd>` คืนค่า rc 0 = ok, !=0 = error (stderr มีเหตุผลอยู่):
 
 | cmd | ทำอะไร |
 |---|---|
@@ -67,12 +92,12 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   ขนาดมีนัยสำคัญ, `sha256` เป็นของเนื้อหาต้นฉบับ เสมอ
 - `sig`: ลายเซ็นของ manifest เชิง canonical โดยไม่มีฟิลด์ `sig` (§4 ของ verify)
 - **การกัน trust anchor (ฝั่ง engine, VDLU#2):** engine ทิ้งจาก plan ทุก path `files[]`/`delete[]` ที่อยู่
-  ภายใต้ `vdlu/` (`update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config ของตัวเอง) - ไม่เคย fetch, apply,
-  หรือลบ - แม้ว่าฟีดที่เซ็นแล้วจะพกมันมา trust anchor บนอุปกรณ์เปลี่ยนได้เฉพาะด้วยการ re-flash ที่เซ็นแล้ว
+  ภายใต้ `vdlu/` (`update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config ของตัวเอง) โดยไม่เคย fetch, apply,
+  หรือลบ แม้ว่าฟีดที่เซ็นแล้วจะพกมันมา trust anchor บนอุปกรณ์เปลี่ยนได้เฉพาะด้วยการ re-flash ที่เซ็นแล้ว
   เต็มรูปแบบ ไม่ใช่ผ่านเครือข่าย, `vdlu-pack` ก็กัน `vdlu/` ออกฝั่ง producer ด้วย ดังนั้นนี่จึงเป็น guard ที่สอง
   ฝั่ง engine ต่อคีย์สำหรับเซ็นที่รั่วไหล
 
-## 4. journal.json (ENGINE เขียน, WEBUI อ่าน - สัญญาเรื่องความคืบหน้า)
+## 4. journal.json (ENGINE เขียน, WEBUI อ่าน, สัญญาเรื่องความคืบหน้า)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -84,7 +109,7 @@ $VDLU_DIR = /data/adb/<module>/vdlu
 
 เครื่องจักรสถานะ (ลำดับตายตัว): `PLANNED->FETCHING->FETCHED->APPLYING->APPLIED_LIVE->(PENDING_REBOOT|DONE)`
 `DONE` เกิดขึ้นเมื่อ re-hash ของ ทุกอย่าง ตรงกันเท่านั้น หาก stage REBOOT-hard => `PENDING_REBOOT` (ไม่ใช่ `DONE`) ทางออก
-จากเฟส `fetch`: `ERROR` (ความล้มเหลวร้ายแรง) หรือ `DEFERRED` (net_policy บล็อกการดาวน์โหลด - ไม่เป็นอันตราย/กลับมาทำต่อได้,
+จากเฟส `fetch`: `ERROR` (ความล้มเหลวร้ายแรง) หรือ `DEFERRED` (net_policy บล็อกการดาวน์โหลด ไม่เป็นอันตราย/กลับมาทำต่อได้,
 ไม่ใช่ error)
 
 ## 5. config (key=value, หนึ่งต่อบรรทัด, แก้ไขได้ใน WEBUI)
@@ -112,7 +137,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**Boot retry (ออฟไลน์) - อดทน (PATIENT), ประหยัดแบตเตอรี่:** เฉพาะตอน `boot` (ไม่เคยตอน check/auto-open) หากการดึง
+**Boot retry (ออฟไลน์), อดทน (PATIENT), ประหยัดแบตเตอรี่:** เฉพาะตอน `boot` (ไม่เคยตอน check/auto-open) หากการดึง
 manifest ล้มเหลวเพราะ เครือข่าย (`fetch_offline` จำแนกจาก exit ของ fetcher) มันจะรอแล้วลองใหม่จนกว่าจะ
 สำเร็จ หรือ จนกว่า AWAKE-time จำนวน `boot_retry_minutes` จะหมดลง การออกแบบที่ **ไม่ยึดอะไรไว้และไม่ดูดแบตเตอรี่**:
 - **Zero wakelock:** ระหว่างรอบมันคือ `sleep` ซึ่งถูกแช่แข็งใน deep-sleep -> อุปกรณ์หลับได้ตามปกติ
@@ -120,13 +145,13 @@ manifest ล้มเหลวเพราะ เครือข่าย (`fetc
 - **Zero held lock:** `acquire_lock_try`+release ระหว่างรอบ (ไม่ยึด lock ไว้ขณะรอ) ->
   `run`/การ check ด้วยมือไม่เคยถูกบล็อก, ถ้าการ run ด้วยมือ stage TARGET ในระหว่างนั้น boot จะเลื่อนออกไป
 - **ไม่ปลุกวิทยุ (radio) โดยไม่จำเป็น:** การ probe แบบ `net_allowed` (ผ่าน `net_type`/`ip route get`, การ
-  lookup route ของ kernel ที่เคารพ policy-routing ของ Android, ไม่มีแพ็กเก็ต) คอยคุมแต่ละรอบ - มันใช้ fetch
+  lookup route ของ kernel ที่เคารพ policy-routing ของ Android, ไม่มีแพ็กเก็ต) คอยคุมแต่ละรอบ ดังนั้นมันใช้ fetch
   ก็ต่อเมื่อเครือข่ายปรากฏขึ้นแล้วเท่านั้น
 - ไม่เคย ลองใหม่กับความล้มเหลวแบบ deterministic (manifest/sig/downgrade) `--connect-timeout 15` บน fetch (ไม่
   ค้างกับ captive portal) `service.sh` รันมันเป็น background (boot ไม่เคยค้าง)
 - ⛔ **HARD: การเปิด `boot_retry_minutes>0` ต้องใช้เอนจินแบบ PATIENT** (ตัวที่มี
   `net_allowed`+`acquire_lock_try`, canonical `da7115f4`+) boot-retry รุ่นก่อน (ยึด lock ไว้ตลอดทั้ง
-  หน้าต่างเวลา + ลองใหม่ด้วย blind curl ขณะออฟไลน์) **ดูดแบตเตอรี่/ปลุกวิทยุ** - การเปิดการลองใหม่ในเอนจินเก่า
+  หน้าต่างเวลา + ลองใหม่ด้วย blind curl ขณะออฟไลน์) **ดูดแบตเตอรี่/ปลุกวิทยุ** การเปิดการลองใหม่ในเอนจินเก่า
   เป็น footgun เมื่อจะเปิดใช้งาน ให้ vendor เอนจินปัจจุบัน
 
 **`net_policy` (any|wifi|mobile):** คอยคุม **การดาวน์โหลด** ตามประเภทเครือข่าย `net_type()` จำแนก egress
@@ -148,11 +173,11 @@ check/boot ครั้งถัดไปบนเครือข่ายที
   `ed25519-mini` ที่ฝังไว้ (CLI `ed25519-mini <pub32> <msg> <sig64>`, rc 0=valid/1=invalid/2=usage)
   rc!=0 = reject **`profile=hardened` => verify จำเป็น, ล้มเหลว = abort**
   `profile=trusted` => verify เป็น best-effort (แหล่งเชื่อถือแล้วผ่าน SSH), แต่ hash ของทุก blob ถูกตรวจสอบ เสมอ
-- **allowlist ของคีย์ module-update (fail-closed, ก่อนการเลือก pubkey):** `key_id` ของ manifest ต้องเป็นคีย์ MODULE-UPDATE ที่ยอมรับแล้วก่อนที่จะเลือก `<key_id>.pub` - `key_id` ของ config (§5) คือ allowlist นั้น keyring อาจพกคีย์ที่ความเชื่อถือต่ำกว่าได้ด้วย (เช่น คีย์ fingerprint-feed, อัตโนมัติ, คนละบัญชี) หากไม่มี allowlist, manifest ที่เซ็นด้วยคีย์นั้นจะผ่านการตรวจสอบและใช้การอัปเดต flashless root เต็มรูปแบบหากรั่วไหล `verify_manifest` บังคับใช้ในทั้งสอง profiles และส่งเซ็ตที่แก้แล้วให้ `vdlu-verify` ผ่าน env `VDLU_KEYID_ALLOW` (เพื่อให้ verifier แบบ standalone เห็นตรงกัน) ไม่ได้ตั้งค่า = ปลอดภัยโดยปริยาย (keyring คีย์เดียว: เฉพาะคีย์นั้น, keyring หลายคีย์: ปฏิเสธจนกว่าจะปักหมุด `key_id`) รากความเชื่อถือของ fingerprint-feed เป็นเส้นทางแยกต่างหากที่มีคีย์ปักหมุดของตัวเอง และไม่ได้รับผลกระทบ
+- **allowlist ของคีย์ module-update (fail-closed, ก่อนการเลือก pubkey):** `key_id` ของ manifest ต้องเป็นคีย์ MODULE-UPDATE ที่ยอมรับแล้วก่อนที่จะเลือก `<key_id>.pub` ทั้งนี้ `key_id` ของ config (§5) คือ allowlist นั้น keyring อาจพกคีย์ที่ความเชื่อถือต่ำกว่าได้ด้วย (เช่น คีย์ fingerprint-feed, อัตโนมัติ, คนละบัญชี) หากไม่มี allowlist, manifest ที่เซ็นด้วยคีย์นั้นจะผ่านการตรวจสอบและใช้การอัปเดต flashless root เต็มรูปแบบหากรั่วไหล `verify_manifest` บังคับใช้ในทั้งสอง profiles และส่งเซ็ตที่แก้แล้วให้ `vdlu-verify` ผ่าน env `VDLU_KEYID_ALLOW` (เพื่อให้ verifier แบบ standalone เห็นตรงกัน) ไม่ได้ตั้งค่า = ปลอดภัยโดยปริยาย (keyring คีย์เดียว: เฉพาะคีย์นั้น, keyring หลายคีย์: ปฏิเสธจนกว่าจะปักหมุด `key_id`) รากความเชื่อถือของ fingerprint-feed เป็นเส้นทางแยกต่างหากที่มีคีย์ปักหมุดของตัวเอง และไม่ได้รับผลกระทบ
 - `producer/vdlu-keygen <id> <out>` -> สร้าง `<id>.pem` (priv) + `<id>.pub` (PEM, สำหรับ tooling บน PC) +
   `<id>.pub.raw` (**RAW 32B** = `<id>.pub` ของ keyring แบบเรียวบนอุปกรณ์) openssl `genpkey -algorithm ed25519`
 
-## 7. Blob - การตรวจสอบ (ENGINE)
+## 7. การตรวจสอบ Blob (ENGINE)
 
 ดาวน์โหลด `<source>/blobs/<sha>` (หรือ `.gz` ถ้า `enc=gz`), เขียน `.part`, ถ้าเป็น `gz` ก็ decompress (`gunzip`),
 ตรวจสอบ `sha256sum` == `sha256` ของ manifest, ตรงกัน -> `mv` แบบ atomic ไปยัง `$VDLU_DIR/blobs/<sha>` ล้มเหลว 3 ครั้งบน
@@ -177,7 +202,7 @@ blob เดียวกัน = ยกเลิกเฟส (ไม่มีก�
 - Toast: บาร์ + `phase done/total · current`, เมื่อจบด้วย `reboot_pending` => แบนเนอร์ถาวร "reboot to activate the .so"
 - Auto-open (`auto_on_webui_open=1`): ทำ `check()` แบบ เงียบ ก่อน (ไม่มี toast ความคืบหน้า), จะยิง `run`+toast ถาวรก็ต่อเมื่อ `update && fetch>0` ทันสมัยแล้ว/ล้ำหน้า/ไม่มีอะไรใหม่ = ผลลัพธ์ inline ในแผง, ไม่มี toast ค้าง ไม่รบกวนเหมือนปุ่มกดเอง (toast ปรากฏเฉพาะเมื่อมีการดาวน์โหลดจริง) การ bootstrap curl เป็นครั้งเดียว
 
-## 10. การ Integrate เข้ากับ demo (คอมโพเนนต์ INTEGRATION) - SNIPPET, อย่าแก้ไฟล์ที่ใช้งานจริง
+## 10. การ Integrate เข้ากับ demo (คอมโพเนนต์ INTEGRATION): SNIPPET, อย่าแก้ไฟล์ที่ใช้งานจริง
 
 ผลิต, ใน `integration/demo/`, snippet + `INTEGRATION.md` ที่ระบุว่าแต่ละอันไปอยู่ตรงไหน (โดยไม่ apply):
 - hook `auto_on_reboot` ใน `post-fs-data`/`service.sh` (pre-zygote -> `update.sh boot`) และ `auto_on_webui_open`
@@ -212,7 +237,7 @@ curl รันในฐานะ root -> sig+hash ก่อน exec ปิดช
 ไว้ที่ `.work` (base64 เป็น chunk ผ่าน `ksu.exec`), เรียก `install-tool` ความเชื่อถือ = การเช็คบนอุปกรณ์, ไม่ใช่การดาวน์โหลด
 
 > 🪤 **Slim (fetch-bootstrap) != จำเป็น** โมดูลที่มี `bin/` อยู่เพื่อฟีเจอร์ของ ตัวเอง (เช่น bundle
-> restic/rclone/age/tar/curl...) **ไม่** เรียวลงเหลือ ~2MB และไม่ดาวน์โหลด curl - VDLU รับเอนจินแบบ slim
+> restic/rclone/age/tar/curl...) **ไม่** เรียวลงเหลือ ~2MB และไม่ดาวน์โหลด curl VDLU รับเอนจินแบบ slim
 > (gz, mini, baseline, fixes) และ **ใช้ซ้ำ** toolchain ที่ฝังไว้ เฉพาะโมดูลที่ไม่มี toolchain ของตัวเอง
 > เท่านั้นที่ได้รับ ~2MB เพิ่ม
 

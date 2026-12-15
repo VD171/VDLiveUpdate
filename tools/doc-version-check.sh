@@ -17,7 +17,7 @@
 #  Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
 #  E-mail         : vd.priv8@pm.me
 # ======================================================================
-# doc-version-check.sh - guard against doc/engine drift.
+# doc-version-check.sh, guard against doc/engine drift.
 #
 # Asserts, fail-closed:
 #   1. engine/update.sh ENGINE_VERSION == the "(current)" row in TRUST-MODEL.md
@@ -54,7 +54,7 @@ for pair in "engine:$ev" "TRUST-MODEL.md:$sv" "CHANGELOG.md:$cv"; do
 done
 
 if [ "$fail" = 0 ] && { [ "$ev" != "$sv" ] || [ "$ev" != "$cv" ]; }; then
-	echo "DRIFT: ENGINE_VERSION mismatch - engine=$ev TRUST-MODEL.md=$sv CHANGELOG.md=$cv" >&2
+	echo "DRIFT: ENGINE_VERSION mismatch, engine=$ev TRUST-MODEL.md=$sv CHANGELOG.md=$cv" >&2
 	fail=1
 fi
 [ "$fail" = 0 ] && echo "version: ENGINE_VERSION=$ev (engine == TRUST-MODEL.md == CHANGELOG.md)"

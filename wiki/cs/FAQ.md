@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 Krátké odpovědi na otázky, které se vyskytují nejčastěji. Každá odkazuje na stránku s
@@ -53,7 +78,7 @@ Zařízení vybírá `<keyring>/<key_id>.pub` podle `key_id` manifestu,
 takže není potřeba žádná změna enginu. Dodávání jak aktuálního, tak předchozího veřejného klíče
 znamená, že rotovaný klíč nikdy nezabije starší instalace. Protože rotace ponechává v keyringu více než jeden klíč, musíte také připnout, který klíč smí podepsat aktualizaci modulu: nastavte konfiguraci `key_id` (oddělenou čárkami během okna rotace). Keyring s jediným klíčem se připne automaticky a nepotřebuje konfiguraci. Viz [[Security and Trust Model]].
 
-## hardened vs trusted - který použiji?
+## hardened vs trusted: který použiji?
 
 Použijte `hardened` pro jakýkoli veřejný feed (servírován přes `https`, např. GitHub Pages).
 Činí podpis povinným a blokuje downgrady. Použijte `trusted` jen pro
@@ -66,7 +91,7 @@ je to fail-closed výchozí a jakákoli hodnota jiná než `trusted` je považov
 
 Aktualizace přeruší a nic se neaplikuje. Chybný manifest je zamítnut celý
 pomocí `validate_plan()` před jakýmkoli fetchem. Blob, jehož sha256 neodpovídá
-manifestu, je zamítnut; tři selhání na stejném blobu přeruší fázi fetch, aniž by se
+manifestu, je zamítnut. Tři selhání na stejném blobu přeruší fázi fetch, aniž by se
 cokoli aplikovalo. Při jakémkoli tvrdém selhání žurnál zaznamená `ERROR` a modul
 zůstane netknutý. Viz [[Engine]].
 
@@ -89,7 +114,7 @@ KernelSU, APatch i Magisk stejně. Používá WebUI most root manageru
 
 ## Jak velká je stopa na zařízení?
 
-Malá. Engine jsou skripty; jediné binární soubory jsou per-ABI ověřovač `ed25519-mini`
+Malá. Engine jsou skripty. Jediné binární soubory jsou per-ABI ověřovač `ed25519-mini`
 (nepatrný) a, pro `https` zdroj, statické `curl` (~1MB), které se
 jednou stáhne a uloží do cache. Modul, který již svazuje vlastní `curl`, ho znovu použije
 a nepřidá žádné stažení vůbec. Tier-2 cache blobů drží ověřený obsah plus

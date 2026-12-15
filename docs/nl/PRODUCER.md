@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../PRODUCER.md) · [العربية](../ar/PRODUCER.md) · [Čeština](../cs/PRODUCER.md) · [Deutsch](../de/PRODUCER.md) · [Español](../es/PRODUCER.md) · [فارسی](../fa/PRODUCER.md) · [Français](../fr/PRODUCER.md) · [हिन्दी](../hi/PRODUCER.md) · [Bahasa Indonesia](../id/PRODUCER.md) · [Italiano](../it/PRODUCER.md) · [日本語](../ja/PRODUCER.md) · [한국어](../ko/PRODUCER.md) · Nederlands · [Polski](../pl/PRODUCER.md) · [Português](../pt/PRODUCER.md) · [Русский](../ru/PRODUCER.md) · [Svenska](../sv/PRODUCER.md) · [ไทย](../th/PRODUCER.md) · [Türkçe](../tr/PRODUCER.md) · [Українська](../uk/PRODUCER.md) · [Tiếng Việt](../vi/PRODUCER.md) · [中文](../zh/PRODUCER.md)
 
 ---
@@ -45,7 +70,7 @@ herschreven, zodat publiceren incrementeel is en de onveranderde / teruggedraaid
 Een blob wordt één keer opgeslagen, in één formaat: `blobs/<sha256>` (raw) of `blobs/<sha256>.gz` (gz). Het toestel
 decomprimeert met toybox `gunzip` (altijd aanwezig), zodat er geen zstd wordt meegebundeld.
 
-### `class`-beslissing (vdlu-pack) - reboot-taxonomie
+### `class`-beslissing (vdlu-pack): reboot-taxonomie
 
 Afgeleid uit het pad (INTERFACES §3, doc §4). Alleen standaardwaarden, een padregel downgradt nooit `reboot`->`live`.
 
@@ -60,14 +85,14 @@ Symlinks worden **niet gevolgd** (lekt nooit inhoud van buiten de boom, bijv. ee
 Niet-reguliere bestanden (dirs, fifos, devices) worden overgeslagen. `built` respecteert `SOURCE_DATE_EPOCH` voor
 reproduceerbare manifesten.
 
-### Baseline (de installatie-seed) - ongetekend, sleutelloos
+### Baseline (de installatie-seed): ongetekend, sleutelloos
 
 `baseline.json` (geleverd op `vdlu/baseline.json` in de module-zip) seedt `current.json` bij een verse installatie
 zodat het toestel "current" wordt geboren (geen from:0, geen her-fetch). De engine behandelt het als een **lokale vertrouwde seed**
-(het arriveerde in de geflashte zip, die de installatie-vertrouwensgrens is) en **verifieert zijn handtekening NIET** -
-alleen het manifest dat FETCHED is van de feed gaat door `vdlu-verify`. Dus de baseline heeft **geen sleutel** nodig: het is
+(het arriveerde in de geflashte zip, die de installatie-vertrouwensgrens is) en **verifieert zijn handtekening NIET**.
+Alleen het manifest dat FETCHED is van de feed gaat door `vdlu-verify`. Dus de baseline heeft **geen sleutel** nodig: het is
 gewoon `vdlu-pack`-output over de geleverde boom (ongetekend, `sig`/`key_id` blijven leeg). Een CI kan daarom
-**sleutelloos** worden gegenereerd, waardoor de signeersleutel 100% buiten CI blijft - alleen de gepubliceerde FEED wordt getekend (operator,
+**sleutelloos** worden gegenereerd, waardoor de signeersleutel 100% buiten CI blijft. Alleen de gepubliceerde FEED wordt getekend (operator,
 lokaal). `vdlu-pack` sluit `baseline.json` uit van zijn eigen manifest (anti-zelfreferentie). Niet-fataal indien
 afwezig: het toestel begint gewoon vanaf from:0 bij de eerste update, nooit kapot.
 
@@ -103,8 +128,8 @@ printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
 hashen. Of de waarde-placeholder leeg is (`"sig":""`, signeertijd) of gevuld (verifytijd) levert identieke
 canonieke bytes op, dus signeren en verifiëren komen per constructie overeen.
 
-Python reproduceert het als `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` daarna sha256 - gebruikt
-alleen om te cross-checken, de gezaghebbende producenten zijn de twee sh-tools.
+Python reproduceert het als `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` daarna sha256, alleen gebruikt
+om te cross-checken. De gezaghebbende producenten zijn de twee sh-tools.
 
 ## Handtekening (ed25519)
 
@@ -112,24 +137,24 @@ alleen om te cross-checken, de gezaghebbende producenten zijn de twee sh-tools.
   voor signeren/openssl) + `openssl pkey -pubout -outform DER | tail -c 32` -> **`.pub.raw` (RAW 32B)** (de ed25519
   SPKI DER is een 12-byte prefix + de 32-byte sleutel, dus `tail -c 32` IS de sleutel). Het zendt BEIDE uit.
 - `vdlu-sign` (PC): `openssl pkeyutl -sign -rawin` over de canonieke sha256-hex, handtekening opgeslagen als base64.
-- `vdlu-verify` (**toestel, slank**): `ed25519-mini <pubkey32> <msg> <sig64>` - leest de keyring als de **RAW 32B**
+- `vdlu-verify` (**toestel, slank**): `ed25519-mini <pubkey32> <msg> <sig64>`, leest de keyring als de **RAW 32B**
   pubkey, GEEN openssl op het toestel. `key_id` is pad-gesaneerd (geen `/`, `.`, `..`, `"`). 🚨 De keyring levert de
   **`.pub.raw` (32B)**, nooit de `.pub` PEM (113B): de PEM is alleen PC-zijdig en `ed25519-mini` kan hem niet lezen.
 
-Vertrouwensmodel (INTERFACES §6, doc §11/§13): `profile=hardened` (publiek) maakt verify verplicht - een
+Vertrouwensmodel (INTERFACES §6, doc §11/§13): `profile=hardened` (publiek) maakt verify verplicht. Een
 mislukte of ontbrekende handtekening breekt de update af. `profile=trusted` (privé, SSH-gestagede bron) behandelt
 verify als best-effort, maar de sha256 van elke blob wordt hoe dan ook gecontroleerd.
 
 ## Keyring + rotatie
 
 De keyring is een directory van `<key_id>.pub`-bestanden, elk de **RAW 32B** ed25519-pubkey (uit `keygen`'s
-`.pub.raw`), GEEN PEM - `ed25519-mini` leest raw 32 bytes. Lever de huidige **en** de vorige raw pubkey
+`.pub.raw`), GEEN PEM, want `ed25519-mini` leest raw 32 bytes. Lever de huidige **en** de vorige raw pubkey
 (doc §13) zodat een geroteerde sleutel oudere installaties niet brickt. `vdlu-sign` met de nieuwe `key_id` en het toestel
-dat `<keyring>/<key_id>.pub` (raw) kiest, is het hele rotatiemechanisme - geen engine-wijziging. De keyring is
+dat `<keyring>/<key_id>.pub` (raw) kiest, is het hele rotatiemechanisme, zonder engine-wijziging. De keyring is
 **stabiel** over releases heen (alleen sleutelrotatie verandert hem): een her-vendor moet hem **verifiëren-niet-kopiëren**, en nooit
 overschrijven met de PC-zijdige `.pub` PEM.
 
-**Keyrings met meerdere sleutels MOETEN de modulesleutel vastpinnen.** De engine beperkt welke `key_id` een MODULE-UPDATE mag tekenen tot de `key_id`-allowlist van de config (INTERFACES §5/§6), fail-closed gecontroleerd voordat de pubkey wordt geselecteerd. Een keyring met één sleutel is standaardveilig (die ene sleutel wordt geaccepteerd). Maar een module waarvan de keyring OOK een sleutel van lager vertrouwen draagt - bijv. een fingerprint-feed-sleutel naast de release-sleutel - wordt geweigerd tot zijn `config` de modulesleutel declareert, bijv. `key_id=vd-2026` (kommagescheiden voor rotatie, bijv. `key_id=vd-2026,vd-2027`). Dit voorkomt dat een gelekte sleutel van lager vertrouwen een flashless root-update tekent.
+**Keyrings met meerdere sleutels MOETEN de modulesleutel vastpinnen.** De engine beperkt welke `key_id` een MODULE-UPDATE mag tekenen tot de `key_id`-allowlist van de config (INTERFACES §5/§6), fail-closed gecontroleerd voordat de pubkey wordt geselecteerd. Een keyring met één sleutel is standaardveilig (die ene sleutel wordt geaccepteerd). Maar een module waarvan de keyring OOK een sleutel van lager vertrouwen draagt (bijv. een fingerprint-feed-sleutel naast de release-sleutel) wordt geweigerd tot zijn `config` de modulesleutel declareert, bijv. `key_id=vd-2026` (kommagescheiden voor rotatie, bijv. `key_id=vd-2026,vd-2027`). Dit voorkomt dat een gelekte sleutel van lager vertrouwen een flashless root-update tekent.
 
 `vdlu-pack` **sluit de keyring en de `verify/`-binaries uit van de feed** (de vertrouwenswortel is alleen-flash, wordt nooit over de draad geserveerd), naast `baseline.json`, de installer-steiger (`META-INF/`, `customize.sh`), de `.vd/`-flashpoort, de door CI gevulde `update.json`/`update-mmrl.json`, en de `.sha256`-metgezellen per bestand. Alleen de eigen inhoud van de module is via de feed bij te werken, zodat een manifest het vertrouwensanker op het toestel nooit kan herschrijven.
 

@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Feed Format
 
 **Kanał (feed)** to to, co VDLU serwuje przez sieć i z czego aktualizuje się urządzenie. To zwykły statyczny katalog, serwowalny przez cokolwiek (GitHub Pages, cel rsync, ścieżka `file://`):
@@ -9,7 +34,7 @@
   blobs/<sha256>.gz      # (when the blob is stored gzipped)
 ```
 
-Sam moduł dostarcza także jeden dodatkowy plik, `baseline.json`, wewnątrz `.zip` (nie serwowany z kanału). Producent, który buduje to wszystko, jest opisany w [[Producer]]; ta strona to kontrakt na łączu.
+Sam moduł dostarcza także jeden dodatkowy plik, `baseline.json`, wewnątrz `.zip` (nie serwowany z kanału). Producent, który buduje to wszystko, jest opisany w [[Producer]]. Ta strona to kontrakt na łączu.
 
 ---
 
@@ -58,7 +83,7 @@ Manifest to kompletny opis jednego wydania: każdy plik w docelowym drzewie, co 
 | `delete[]` | Ścieżki obecne w poprzednim wydaniu, ale już nieobecne teraz, do usunięcia przez urządzenie. |
 | `sig` | Podpis ed25519, base64. Zobacz kanonikalizację poniżej. |
 
-`files[]` opisuje **całe** drzewo, a nie deltę. Urządzenie samo oblicza deltę, porównując manifest z tym, co już ma, i pobiera tylko te bloby, których `sha256` mu brakuje. `sha256` jest zawsze z oryginalnej (nieskompresowanej) treści; `enc` jedynie mówi, jak ten blob jest przechowywany w `blobs/`. Znaczenie `class` i to, co urządzenie robi z każdą wartością, jest omówione w [[Reboot Handling]].
+`files[]` opisuje **całe** drzewo, a nie deltę. Urządzenie samo oblicza deltę, porównując manifest z tym, co już ma, i pobiera tylko te bloby, których `sha256` mu brakuje. `sha256` jest zawsze z oryginalnej (nieskompresowanej) treści. `enc` jedynie mówi, jak ten blob jest przechowywany w `blobs/`. Znaczenie `class` i to, co urządzenie robi z każdą wartością, jest omówione w [[Reboot Handling]].
 
 ---
 

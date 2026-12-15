@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 가장 자주 나오는 질문에 대한 짧은 답변입니다. 각각은 전체 이야기가 담긴
@@ -53,7 +78,7 @@ activate" 배너를 보여 줍니다. [[Reboot Handling]]을 참조하세요.
 고르므로, 엔진 변경이 필요 없습니다. 현재와 이전 공개 키를 모두 배포하는 것은
 회전된 키가 오래된 설치를 절대 벽돌로 만들지 않음을 뜻합니다. 회전은 keyring에 둘 이상의 키를 남기므로, 어느 키가 모듈 업데이트에 서명할 수 있는지도 고정해야 합니다: `key_id` config를 설정하세요(회전 기간 동안 쉼표로 구분). 단일 키 keyring은 자동 고정되어 config가 필요 없습니다. [[Security and Trust Model]]을 참조하세요.
 
-## hardened와 trusted - 어느 것을 쓰나요?
+## hardened와 trusted: 어느 것을 쓰나요?
 
 어떤 공개 피드든(`https`로 제공, 예: GitHub Pages) `hardened`를 쓰세요.
 그것은 서명을 필수로 만들고 다운그레이드를 차단합니다. `trusted`는 여러분이 이미 제어하는

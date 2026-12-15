@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Feed Format
 
 **feed** वह है जो VDLU wire के ऊपर परोसता है और जिससे device अपडेट करता है। यह एक सादी static directory है, जिसे कुछ भी serve कर सकता है (GitHub Pages, एक rsync target, एक `file://` path):
@@ -9,7 +34,7 @@
   blobs/<sha256>.gz      # (when the blob is stored gzipped)
 ```
 
-module खुद एक अतिरिक्त file, `baseline.json`, `.zip` के अंदर भी भेजता है (feed से serve नहीं होती)। यह सब जो producer बनाता है उसे [[Producer]] में वर्णित किया गया है; यह पेज on-wire contract है।
+module खुद एक अतिरिक्त file, `baseline.json`, `.zip` के अंदर भी भेजता है (feed से serve नहीं होती)। यह सब जो producer बनाता है उसे [[Producer]] में वर्णित किया गया है। यह पेज on-wire contract है।
 
 ---
 
@@ -58,7 +83,7 @@ manifest एक release का पूरा विवरण है: target tree 
 | `delete[]` | पिछली release में मौजूद paths जो अब चले गए, device के हटाने के लिए। |
 | `sig` | ed25519 signature, base64। नीचे canonicalization देखें। |
 
-`files[]` **पूरे** tree का वर्णन करता है, एक delta का नहीं। device खुद delta कंप्यूट करता है, manifest की उसकी पहले से मौजूद चीज़ से तुलना करके, और सिर्फ उन्हीं blobs को fetch करता है जिनका `sha256` उसके पास गायब है। `sha256` हमेशा मूल (uncompressed) content का होता है; `enc` सिर्फ यह कहता है कि वह blob `blobs/` में कैसे संग्रहीत है। `class` का अर्थ और device हर value के साथ क्या करता है, वह [[Reboot Handling]] में शामिल है।
+`files[]` **पूरे** tree का वर्णन करता है, एक delta का नहीं। device खुद delta कंप्यूट करता है, manifest की उसकी पहले से मौजूद चीज़ से तुलना करके, और सिर्फ उन्हीं blobs को fetch करता है जिनका `sha256` उसके पास गायब है। `sha256` हमेशा मूल (uncompressed) content का होता है। `enc` सिर्फ यह कहता है कि वह blob `blobs/` में कैसे संग्रहीत है। `class` का अर्थ और device हर value के साथ क्या करता है, वह [[Reboot Handling]] में शामिल है।
 
 ---
 

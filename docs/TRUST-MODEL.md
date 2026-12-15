@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** English · [العربية](ar/TRUST-MODEL.md) · [Čeština](cs/TRUST-MODEL.md) · [Deutsch](de/TRUST-MODEL.md) · [Español](es/TRUST-MODEL.md) · [فارسی](fa/TRUST-MODEL.md) · [Français](fr/TRUST-MODEL.md) · [हिन्दी](hi/TRUST-MODEL.md) · [Bahasa Indonesia](id/TRUST-MODEL.md) · [Italiano](it/TRUST-MODEL.md) · [日本語](ja/TRUST-MODEL.md) · [한국어](ko/TRUST-MODEL.md) · [Nederlands](nl/TRUST-MODEL.md) · [Polski](pl/TRUST-MODEL.md) · [Português](pt/TRUST-MODEL.md) · [Русский](ru/TRUST-MODEL.md) · [Svenska](sv/TRUST-MODEL.md) · [ไทย](th/TRUST-MODEL.md) · [Türkçe](tr/TRUST-MODEL.md) · [Українська](uk/TRUST-MODEL.md) · [Tiếng Việt](vi/TRUST-MODEL.md) · [中文](zh/TRUST-MODEL.md)
 
 ---
@@ -6,8 +31,7 @@
 
 VDLiveUpdate (VDLU) applies **flashless root updates** to a live module: it writes
 into `/data/adb/modules/<mod>` and swaps a Zygisk `.so` at boot. Every field of a
-fetched manifest (`path`, `sha256`, `delete[]`, `mode`, ...) is **hostile input** - a
-poisoned feed or a MITM delivers it. This page is the trust model and the responsible
+fetched manifest (`path`, `sha256`, `delete[]`, `mode`, ...) is **hostile input**. A poisoned feed or a MITM delivers it. This page is the trust model and the responsible
 disclosure policy. For the full seam contract see [`INTERFACES.md`](INTERFACES.md),
 and the engine/producer internals in [`ENGINE.md`](ENGINE.md) and
 [`PRODUCER.md`](PRODUCER.md), the wiki page **Security-and-Trust-Model** carries the
@@ -22,12 +46,13 @@ that asks for more than it implements. Older vendored engines are expected to
 
 | ENGINE_VERSION | status |
 |---|---|
-| 8 (current) | supported - ABI-aware plan reduction (drops other-ABI paths so a pruned per-ABI install stops re-fetching the universal-full tree; a pure reduction run after `validate_plan`, fail-safe when the device ABI is undetectable) |
-| 7 | superseded - never revert a module ahead of the feed (the live installed `versionCode` floors the "from" version), boot self-heal of a stale downgrade plan |
-| 6 | superseded - boot self-heal of a stale `target <= 0` journal (a removed stub's baseline 0 no longer drives any UI or boot action) |
-| 5 | superseded - engine-side trust-anchor exclusion (the `vdlu/` dir is ignored even if a feed carries it), 128 MiB per-file / 2 MiB manifest ceilings |
-| 4 | superseded - `key_id` allowlist, dot-segment/trailing-slash path rejection, size caps, check-time lock |
-| <= 3 | unsupported - re-vendor the current engine |
+| 9 (current) | supported: the `check` verb always returns parseable JSON (`busy`/`offline`/`check_failed`, never an empty response) and bounds the manifest fetch time, so the WebUI stays responsive during a concurrent check |
+| 8 | superseded: ABI-aware plan reduction (drops other-ABI paths so a pruned per-ABI install stops re-fetching the universal-full tree; a pure reduction run after `validate_plan`, fail-safe when the device ABI is undetectable) |
+| 7 | superseded: never revert a module ahead of the feed (the live installed `versionCode` floors the "from" version), boot self-heal of a stale downgrade plan |
+| 6 | superseded: boot self-heal of a stale `target <= 0` journal (a removed stub's baseline 0 no longer drives any UI or boot action) |
+| 5 | superseded: engine-side trust-anchor exclusion (the `vdlu/` dir is ignored even if a feed carries it), 128 MiB per-file / 2 MiB manifest ceilings |
+| 4 | superseded: `key_id` allowlist, dot-segment/trailing-slash path rejection, size caps, check-time lock |
+| <= 3 | unsupported: re-vendor the current engine |
 
 Any change to engine verification or apply logic bumps `ENGINE_VERSION`.
 
@@ -47,7 +72,7 @@ entry, coordinate disclosure timing on the report thread.
 ## Trust model
 
 - **Detached ed25519 signatures.** The producer signs the canonical manifest on the
-  PC (openssl), the device verifies with the embedded `ed25519-mini` - **no openssl on
+  PC (openssl), the device verifies with the embedded `ed25519-mini`, with **no openssl on
   the device**. The signed message is the sha256 hex of the manifest without its `sig`
   field (keys sorted, compact, UTF-8), so sign and verify derive the same bytes on two
   runtimes without a JSON library on the device.
@@ -57,7 +82,7 @@ entry, coordinate disclosure timing on the report thread.
   anchor over the wire.
 - **Engine-side trust-anchor exclusion (VDLU#2).** Independently of the producer-side
   exclusion above, the on-device engine **ignores** every `vdlu/` path (`update.sh`,
-  `vdlu-verify`, `verify/*`, `keyring/*`, config) in a fetched plan - it never fetches,
+  `vdlu-verify`, `verify/*`, `keyring/*`, config) in a fetched plan. It never fetches,
   applies, or deletes them, even if a feed carries them. A published feed ships the whole
   module tree, `vdlu/` included, so the engine silently drops those paths rather than
   rejecting the manifest: the module still updates, and the trust anchor changes only
@@ -74,8 +99,7 @@ entry, coordinate disclosure timing on the report thread.
   (comma-separated for rotation).
 - **The fingerprint-feed trust root is a separate, pinned path** with its own key, it is
   never reachable through the module-update path above.
-- **Baseline is a local trusted seed.** `baseline.json` arrives inside the flashed zip -
-  the install trust boundary - so it is unsigned and keyless and is **not** run through
+- **Baseline is a local trusted seed.** `baseline.json` arrives inside the flashed zip (the install trust boundary), so it is unsigned and keyless and is **not** run through
   `vdlu-verify`, only a manifest **fetched** from the feed is verified. This keeps the
   signing key out of CI.
 
@@ -87,19 +111,18 @@ entry, coordinate disclosure timing on the report thread.
   `^[0-9a-f]{64}$`, or if any `mode`/`class`/`enc` is invalid. No hostile field reaches
   a shell, and `cmd_check` carries no `system()` interpolation.
 - **Path containment.** Every write and delete is confined to `MODULE_DIR` via
-  `contained()` - apply, delete, and the reboot `stage_file` all pass the same guard.
+  `contained()`: apply, delete, and the reboot `stage_file` all pass the same guard.
   Symlinks in the tree are skipped by the producer (never leak content from outside it).
 - **Two profiles, fail-closed by inversion.** `trusted` (private, SSH-staged source) is
-  the **only** opt-in to best-effort verify, **any** other value - including a typo, a
-  trailing space/CR, or a different case - is treated as `hardened`, where a valid
+  the **only** opt-in to best-effort verify, **any** other value (including a typo, a
+  trailing space/CR, or a different case) is treated as `hardened`, where a valid
   signature is **mandatory** and a failure aborts. Every blob's `sha256` is checked in
   both profiles.
 - **Signature + hash before any tool exec.** The fetched static `curl` runs as root, so
   `install-tool` verifies the tools-manifest signature (ed25519-mini, mandatory in **any**
-  profile) and the curl's hash **before** it is installed and executed - sig+hash before
+  profile) and the curl's hash **before** it is installed and executed. Sig+hash before
   exec closes the RCE.
-- **Resumable, pin-safe transaction.** The in-flight manifest is pinned in `target.json`;
-  a crash, network loss, or reboot resumes from the journal without re-deciding the plan.
+- **Resumable, pin-safe transaction.** The in-flight manifest is pinned in `target.json`. A crash, network loss, or reboot resumes from the journal without re-deciding the plan.
   Downgrade is blocked (monotonic `version`), the signed `module` field must equal
   `MODID`, and `delete[]` runs only at `finalize_done` (a `PENDING_REBOOT` deletes
   nothing). Nothing is ever "done" without a full re-hash, nothing is overwritten without

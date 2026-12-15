@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 Jawaban singkat untuk pertanyaan yang paling sering muncul. Masing-masing menautkan ke halaman dengan
@@ -53,7 +78,7 @@ baru. Perangkat memilih `<keyring>/<key_id>.pub` berdasarkan `key_id` manifest,
 jadi tidak ada perubahan engine yang dibutuhkan. Mengirim baik public key saat ini maupun sebelumnya
 berarti key yang dirotasi tidak pernah mem-brick instalasi lama. Karena sebuah rotasi meninggalkan lebih dari satu key di keyring, Anda juga harus mengunci key mana yang boleh menandatangani update modul: setel config `key_id` (dipisah koma selama jendela rotasi). Keyring satu-key otomatis mengunci dan tidak butuh config. Lihat [[Security and Trust Model]].
 
-## hardened vs trusted - mana yang saya pakai?
+## hardened vs trusted: mana yang saya pakai?
 
 Gunakan `hardened` untuk feed publik apa pun (disajikan melalui `https`, misalnya GitHub Pages).
 Ia membuat signature wajib dan memblokir downgrade. Gunakan `trusted` hanya untuk
@@ -66,7 +91,7 @@ ia adalah default fail-closed, dan nilai non-`trusted` apa pun diperlakukan seba
 
 Update dibatalkan dan tidak ada yang diterapkan. Manifest yang cacat ditolak utuh
 oleh `validate_plan()` sebelum fetch apa pun. Blob yang sha256-nya tidak cocok dengan
-manifest ditolak; tiga kegagalan pada blob yang sama membatalkan fase fetch dengan
+manifest ditolak, dan tiga kegagalan pada blob yang sama membatalkan fase fetch dengan
 tidak ada yang diterapkan. Pada kegagalan keras apa pun journal mencatat `ERROR` dan modul
 dibiarkan utuh. Lihat [[Engine]].
 
@@ -89,7 +114,7 @@ KernelSU, APatch dan Magisk sama saja. Ia memakai bridge WebUI root manager
 
 ## Seberapa besar footprint di perangkat?
 
-Kecil. Engine adalah skrip; satu-satunya biner adalah verifier `ed25519-mini`
+Kecil. Engine adalah skrip. Satu-satunya biner adalah verifier `ed25519-mini`
 per-ABI (mungil) dan, untuk sumber `https`, sebuah `curl` statis (~1MB) yang
 diambil sekali dan di-cache. Modul yang sudah membundel `curl`-nya sendiri memakainya ulang
 dan tidak menambahkan download sama sekali. Blob cache Tier-2 menyimpan konten terverifikasi ditambah

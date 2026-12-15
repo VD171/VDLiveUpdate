@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · [العربية](../ar/WEBUI.md) · [Čeština](../cs/WEBUI.md) · [Deutsch](../de/WEBUI.md) · [Español](../es/WEBUI.md) · [فارسی](../fa/WEBUI.md) · [Français](../fr/WEBUI.md) · हिन्दी · [Bahasa Indonesia](../id/WEBUI.md) · [Italiano](../it/WEBUI.md) · [日本語](../ja/WEBUI.md) · [한국어](../ko/WEBUI.md) · [Nederlands](../nl/WEBUI.md) · [Polski](../pl/WEBUI.md) · [Português](../pt/WEBUI.md) · [Русский](../ru/WEBUI.md) · [Svenska](../sv/WEBUI.md) · [ไทย](../th/WEBUI.md) · [Türkçe](../tr/WEBUI.md) · [Українська](../uk/WEBUI.md) · [Tiếng Việt](../vi/WEBUI.md) · [中文](../zh/WEBUI.md)
 
 ---
 
-# VDLU - WebUI widget (flashless update)
+# VDLU WebUI widget (flashless update)
 
 एक KernelSU/APatch root manager WebUI के लिए VDLU (VD Live Update) इंटरफ़ेस। Vanilla JS, कोई framework नहीं, कोई
 build नहीं, कोई CDN नहीं। Drop-in: host `index.html` 2 फ़ाइलें लोड करता है और API को कॉल करता है।
@@ -55,7 +80,7 @@ Widget engine कमांड को असेंबल करता है ज�
 
 यदि छोड़ दिए जाएँ, तो widget अपने स्वयं के उपयोग करता है:
 - **`exec(cmd)`** को एक `Promise` लौटाना चाहिए जो stdout (rc 0) के साथ **resolve** हो और stderr के साथ **reject** हो
-  (rc≠0) - ठीक Demo के `webroot/index.html` के `ex()` का हस्ताक्षर। आंतरिक fallback उसी अनुबंध के साथ
+  (rc≠0), ठीक Demo के `webroot/index.html` के `ex()` का हस्ताक्षर। आंतरिक fallback उसी अनुबंध के साथ
   `ksu.exec(cmd, '{}', cb)` को कॉल करता है।
 - **`toast(msg)`** = एक छोटी क्षणिक अधिसूचना (fallback अपना स्वयं का mini-toast इंजेक्ट करता है)।
 - **`confirm(title,msg,ok,danger,fn)`** = एक modal (आज केवल host द्वारा उपयोग किया जाता है, widget को किसी भी flow में
@@ -76,7 +101,7 @@ host के अपने को पास करने से widget शेष W
 | `resume()` | `update.sh resume` + toast (वर्तमान चरण पुनः आरंभ करता है)। |
 | `refreshBanner()` | स्थायी pending-reboot banner को पुनः-मूल्यांकित करता है। |
 
-toast (corner overlay, non-blocking) और banner (ऊपर, स्थायी) widget द्वारा `document.body` में इंजेक्ट किए जाते हैं -
+toast (corner overlay, non-blocking) और banner (ऊपर, स्थायी) widget द्वारा `document.body` में इंजेक्ट किए जाते हैं।
 host को उनके लिए किसी HTML की आवश्यकता नहीं। "Updates" tab एकमात्र बिंदु है जिसे host आवंटित करता है (एक
 खाली `<div>`)।
 
@@ -115,7 +140,7 @@ Widget स्ट्रिंग्स डिफ़ॉल्ट रूप से 
 ## एकल स्रोत (मॉड्यूलों के पार समानता)
 
 ये `vdlu.js`/`vdlu.css` **कैनोनिकल प्रति** हैं। widget को एम्बेड करने वाला हर मॉड्यूल इस प्रति को
-अपने `webroot/` में byte-for-byte **पुनः-vendor** करता है - यह अपनी स्वयं की प्रति को कभी in place
+अपने `webroot/` में byte-for-byte **पुनः-vendor** करता है और अपनी स्वयं की प्रति को कभी in place
 **संपादित नहीं करता**। एक नई widget सुविधा यहाँ पैदा होती है और पुनः-vendor द्वारा नीचे प्रवाहित होती है, विपरीत मूक
 drift उत्पन्न करता है (यह व्यवहार में हुआ है: एक vendor की गई प्रति पीछे रह गई और `net_policy`, `DEFERRED`
 toast और `boot_retry` fields गायब थे)।
@@ -128,7 +153,7 @@ tools/webui-parity.sh         # report; exits 1 if there is drift
 tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
 ```
 
-> 🪤 keyring (`keyring/<id>.pub` RAW 32B) और engine (`vdlu/update.sh`) की अपनी स्वयं की पुनः-vendor cadence है;
+> 🪤 keyring (`keyring/<id>.pub` RAW 32B) और engine (`vdlu/update.sh`) की अपनी स्वयं की पुनः-vendor cadence है,
 > यह guardian **केवल WebUI widget** को कवर करता है।
 
 <!-- doc-footer -->

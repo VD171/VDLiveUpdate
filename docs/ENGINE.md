@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** English · [العربية](ar/ENGINE.md) · [Čeština](cs/ENGINE.md) · [Deutsch](de/ENGINE.md) · [Español](es/ENGINE.md) · [فارسی](fa/ENGINE.md) · [Français](fr/ENGINE.md) · [हिन्दी](hi/ENGINE.md) · [Bahasa Indonesia](id/ENGINE.md) · [Italiano](it/ENGINE.md) · [日本語](ja/ENGINE.md) · [한국어](ko/ENGINE.md) · [Nederlands](nl/ENGINE.md) · [Polski](pl/ENGINE.md) · [Português](pt/ENGINE.md) · [Русский](ru/ENGINE.md) · [Svenska](sv/ENGINE.md) · [ไทย](th/ENGINE.md) · [Türkçe](tr/ENGINE.md) · [Українська](uk/ENGINE.md) · [Tiếng Việt](vi/ENGINE.md) · [中文](zh/ENGINE.md)
 
 ---
@@ -46,14 +71,14 @@ check/boot (the WebUI shows a blue info toast "waiting for X network", not an er
 
 ## Rigor guarantees
 
-- **FETCH:** gated by `net_policy` (any/wifi/mobile, http/https only, `file://` never) - a disallowed network ⇒
+- **FETCH:** gated by `net_policy` (any/wifi/mobile, http/https only, `file://` never). A disallowed network ⇒
   `DEFERRED` (resumable), without spending data. Downloads only what is missing into `<sha>.part` (curl with
   `--connect-timeout` + `--speed-time`, never hangs), decompresses `gz` (toybox `gunzip`), checks `sha256sum` ==
   manifest, atomic `mv` to `blobs/<sha>`. A cached+ok blob is skipped. It can seed the blob from an unchanged
   local file (dedup/offline). **3 failures on the same blob = the phase aborts without applying anything.** It
   only becomes `FETCHED` with ALL the plan's blobs present+verified. At toolchain setup it logs the resolved
   TLS trust (CA path + readability, bundle size and cert count) so a boot-time curl `rc 77` is self-explaining
-  in `boot.log` - it tells an empty store from an unreadable one (the boot SELinux-context case).
+  in `boot.log`, distinguishing an empty store from an unreadable one (the boot SELinux-context case).
 - **APPLY** (only from `FETCHED`): `live`/`soft` → backup to `rollback/<v>/` → `.vdlu-tmp` → `chmod` → verify →
   atomic `rename`. `reboot` → materializes into `staged/<path>.vdlu-new` (does NOT touch the live inode).
   `delete[]` → backup → remove. Idempotent (a file already at the target hash is skipped).
@@ -64,10 +89,10 @@ check/boot (the WebUI shows a blue info toast "waiting for X network", not an er
   leaves the journal resumable (`cancelled:true`, `error:null`).
 - **mkdir-lock `$VDLU_DIR/lock.d`** serializes (flock is unworkable on toybox, stale-recovery by PID). The
   PATIENT boot-retry does not hold the lock while waiting (`acquire_lock_try`+release between tries) nor a
-  wakelock - battery-safe. A crash/network/reboot mid-way → `resume`/`boot` continues.
+  wakelock, so it stays battery-safe. A crash/network/reboot mid-way → `resume`/`boot` continues.
 - `boot` runs **synchronously** in post-fs-data (pre-zygote, required so the `.so` swap lands before any
   process maps it). The patient boot-retry only engages with a non-file (http) source AND
-  `boot_retry_minutes>0` - a latent boot stall exists only in that config.
+  `boot_retry_minutes>0`. A latent boot stall exists only in that config.
 - **profile=hardened** ⇒ `vdlu-verify` mandatory on the manifest BEFORE use, failure = abort, downgrade blocked
   (monotonic version). **trusted** ⇒ verify is best-effort, but every blob's hash is ALWAYS checked.
 - **Module-update key allowlist (both profiles):** `verify_manifest` rejects, fail-closed, any manifest whose
@@ -76,11 +101,11 @@ check/boot (the WebUI shows a blue info toast "waiting for X network", not an er
   root update. Default-safe when unset: single-key keyring → that one key, multi-key keyring → rejected until
   `key_id` is pinned.
 - **Trust-anchor exclusion (VDLU#2):** the engine IGNORES every `vdlu/` path in a fetched plan (`update.sh`,
-  `vdlu-verify`, `verify/*`, `keyring/*`, config) - never fetched, applied, or deleted - even if a signed feed
+  `vdlu-verify`, `verify/*`, `keyring/*`, config). They are never fetched, applied, or deleted, even if a signed feed
   carries them. A feed can never swap the on-device verifier or signing key, the trust anchor changes only by a
   full signed re-flash, so a single leaked signing key cannot persist root over the wire.
 - **Busy-defer (opt-in `apply_busy_file`):** with `apply_busy_file` set (an absolute path the host module
-  touches during its own operations, e.g. a running backup), APPLY is deferred while that path exists - an
+  touches during its own operations, e.g. a running backup), APPLY is deferred while that path exists, so an
   update never swaps module files mid-operation. The blobs are already fetched, so the next trigger applies
   with no re-download.
 - **Size ceilings:** 128 MiB per file (`MAX_FILE_BYTES`) and 2 MiB per manifest (`MAX_MANIFEST_BYTES`),

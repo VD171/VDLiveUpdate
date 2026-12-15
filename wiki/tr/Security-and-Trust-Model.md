@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Güvenlik ve Güven Modeli
 
 VDLU bir modülü yerinde, ağ üzerinden, kök (root) olarak günceller. Bu, bir feed'den gelen bir dosyaya yöneltilmiş çok fazla güçtür, bu yüzden tüm motor tek bir varsayım üzerine kuruludur:
@@ -12,7 +37,7 @@ Bu sayfa tam güven hikayesidir. Doğruladığı manifesto şeması için bkz. [
 
 ## Desteklenen sürümler
 
-Güvenlik düzeltmeleri en son `ENGINE_VERSION`'a iner; imzalı bir manifest, ihtiyaç duyduğu minimum
+Güvenlik düzeltmeleri en son `ENGINE_VERSION`'a iner. İmzalı bir manifest, ihtiyaç duyduğu minimum
 engine'i `engine_min` ile bildirir ve cihazdaki engine, uyguladığından fazlasını isteyen bir manifesti
 reddeder. Daha eski vendor edilmiş engine'lerin bir düzeltmeyi almak için yerinde back-patch edilmesi
 değil, **yeniden-vendor** edilmesi beklenir.
@@ -53,7 +78,7 @@ Kuralın ikinci yarısı: bir değer doğrulamayı geçtikten sonra bile, asla `
 
 ### Uygulama zamanında ikinci bir savunma hattı
 
-`validate_plan()` `..`'yi **sözcüksel olarak (lexically)** engeller, ancak ağacın içinde önceden var olan bir sembolik bağlantı yine de bir yazmayı yeniden yönlendirebilir. Bu yüzden uygulama zamanında `contained()` gerçek hedef yolunu çözer ve modül tabanı altında oturduğunu doğrular, çözemediğinde hata durumunda kapanır. Yazmalar atomiktir (geçici bir ada yaz, ardından hedefin üzerine `rename` yap) ve her üzerine yazma önce `rollback/`'a yedeklenir; başarısız bir yedek, güvenlik ağı olmadan üzerine yazmak yerine uygulamayı iptal eder.
+`validate_plan()` `..`'yi **sözcüksel olarak (lexically)** engeller, ancak ağacın içinde önceden var olan bir sembolik bağlantı yine de bir yazmayı yeniden yönlendirebilir. Bu yüzden uygulama zamanında `contained()` gerçek hedef yolunu çözer ve modül tabanı altında oturduğunu doğrular, çözemediğinde hata durumunda kapanır. Yazmalar atomiktir (geçici bir ada yaz, ardından hedefin üzerine `rename` yap) ve her üzerine yazma önce `rollback/`'a yedeklenir. Başarısız bir yedek, güvenlik ağı olmadan üzerine yazmak yerine uygulamayı iptal eder.
 
 ---
 
@@ -114,7 +139,7 @@ VDLU bunu bir bağlama ile kapatır: manifesto içindeki imzalı `module` alanı
 
 Cihazdaki doğrulama **ed25519-mini** kullanır, TweetNaCl (kamu malı) üzerine kurulu küçük, yalnızca-doğrulama bir denetleyici. Cihazda **`openssl` yok**.
 
-- Keyring girdisi, `keyring/<key_id>.pub` olarak depolanan **ham 32 baytlık açık anahtardır**. (PEM açık anahtar yalnızca bir PC tarafı yapıdır; bir PEM'i cihaz keyring'ine kopyalamak doğrulamayı bozar, çünkü doğrulayıcı tam olarak 32 ham bayt bekler.)
+- Keyring girdisi, `keyring/<key_id>.pub` olarak depolanan **ham 32 baytlık açık anahtardır**. (PEM açık anahtar yalnızca bir PC tarafı yapıdır. Bir PEM'i cihaz keyring'ine kopyalamak doğrulamayı bozar, çünkü doğrulayıcı tam olarak 32 ham bayt bekler.)
 - `vdlu-verify <manifest.json> <keyring_dir>` kanonik biçimi yeniden oluşturur (`sig` alanı kaldırılmış manifesto metni, sıkıştırılmış, sıralı anahtarlar), onu imzanın kapsadığı 64 karakterlik hex mesaja hashler, base64 imzayı çözer, 64 bayt olduğunu kontrol eder ve bir karar için `ed25519-mini <pub32> <msg> <sig64>`'e sorar. rc 0 = geçerli, başka herhangi bir şey = ret.
 - İkili, ABI başına statiktir (arm64-v8a, armeabi-v7a, x86, x86_64), tam TweetNaCl kaynaklarını, sarmalayıcı hash'ini ve yapı bayraklarını sabitleyen bir `PROVENANCE.json` ile, böylece kök olarak çalışan şey denetlenebilir (auditable).
 - Manifestodan gelen `key_id`, bir keyring dosyası seçmek için kullanılmadan önce kendisi temizlenir (`/` yok, `..` yok, tırnak yok), böylece keyring dizininden kaçamaz.
@@ -125,13 +150,13 @@ Keyring, flash zamanında modülün içinde gönderilir ve güncelleme motoru ta
 
 ### Anahtar döndürme eski kurulumları tuğlalaştırmaz
 
-Bir imzalama anahtarı döndürüldüğünde, keyring **hem mevcut hem de önceki ham açık anahtarları** gönderir. Doğrulayıcı anahtar dosyasını manifestonun `key_id`'siyle seçer, böylece hâlâ eski anahtarla imzalanmış bir feed eski pubkey'e karşı doğrulanır ve yeni anahtarla imzalanmış bir feed yenisine karşı doğrulanır. Döndürmenin ötesine güncellenmeyen bir cihaz çalışmaya devam eder; hiçbir şey öksüz kalmaz.
+Bir imzalama anahtarı döndürüldüğünde, keyring **hem mevcut hem de önceki ham açık anahtarları** gönderir. Doğrulayıcı anahtar dosyasını manifestonun `key_id`'siyle seçer, böylece hâlâ eski anahtarla imzalanmış bir feed eski pubkey'e karşı doğrulanır ve yeni anahtarla imzalanmış bir feed yenisine karşı doğrulanır. Döndürmenin ötesine güncellenmeyen bir cihaz çalışmaya devam eder. Hiçbir şey öksüz kalmaz.
 
 ---
 
 ## Modül güncellemesi key_id izin listesi
 
-Anahtar döndürme zaten keyring'in meşru olarak birden fazla anahtar tutabileceği anlamına gelir ve bir modül ikinci bir nedenle birden fazla tutabilir: *farklı* bir feed'i imzalayan daha düşük güvenli bir anahtar gönderebilir. Parmak izi feed'i tam olarak bu durumdur. Bir modül, tek işi bir parmak izi feed'ini imzalamak olan dar bir anahtar taşıyabilir; bu anahtar, modülün kendisini imzalayan release anahtarının hemen yanında aynı keyring'de oturur.
+Anahtar döndürme zaten keyring'in meşru olarak birden fazla anahtar tutabileceği anlamına gelir ve bir modül ikinci bir nedenle birden fazla tutabilir: *farklı* bir feed'i imzalayan daha düşük güvenli bir anahtar gönderebilir. Parmak izi feed'i tam olarak bu durumdur. Bir modül, tek işi bir parmak izi feed'ini imzalamak olan dar bir anahtar taşıyabilir. Bu anahtar, modülün kendisini imzalayan release anahtarının hemen yanında aynı keyring'de oturur.
 
 Bu, yalnızca döndürme hikâyesinin yanıtlamadığı bir soru doğurur: keyring'de iki anahtar yaşamaya başladığında, bunlardan *hangisinin* bir **modül güncellemesi** imzalamasına izin verilir? Bir modül güncellemesi, bir manifestonun isteyebileceği en güçlü şeydir, çünkü cihazın root olarak çalıştırdığı dosyaları yeniden yazar. Doğrulayıcı eskiden manifestonun `key_id`'sinin adlandırdığı pubkey'i seçer ve keyring'de rastgele bulunan herhangi bir anahtarı kabul ederdi. Yani daha düşük güvenli parmak izi feed'i anahtarı, sızdırılırsa, bir modül güncelleme manifestosunu imzalayabilir ve cihaz buna uyardı. Bu bir güven kökü atlatmasıdır: dar tek bir iş için tasarlanmış bir anahtar, tam bir flashless root güncellemesini sürebilir.
 
@@ -148,7 +173,7 @@ Parmak izi feed'i kendi ayrı sabitlenmiş güven kökünü, `FEED_KEY_ID`'yi ko
 
 ## Engine tarafı güven çıpası hariç tutma
 
-Yukarıdaki izin listesi, bir modül güncellemesini *hangi* anahtarın imzalayabileceğine karar verir. Daha sonraki bir değişiklik (`ENGINE_VERSION` 5), bitişik riski diğer taraftan kapatır: geçerli şekilde imzalanmış bir feed'in dokunmasına bile neyin izin verildiği. Yayınlanan bir feed tüm modül ağacını taşır ve o ağaç modülün kendi `vdlu/` dizinini içerir - motor, `vdlu-verify` shim'i, `verify/` ikilileri, keyring ve config. Bunlar güven çıpasıdır. Bir güncelleme onları yeniden yazabilseydi, sızmış tek bir imzalama anahtarı yeni bir doğrulayıcı veya yeni bir keyring gönderip root'u süresiz olarak kalıcı kılabilirdi.
+Yukarıdaki izin listesi, bir modül güncellemesini *hangi* anahtarın imzalayabileceğine karar verir. Daha sonraki bir değişiklik (`ENGINE_VERSION` 5), bitişik riski diğer taraftan kapatır: geçerli şekilde imzalanmış bir feed'in dokunmasına bile neyin izin verildiği. Yayınlanan bir feed tüm modül ağacını taşır ve o ağaç modülün kendi `vdlu/` dizinini içerir: motor, `vdlu-verify` shim'i, `verify/` ikilileri, keyring ve config. Bunlar güven çıpasıdır. Bir güncelleme onları yeniden yazabilseydi, sızmış tek bir imzalama anahtarı yeni bir doğrulayıcı veya yeni bir keyring gönderip root'u süresiz olarak kalıcı kılabilirdi.
 
 Bu yüzden motor, getirilen bir plandaki her `vdlu/` yolunu **yok sayar**. Manifesto onları listelese bile onları asla getirmez, uygulamaz veya silmez ve manifestoyu da reddetmez: modülün geri kalanı yine de normal şekilde güncellenir ve yalnızca `vdlu/` yolları sessizce düşürülür. Güven çıpası **yalnızca** modül zip'inin tam imzalı bir yeniden-flaş'ı ile değişebilir, asla ağ üzerinden değil. Bu, `vdlu-pack`'teki üretici tarafı hariç tutmayı (ki o yolları en baştan feed'den uzak tutar) cihaz üzerinde ikinci, bağımsız bir korumayla tamamlar. Aynı değişiklik ayrıca sertleştirme tavanlarını **dosya başına 128 MiB** ve **manifest başına 2 MiB**'ye düşürdü. Solomag tarafından bildirildi (VD-Modules#1).
 
@@ -156,7 +181,7 @@ Bu yüzden motor, getirilen bir plandaki her `vdlu/` yolunu **yok sayar**. Manif
 
 ## Araç manifestosunun kapattığı şey
 
-İnce fetch önyükleyicisi, kendi curl'lerini göndermeyen modüller için ilk kullanımda statik bir `curl` indirir. Bu ikili kök olarak çalıştığı için, kendi manifesto imzası (ed25519-mini) ve hash'i, kurulmadan veya çalıştırılmadan önce `trusted` dahil **herhangi bir profilde zorunludur**. Webview yalnızca taşımadır; güven cihaz üzerindeki imza ve hash kontrolünden gelir, asla bir indirmenin başarılı olması gerçeğinden değil.
+İnce fetch önyükleyicisi, kendi curl'lerini göndermeyen modüller için ilk kullanımda statik bir `curl` indirir. Bu ikili kök olarak çalıştığı için, kendi manifesto imzası (ed25519-mini) ve hash'i, kurulmadan veya çalıştırılmadan önce `trusted` dahil **herhangi bir profilde zorunludur**. Webview yalnızca taşımadır. Güven cihaz üzerindeki imza ve hash kontrolünden gelir, asla bir indirmenin başarılı olması gerçeğinden değil.
 
 ---
 
@@ -166,14 +191,14 @@ Feed'e sahip olsa veya tam bir MITM olarak hat üzerinde otursa bile, bir saldı
 
 - **Modülün dışına yazmak.** Mutlak yollar, `..`, `.`, kontrol karakterleri ve sondaki eğik çizgiler herhangi bir uygulamadan önce reddedilir ve sembolik bağlantı yeniden yönlendirmesi uygulama zamanında tekrar yakalanır.
 - **Modülün dışında silmek.** `delete[]` girdileri aynı yol doğrulamasını geçer.
-- **Bir komut enjekte etmek.** Hiçbir manifesto değeri bir kabuğa veya `awk system()`'e enterpole edilmez; `sha256` saf 64-hex olmalı yoksa tüm manifesto reddedilir.
+- **Bir komut enjekte etmek.** Hiçbir manifesto değeri bir kabuğa veya `awk system()`'e enterpole edilmez. `sha256` saf 64-hex olmalı yoksa tüm manifesto reddedilir.
 - **Herkese açık bir kuruluma imzasız kod göndermek.** `hardened` imzayı zorunlu kılar ve profil tersine çevirme yoluyla hata durumunda kapalıdır, bu yüzden hiçbir yazım hatası veya bozulmuş değer onu düşürmez.
 - **Bir modül güncellemesini daha düşük güvenli bir anahtarla imzalamak.** Modül güncelleme `key_id`'si, pubkey seçilmeden önce denetlenen fail-closed bir izin listesine sabitlenmiştir, bu yüzden keyring'i paylaşan sızdırılmış bir parmak izi feed'i anahtarı tam bir root güncellemesi imzalayamaz.
 - **Burada başka bir modülün imzalı feed'ini sunmak.** İmzalı `module` alanı bu `MODID`'ye eşit olmalıdır.
 - **Sizi geri almak.** Alt sürüm `hardened`'da engellenir.
-- **Bir blob'u fark edilmeden bozmak.** İndirilen her blob her iki profilde de manifesto `sha256`'sına karşı yeniden hashlenir; üç denemeden sonra bir uyuşmazlık, hiçbir şey uygulanmadan aşamayı iptal eder.
+- **Bir blob'u fark edilmeden bozmak.** İndirilen her blob her iki profilde de manifesto `sha256`'sına karşı yeniden hashlenir. Üç denemeden sonra bir uyuşmazlık, hiçbir şey uygulanmadan aşamayı iptal eder.
 - **Sahte bir kök alıcı yerleştirmek.** Önyüklenen `curl`, her profilde kurulmadan veya çalıştırılmadan önce imza ve hash kontrollüdür.
-- **Bozuk bir güncellemeyi yarı uygulamak.** İşlem yalnızca her şeyin yeniden hash'i eşleştiğinde `DONE`'a ulaşır; başarısız bir uygulama bir yedek olmadan üzerine yazmak yerine geri alınır.
+- **Bozuk bir güncellemeyi yarı uygulamak.** İşlem yalnızca her şeyin yeniden hash'i eşleştiğinde `DONE`'a ulaşır. Başarısız bir uygulama bir yedek olmadan üzerine yazmak yerine geri alınır.
 
 ---
 

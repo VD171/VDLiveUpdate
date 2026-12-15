@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · [Français](../fr/TRUST-MODEL.md) · [हिन्दी](../hi/TRUST-MODEL.md) · Bahasa Indonesia · [Italiano](../it/TRUST-MODEL.md) · [日本語](../ja/TRUST-MODEL.md) · [한국어](../ko/TRUST-MODEL.md) · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · [Русский](../ru/TRUST-MODEL.md) · [Svenska](../sv/TRUST-MODEL.md) · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,7 +31,7 @@
 
 VDLiveUpdate (VDLU) menerapkan **pembaruan root flashless** ke modul yang live: ia menulis
 ke `/data/adb/modules/<mod>` dan menukar sebuah `.so` Zygisk saat boot. Setiap field dari
-manifest yang diambil (`path`, `sha256`, `delete[]`, `mode`, ...) adalah **input hostil** - sebuah
+manifest yang diambil (`path`, `sha256`, `delete[]`, `mode`, ...) adalah **input hostil**. Sebuah
 feed yang diracuni atau MITM mengirimkannya. Halaman ini adalah model kepercayaan dan kebijakan
 pengungkapan yang bertanggung jawab. Untuk kontrak jahitan lengkap lihat [`INTERFACES.md`](INTERFACES.md),
 dan internal engine/producer di [`ENGINE.md`](ENGINE.md) dan
@@ -46,7 +71,7 @@ mereproduksi masalah tersebut. Perbaikan dikirim sebagai `ENGINE_VERSION` baru d
 ## Model kepercayaan
 
 - **Tanda tangan ed25519 terpisah (detached).** Producer menandatangani manifest kanonik di PC
-  (openssl), perangkat memverifikasi dengan `ed25519-mini` yang tertanam - **tanpa openssl di
+  (openssl), perangkat memverifikasi dengan `ed25519-mini` yang tertanam, **tanpa openssl di
   perangkat**. Pesan yang ditandatangani adalah heksadesimal sha256 dari manifest tanpa field `sig`-nya
   (kunci terurut, ringkas, UTF-8), sehingga sign dan verify menurunkan byte yang sama pada dua runtime
   tanpa library JSON di perangkat.
@@ -56,7 +81,7 @@ mereproduksi masalah tersebut. Perbaikan dikirim sebagai `ENGINE_VERSION` baru d
   kepercayaan di perangkat lewat kabel.
 - **Pengecualian jangkar-kepercayaan sisi-engine (VDLU#2).** Terlepas dari pengecualian sisi-producer di
   atas, engine di perangkat **mengabaikan** setiap path `vdlu/` (`update.sh`, `vdlu-verify`, `verify/*`,
-  `keyring/*`, config) dalam sebuah plan yang diambil - ia tidak pernah mengambil, menerapkan, atau
+  `keyring/*`, config) dalam sebuah plan yang diambil. Ia tidak pernah mengambil, menerapkan, atau
   menghapusnya, bahkan jika sebuah feed membawanya. Sebuah feed yang dipublikasikan mengirim seluruh pohon
   modul, termasuk `vdlu/`, sehingga engine secara diam-diam membuang path-path itu alih-alih menolak
   manifest: modul tetap diperbarui, dan jangkar kepercayaan hanya berubah melalui re-flash bertanda tangan
@@ -73,8 +98,8 @@ mereproduksi masalah tersebut. Perbaikan dikirim sebagai `ENGINE_VERSION` baru d
   (dipisah koma untuk rotasi).
 - **Akar kepercayaan fingerprint-feed adalah path terpisah yang dipatok** dengan kuncinya sendiri, ia
   tidak pernah dapat dijangkau melalui jalur module-update di atas.
-- **Baseline adalah benih lokal yang dipercaya.** `baseline.json` tiba di dalam zip yang di-flash -
-  batas kepercayaan instalasi - sehingga ia tidak ditandatangani dan tanpa kunci serta **tidak**
+- **Baseline adalah benih lokal yang dipercaya.** `baseline.json` tiba di dalam zip yang di-flash
+  (batas kepercayaan instalasi), sehingga ia tidak ditandatangani dan tanpa kunci serta **tidak**
   dijalankan melalui `vdlu-verify`, hanya manifest yang **diambil** dari feed yang diverifikasi. Ini
   menjaga kunci penandatanganan tetap di luar CI.
 
@@ -86,16 +111,16 @@ mereproduksi masalah tersebut. Perbaikan dikirim sebagai `ENGINE_VERSION` baru d
   `mode`/`class`/`enc` yang tidak valid. Tidak ada field hostil yang mencapai shell, dan `cmd_check`
   tidak membawa interpolasi `system()`.
 - **Penampungan path.** Setiap penulisan dan penghapusan dibatasi ke `MODULE_DIR` via
-  `contained()` - apply, delete, dan `stage_file` saat reboot semuanya melewati penjaga yang sama.
+  `contained()`: apply, delete, dan `stage_file` saat reboot semuanya melewati penjaga yang sama.
   Symlink di dalam pohon dilewati oleh producer (tidak pernah membocorkan konten dari luarnya).
 - **Dua profile, fail-closed melalui inversi.** `trusted` (privat, sumber SSH-staged) adalah
-  **satu-satunya** opt-in ke verify best-effort, **nilai lain apa pun** - termasuk sebuah typo,
-  spasi/CR di akhir, atau huruf besar-kecil yang berbeda - diperlakukan sebagai `hardened`, di mana
+  **satu-satunya** opt-in ke verify best-effort, **nilai lain apa pun** (termasuk sebuah typo,
+  spasi/CR di akhir, atau huruf besar-kecil yang berbeda) diperlakukan sebagai `hardened`, di mana
   sebuah tanda tangan yang valid bersifat **wajib** dan sebuah kegagalan membatalkan. `sha256` setiap
   blob diperiksa di kedua profile.
 - **Tanda tangan + hash sebelum eksekusi tool apa pun.** `curl` statis yang diambil berjalan sebagai
   root, jadi `install-tool` memverifikasi tanda tangan tools-manifest (ed25519-mini, wajib di **profile
-  apa pun**) dan hash curl **sebelum** ia diinstal dan dieksekusi - sig+hash sebelum exec menutup RCE.
+  apa pun**) dan hash curl **sebelum** ia diinstal dan dieksekusi. Sig+hash sebelum exec menutup RCE.
 - **Transaksi yang dapat dilanjutkan dan aman-pin.** Manifest yang sedang berjalan dipatok di
   `target.json`, sebuah crash, hilangnya jaringan, atau reboot dilanjutkan dari journal tanpa memutuskan
   ulang plan. Downgrade diblokir (`version` monotonik), field `module` yang ditandatangani harus sama

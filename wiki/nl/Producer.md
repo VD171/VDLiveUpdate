@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Producer
 
 De **producer** is de pc- / release-zijde van VDLU: de kleine set tools die een afgewerkte moduleboom veranderen in een gesigneerde, inhoudsgeadresseerde feed waarvan het apparaat kan updaten. Niets hiervan draait op de telefoon. Deze tools draaien op je release-machine (of, voor de delen die dat veilig toelaten, in CI).
@@ -47,7 +72,7 @@ Voor elk bestand beslist `vdlu-pack` hoe de blob wordt opgeslagen:
 - `raw` anders (kleine bestanden die on-the-wire gzip al dekt, of al-incompressibele data).
 - Als `gzip` ontbreekt op de build-host, wordt alles `raw` opgeslagen. Packen faalt hier nooit op.
 
-De `sha256` in het manifest is **altijd** van de originele inhoud; `enc` benoemt alleen hoe de blob toevallig wordt opgeslagen. Het apparaat decomprimeert `gz`-blobs met toybox `gunzip` en controleert dan de hash tegen het origineel.
+De `sha256` in het manifest is **altijd** van de originele inhoud. `enc` benoemt alleen hoe de blob toevallig wordt opgeslagen. Het apparaat decomprimeert `gz`-blobs met toybox `gunzip` en controleert dan de hash tegen het origineel.
 
 ### Herstartklasse en veiligheid
 
@@ -84,7 +109,7 @@ Het schrijft drie bestanden:
 
 De rauwe publieke sleutel van 32 bytes is wat de verifier op het apparaat leest (die draagt geen `openssl`, dus kan de PEM niet lezen). Je bedt `<id>.pub.raw` in de module in als `vdlu/keyring/<id>.pub`. De PEM is alleen voor pc-zijdig gebruik. Deze splitsing, en hoe sleutelrotatie werkt, wordt uitgelegd in [[Security and Trust Model]].
 
-> **Een keyring met meerdere sleutels moet `key_id` vastpinnen.** Als de keyring van de module meer dan één sleutel meelevert (bijvoorbeeld de release-sleutel plus een fingerprint-feed-sleutel met lager vertrouwen), gokt de engine niet welke een module-update mag signeren. Stel de `key_id`-config in op de sleutel, of de kommagescheiden sleutels tijdens een rotatievenster, die updates mag signeren; een keyring met één sleutel pint automatisch vast en heeft geen config nodig. Dit is de allowlist voor module-updates, behandeld in [[Security and Trust Model]].
+> **Een keyring met meerdere sleutels moet `key_id` vastpinnen.** Als de keyring van de module meer dan één sleutel meelevert (bijvoorbeeld de release-sleutel plus een fingerprint-feed-sleutel met lager vertrouwen), gokt de engine niet welke een module-update mag signeren. Stel de `key_id`-config in op de sleutel, of de kommagescheiden sleutels tijdens een rotatievenster, die updates mag signeren. Een keyring met één sleutel pint automatisch vast en heeft geen config nodig. Dit is de allowlist voor module-updates, behandeld in [[Security and Trust Model]].
 
 > De private `.pem` is het enige geheim in het hele systeem. Houd hem van elk apparaat en buiten elke repository-push. Zie de CI-noot hieronder.
 
@@ -104,7 +129,7 @@ De private sleutel wordt alleen hier gelezen, op jouw machine, en verlaat die no
 
 ### De signeringssleutel blijft buiten CI
 
-Dit is een bewust ontwerppunt. CI kan `vdlu-pack` draaien en een perfect geldige **keyless baseline** produceren (een ongesigneerd seed-manifest; zie [[Feed Format]]), zodat een verse installatie current wordt geboren zonder dat CI ooit een private sleutel aanraakt. Het daadwerkelijke signeren van de gepubliceerde feed doe jij, lokaal, met `vdlu-sign`. Op die manier is de signeringssleutel 100 procent buiten CI, en alleen de feed die je met de hand publiceert is gesigneerd.
+Dit is een bewust ontwerppunt. CI kan `vdlu-pack` draaien en een perfect geldige **keyless baseline** produceren (een ongesigneerd seed-manifest, zie [[Feed Format]]), zodat een verse installatie current wordt geboren zonder dat CI ooit een private sleutel aanraakt. Het daadwerkelijke signeren van de gepubliceerde feed doe jij, lokaal, met `vdlu-sign`. Op die manier is de signeringssleutel 100 procent buiten CI, en alleen de feed die je met de hand publiceert is gesigneerd.
 
 ---
 
@@ -116,7 +141,7 @@ Omdat blobs inhoudsgeadresseerd en onveranderlijk zijn, groeit `blobs/` alleen m
 vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 ```
 
-Het bouwt de **behouden set** manifesten: het huidige `manifest.json`, plus de laatste `N` gearchiveerde manifesten op versie (standaard `N=3`, wat een rollback-marge geeft), plus alle die je met `--keep` noemt. Een blob waarnaar **geen** behouden manifest verwijst is een wees en is een kandidaat voor verwijdering. De behouden set is een vereniging, dus een blob blijft zolang een behouden release die nog nodig heeft; een apparaat dat op een oudere behouden versie zit verliest zijn fetch nooit.
+Het bouwt de **behouden set** manifesten: het huidige `manifest.json`, plus de laatste `N` gearchiveerde manifesten op versie (standaard `N=3`, wat een rollback-marge geeft), plus alle die je met `--keep` noemt. Een blob waarnaar **geen** behouden manifest verwijst is een wees en is een kandidaat voor verwijdering. De behouden set is een vereniging, dus een blob blijft zolang een behouden release die nog nodig heeft, en een apparaat dat op een oudere behouden versie zit verliest zijn fetch nooit.
 
 `vdlu-gc` is gebouwd om veilig te zijn:
 

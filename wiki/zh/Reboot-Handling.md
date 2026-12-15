@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Reboot Handling
 
 VDLU 的全部意义在于更新一个模块而不重新刷入它，并且在任何可能的地方，完全不重启。模块中的大多数文件可以在设备运行时被替换。少数确实不能，因为内核或 zygote 进程已经把它们映射（map）了，并且直到下一次启动前都不会注意到变化。
@@ -18,7 +43,7 @@ feed 中的每个文件都被指派一个 class。producer 可以在清单中显
 
 **LIVE** 是常见情形：web UI 资源、二进制、按需读取的脚本、配置文件、`module.prop`，以及任何其他未被下面规则匹配的东西。一个 live 文件在系统运行时被备份、然后原子地 rename 覆盖目标。无需重启，而且变化在 rename 落地的那一刻即生效。
 
-**SOFT** 是模块自己的生命周期脚本：`service.sh`、`post-fs-data.sh` 和 `boot-completed.sh`。这些文件完全像 LIVE 文件那样被实时应用，因此新副本已经在磁盘上。它们之所以有自己的 class，是因为运行中的系统在这次启动中已经执行了旧副本；新副本只会在下一次启动时运行，无需 staging 也无需横幅。没有什么要推迟，只是一次自然的交接。
+**SOFT** 是模块自己的生命周期脚本：`service.sh`、`post-fs-data.sh` 和 `boot-completed.sh`。这些文件完全像 LIVE 文件那样被实时应用，因此新副本已经在磁盘上。它们之所以有自己的 class，是因为运行中的系统在这次启动中已经执行了旧副本。新副本只会在下一次启动时运行，无需 staging 也无需横幅。没有什么要推迟，只是一次自然的交接。
 
 **REBOOT-hard** 是那一小组无法在运行中的系统下更改的文件：
 
@@ -72,13 +97,13 @@ staged 文件由 `boot` 命令应用，宿主模块把它接入 `post-fs-data.sh
 5. 重新哈希如今就位的文件，以确认交换正确落地；
 6. 把它标记为已应用。
 
-只有当每个 staged 文件都已交换并重新验证之后，事务才从 `PENDING_REBOOT` 关闭为 `DONE`。如果任何一步失败，日志记录该错误，而模块保留它先前的文件；没有任何东西被留在半交换状态。
+只有当每个 staged 文件都已交换并重新验证之后，事务才从 `PENDING_REBOOT` 关闭为 `DONE`。如果任何一步失败，日志记录该错误，而模块保留它先前的文件。没有任何东西被留在半交换状态。
 
 由于交换是一串重新哈希与原子 rename，运行 `boot` 即使上次被中断也是安全的。它只是把那些 staged 文件重新捡起来。
 
 ## auto_on_reboot
 
-staging 只是免重启体验的一半；另一半是用户永远不必记得去运行那次交换。配置中有 `auto_on_reboot=1` 时，宿主模块的 `post-fs-data.sh` 在每次启动时调用 `update.sh boot`。这意味着：
+staging 只是免重启体验的一半。另一半是用户永远不必记得去运行那次交换。配置中有 `auto_on_reboot=1` 时，宿主模块的 `post-fs-data.sh` 在每次启动时调用 `update.sh boot`。这意味着：
 
 - 如果一笔事务处于待重启状态，staged 文件会在 zygote 启动之前被自动交换，而用户只会发现自己已经完全在新版本上；
 - 如果没有待处理内容，`boot` 可以运行一个全新周期并在那一次启动中应用一切，包括一个 `.so`，因为它已经在 pre-zygote 运行。
@@ -94,7 +119,7 @@ staging 只是免重启体验的一半；另一半是用户永远不必记得去
 - 在每次尝试之前，它用一次不发送任何数据包、也不唤醒射频的内核路由查询来检查网络是否被允许；
 - 它从不重试一个确定性的失败，例如一个坏签名或一次被阻止的降级，只重试一个真正的网络缺席状况。
 
-清单检查本身在任何网络上都保持免费，因此你总能得知存在一个更新；只有下载在等待网络策略被满足，干净地推迟，而不是报错。
+清单检查本身在任何网络上都保持免费，因此你总能得知存在一个更新。只有下载在等待网络策略被满足，干净地推迟，而不是报错。
 
 ## 另见
 

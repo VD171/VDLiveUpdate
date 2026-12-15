@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · Français · [हिन्दी](../hi/TRUST-MODEL.md) · [Bahasa Indonesia](../id/TRUST-MODEL.md) · [Italiano](../it/TRUST-MODEL.md) · [日本語](../ja/TRUST-MODEL.md) · [한국어](../ko/TRUST-MODEL.md) · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · [Русский](../ru/TRUST-MODEL.md) · [Svenska](../sv/TRUST-MODEL.md) · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,7 +31,7 @@
 
 VDLiveUpdate (VDLU) applique des **mises à jour root flashless** à un module vivant : il écrit
 dans `/data/adb/modules/<mod>` et swappe un `.so` Zygisk au boot. Chaque champ d'un
-manifeste récupéré (`path`, `sha256`, `delete[]`, `mode`, ...) est une **entrée hostile** - un
+manifeste récupéré (`path`, `sha256`, `delete[]`, `mode`, ...) est une **entrée hostile**. Un
 feed empoisonné ou un MITM le livre. Cette page est le modèle de confiance et la politique de
 divulgation responsable. Pour le contrat de couture complet voir [`INTERFACES.md`](INTERFACES.md),
 et les internes engine/producer dans [`ENGINE.md`](ENGINE.md) et
@@ -46,7 +71,7 @@ reproduit le problème. Les correctifs sont publiés comme un nouveau `ENGINE_VE
 ## Modèle de confiance
 
 - **Signatures ed25519 détachées.** Le producer signe le manifeste canonique sur le
-  PC (openssl), l'appareil vérifie avec l'`ed25519-mini` embarqué - **pas d'openssl sur
+  PC (openssl), l'appareil vérifie avec l'`ed25519-mini` embarqué, **pas d'openssl sur
   l'appareil**. Le message signé est le sha256 hex du manifeste sans son champ `sig`
   (clés triées, compact, UTF-8), donc signature et verify dérivent les mêmes octets sur deux
   runtimes sans librairie JSON sur l'appareil.
@@ -56,7 +81,7 @@ reproduit le problème. Les correctifs sont publiés comme un nouveau `ENGINE_VE
   sur l'appareil par le réseau.
 - **Exclusion de l'ancre de confiance côté engine (VDLU#2).** Indépendamment de l'exclusion côté
   producer ci-dessus, l'engine sur l'appareil **ignore** chaque path `vdlu/` (`update.sh`,
-  `vdlu-verify`, `verify/*`, `keyring/*`, config) dans un plan récupéré - il ne les récupère,
+  `vdlu-verify`, `verify/*`, `keyring/*`, config) dans un plan récupéré. Il ne les récupère,
   applique, ni supprime jamais, même si un feed les porte. Un feed publié livre tout l'arbre du
   module, `vdlu/` compris, donc l'engine abandonne silencieusement ces paths plutôt que de rejeter le
   manifeste : le module se met quand même à jour, et l'ancre de confiance ne change que par un
@@ -73,8 +98,8 @@ reproduit le problème. Les correctifs sont publiés comme un nouveau `ENGINE_VE
   n'est pas épinglé (séparé par des virgules pour la rotation).
 - **La racine de confiance du fingerprint-feed est un path séparé et épinglé** avec sa propre clé, elle
   n'est jamais atteignable à travers le path de module-update ci-dessus.
-- **Le baseline est une semence locale de confiance.** `baseline.json` arrive dans le zip flashé -
-  la frontière de confiance de l'installation - donc il est sans signature et sans clé et **ne** passe pas par
+- **Le baseline est une semence locale de confiance.** `baseline.json` arrive dans le zip flashé
+  (la frontière de confiance de l'installation), donc il est sans signature et sans clé et **ne** passe pas par
   `vdlu-verify`, seul un manifeste **récupéré** du feed est vérifié. Cela garde la
   clé de signature hors de la CI.
 
@@ -86,16 +111,16 @@ reproduit le problème. Les correctifs sont publiés comme un nouveau `ENGINE_VE
   `^[0-9a-f]{64}$`, ou si un `mode`/`class`/`enc` est invalide. Aucun champ hostile n'atteint
   un shell, et `cmd_check` ne porte aucune interpolation `system()`.
 - **Confinement de path.** Chaque écriture et suppression est confinée à `MODULE_DIR` via
-  `contained()` - apply, delete, et le `stage_file` du reboot passent tous la même garde.
+  `contained()` : apply, delete, et le `stage_file` du reboot passent tous la même garde.
   Les symlinks dans l'arbre sont sautés par le producer (ne fuitent jamais de contenu de l'extérieur).
 - **Deux profiles, fail-closed par inversion.** `trusted` (source privée, stagée par SSH) est
-  le **seul** opt-in au verify best-effort, **toute** autre valeur - y compris un typo, un
-  espace/CR de fin, ou une casse différente - est traitée comme `hardened`, où une signature valide
+  le **seul** opt-in au verify best-effort, **toute** autre valeur (y compris un typo, un
+  espace/CR de fin, ou une casse différente) est traitée comme `hardened`, où une signature valide
   est **obligatoire** et un échec abandonne. Le `sha256` de chaque blob est vérifié dans
   les deux profiles.
 - **Signature + hash avant toute exécution d'outil.** Le `curl` statique récupéré tourne en root, donc
   `install-tool` vérifie la signature du tools-manifest (ed25519-mini, obligatoire dans **n'importe quel**
-  profile) et le hash du curl **avant** qu'il soit installé et exécuté - sig+hash avant
+  profile) et le hash du curl **avant** qu'il soit installé et exécuté. Sig+hash avant
   l'exec ferme le RCE.
 - **Transaction reprenable et sûre face au pin.** Le manifeste en vol est épinglé dans `target.json` ;
   un crash, une perte réseau, ou un reboot reprend depuis le journal sans re-décider le plan.

@@ -42,5 +42,5 @@
       "bytes": 25864
     }
   },
-  "tested_on_device": "merlin1 (aarch64): valid=rc0, tampered=rc1, wrong-size=rc2, usage=rc2"
+  "tested_on_device": "an aarch64 device: valid=rc0, tampered=rc1, wrong-size=rc2, usage=rc2"
 }

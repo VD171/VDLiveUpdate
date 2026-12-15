@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # WebUI
 
 VDLU levereras med en valfri inbyggbar WebUI-widget: en liten "Updates"-panel för ett KernelSU- eller APatch-root-hanterar-WebUI. Den ger användaren en Check-knapp, en Update now-knapp, en levande förloppstoast med avbryt, en omstartsbanner och en inställningspanel, allt utan att användaren någonsin vidrör en terminal.
@@ -10,7 +35,7 @@ Den är **ren JavaScript**: inget ramverk, inget byggsteg, ingen CDN. Tre filer:
 | `vdlu.css` | stilarna för toasten, bannern och panelen (mörkt tema, ärver värdens CSS-variabler) |
 | `demo.html` | en fristående sida som härmar enhetsbryggan så att hela gränssnittet körs i en vanlig webbläsare |
 
-Widgeten är helt valfri. [[Engine]] körs fint på egen hand från boot-utlösare; WebUI är bara ett vänligt ansikte ovanpå den. Se [[Quick Start]] för att koppla in den i en modul.
+Widgeten är helt valfri. [[Engine]] körs fint på egen hand från boot-utlösare. WebUI är bara ett vänligt ansikte ovanpå den. Se [[Quick Start]] för att koppla in den i en modul.
 
 ---
 
@@ -54,9 +79,9 @@ Den renderar en förloppsindikator plus en rad med `phase done/total - current f
 - **PENDING_REBOOT** -> en grön toast plus en bestående omstartsbanner (nedan).
 - **ERROR** -> en röd toast med orsaken från `journal.error` eller stderr, som erbjuder Retry. Den fejkar aldrig framgång.
 - **Cancelled** -> en gul toast, "cancelled - N/M applied, resumable", som erbjuder **Resume**.
-- **DEFERRED** -> en mjuk blå info-toast, "download deferred, waiting for the allowed network". Detta är en ofarlig väntan på grund av nätverkspolicyn, inte ett fel; det återupptas vid nästa kontroll eller boot på rätt nätverk.
+- **DEFERRED** -> en mjuk blå info-toast, "download deferred, waiting for the allowed network". Detta är en ofarlig väntan på grund av nätverkspolicyn, inte ett fel. Det återupptas vid nästa kontroll eller boot på rätt nätverk.
 
-Pollningen är defensiv. En halvskriven journal (motorn skriver samtidigt) ignoreras för den tickningen i stället för att feltolkas. Om journalen försvinner efter att förlopp setts betyder det att committen rensade den: widgeten rapporterar DONE. Om journalen är frånvarande från start i 8 tickningar rapporterar den "no response". Och om journalen fryser på samma värden i 20 tickningar kontrollerar widgeten motorns `lock.d`: om låset lever är det bara en långsam hämtning av en enda blob och toasten fortsätter vänta; om låset är dött dog körningen mitt i, så widgeten lyfter fram ett fel med en Resume-knapp i stället för att snurra på "updating" för alltid.
+Pollningen är defensiv. En halvskriven journal (motorn skriver samtidigt) ignoreras för den tickningen i stället för att feltolkas. Om journalen försvinner efter att förlopp setts betyder det att committen rensade den: widgeten rapporterar DONE. Om journalen är frånvarande från start i 8 tickningar rapporterar den "no response". Och om journalen fryser på samma värden i 20 tickningar kontrollerar widgeten motorns `lock.d`: om låset lever är det bara en långsam hämtning av en enda blob och toasten fortsätter vänta. Om låset är dött dog körningen mitt i, så widgeten lyfter fram ett fel med en Resume-knapp i stället för att snurra på "updating" för alltid.
 
 ---
 
@@ -105,8 +130,8 @@ Varje gränssnittssträng har **engelska** som standard, vilket är det neutrala
 ```
 
 - En **partiell** karta går bra: varje saknad nyckel faller tillbaka på den engelska standarden.
-- Fas- och tillståndsetiketter använder nycklarna `ph_<phase>` och `st_<STATE>`; resten är platta nycklar som `cancel`, `updateNow`.
-- En genomgången översättning (`i18n/pt-BR.js`) levereras som en mall; ett nytt språk är bara en `i18n/<lang>.js`-fil i samma form, eller så bygger värden kartan från sitt eget i18n-system.
+- Fas- och tillståndsetiketter använder nycklarna `ph_<phase>` och `st_<STATE>`. Resten är platta nycklar som `cancel`, `updateNow`.
+- En genomgången översättning (`i18n/pt-BR.js`) levereras som en mall. Ett nytt språk är bara en `i18n/<lang>.js`-fil i samma form, eller så bygger värden kartan från sitt eget i18n-system.
 
 ---
 
@@ -145,11 +170,11 @@ Värdens `index.html` laddar de två filerna och anropar tre funktioner:
 </script>
 ```
 
-Värden behöver bara tillhandahålla Tier-2-sökvägarna och allokera en tom `<div>` för panelen; toasten och bannern injiceras i `document.body` av widgeten. `onWebUIOpen()` är WebUI-öppningsutlösaren: det är den som utvärderar omstartsbannern, erbjuder Resume vid en avbruten transaktion, och kör den tysta automatiska uppdateringen när `auto_on_webui_open` är satt.
+Värden behöver bara tillhandahålla Tier-2-sökvägarna och allokera en tom `<div>` för panelen. Toasten och bannern injiceras i `document.body` av widgeten. `onWebUIOpen()` är WebUI-öppningsutlösaren: det är den som utvärderar omstartsbannern, erbjuder Resume vid en avbruten transaktion, och kör den tysta automatiska uppdateringen när `auto_on_webui_open` är satt.
 
 ### En enda källa, återinbäddad byte för byte
 
-`vdlu.js` och `vdlu.css` är den **kanoniska kopian**. En modul som bäddar in widgeten återinbäddar dessa filer oförändrade in i sin `webroot/`; den redigerar aldrig sin egen kopia på plats. En ny funktion föds i de kanoniska filerna och flödar ner genom återinbäddning. Att redigera en inbäddad kopia ger tyst avdrift (det har hänt: en föråldrad kopia saknade `net_policy`, DEFERRED-toasten och boot-återförsöksfälten). En paritetsväktare i källträdet hittar varje kopia och flaggar eller återinbäddar de som avviker, och täcker bara widgeten; nyckelringen har sin egen verifiera-inte-kopiera-kadens.
+`vdlu.js` och `vdlu.css` är den **kanoniska kopian**. En modul som bäddar in widgeten återinbäddar dessa filer oförändrade in i sin `webroot/`. Den redigerar aldrig sin egen kopia på plats. En ny funktion föds i de kanoniska filerna och flödar ner genom återinbäddning. Att redigera en inbäddad kopia ger tyst avdrift (det har hänt: en föråldrad kopia saknade `net_policy`, DEFERRED-toasten och boot-återförsöksfälten). En paritetsväktare i källträdet hittar varje kopia och flaggar eller återinbäddar de som avviker, och täcker bara widgeten. Nyckelringen har sin egen verifiera-inte-kopiera-kadens.
 
 ---
 

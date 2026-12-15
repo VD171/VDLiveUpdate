@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Architecture
 
 VDLU memiliki dua sisi yang disatukan oleh satu hal di tengah. Di PC, [[Producer]] mengubah tree modul menjadi feed yang ditandatangani dan content-addressed. Di perangkat, [[Engine]] membaca feed itu, mencari tahu apa yang berubah, dan menerapkannya. Jahitan di antara keduanya adalah **manifest yang ditandatangani ditambah blob store** (lihat [[Feed Format]]). Tidak ada hal lain yang melintasi celah itu.
@@ -19,7 +44,7 @@ VDLU memiliki dua sisi yang disatukan oleh satu hal di tengah. Di PC, [[Producer
                                                        +------------+
 ```
 
-Kedua sisi tidak pernah berbagi runtime. Producer memakai `python3` dan `openssl`; Engine murni POSIX `sh` dengan toybox dan `ed25519-mini` yang tertanam. Keduanya sepakat hanya karena keduanya menurunkan **byte kanonik yang sama** dari sebuah manifest (lihat [[Security and Trust Model]]). WebUI adalah panel vanilla-JS yang tipis yang menggerakkan engine melalui bridge root-manager dan membaca journal progresnya; ia tidak memiliki logika update sendiri. Lihat [[WebUI]].
+Kedua sisi tidak pernah berbagi runtime. Producer memakai `python3` dan `openssl`. Engine murni POSIX `sh` dengan toybox dan `ed25519-mini` yang tertanam. Keduanya sepakat hanya karena keduanya menurunkan **byte kanonik yang sama** dari sebuah manifest (lihat [[Security and Trust Model]]). WebUI adalah panel vanilla-JS yang tipis yang menggerakkan engine melalui bridge root-manager dan membaca journal progresnya, tanpa memiliki logika update sendiri. Lihat [[WebUI]].
 
 ## Kedua sisi
 
@@ -45,15 +70,15 @@ Setiap update adalah satu transaksi, dijalankan dalam urutan tetap:
 - **DIFF** (`update.sh check` adalah fase ini, read-only). Engine mengunduh hanya manifest, menjalankan `validate_plan()` atas setiap field **sebelum** menyentuh apa pun, lalu membandingkan feed terhadap `current.json` untuk membangun plan per-file. Ia tidak mengubah apa pun di disk. Perangkat yang lebih maju dari feed adalah hasil "ahead" yang benign, bukan error.
 - **FETCH.** Mengunduh hanya blob yang hilang dari plan, ke dalam `<sha>.part`, mendekompres `gz`, memeriksa `sha256sum` terhadap manifest, dan secara atomik `mv` setiap blob yang terverifikasi ke dalam cache. Blob yang sudah di-cache (atau di-seed dari file lokal yang tidak berubah) dilewati, jadi sebuah revert atau file bersama tidak menghabiskan biaya apa pun. Tiga kegagalan pada satu blob membatalkan fase tanpa menerapkan apa pun. Download yang diblokir oleh kebijakan jaringan keluar sebagai `DEFERRED` (resumable), bukan error.
 - **APPLY.** File biasa (`live` / `soft`) dituliskan sekarang: backup ke `rollback/<v>/`, tulis sebuah `.vdlu-tmp`, `chmod`, verifikasi, lalu `rename` atomik di atas target. File kelas reboot dimaterialisasi ke dalam `staged/<path>.vdlu-new` dan inode live dibiarkan tak tersentuh. Entri `delete[]` dibackup, lalu dihapus. Setiap langkah idempoten: file yang sudah pada hash target dilewati.
-- **COMMIT.** Me-re-hash setiap file live; hanya jika semuanya cocok engine mempromosikan `target.json` menjadi `current.json`. Jika ada yang di-stage, transaksi berakhir dalam `PENDING_REBOOT`; selain itu `DONE`.
+- **COMMIT.** Me-re-hash setiap file live. Hanya jika semuanya cocok engine mempromosikan `target.json` menjadi `current.json`. Jika ada yang di-stage, transaksi berakhir dalam `PENDING_REBOOT`, selain itu `DONE`.
 
 ## Manifest dan blob yang content-addressed
 
 Feed itu content-addressed: manifest mendaftar tree target **lengkap**, setiap file dibawa oleh `sha256`-nya, dan blob store menyimpan satu salinan dari setiap konten berbeda di bawah `blobs/<sha256>` (atau `blobs/<sha256>.gz`).
 
 - **Dedup.** Konten identik di mana pun dalam tree, atau lintas rilis, adalah satu blob. Publikasi bersifat inkremental: sebuah blob yang `sha256`-nya sudah ada di host tidak pernah di-push ulang, dan perangkat tidak pernah mengambil ulang konten yang sudah dimilikinya.
-- **sha256 adalah dari yang asli.** Hash selalu menamai konten yang tidak terkompresi; `enc` (`raw` atau `gz`) hanya mencatat bagaimana satu blob itu kebetulan disimpan. Perangkat mendekompres `gz` dengan toybox `gunzip`, jadi tidak ada kompresor tambahan yang dibundel.
-- **Stabil terhadap flavor.** Karena perangkat mendiff terhadap apa yang benar-benar terpasang, feed dapat membawa seluruh keluarga modul; setiap instalasi hanya menarik blob yang melengkapi flavornya sendiri.
+- **sha256 adalah dari yang asli.** Hash selalu menamai konten yang tidak terkompresi. `enc` (`raw` atau `gz`) hanya mencatat bagaimana satu blob itu kebetulan disimpan. Perangkat mendekompres `gz` dengan toybox `gunzip`, jadi tidak ada kompresor tambahan yang dibundel.
+- **Stabil terhadap flavor.** Karena perangkat mendiff terhadap apa yang benar-benar terpasang, feed dapat membawa seluruh keluarga modul. Setiap instalasi hanya menarik blob yang melengkapi flavornya sendiri.
 
 Tata letak field demi field yang lengkap ada di [[Feed Format]].
 
@@ -76,7 +101,7 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `ERROR` | Kegagalan keras; modul dibiarkan tidak rusak, file live di-revert dari `rollback/` |
 | `DEFERRED` | Download ditahan oleh kebijakan jaringan; plan bertahan, dilanjutkan nanti |
 
-`DONE` dicapai **hanya** setelah re-hash atas segalanya cocok, jadi journal tidak pernah mengklaim bahwa update yang setengah diterapkan telah selesai. Sebuah crash, jaringan putus, atau reboot di tengah jalan meninggalkan journal yang resumable; `update.sh resume` (atau `boot`) melanjutkan dari fase saat ini. Lihat [[Engine]] untuk kumpulan perintah dan file state di perangkat.
+`DONE` dicapai **hanya** setelah re-hash atas segalanya cocok, jadi journal tidak pernah mengklaim bahwa update yang setengah diterapkan telah selesai. Sebuah crash, jaringan putus, atau reboot di tengah jalan meninggalkan journal yang resumable, dan `update.sh resume` (atau `boot`) melanjutkan dari fase saat ini. Lihat [[Engine]] untuk kumpulan perintah dan file state di perangkat.
 
 ## Atomicity dan rollback
 

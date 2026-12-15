@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../ENGINE.md) · [العربية](../ar/ENGINE.md) · [Čeština](../cs/ENGINE.md) · [Deutsch](../de/ENGINE.md) · [Español](../es/ENGINE.md) · [فارسی](../fa/ENGINE.md) · Français · [हिन्दी](../hi/ENGINE.md) · [Bahasa Indonesia](../id/ENGINE.md) · [Italiano](../it/ENGINE.md) · [日本語](../ja/ENGINE.md) · [한국어](../ko/ENGINE.md) · [Nederlands](../nl/ENGINE.md) · [Polski](../pl/ENGINE.md) · [Português](../pt/ENGINE.md) · [Русский](../ru/ENGINE.md) · [Svenska](../sv/ENGINE.md) · [ไทย](../th/ENGINE.md) · [Türkçe](../tr/ENGINE.md) · [Українська](../uk/ENGINE.md) · [Tiếng Việt](../vi/ENGINE.md) · [中文](../zh/ENGINE.md)
 
 ---
@@ -41,20 +66,20 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 `DONE` seulement une fois qu'un re-hash de TOUT correspond. Si un REBOOT-hard a été mis en scène ⇒
 `PENDING_REBOOT` (jamais un `DONE` factice). `ERROR` à tout échec, sans corrompre le module (les fichiers LIVE
 appliqués sont revertis depuis `rollback/<v>/`, rien de "à moitié appliqué qui ment là-dessus"). Sortie bénigne
-de la phase `fetch` : **`DEFERRED`** - le téléchargement a été différé par `net_policy` (réseau non autorisé) ;
+de la phase `fetch` : **`DEFERRED`** - le téléchargement a été différé par `net_policy` (réseau non autorisé),
 plan/target persistent et il reprend au prochain check/boot (la WebUI montre un toast info bleu "en attente du
 réseau X", pas une erreur).
 
 ## Garanties de rigueur
 
-- **FETCH :** contrôlé par `net_policy` (any/wifi/mobile, http/https seulement, `file://` jamais) - un réseau
+- **FETCH :** contrôlé par `net_policy` (any/wifi/mobile, http/https seulement, `file://` jamais). Un réseau
   non autorisé ⇒ `DEFERRED` (reprenable), sans dépenser de données. Ne télécharge que ce qui manque dans
   `<sha>.part` (curl avec `--connect-timeout` + `--speed-time`, ne se bloque jamais), décompresse `gz` (toybox
   `gunzip`), vérifie `sha256sum` == manifeste, `mv` atomique vers `blobs/<sha>`. Un blob cache+ok est sauté. Il
   peut semer le blob depuis un fichier local inchangé (dedup/offline). **3 échecs sur le même blob = la phase
   abandonne sans rien appliquer.** Il ne devient `FETCHED` qu'avec TOUS les blobs du plan présents+vérifiés. À la configuration du toolchain il
   journalise la confiance TLS résolue (chemin de la CA + lisibilité, taille du bundle et nombre de certs) pour
-  qu'un `rc 77` de curl au boot soit auto-explicatif dans `boot.log` - il distingue un store vide d'un store
+  qu'un `rc 77` de curl au boot soit auto-explicatif dans `boot.log`, il distingue un store vide d'un store
   illisible (le cas du contexte SELinux de boot).
 - **APPLY** (seulement depuis `FETCHED`) : `live`/`soft` → sauvegarde vers `rollback/<v>/` → `.vdlu-tmp` → `chmod` → verify →
   `rename` atomique. `reboot` → matérialise dans `staged/<path>.vdlu-new` (ne touche PAS l'inode vivant).
@@ -66,13 +91,13 @@ réseau X", pas une erreur).
   laisse le journal reprenable (`cancelled:true`, `error:null`).
 - **mkdir-lock `$VDLU_DIR/lock.d`** sérialise (flock est inutilisable sur toybox, récupération du stale par
   PID). Le retry de boot PATIENT ne tient pas le lock pendant l'attente (`acquire_lock_try`+release entre les
-  essais) ni un wakelock - sans danger pour la batterie. Un crash/réseau/reboot en cours de route → `resume`/`boot`
+  essais) ni un wakelock, donc sans danger pour la batterie. Un crash/réseau/reboot en cours de route → `resume`/`boot`
   continue.
 - **profile=hardened** ⇒ `vdlu-verify` obligatoire sur le manifeste AVANT usage, échec = abandon, downgrade
   bloqué (version monotone). **trusted** ⇒ verify est best-effort, mais le hash de chaque blob est TOUJOURS vérifié.
 - **Allowlist de clé de module-update (les deux profiles) :** `verify_manifest` rejette, fail-closed, tout manifeste dont le `key_id` n'est pas dans l'allowlist `key_id` configurée (voir INTERFACES §5/§6) AVANT que la pubkey soit sélectionnée, de sorte qu'une clé de moindre confiance qui ne fait que résider dans le keyring (p. ex. une clé de fingerprint-feed) ne puisse jamais signer une mise à jour root flashless. Sûr par défaut quand non défini : keyring à une clé = cette clé seulement, keyring multiclé = rejeté tant que `key_id` n'est pas épinglé.
-- **Exclusion de l'ancre de confiance (VDLU#2) :** l'engine IGNORE chaque path `vdlu/` dans un plan récupéré (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) - jamais récupéré, appliqué, ni supprimé - même si un feed signé les porte. Un feed ne peut jamais échanger le vérificateur ou la clé de signature sur l'appareil, l'ancre de confiance ne change que par un re-flash signé complet, donc une seule clé de signature ayant fuité ne peut pas persister root par le réseau.
-- **Busy-defer (`apply_busy_file`, opt-in) :** avec `apply_busy_file` défini (un path absolu que le module hôte touche pendant ses propres opérations, p. ex. une sauvegarde en cours), APPLY est différé tant que ce path existe - une mise à jour n'échange jamais les fichiers du module en pleine opération. Les blobs sont déjà récupérés, donc le prochain trigger applique sans re-téléchargement.
+- **Exclusion de l'ancre de confiance (VDLU#2) :** l'engine IGNORE chaque path `vdlu/` dans un plan récupéré (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Ils ne sont jamais récupérés, appliqués, ni supprimés, même si un feed signé les porte. Un feed ne peut jamais échanger le vérificateur ou la clé de signature sur l'appareil, l'ancre de confiance ne change que par un re-flash signé complet, donc une seule clé de signature ayant fuité ne peut pas persister root par le réseau.
+- **Busy-defer (`apply_busy_file`, opt-in) :** avec `apply_busy_file` défini (un path absolu que le module hôte touche pendant ses propres opérations, p. ex. une sauvegarde en cours), APPLY est différé tant que ce path existe, de sorte qu'une mise à jour n'échange jamais les fichiers du module en pleine opération. Les blobs sont déjà récupérés, donc le prochain trigger applique sans re-téléchargement.
 - **Plafonds de taille :** 128 MiB par fichier (`MAX_FILE_BYTES`) et 2 MiB par manifeste (`MAX_MANIFEST_BYTES`), imposés avant lecture dans `update.sh` et `vdlu-verify` (anti decompression-bomb / anti-OOM).
 - Dégrade avec grâce : binaire manquant / réseau coupé / disque plein → une erreur claire sur stderr + `state:ERROR`
   dans le journal, sans corrompre le module.

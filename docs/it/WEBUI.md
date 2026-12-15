@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · [العربية](../ar/WEBUI.md) · [Čeština](../cs/WEBUI.md) · [Deutsch](../de/WEBUI.md) · [Español](../es/WEBUI.md) · [فارسی](../fa/WEBUI.md) · [Français](../fr/WEBUI.md) · [हिन्दी](../hi/WEBUI.md) · [Bahasa Indonesia](../id/WEBUI.md) · Italiano · [日本語](../ja/WEBUI.md) · [한국어](../ko/WEBUI.md) · [Nederlands](../nl/WEBUI.md) · [Polski](../pl/WEBUI.md) · [Português](../pt/WEBUI.md) · [Русский](../ru/WEBUI.md) · [Svenska](../sv/WEBUI.md) · [ไทย](../th/WEBUI.md) · [Türkçe](../tr/WEBUI.md) · [Українська](../uk/WEBUI.md) · [Tiếng Việt](../vi/WEBUI.md) · [中文](../zh/WEBUI.md)
 
 ---
 
-# VDLU - Widget WebUI (aggiornamento flashless)
+# VDLU: Widget WebUI (aggiornamento flashless)
 
 L'interfaccia VDLU (VD Live Update) per una WebUI di root manager KernelSU/APatch. Vanilla JS, nessun framework, nessuna
 build, nessun CDN. Drop-in: l'`index.html` host carica i 2 file e chiama l'API.
@@ -55,7 +80,7 @@ Il widget assembla il comando dell'engine già portando l'env del contratto (§1
 
 Se omessi, il widget usa i propri:
 - **`exec(cmd)`** deve restituire una `Promise` che **si risolve** con stdout (rc 0) e **viene rigettata** con stderr
-  (rc≠0) - esattamente la firma dell'`ex()` del `webroot/index.html` del Demo. Il fallback interno chiama
+  (rc≠0), esattamente la firma dell'`ex()` del `webroot/index.html` del Demo. Il fallback interno chiama
   `ksu.exec(cmd, '{}', cb)` con lo stesso contratto.
 - **`toast(msg)`** = una breve notifica transiente (il fallback inietta il proprio mini-toast).
 - **`confirm(title,msg,ok,danger,fn)`** = una modale (oggi usata solo dall'host, il widget non richiede alcuna
@@ -78,7 +103,7 @@ WebUI.
 | `refreshBanner()` | ri-valuta il banner persistente di pending-reboot. |
 
 Il toast (overlay d'angolo, non bloccante) e il banner (in alto, persistente) vengono iniettati dal widget in
-`document.body` - l'host non ha bisogno di HTML per loro. La scheda "Updates" è l'unico punto che l'host alloca (un
+`document.body`. L'host non ha bisogno di HTML per loro. La scheda "Updates" è l'unico punto che l'host alloca (un
 `<div>` vuoto).
 
 ### Il flusso di stato che il toast riflette (journal.json, §4)
@@ -116,7 +141,7 @@ qualsiasi chiave passando una mappa in `init`:
 ## Fonte unica (parità tra i moduli)
 
 Questi `vdlu.js`/`vdlu.css` sono la **copia canonica**. Ogni modulo che imbarca il widget
-**ri-vendorizza** questa copia byte-per-byte nel proprio `webroot/` - **non** modifica mai
+**ri-vendorizza** questa copia byte-per-byte nel proprio `webroot/` e **non** modifica mai
 il proprio in place. Una nuova feature del widget nasce qui e scorre giù per re-vendor, il contrario produce un drift
 silenzioso (è successo in pratica: una copia vendorizzata era rimasta indietro e mancava di `net_policy`, del toast
 `DEFERRED` e dei campi `boot_retry`).
@@ -129,7 +154,7 @@ tools/webui-parity.sh         # report; exits 1 if there is drift
 tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
 ```
 
-> 🪤 Il keyring (`keyring/<id>.pub` RAW 32B) e l'engine (`vdlu/update.sh`) hanno la propria cadenza di re-vendor;
+> 🪤 Il keyring (`keyring/<id>.pub` RAW 32B) e l'engine (`vdlu/update.sh`) hanno la propria cadenza di re-vendor,
 > questo guardiano copre **solo il widget WebUI**.
 
 <!-- doc-footer -->

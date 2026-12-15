@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 Korte antwoorden op de vragen die het vaakst voorkomen. Elk linkt naar de pagina met
@@ -53,7 +78,7 @@ de keyring van het apparaat naast de vorige, en begin met signeren met de nieuwe
 zodat geen engine-wijziging nodig is. Zowel de huidige als de vorige publieke sleutel meeleveren
 betekent dat een geroteerde sleutel oudere installaties nooit brickt. Omdat een rotatie meer dan één sleutel in de keyring laat, moet je ook vastpinnen welke sleutel een module-update mag signeren: stel de `key_id`-config in (kommagescheiden tijdens het rotatievenster). Een keyring met één sleutel pint automatisch vast en heeft geen config nodig. Zie [[Security and Trust Model]].
 
-## hardened vs trusted - welke gebruik ik?
+## hardened vs trusted: welke gebruik ik?
 
 Gebruik `hardened` voor elke publieke feed (geserveerd over `https`, bv. GitHub Pages).
 Het maakt de handtekening verplicht en blokkeert downgrades. Gebruik `trusted` alleen voor een
@@ -66,7 +91,7 @@ het is de fail-closed-standaard, en elke niet-`trusted`-waarde wordt als
 
 De update breekt af en niets wordt toegepast. Een misvormd manifest wordt in zijn geheel
 afgewezen door `validate_plan()` voor elke fetch. Een blob waarvan de sha256 niet overeenkomt met het
-manifest wordt afgewezen; drie fouten op dezelfde blob breken de fetch-fase af met
+manifest wordt afgewezen. Drie fouten op dezelfde blob breken de fetch-fase af met
 niets toegepast. Bij elke harde fout legt het journal `ERROR` vast en blijft de module
 intact. Zie [[Engine]].
 
@@ -89,7 +114,7 @@ KernelSU, APatch en Magisk gelijk. Het gebruikt de WebUI-brug van de root-manage
 
 ## Hoe groot is de footprint op het apparaat?
 
-Klein. De engine is scripts; de enige binaries zijn de per-ABI `ed25519-mini`-
+Klein. De engine is scripts. De enige binaries zijn de per-ABI `ed25519-mini`-
 verifier (piepklein) en, voor een `https`-bron, een statische `curl` (~1MB) die eenmaal wordt
 opgehaald en gecachet. Een module die al zijn eigen `curl` bundelt hergebruikt die en voegt helemaal
 geen download toe. De Tier-2-blob-cache houdt geverifieerde inhoud plus

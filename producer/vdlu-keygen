@@ -16,7 +16,7 @@
 #  Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
 #  E-mail         : vd.priv8@pm.me
 # ======================================================================
-# vdlu-keygen <id> <out_dir> - ed25519 signing keypair for VDLU manifests.
+# vdlu-keygen <id> <out_dir>, ed25519 signing keypair for VDLU manifests.
 # Writes <out_dir>/<id>.pem (private, 0600) and <out_dir>/<id>.pub (public PEM, for the keyring).
 # POSIX sh + openssl only. See INTERFACES.md §6.
 set -eu
@@ -50,6 +50,6 @@ openssl pkey -in "$priv" -pubout -outform DER | tail -c 32 > "$out/$id.pub.raw"
 chmod 644 "$out/$id.pub.raw"
 
 echo "vdlu-keygen: key_id=$id" >&2
-echo "  private : $priv (0600 - keep off any device/repo push)" >&2
+echo "  private : $priv (0600, keep off any device/repo push)" >&2
 echo "  public  : $pub  (PEM, for PC-side tooling)" >&2
-echo "  pub.raw : $out/$id.pub.raw  (RAW 32B - ship as the module keyring's $id.pub in slim)" >&2
+echo "  pub.raw : $out/$id.pub.raw  (RAW 32B, ship as the module keyring's $id.pub in slim)" >&2

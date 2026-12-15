@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Producent
 
 **Producenten** är PC- / releasesidan av VDLU: den lilla uppsättningen verktyg som förvandlar ett färdigt modulträd till ett signerat, innehållsadresserat flöde som enheten kan uppdatera från. Inget här körs på telefonen. Dessa verktyg körs på din releasemaskin (eller, för de delar som är säkra, i CI).
@@ -47,7 +72,7 @@ För varje fil avgör `vdlu-pack` hur blobben ska lagras:
 - `raw` annars (små filer som gzip på tråden redan täcker, eller redan inkomprimerbar data).
 - Om `gzip` saknas på byggvärden lagras allt `raw`. Packning misslyckas aldrig på grund av detta.
 
-`sha256` i manifestet är **alltid** av originalinnehållet; `enc` namnger bara hur blobben råkar lagras. Enheten dekomprimerar `gz`-blobbar med toybox `gunzip` och kontrollerar sedan hashen mot originalet.
+`sha256` i manifestet är **alltid** av originalinnehållet. `enc` namnger bara hur blobben råkar lagras. Enheten dekomprimerar `gz`-blobbar med toybox `gunzip` och kontrollerar sedan hashen mot originalet.
 
 ### Omstartsklass och säkerhet
 
@@ -84,7 +109,7 @@ Det skriver tre filer:
 
 Den råa 32-byte publika nyckeln är det enhetens verifierare läser (den bär ingen `openssl`, så den kan inte läsa PEM). Du bäddar in `<id>.pub.raw` i modulen som `vdlu/keyring/<id>.pub`. PEM är endast för PC-sidans bruk. Denna uppdelning, och hur nyckelrotation fungerar, förklaras i [[Security and Trust Model]].
 
-> **En nyckelring med flera nycklar måste nåla fast `key_id`.** Om modulens nyckelring levererar mer än en nyckel (till exempel release-nyckeln plus en fingeravtrycksflödesnyckel med lägre förtroende) gissar inte motorn vilken som får signera en moduluppdatering. Sätt `key_id`-konfigurationen till nyckeln, eller de kommaseparerade nycklarna under ett rotationsfönster, som får signera uppdateringar; en nyckelring med en enda nyckel nålar fast automatiskt och behöver ingen konfiguration. Detta är moduluppdateringstillåtlistan, som behandlas i [[Security and Trust Model]].
+> **En nyckelring med flera nycklar måste nåla fast `key_id`.** Om modulens nyckelring levererar mer än en nyckel (till exempel release-nyckeln plus en fingeravtrycksflödesnyckel med lägre förtroende) gissar inte motorn vilken som får signera en moduluppdatering. Sätt `key_id`-konfigurationen till nyckeln, eller de kommaseparerade nycklarna under ett rotationsfönster, som får signera uppdateringar. En nyckelring med en enda nyckel nålar fast automatiskt och behöver ingen konfiguration. Detta är moduluppdateringstillåtlistan, som behandlas i [[Security and Trust Model]].
 
 > Den privata `.pem` är den enda hemligheten i hela systemet. Håll den borta från varje enhet och utanför varje repository-push. Se CI-anteckningen nedan.
 
@@ -104,7 +129,7 @@ Den privata nyckeln läses bara här, på din maskin, och lämnar den aldrig.
 
 ### Signeringsnyckeln hålls borta från CI
 
-Detta är en avsiktlig designpunkt. CI kan köra `vdlu-pack` och producera en helt giltig **nyckellös baslinje** (ett osignerat seed-manifest; se [[Feed Format]]), så att en ny installation föds aktuell utan att CI någonsin vidrör en privat nyckel. Den faktiska signeringen av det publicerade flödet görs av dig, lokalt, med `vdlu-sign`. På det sättet är signeringsnyckeln 100 procent ute ur CI, och bara flödet du publicerar för hand är signerat.
+Detta är en avsiktlig designpunkt. CI kan köra `vdlu-pack` och producera en helt giltig **nyckellös baslinje** (ett osignerat seed-manifest, se [[Feed Format]]), så att en ny installation föds aktuell utan att CI någonsin vidrör en privat nyckel. Den faktiska signeringen av det publicerade flödet görs av dig, lokalt, med `vdlu-sign`. På det sättet är signeringsnyckeln 100 procent ute ur CI, och bara flödet du publicerar för hand är signerat.
 
 ---
 
@@ -116,7 +141,7 @@ Eftersom blobbar är innehållsadresserade och oföränderliga växer `blobs/` b
 vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 ```
 
-Det bygger den **behållna uppsättningen** manifest: det aktuella `manifest.json`, plus de senaste `N` arkiverade manifesten efter version (standard `N=3`, vilket ger en återställningsmarginal), plus alla du namnger med `--keep`. En blob som refereras av **inget** behållet manifest är föräldralös och är en kandidat för borttagning. Den behållna uppsättningen är en union, så en blob stannar så länge någon behållen release fortfarande behöver den; en enhet som sitter på en äldre behållen version förlorar aldrig sin hämtning.
+Det bygger den **behållna uppsättningen** manifest: det aktuella `manifest.json`, plus de senaste `N` arkiverade manifesten efter version (standard `N=3`, vilket ger en återställningsmarginal), plus alla du namnger med `--keep`. En blob som refereras av **inget** behållet manifest är föräldralös och är en kandidat för borttagning. Den behållna uppsättningen är en union, så en blob stannar så länge någon behållen release fortfarande behöver den, och en enhet som sitter på en äldre behållen version förlorar aldrig sin hämtning.
 
 `vdlu-gc` är byggt för att vara säkert:
 

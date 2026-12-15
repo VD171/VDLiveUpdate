@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../ENGINE.md) · [العربية](../ar/ENGINE.md) · [Čeština](../cs/ENGINE.md) · [Deutsch](../de/ENGINE.md) · [Español](../es/ENGINE.md) · [فارسی](../fa/ENGINE.md) · [Français](../fr/ENGINE.md) · [हिन्दी](../hi/ENGINE.md) · [Bahasa Indonesia](../id/ENGINE.md) · Italiano · [日本語](../ja/ENGINE.md) · [한국어](../ko/ENGINE.md) · [Nederlands](../nl/ENGINE.md) · [Polski](../pl/ENGINE.md) · [Português](../pt/ENGINE.md) · [Русский](../ru/ENGINE.md) · [Svenska](../sv/ENGINE.md) · [ไทย](../th/ENGINE.md) · [Türkçe](../tr/ENGINE.md) · [Українська](../uk/ENGINE.md) · [Tiếng Việt](../vi/ENGINE.md) · [中文](../zh/ENGINE.md)
 
 ---
@@ -46,14 +71,14 @@ check/boot (la WebUI mostra un toast info blu "in attesa della rete X", non un e
 
 ## Garanzie di rigore
 
-- **FETCH:** regolato da `net_policy` (any/wifi/mobile, solo http/https, `file://` mai) - una rete non consentita ⇒
+- **FETCH:** regolato da `net_policy` (any/wifi/mobile, solo http/https, `file://` mai). Una rete non consentita ⇒
   `DEFERRED` (ripristinabile), senza spendere dati. Scarica solo ciò che manca in `<sha>.part` (curl con
   `--connect-timeout` + `--speed-time`, non si blocca mai), decomprime `gz` (toybox `gunzip`), controlla `sha256sum` ==
   manifest, `mv` atomico in `blobs/<sha>`. Un blob in cache+ok viene saltato. Può seminare il blob da un file
   locale invariato (dedup/offline). **3 fallimenti sullo stesso blob = la fase aborta senza applicare nulla.** Diventa
   `FETCHED` solo quando TUTTI i blob del piano sono presenti+verificati. Al setup della toolchain registra la trust
   TLS risolta (path della CA + leggibilità, dimensione del bundle e numero di certificati) così un curl `rc 77`
-  all'avvio è autoesplicativo in `boot.log` - distingue uno store vuoto da uno illeggibile (il caso del
+  all'avvio è autoesplicativo in `boot.log`, distingue uno store vuoto da uno illeggibile (il caso del
   contesto-SELinux all'avvio).
 - **APPLY** (solo da `FETCHED`): `live`/`soft` -> backup in `rollback/<v>/` -> `.vdlu-tmp` -> `chmod` -> verify ->
   `rename` atomico. `reboot` -> materializza in `staged/<path>.vdlu-new` (NON tocca l'inode vivo).
@@ -65,12 +90,12 @@ check/boot (la WebUI mostra un toast info blu "in attesa della rete X", non un e
   lascia il journal ripristinabile (`cancelled:true`, `error:null`).
 - **lock-mkdir `$VDLU_DIR/lock.d`** serializza (flock non praticabile su toybox, recupero da stale per PID). Il
   boot-retry PAZIENTE non trattiene il lock durante l'attesa (`acquire_lock_try`+release tra i tentativi) né un
-  wakelock - battery-safe. Un crash/rete/reboot a metà -> `resume`/`boot` prosegue.
+  wakelock, quindi battery-safe. Un crash/rete/reboot a metà -> `resume`/`boot` prosegue.
 - **profile=hardened** ⇒ `vdlu-verify` obbligatorio sul manifest PRIMA dell'uso, fallimento = abort, downgrade bloccato
   (versione monotona). **trusted** ⇒ il verify è best-effort, ma l'hash di ogni blob viene SEMPRE controllato.
 - **Allowlist della chiave di module-update (entrambi i profiles):** `verify_manifest` rifiuta, fail-closed, qualsiasi manifest il cui `key_id` non sia nell'allowlist `key_id` configurata (vedi INTERFACES §5/§6) PRIMA che la pubkey venga selezionata, così una chiave a fiducia inferiore che risiede soltanto nel keyring (es. una chiave di fingerprint-feed) non può mai firmare un aggiornamento root flashless. Sicuro di default quando non impostato: keyring a chiave singola = solo quella chiave, keyring multichiave = rifiutato finché `key_id` non è fissato.
-- **Esclusione dell'ancora di fiducia (VDLU#2):** l'engine IGNORA ogni path `vdlu/` in un piano recuperato (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) - mai recuperato, applicato o eliminato - anche se un feed firmato li porta. Un feed non può mai scambiare il verificatore on-device o la chiave di firma, l'ancora di fiducia cambia solo tramite un re-flash firmato completo, così una singola chiave di firma trapelata non può persistere root via cavo.
-- **Busy-defer (opt-in `apply_busy_file`):** con `apply_busy_file` impostato (un path assoluto che il modulo host tocca durante le proprie operazioni, es. un backup in corso), l'APPLY è rinviato finché quel path esiste - un aggiornamento non scambia mai i file del modulo a metà operazione. I blob sono già recuperati, così il prossimo trigger applica senza ri-download.
+- **Esclusione dell'ancora di fiducia (VDLU#2):** l'engine IGNORA ogni path `vdlu/` in un piano recuperato (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Non vengono mai recuperati, applicati o eliminati, anche se un feed firmato li porta. Un feed non può mai scambiare il verificatore on-device o la chiave di firma, l'ancora di fiducia cambia solo tramite un re-flash firmato completo, così una singola chiave di firma trapelata non può persistere root via cavo.
+- **Busy-defer (opt-in `apply_busy_file`):** con `apply_busy_file` impostato (un path assoluto che il modulo host tocca durante le proprie operazioni, es. un backup in corso), l'APPLY è rinviato finché quel path esiste, così un aggiornamento non scambia mai i file del modulo a metà operazione. I blob sono già recuperati, così il prossimo trigger applica senza ri-download.
 - **Soglie di dimensione:** 128 MiB per file (`MAX_FILE_BYTES`) e 2 MiB per manifest (`MAX_MANIFEST_BYTES`), imposte prima della lettura sia in `update.sh` che in `vdlu-verify` (anti decompression-bomb / anti-OOM).
 - Degrada con eleganza: binario mancante / rete giù / disco pieno -> un errore chiaro su stderr + `state:ERROR` nel
   journal, senza corrompere il modulo.

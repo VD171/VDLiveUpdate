@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · [Français](../fr/TRUST-MODEL.md) · हिन्दी · [Bahasa Indonesia](../id/TRUST-MODEL.md) · [Italiano](../it/TRUST-MODEL.md) · [日本語](../ja/TRUST-MODEL.md) · [한국어](../ko/TRUST-MODEL.md) · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · [Русский](../ru/TRUST-MODEL.md) · [Svenska](../sv/TRUST-MODEL.md) · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,7 +31,7 @@
 
 VDLiveUpdate (VDLU) एक लाइव मॉड्यूल पर **flashless root अपडेट** लागू करता है: यह
 `/data/adb/modules/<mod>` में लिखता है और boot पर एक Zygisk `.so` को swap करता है। fetch
-किए गए manifest का हर फ़ील्ड (`path`, `sha256`, `delete[]`, `mode`, ...) **शत्रुतापूर्ण इनपुट** है - एक
+किए गए manifest का हर फ़ील्ड (`path`, `sha256`, `delete[]`, `mode`, ...) **शत्रुतापूर्ण इनपुट** है। एक
 ज़हरीला feed या एक MITM इसे पहुँचाता है। यह पृष्ठ विश्वास मॉडल और ज़िम्मेदार
 प्रकटीकरण नीति है। पूर्ण सीवन अनुबंध के लिए [`INTERFACES.md`](INTERFACES.md) देखें,
 और engine/producer के आंतरिक विवरण के लिए [`ENGINE.md`](ENGINE.md) और
@@ -45,14 +70,14 @@ engine verification या apply logic में कोई भी परिव�
 
 ## विश्वास मॉडल
 
-- **Detached ed25519 हस्ताक्षर।** producer कैनोनिकल manifest को PC पर हस्ताक्षरित करता है (openssl);
-  डिवाइस अंतर्निहित `ed25519-mini` के साथ सत्यापित करता है - **डिवाइस पर कोई openssl नहीं**। हस्ताक्षरित
+- **Detached ed25519 हस्ताक्षर।** producer कैनोनिकल manifest को PC पर हस्ताक्षरित करता है (openssl),
+  डिवाइस अंतर्निहित `ed25519-mini` के साथ सत्यापित करता है, **डिवाइस पर कोई openssl नहीं**। हस्ताक्षरित
   संदेश `sig` फ़ील्ड के बिना manifest का sha256 hex है (कुंजियाँ क्रमबद्ध, कॉम्पैक्ट, UTF-8), इसलिए sign और
   verify डिवाइस पर किसी JSON लाइब्रेरी के बिना दो रनटाइम पर समान बाइट्स व्युत्पन्न करते हैं।
 - **Keyring = RAW 32-बाइट pubkeys**, केवल-flash। डिवाइस keyring `<key_id>.pub` को raw 32-बाइट कुंजी के रूप में
   भेजता है (कभी PEM नहीं), `vdlu-pack` keyring और `verify/` binaries को feed से **बाहर** करता है, इसलिए एक
   manifest कभी भी तार पर on-device trust anchor को पुनः नहीं लिख सकता।
-- **Engine-side trust-anchor exclusion (VDLU#2)।** ऊपर दिए गए producer-side exclusion से स्वतंत्र रूप से, on-device engine एक fetch किए गए plan में हर `vdlu/` path (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) को **अनदेखा** करता है - यह उन्हें कभी fetch, apply, या delete नहीं करता, भले ही एक feed उन्हें ढोए। एक प्रकाशित feed पूरे module tree को भेजता है, `vdlu/` समेत, तो engine manifest को अस्वीकार करने के बजाय उन paths को चुपचाप गिरा देता है: module फिर भी update होता है, और trust anchor सिर्फ एक पूर्ण signed re-flash के ज़रिए बदलता है। एक अकेली leak हुई signing key अब verifier या signing key को wire पर swap करके root बनाए नहीं रख सकती।
+- **Engine-side trust-anchor exclusion (VDLU#2)।** ऊपर दिए गए producer-side exclusion से स्वतंत्र रूप से, on-device engine एक fetch किए गए plan में हर `vdlu/` path (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) को **अनदेखा** करता है। यह उन्हें कभी fetch, apply, या delete नहीं करता, भले ही एक feed उन्हें ढोए। एक प्रकाशित feed पूरे module tree को भेजता है, `vdlu/` समेत, तो engine manifest को अस्वीकार करने के बजाय उन paths को चुपचाप गिरा देता है: module फिर भी update होता है, और trust anchor सिर्फ एक पूर्ण signed re-flash के ज़रिए बदलता है। एक अकेली leak हुई signing key अब verifier या signing key को wire पर swap करके root बनाए नहीं रख सकती।
 - **Module-update `key_id` allowlist (fail-closed, pubkey चयन से पहले)।** एक keyring वैध रूप से एक से अधिक
   कुंजी ले जा सकता है (उदाहरण के लिए release कुंजी के बगल में एक कम-भरोसे वाली fingerprint-feed कुंजी)।
   इससे पहले कि `<key_id>.pub` कभी चुना जाए, `verify_manifest` **दोनों** profiles में किसी भी ऐसे manifest को
@@ -63,8 +88,8 @@ engine verification या apply logic में कोई भी परिव�
   तब तक अस्वीकृत रहता है जब तक `key_id` pin न हो (rotation के लिए अल्पविराम से अलग)।
 - **Fingerprint-feed trust root एक अलग, pinned path है** जिसकी अपनी कुंजी है, यह ऊपर दिए गए module-update
   path के माध्यम से कभी पहुँच योग्य नहीं है।
-- **Baseline एक स्थानीय विश्वसनीय seed है।** `baseline.json` flash की गई zip के अंदर आता है - इंस्टॉल विश्वास
-  सीमा - इसलिए यह अहस्ताक्षरित और keyless है और `vdlu-verify` से **नहीं** गुज़रता, केवल feed से **fetch** किया
+- **Baseline एक स्थानीय विश्वसनीय seed है।** `baseline.json` flash की गई zip के अंदर आता है (इंस्टॉल विश्वास
+  सीमा), इसलिए यह अहस्ताक्षरित और keyless है और `vdlu-verify` से **नहीं** गुज़रता, केवल feed से **fetch** किया
   गया manifest सत्यापित होता है। यह signing कुंजी को CI से बाहर रखता है।
 
 ## Fail-closed गारंटियाँ
@@ -74,16 +99,16 @@ engine verification या apply logic में कोई भी परिव�
   control character रखता है, यदि कोई `sha256` `^[0-9a-f]{64}$` नहीं है, या यदि कोई `mode`/`class`/`enc` अमान्य
   है। कोई शत्रुतापूर्ण फ़ील्ड किसी shell तक नहीं पहुँचता, और `cmd_check` कोई `system()` interpolation नहीं ले
   जाता।
-- **Path containment।** हर write और delete `contained()` के माध्यम से `MODULE_DIR` तक सीमित है - apply, delete,
+- **Path containment।** हर write और delete `contained()` के माध्यम से `MODULE_DIR` तक सीमित है: apply, delete,
   और reboot `stage_file` सभी एक ही guard से गुज़रते हैं। वृक्ष में symlinks को producer द्वारा छोड़ दिया जाता
   है (इसके बाहर से कभी सामग्री लीक नहीं करता)।
 - **दो profiles, inversion द्वारा fail-closed।** `trusted` (निजी, SSH-staged स्रोत) best-effort verify का
-  **एकमात्र** opt-in है, **कोई भी** अन्य मान - जिसमें एक typo, एक trailing space/CR, या एक अलग case शामिल है -
+  **एकमात्र** opt-in है, **कोई भी** अन्य मान (जिसमें एक typo, एक trailing space/CR, या एक अलग case शामिल है)
   को `hardened` के रूप में माना जाता है, जहाँ एक वैध हस्ताक्षर **अनिवार्य** है और एक विफलता abort करती है। हर
   blob का `sha256` दोनों profiles में जाँचा जाता है।
 - **किसी भी tool exec से पहले हस्ताक्षर + हैश।** fetch किया गया static `curl` root के रूप में चलता है, इसलिए
   `install-tool` tools-manifest हस्ताक्षर (ed25519-mini, **किसी भी** profile में अनिवार्य) और curl के हैश को
-  उसके इंस्टॉल और execute किए जाने **से पहले** सत्यापित करता है - exec से पहले sig+hash RCE को बंद करता है।
+  उसके इंस्टॉल और execute किए जाने **से पहले** सत्यापित करता है। exec से पहले sig+hash RCE को बंद करता है।
 - **पुनः आरंभ करने योग्य, pin-safe ट्रांज़ैक्शन।** in-flight manifest `target.json` में pin किया जाता है, एक
   crash, नेटवर्क हानि, या reboot plan को पुनः तय किए बिना journal से पुनः आरंभ करता है। Downgrade अवरुद्ध है
   (monotonic `version`), हस्ताक्षरित `module` फ़ील्ड `MODID` के बराबर होना चाहिए, और `delete[]` केवल

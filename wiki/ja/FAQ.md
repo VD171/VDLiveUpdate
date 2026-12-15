@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 よく出てくる質問への短い回答です。それぞれ、完全な話があるページにリンクしています。
@@ -51,7 +76,7 @@ VDLU は変わったファイルだけを取得してその場で適用するの
 ローテーションはキーリングに複数の鍵を残すため、どの鍵がモジュール更新に署名してよいかも固定しなければなりません。`key_id` 設定を指定してください(ローテーション期間中はカンマ区切り)。単一鍵のキーリングは自動的に固定され、設定は不要です。
 [[Security and Trust Model]] を参照してください。
 
-## hardened と trusted - どちらを使いますか?
+## hardened と trusted: どちらを使いますか?
 
 あらゆる公開フィード(`https` 越し、例えば GitHub Pages で提供)には `hardened` を使ってください。
 署名を必須にし、ダウングレードをブロックします。`trusted` は、あなたがすでに管理している

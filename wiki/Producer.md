@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Producer
 
 The **producer** is the PC / release side of VDLU: the small set of tools that turn a finished module tree into a signed, content-addressed feed the device can update from. Nothing here runs on the phone. These tools run on your release machine (or, for the parts that are safe to, in CI).
@@ -47,7 +72,7 @@ For each file, `vdlu-pack` decides how to store the blob:
 - `raw` otherwise (small files that on-the-wire gzip already covers, or already-incompressible data).
 - If `gzip` is missing on the build host, everything is stored `raw`. Packing never fails over this.
 
-The `sha256` in the manifest is **always** of the original content; `enc` only names how the blob happens to be stored. The device decompresses `gz` blobs with toybox `gunzip` and then checks the hash against the original.
+The `sha256` in the manifest is **always** of the original content. `enc` only names how the blob happens to be stored. The device decompresses `gz` blobs with toybox `gunzip` and then checks the hash against the original.
 
 ### Reboot class and safety
 
@@ -84,7 +109,7 @@ It writes three files:
 
 The raw 32-byte public key is what the device verifier reads (it carries no `openssl`, so it cannot read the PEM). You embed `<id>.pub.raw` into the module as `vdlu/keyring/<id>.pub`. The PEM is for PC-side use only. This split, and how key rotation works, is explained in [[Security and Trust Model]].
 
-> **A multi-key keyring must pin `key_id`.** If the module's keyring ships more than one key (for example the release key plus a lower-trust fingerprint-feed key), the engine will not guess which one may sign a module update. Set the `key_id` config to the key, or the comma-separated keys during a rotation window, that is allowed to sign updates; a single-key keyring auto-pins and needs no config. This is the module-update allowlist, covered in [[Security and Trust Model]].
+> **A multi-key keyring must pin `key_id`.** If the module's keyring ships more than one key (for example the release key plus a lower-trust fingerprint-feed key), the engine will not guess which one may sign a module update. Set the `key_id` config to the key, or the comma-separated keys during a rotation window, that is allowed to sign updates. A single-key keyring auto-pins and needs no config. This is the module-update allowlist, covered in [[Security and Trust Model]].
 
 > The private `.pem` is the one secret in the whole system. Keep it off every device and out of every repository push. See the CI note below.
 
@@ -104,7 +129,7 @@ The private key is read only here, on your machine, and never leaves it.
 
 ### The signing key stays off CI
 
-This is a deliberate design point. CI can run `vdlu-pack` and produce a perfectly valid **keyless baseline** (an unsigned seed manifest; see [[Feed Format]]), so a fresh install is born current without CI ever touching a private key. The actual signing of the published feed is done by you, locally, with `vdlu-sign`. That way the signing key is 100 percent out of CI, and only the feed you publish by hand is signed.
+This is a deliberate design point. CI can run `vdlu-pack` and produce a perfectly valid **keyless baseline** (an unsigned seed manifest, covered in [[Feed Format]]), so a fresh install is born current without CI ever touching a private key. The actual signing of the published feed is done by you, locally, with `vdlu-sign`. That way the signing key is 100 percent out of CI, and only the feed you publish by hand is signed.
 
 ---
 
@@ -116,7 +141,7 @@ Because blobs are content-addressed and immutable, `blobs/` only ever grows: `vd
 vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 ```
 
-It builds the **retained set** of manifests: the current `manifest.json`, plus the last `N` archived manifests by version (default `N=3`, giving a rollback margin), plus any you name with `--keep`. A blob referenced by **no** retained manifest is an orphan and is a candidate for removal. The retained set is a union, so a blob stays as long as any retained release still needs it; a device sitting on an older retained version never loses its fetch.
+It builds the **retained set** of manifests: the current `manifest.json`, plus the last `N` archived manifests by version (default `N=3`, giving a rollback margin), plus any you name with `--keep`. A blob referenced by **no** retained manifest is an orphan and is a candidate for removal. The retained set is a union, so a blob stays as long as any retained release still needs it, and a device sitting on an older retained version never loses its fetch.
 
 `vdlu-gc` is built to be safe:
 

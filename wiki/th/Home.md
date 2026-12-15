@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # VDLiveUpdate (VDLU)
 
 **VDLU คือเอนจินอัปเดตตัวเองแบบเพิ่มทีละส่วน (incremental) โดยไม่ต้องแฟลช สำหรับโมดูล KernelSU / APatch / Magisk กล่าวคือโมดูลที่ติดตั้งแล้วจะอัปเดตไฟล์ของตัวเองผ่านฟีดที่ลงลายเซ็น ดึงเฉพาะส่วนที่เปลี่ยนไป และนำไปใช้ส่วนใหญ่โดยไม่ต้องรีบูต**
@@ -45,4 +70,4 @@ VDLU มีไว้ให้ **ฝัง (vendored)** เข้าไปใน�
 - **ซอร์สโค้ด:** https://github.com/VD171/VDLiveUpdate
 - **ช่องทาง (อัปเดต):** @Priv8_VD https://t.me/Priv8_VD
 
-VDLiveUpdate เป็นโครงการอิสระที่ไม่เป็นทางการ "Android" เป็นเครื่องหมายการค้าของ Google LLC; "KernelSU", "Magisk" และ "APatch" เป็นเครื่องหมายการค้าของผู้สร้างแต่ละราย VDLU ทำงานทั้งหมดบนอุปกรณ์ของคุณและโฮสต์รีลีสของคุณเอง
+VDLiveUpdate เป็นโครงการอิสระที่ไม่เป็นทางการ "Android" เป็นเครื่องหมายการค้าของ Google LLC "KernelSU", "Magisk" และ "APatch" เป็นเครื่องหมายการค้าของผู้สร้างแต่ละราย VDLU ทำงานทั้งหมดบนอุปกรณ์ของคุณและโฮสต์รีลีสของคุณเอง

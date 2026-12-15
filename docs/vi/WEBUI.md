@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · [العربية](../ar/WEBUI.md) · [Čeština](../cs/WEBUI.md) · [Deutsch](../de/WEBUI.md) · [Español](../es/WEBUI.md) · [فارسی](../fa/WEBUI.md) · [Français](../fr/WEBUI.md) · [हिन्दी](../hi/WEBUI.md) · [Bahasa Indonesia](../id/WEBUI.md) · [Italiano](../it/WEBUI.md) · [日本語](../ja/WEBUI.md) · [한국어](../ko/WEBUI.md) · [Nederlands](../nl/WEBUI.md) · [Polski](../pl/WEBUI.md) · [Português](../pt/WEBUI.md) · [Русский](../ru/WEBUI.md) · [Svenska](../sv/WEBUI.md) · [ไทย](../th/WEBUI.md) · [Türkçe](../tr/WEBUI.md) · [Українська](../uk/WEBUI.md) · Tiếng Việt · [中文](../zh/WEBUI.md)
 
 ---
 
-# VDLU - Widget WebUI (flashless update)
+# Widget WebUI VDLU (flashless update)
 
 Giao diện VDLU (VD Live Update) cho WebUI của trình quản lý root KernelSU/APatch. Vanilla JS, không framework, không
 build, không CDN. Drop-in: `index.html` của host tải 2 tệp và gọi API.
@@ -55,7 +80,7 @@ Widget lắp ráp lệnh engine đã mang sẵn env của hợp đồng (§1):
 
 Nếu bỏ qua, widget dùng của riêng nó:
 - **`exec(cmd)`** phải trả về một `Promise` **resolve** với stdout (rc 0) và **reject** với stderr
-  (rc≠0) - đúng chữ ký của `ex()` trong Demo `webroot/index.html`. Fallback nội bộ gọi
+  (rc≠0), đúng chữ ký của `ex()` trong Demo `webroot/index.html`. Fallback nội bộ gọi
   `ksu.exec(cmd, '{}', cb)` với cùng hợp đồng.
 - **`toast(msg)`** = một thông báo nhất thời ngắn (fallback chèn mini-toast của riêng nó).
 - **`confirm(title,msg,ok,danger,fn)`** = một modal (hôm nay chỉ host dùng, widget không yêu cầu
@@ -78,7 +103,7 @@ WebUI.
 | `refreshBanner()` | đánh giá lại banner pending-reboot bền. |
 
 Toast (lớp phủ góc, không chặn) và banner (trên cùng, bền) được widget chèn vào
-`document.body` - host không cần HTML cho chúng. Tab "Updates" là điểm duy nhất host cấp phát (một
+`document.body`. Host không cần HTML cho chúng. Tab "Updates" là điểm duy nhất host cấp phát (một
 `<div>` rỗng).
 
 ### Luồng trạng thái mà toast phản ánh (journal.json, §4)
@@ -116,7 +141,7 @@ bất kỳ khóa nào bằng cách truyền một map trong `init`:
 ## Nguồn duy nhất (ngang bằng giữa các module)
 
 Các `vdlu.js`/`vdlu.css` này là **bản sao chuẩn**. Mọi module nhúng widget đều
-**re-vendor** bản sao này từng-byte-một vào `webroot/` của nó - nó **không bao giờ** chỉnh sửa
+**re-vendor** bản sao này từng-byte-một vào `webroot/` của nó. Nó **không bao giờ** chỉnh sửa
 bản của chính nó tại chỗ. Một tính năng mới của widget sinh ra ở đây và chảy xuống bằng re-vendor, chiều ngược lại sinh ra
 drift âm thầm (nó đã xảy ra trong thực tế: một bản sao đã vendor tụt lại và thiếu `net_policy`, toast `DEFERRED`
 và các trường `boot_retry`).
@@ -129,7 +154,7 @@ tools/webui-parity.sh         # report; exits 1 if there is drift
 tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
 ```
 
-> 🪤 Keyring (`keyring/<id>.pub` RAW 32B) và engine (`vdlu/update.sh`) có nhịp re-vendor của riêng chúng;
+> 🪤 Keyring (`keyring/<id>.pub` RAW 32B) và engine (`vdlu/update.sh`) có nhịp re-vendor của riêng chúng,
 > người gác này chỉ bao phủ **widget WebUI**.
 
 <!-- doc-footer -->

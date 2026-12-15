@@ -1,15 +1,40 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · [العربية](../ar/INTERFACES.md) · [Čeština](../cs/INTERFACES.md) · [Deutsch](../de/INTERFACES.md) · [Español](../es/INTERFACES.md) · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · [हिन्दी](../hi/INTERFACES.md) · Bahasa Indonesia · [Italiano](../it/INTERFACES.md) · [日本語](../ja/INTERFACES.md) · [한국어](../ko/INTERFACES.md) · [Nederlands](../nl/INTERFACES.md) · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · [Русский](../ru/INTERFACES.md) · [Svenska](../sv/INTERFACES.md) · [ไทย](../th/INTERFACES.md) · [Türkçe](../tr/INTERFACES.md) · [Українська](../uk/INTERFACES.md) · [Tiếng Việt](../vi/INTERFACES.md) · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - Kontrak antarmuka (sambungan antar komponen)
+# VDLU: Kontrak antarmuka (sambungan antar komponen)
 
 **Hukum konvergensi:** setiap komponen menyesuaikan diri dengan file ini. Bagian-bagian dari 4 agen harus **cocok
-satu sama lain** - tanda tangan CLI, nama file, dan kunci JSON di bawah ini bersifat **immutable** (sebuah perubahan berarti
+satu sama lain**. Tanda tangan CLI, nama file, dan kunci JSON di bawah ini bersifat **immutable** (sebuah perubahan berarti
 menyelaraskannya di sini terlebih dahulu).
 
 Prinsip yang diwarisi dari repo: **sh POSIX murni** di perangkat (tanpa bashism, berjalan dengan toybox/busybox +
-`sha256sum`/`gzip`/`base64` milik toybox + `curl` yang diambil + `ed25519-mini` yang tertanam - ramping, tanpa
+`sha256sum`/`gzip`/`base64` milik toybox + `curl` yang diambil + `ed25519-mini` yang tertanam, ramping, tanpa
 bundle biner), **nol komentar cuma-cuma**, **selalu release**, **ketat saat gagal** (transaksi yang dapat dilanjutkan, tidak ada
 yang palsu "selesai", tidak ada yang hilang), **tidak ada yang dilonggarkan**.
 
@@ -38,7 +63,7 @@ Engine di-vendor dalam modul: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$
 
 ## 2. CLI engine (komponen ENGINE)
 
-`sh update.sh <cmd>` - rc 0 = ok, !=0 = error (stderr berisi alasannya):
+`sh update.sh <cmd>` mengembalikan rc 0 = ok, !=0 = error (stderr berisi alasannya):
 
 | cmd | melakukan |
 |---|---|
@@ -67,9 +92,9 @@ Sumber blob/manifest: `source` dari config. `<source>` + `/manifest.json`, `/blo
 - `enc`: `gz` (gzip `-9 -n`, deterministik, gunzip toybox di perangkat) hanya ketika kompresi bagus DAN
   ukurannya signifikan, `sha256` SELALU dari konten asli.
 - `sig`: tanda tangan manifest kanonik TANPA field `sig` (§4 dari verify).
-- **Pengecualian jangkar-kepercayaan (sisi-engine, VDLU#2):** engine MEMBUANG dari plan setiap path `files[]`/`delete[]` di bawah `vdlu/` (`update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config miliknya sendiri) - tidak pernah diambil, diterapkan, atau dihapus - bahkan jika sebuah feed bertanda tangan membawanya. Jangkar kepercayaan di perangkat hanya berubah melalui re-flash bertanda tangan penuh, bukan lewat kabel, `vdlu-pack` juga mengecualikan `vdlu/` di sisi-producer, sehingga ini adalah penjaga kedua, sisi-engine, terhadap kunci penandatanganan yang bocor.
+- **Pengecualian jangkar-kepercayaan (sisi-engine, VDLU#2):** engine MEMBUANG dari plan setiap path `files[]`/`delete[]` di bawah `vdlu/` (`update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config miliknya sendiri), tidak pernah diambil, diterapkan, atau dihapus, bahkan jika sebuah feed bertanda tangan membawanya. Jangkar kepercayaan di perangkat hanya berubah melalui re-flash bertanda tangan penuh, bukan lewat kabel, `vdlu-pack` juga mengecualikan `vdlu/` di sisi-producer, sehingga ini adalah penjaga kedua, sisi-engine, terhadap kunci penandatanganan yang bocor.
 
-## 4. journal.json (ENGINE menulis, WEBUI membaca - kontrak progres)
+## 4. journal.json (ENGINE menulis, WEBUI membaca, kontrak progres)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -81,7 +106,7 @@ Sumber blob/manifest: `source` dari config. `<source>` + `/manifest.json`, `/blo
 
 Mesin state (urutan tetap): `PLANNED->FETCHING->FETCHED->APPLYING->APPLIED_LIVE->(PENDING_REBOOT|DONE)`.
 `DONE` hanya setelah re-hash SEGALANYA cocok. Sebuah REBOOT-hard yang di-stage ⇒ `PENDING_REBOOT` (bukan `DONE`). Jalan keluar
-dari fase `fetch`: `ERROR` (kegagalan keras) atau `DEFERRED` (net_policy memblokir unduhan - benign/dapat dilanjutkan,
+dari fase `fetch`: `ERROR` (kegagalan keras) atau `DEFERRED` (net_policy memblokir unduhan, benign/dapat dilanjutkan,
 bukan error).
 
 ## 5. config (key=value, satu per baris, dapat diedit di WEBUI)
@@ -109,7 +134,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**Boot retry (offline) - SABAR, hemat baterai:** hanya saat `boot` (tidak pernah pada check/auto-open). Jika fetch manifest
+**Boot retry (offline), SABAR, hemat baterai:** hanya saat `boot` (tidak pernah pada check/auto-open). Jika fetch manifest
 gagal karena JARINGAN (`fetch_offline` mengklasifikasikan berdasarkan exit dari fetcher), ia menunggu dan mencoba lagi sampai
 berhasil ATAU `boot_retry_minutes` waktu AWAKE habis. Sebuah desain yang **tidak menahan apa pun dan tidak menguras**:
 - **Nol wakelock:** di antara percobaan ia adalah `sleep`, yang membeku di deep-sleep -> perangkat tidur normal
@@ -117,13 +142,13 @@ berhasil ATAU `boot_retry_minutes` waktu AWAKE habis. Sebuah desain yang **tidak
 - **Nol lock ditahan:** `acquire_lock_try`+release DI ANTARA percobaan (tidak menahan lock selama menunggu) ->
   `run`/check manual tidak pernah memblokir, jika sebuah run manual men-stage sebuah TARGET sementara itu, boot menunda.
 - **Tidak membangunkan radio percuma:** sebuah probe `net_allowed` (via `net_type`/`ip route get`, lookup route kernel
-  yang menghormati policy-routing Android, tanpa paket) mengatur setiap percobaan - ia hanya menghabiskan sebuah fetch setelah
+  yang menghormati policy-routing Android, tanpa paket) mengatur setiap percobaan, ia hanya menghabiskan sebuah fetch setelah
   jaringan muncul.
 - TIDAK PERNAH mencoba lagi kegagalan deterministik (manifest/sig/downgrade). `--connect-timeout 15` pada fetch (tidak
   menggantung pada captive portal). `service.sh` menjalankannya di background (boot tidak pernah menggantung).
 - ⛔ **HARD: mengaktifkan `boot_retry_minutes>0` membutuhkan engine SABAR** (yang dengan
   `net_allowed`+`acquire_lock_try`, kanonik `da7115f4`+). Boot-retry SEBELUMNYA (menahan lock sepanjang
-  jendela + mencoba lagi curl buta offline) **MENGURAS baterai/membangunkan radio** - mengaktifkan retry pada engine lama
+  jendela + mencoba lagi curl buta offline) **MENGURAS baterai/membangunkan radio**. Mengaktifkan retry pada engine lama
   adalah bumerang. Saat mengaktifkannya, vendor engine saat ini.
 
 **`net_policy` (any|wifi|mobile):** mengatur **UNDUHAN** berdasarkan tipe jaringan. `net_type()` mengklasifikasikan egress
@@ -145,11 +170,11 @@ Engine `97baf887`+ (`file://` tidak pernah diatur).
   `ed25519-mini` yang tertanam (CLI `ed25519-mini <pub32> <msg> <sig64>`, rc 0=valid/1=invalid/2=penggunaan).
   rc!=0 = tolak. **`profile=hardened` ⇒ verify wajib, kegagalan = abort.**
   `profile=trusted` ⇒ verify bersifat best-effort (sumber sudah dipercaya via SSH), tetapi hash setiap blob SELALU diperiksa.
-- **allowlist kunci module-update (fail-closed, sebelum pemilihan pubkey):** `key_id` manifest harus merupakan kunci MODULE-UPDATE yang diterima sebelum `<key_id>.pub` dipilih - `key_id` config (§5) adalah allowlist itu. Sebuah keyring JUGA dapat membawa kunci kepercayaan lebih rendah (mis. kunci fingerprint-feed, otomatis, akun berbeda), tanpa allowlist, sebuah manifest yang ditandatangani kunci itu akan terverifikasi dan menerapkan pembaruan flashless root penuh jika bocor. `verify_manifest` menegakkannya di KEDUA profiles dan meneruskan himpunan terselesaikan ke `vdlu-verify` lewat env `VDLU_KEYID_ALLOW` (agar verifier standalone sepakat). Tidak disetel adalah aman-secara-default (keyring kunci tunggal: hanya kunci itu, keyring multi-kunci: ditolak sampai `key_id` dipin). Akar kepercayaan fingerprint-feed adalah jalur TERPISAH dengan kunci pin-nya sendiri dan tidak terpengaruh.
+- **allowlist kunci module-update (fail-closed, sebelum pemilihan pubkey):** `key_id` manifest harus merupakan kunci MODULE-UPDATE yang diterima sebelum `<key_id>.pub` dipilih. `key_id` config (§5) adalah allowlist itu. Sebuah keyring JUGA dapat membawa kunci kepercayaan lebih rendah (mis. kunci fingerprint-feed, otomatis, akun berbeda), tanpa allowlist, sebuah manifest yang ditandatangani kunci itu akan terverifikasi dan menerapkan pembaruan flashless root penuh jika bocor. `verify_manifest` menegakkannya di KEDUA profiles dan meneruskan himpunan terselesaikan ke `vdlu-verify` lewat env `VDLU_KEYID_ALLOW` (agar verifier standalone sepakat). Tidak disetel adalah aman-secara-default (keyring kunci tunggal: hanya kunci itu, keyring multi-kunci: ditolak sampai `key_id` dipin). Akar kepercayaan fingerprint-feed adalah jalur TERPISAH dengan kunci pin-nya sendiri dan tidak terpengaruh.
 - `producer/vdlu-keygen <id> <out>` -> menghasilkan `<id>.pem` (priv) + `<id>.pub` (PEM, untuk tooling di PC) +
   `<id>.pub.raw` (**RAW 32B** = `<id>.pub` dari keyring ramping di perangkat). openssl `genpkey -algorithm ed25519`.
 
-## 7. Blob - verifikasi (ENGINE)
+## 7. Verifikasi blob (ENGINE)
 
 Mengunduh `<source>/blobs/<sha>` (atau `.gz` jika `enc=gz`), menulis `.part`, jika `gz` mendekompresi (`gunzip`),
 memeriksa `sha256sum` == `sha256` dari manifest, cocok -> `mv` atomik ke `$VDLU_DIR/blobs/<sha>`. 3 kegagalan pada
@@ -174,7 +199,7 @@ melewati unduhan.
 - Toast: bar + `phase done/total · current`, saat selesai dengan `reboot_pending` ⇒ sebuah banner persisten "reboot untuk mengaktifkan .so".
 - Auto-open (`auto_on_webui_open=1`): melakukan `check()` SENYAP terlebih dahulu (tanpa toast progres), hanya memicu `run`+toast persisten jika `update && fetch>0`. Terkini/ahead/tidak-ada-yang-baru = hasil inline di panel, nol toast sisa. Tidak mengganggu seperti tombol manual (toast hanya muncul ketika ada unduhan nyata). Bootstrap curl bersifat sekali-saja.
 
-## 10. Integrasi ke dalam demo (komponen INTEGRATION) - SNIPPET, jangan edit file live
+## 10. Integrasi ke dalam demo (komponen INTEGRATION): SNIPPET, jangan edit file live
 
 Menghasilkan, di `integration/demo/`, snippet + sebuah `INTEGRATION.md` yang menyebutkan di mana masing-masing ditempatkan (tanpa menerapkan):
 - hook `auto_on_reboot` di `post-fs-data`/`service.sh` (pre-zygote -> `update.sh boot`) dan `auto_on_webui_open`.
@@ -209,7 +234,7 @@ tersedia (Tier-2, ATAU `module/bin/<abi>/curl` dari modul **self-bundled**, ATAU
 ke `.work` (base64 ter-chunk via `ksu.exec`), memanggil `install-tool`. Kepercayaan = pemeriksaan on-device, bukan unduhan.
 
 > 🪤 **Ramping (fetch-bootstrap) ≠ wajib.** Sebuah modul yang `bin/`-nya ada untuk fitur MILIKNYA SENDIRI (mis. membundel
-> restic/rclone/age/tar/curl...) **tidak** diramping ke ~2MB maupun mengunduh curl - VDLU mengadopsi engine ramping
+> restic/rclone/age/tar/curl...) **tidak** diramping ke ~2MB maupun mengunduh curl. VDLU mengadopsi engine ramping
 > (gz, mini, baseline, perbaikan) dan **menggunakan kembali** toolchain yang tertanam. Hanya modul tanpa toolchain sendiri
 > yang mendapat ~2MB.
 

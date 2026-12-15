@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Producer
 
 Der **Producer** ist die PC- / Release-Seite von VDLU: der kleine Satz an Werkzeugen, die einen fertigen Modulbaum in einen signierten, inhaltsadressierten Feed verwandeln, von dem das Gerät aktualisieren kann. Nichts hiervon läuft auf dem Telefon. Diese Werkzeuge laufen auf deiner Release-Maschine (oder, für die Teile, bei denen es sicher ist, in CI).
@@ -47,7 +72,7 @@ Für jede Datei entscheidet `vdlu-pack`, wie der Blob gespeichert wird:
 - `raw` sonst (kleine Dateien, die On-the-wire-gzip ohnehin abdeckt, oder bereits inkompressible Daten).
 - Fehlt `gzip` auf dem Build-Host, wird alles `raw` gespeichert. Das Packen schlägt hieran nie fehl.
 
-Der `sha256` im Manifest ist **immer** vom originalen Inhalt; `enc` benennt nur, wie der Blob zufällig gespeichert ist. Das Gerät dekomprimiert `gz`-Blobs mit toybox `gunzip` und prüft dann den Hash gegen das Original.
+Der `sha256` im Manifest ist **immer** vom originalen Inhalt. `enc` benennt nur, wie der Blob zufällig gespeichert ist. Das Gerät dekomprimiert `gz`-Blobs mit toybox `gunzip` und prüft dann den Hash gegen das Original.
 
 ### Reboot-Klasse und Sicherheit
 
@@ -84,7 +109,7 @@ Es schreibt drei Dateien:
 
 Der rohe 32-Byte-öffentliche-Schlüssel ist das, was der Geräteverifizierer liest (er trägt kein `openssl`, kann also die PEM nicht lesen). Du bettest `<id>.pub.raw` in das Modul als `vdlu/keyring/<id>.pub` ein. Die PEM ist nur für den PC-seitigen Gebrauch. Diese Trennung, und wie die Schlüsselrotation funktioniert, wird in [[Security and Trust Model]] erklärt.
 
-> **Ein Keyring mit mehreren Schlüsseln muss `key_id` fixieren.** Wenn der Keyring des Moduls mehr als einen Schlüssel mitliefert (zum Beispiel den Release-Schlüssel plus einen weniger vertrauenswürdigen Fingerprint-Feed-Schlüssel), wird die Engine nicht raten, welcher ein Modul-Update signieren darf. Setze die `key_id`-Konfig auf den Schlüssel, oder die kommagetrennten Schlüssel während eines Rotationsfensters, der Updates signieren darf; ein Keyring mit einem einzigen Schlüssel fixiert automatisch und braucht keine Konfig. Dies ist die Modul-Update-Allowlist, behandelt in [[Security and Trust Model]].
+> **Ein Keyring mit mehreren Schlüsseln muss `key_id` fixieren.** Wenn der Keyring des Moduls mehr als einen Schlüssel mitliefert (zum Beispiel den Release-Schlüssel plus einen weniger vertrauenswürdigen Fingerprint-Feed-Schlüssel), wird die Engine nicht raten, welcher ein Modul-Update signieren darf. Setze die `key_id`-Konfig auf den Schlüssel, oder die kommagetrennten Schlüssel während eines Rotationsfensters, der Updates signieren darf. Ein Keyring mit einem einzigen Schlüssel fixiert automatisch und braucht keine Konfig. Dies ist die Modul-Update-Allowlist, behandelt in [[Security and Trust Model]].
 
 > Die private `.pem` ist das eine Geheimnis im gesamten System. Halte sie von jedem Gerät fern und aus jedem Repository-Push heraus. Siehe den CI-Hinweis unten.
 
@@ -104,7 +129,7 @@ Der private Schlüssel wird nur hier gelesen, auf deiner Maschine, und verlässt
 
 ### Der Signaturschlüssel bleibt fern von CI
 
-Dies ist ein bewusster Designpunkt. CI kann `vdlu-pack` ausführen und eine vollkommen gültige **schlüssellose Baseline** erzeugen (ein unsigniertes Seed-Manifest; siehe [[Feed Format]]), sodass eine frische Installation aktuell geboren wird, ohne dass CI je einen privaten Schlüssel berührt. Das eigentliche Signieren des veröffentlichten Feeds wird von dir, lokal, mit `vdlu-sign` durchgeführt. So ist der Signaturschlüssel zu 100 Prozent aus CI heraus, und nur der Feed, den du von Hand veröffentlichst, ist signiert.
+Dies ist ein bewusster Designpunkt. CI kann `vdlu-pack` ausführen und eine vollkommen gültige **schlüssellose Baseline** erzeugen (ein unsigniertes Seed-Manifest, behandelt in [[Feed Format]]), sodass eine frische Installation aktuell geboren wird, ohne dass CI je einen privaten Schlüssel berührt. Das eigentliche Signieren des veröffentlichten Feeds wird von dir, lokal, mit `vdlu-sign` durchgeführt. So ist der Signaturschlüssel zu 100 Prozent aus CI heraus, und nur der Feed, den du von Hand veröffentlichst, ist signiert.
 
 ---
 
@@ -116,7 +141,7 @@ Weil Blobs inhaltsadressiert und unveränderlich sind, wächst `blobs/` nur je: 
 vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 ```
 
-Es baut die **behaltene Menge** von Manifesten: das aktuelle `manifest.json`, plus die letzten `N` archivierten Manifeste nach Version (Standard `N=3`, was eine Rollback-Marge gibt), plus alle, die du mit `--keep` benennst. Ein Blob, der von **keinem** behaltenen Manifest referenziert wird, ist ein Waise und ein Kandidat für die Entfernung. Die behaltene Menge ist eine Vereinigung, sodass ein Blob bleibt, solange ein behaltenes Release ihn noch braucht; ein Gerät, das auf einer älteren behaltenen Version sitzt, verliert sein Fetch nie.
+Es baut die **behaltene Menge** von Manifesten: das aktuelle `manifest.json`, plus die letzten `N` archivierten Manifeste nach Version (Standard `N=3`, was eine Rollback-Marge gibt), plus alle, die du mit `--keep` benennst. Ein Blob, der von **keinem** behaltenen Manifest referenziert wird, ist ein Waise und ein Kandidat für die Entfernung. Die behaltene Menge ist eine Vereinigung, sodass ein Blob bleibt, solange ein behaltenes Release ihn noch braucht, und ein Gerät, das auf einer älteren behaltenen Version sitzt, verliert sein Fetch nie.
 
 `vdlu-gc` ist auf Sicherheit gebaut:
 

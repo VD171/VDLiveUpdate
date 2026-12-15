@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · [العربية](../ar/WEBUI.md) · [Čeština](../cs/WEBUI.md) · [Deutsch](../de/WEBUI.md) · [Español](../es/WEBUI.md) · [فارسی](../fa/WEBUI.md) · [Français](../fr/WEBUI.md) · [हिन्दी](../hi/WEBUI.md) · Bahasa Indonesia · [Italiano](../it/WEBUI.md) · [日本語](../ja/WEBUI.md) · [한국어](../ko/WEBUI.md) · [Nederlands](../nl/WEBUI.md) · [Polski](../pl/WEBUI.md) · [Português](../pt/WEBUI.md) · [Русский](../ru/WEBUI.md) · [Svenska](../sv/WEBUI.md) · [ไทย](../th/WEBUI.md) · [Türkçe](../tr/WEBUI.md) · [Українська](../uk/WEBUI.md) · [Tiếng Việt](../vi/WEBUI.md) · [中文](../zh/WEBUI.md)
 
 ---
 
-# VDLU - Widget WebUI (pembaruan flashless)
+# VDLU: Widget WebUI (pembaruan flashless)
 
 Antarmuka VDLU (VD Live Update) untuk WebUI root manager KernelSU/APatch. Vanilla JS, tanpa framework, tanpa
 build, tanpa CDN. Drop-in: `index.html` host memuat 2 file dan memanggil API.
@@ -55,7 +80,7 @@ Widget merakit perintah engine yang sudah membawa env kontrak (§1):
 
 Jika dihilangkan, widget menggunakan miliknya sendiri:
 - **`exec(cmd)`** harus mengembalikan `Promise` yang **resolve** dengan stdout (rc 0) dan **reject** dengan stderr
-  (rc≠0) - persis tanda tangan `ex()` milik `webroot/index.html` Demo. Fallback internal memanggil
+  (rc≠0), persis tanda tangan `ex()` milik `webroot/index.html` Demo. Fallback internal memanggil
   `ksu.exec(cmd, '{}', cb)` dengan kontrak yang sama.
 - **`toast(msg)`** = notifikasi transien singkat (fallback menyuntikkan mini-toast-nya sendiri).
 - **`confirm(title,msg,ok,danger,fn)`** = sebuah modal (saat ini hanya digunakan oleh host, widget tidak membutuhkan
@@ -78,7 +103,7 @@ WebUI.
 | `refreshBanner()` | mengevaluasi ulang banner pending-reboot yang persisten. |
 
 Toast (overlay sudut, non-blocking) dan banner (atas, persisten) disuntikkan oleh widget ke dalam
-`document.body` - host tidak membutuhkan HTML untuk mereka. Tab "Updates" adalah satu-satunya titik yang dialokasikan host (sebuah
+`document.body`. Host tidak membutuhkan HTML untuk mereka. Tab "Updates" adalah satu-satunya titik yang dialokasikan host (sebuah
 `<div>` kosong).
 
 ### Alur state yang direfleksikan toast (journal.json, §4)
@@ -116,7 +141,7 @@ kunci apa pun dengan meneruskan sebuah map di `init`:
 ## Sumber tunggal (paritas lintas modul)
 
 `vdlu.js`/`vdlu.css` ini adalah **salinan kanonik**. Setiap modul yang menyematkan widget
-**me-re-vendor** salinan ini byte-per-byte ke dalam `webroot/`-nya - ia **tidak pernah** mengedit
+**me-re-vendor** salinan ini byte-per-byte ke dalam `webroot/`-nya dan **tidak pernah** mengedit
 miliknya sendiri in place. Sebuah fitur widget baru lahir di sini dan mengalir ke bawah melalui re-vendor, sebaliknya menghasilkan drift
 senyap (telah terjadi dalam praktik: sebuah salinan yang di-vendor tertinggal dan kehilangan `net_policy`, toast
 `DEFERRED`, dan field `boot_retry`).
@@ -129,7 +154,7 @@ tools/webui-parity.sh         # report; exits 1 if there is drift
 tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
 ```
 
-> 🪤 Keyring (`keyring/<id>.pub` RAW 32B) dan engine (`vdlu/update.sh`) memiliki kadens re-vendor-nya sendiri;
+> 🪤 Keyring (`keyring/<id>.pub` RAW 32B) dan engine (`vdlu/update.sh`) memiliki kadens re-vendor-nya sendiri,
 > penjaga ini mencakup **hanya widget WebUI**.
 
 <!-- doc-footer -->

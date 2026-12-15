@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../ENGINE.md) · [العربية](../ar/ENGINE.md) · [Čeština](../cs/ENGINE.md) · [Deutsch](../de/ENGINE.md) · [Español](../es/ENGINE.md) · [فارسی](../fa/ENGINE.md) · [Français](../fr/ENGINE.md) · [हिन्दी](../hi/ENGINE.md) · [Bahasa Indonesia](../id/ENGINE.md) · [Italiano](../it/ENGINE.md) · [日本語](../ja/ENGINE.md) · [한국어](../ko/ENGINE.md) · [Nederlands](../nl/ENGINE.md) · [Polski](../pl/ENGINE.md) · [Português](../pt/ENGINE.md) · Русский · [Svenska](../sv/ENGINE.md) · [ไทย](../th/ENGINE.md) · [Türkçe](../tr/ENGINE.md) · [Українська](../uk/ENGINE.md) · [Tiếng Việt](../vi/ENGINE.md) · [中文](../zh/ENGINE.md)
 
 ---
@@ -46,14 +71,14 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 
 ## Гарантии строгости
 
-- **FETCH:** гейтится `net_policy` (any/wifi/mobile, только http/https, `file://` никогда) - неразрешённая сеть ⇒
+- **FETCH:** гейтится `net_policy` (any/wifi/mobile, только http/https, `file://` никогда). Неразрешённая сеть ⇒
   `DEFERRED` (возобновляемо), без траты данных. Скачивает только недостающее в `<sha>.part` (curl с
   `--connect-timeout` + `--speed-time`, никогда не зависает), распаковывает `gz` (toybox `gunzip`), проверяет `sha256sum` ==
   манифест, атомарный `mv` в `blobs/<sha>`. Кэшированный+ok блоб пропускается. Может засеять блоб из неизменного
   локального файла (dedup/офлайн). **3 сбоя на одном блобе = фаза прерывается без применения чего-либо.** Она
   становится `FETCHED` только когда ВСЕ блобы плана присутствуют+проверены. При настройке
   toolchain он логирует разрешённое доверие TLS (путь CA + читаемость, размер бандла и число
-  сертификатов), чтобы загрузочный curl `rc 77` сам себя объяснял в `boot.log` - он отличает
+  сертификатов), чтобы загрузочный curl `rc 77` сам себя объяснял в `boot.log`, отличая
   пустое хранилище от нечитаемого (случай контекста SELinux при загрузке).
 - **APPLY** (только из `FETCHED`): `live`/`soft` → резервная копия в `rollback/<v>/` → `.vdlu-tmp` → `chmod` → verify →
   атомарный `rename`. `reboot` → материализует в `staged/<path>.vdlu-new` (НЕ трогает живой inode).
@@ -65,12 +90,12 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
   оставляет journal возобновляемым (`cancelled:true`, `error:null`).
 - **mkdir-lock `$VDLU_DIR/lock.d`** сериализует (flock неработоспособен на toybox, восстановление устаревшего по PID).
   ТЕРПЕЛИВЫЙ boot-retry не удерживает lock во время ожидания (`acquire_lock_try`+release между попытками) и не держит
-  wakelock - безопасно для батареи. Крах/сеть/перезагрузка посреди → `resume`/`boot` продолжает.
+  wakelock, что безопасно для батареи. Крах/сеть/перезагрузка посреди → `resume`/`boot` продолжает.
 - **profile=hardened** ⇒ `vdlu-verify` обязателен на манифесте ПЕРЕД использованием, сбой = прерывание, даунгрейд заблокирован
   (монотонная версия). **trusted** ⇒ verify по возможности, но хэш каждого блоба ВСЕГДА проверяется.
 - **Allowlist ключа module-update (оба profiles):** `verify_manifest` отклоняет, fail-closed, любой манифест, чей `key_id` не входит в настроенную allowlist `key_id` (см. INTERFACES §5/§6), ПЕРЕД выбором pubkey, так что ключ меньшего доверия, который лишь лежит в keyring (напр., ключ fingerprint-feed), никогда не сможет подписать flashless root-обновление. Безопасно по умолчанию, когда не задано: keyring с одним ключом = только этот один ключ, многоключевой keyring = отклонено, пока `key_id` не закреплён.
-- **Исключение якоря доверия (VDLU#2):** engine ИГНОРИРУЕТ каждый путь `vdlu/` в загруженном плане (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) - никогда не загружается, не применяется и не удаляется - даже если подписанный фид их несёт. Фид никогда не может подменить верификатор на устройстве или ключ подписи, якорь доверия меняется только через полный подписанный re-flash, так что один утёкший ключ подписи не может закрепить root по сети.
-- **Отсрочка при занятости (опциональный `apply_busy_file`):** с заданным `apply_busy_file` (абсолютный путь, который модуль-хост трогает во время собственных операций, напр. идущего бэкапа), APPLY откладывается, пока этот путь существует - обновление никогда не подменяет файлы модуля посреди операции. Блобы уже загружены, поэтому следующий триггер применяет без повторной загрузки.
+- **Исключение якоря доверия (VDLU#2):** engine ИГНОРИРУЕТ каждый путь `vdlu/` в загруженном плане (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Они никогда не загружаются, не применяются и не удаляются, даже если подписанный фид их несёт. Фид никогда не может подменить верификатор на устройстве или ключ подписи, якорь доверия меняется только через полный подписанный re-flash, так что один утёкший ключ подписи не может закрепить root по сети.
+- **Отсрочка при занятости (опциональный `apply_busy_file`):** с заданным `apply_busy_file` (абсолютный путь, который модуль-хост трогает во время собственных операций, напр. идущего бэкапа), APPLY откладывается, пока этот путь существует, поэтому обновление никогда не подменяет файлы модуля посреди операции. Блобы уже загружены, поэтому следующий триггер применяет без повторной загрузки.
 - **Потолки размера:** 128 MiB на файл (`MAX_FILE_BYTES`) и 2 MiB на манифест (`MAX_MANIFEST_BYTES`), применяемые до чтения как в `update.sh`, так и в `vdlu-verify` (анти бомба-декомпрессии / анти-OOM).
 - Деградирует изящно: отсутствующий бинарник / сеть упала / диск полон → явная ошибка в stderr + `state:ERROR` в
   journal, без порчи модуля.

@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # WebUI
 
 VDLU dostarcza opcjonalny, gotowy do wstawienia widget WebUI: mały panel "Updates" dla WebUI menedżera roota KernelSU lub APatch. Daje użytkownikowi przycisk Check, przycisk Update now, żywy toast postępu z anulowaniem, baner restartu i panel ustawień, a wszystko to bez dotykania terminala.
@@ -10,7 +35,7 @@ Jest to **czysty JavaScript**: bez frameworka, bez kroku budowania, bez CDN. Trz
 | `vdlu.css` | style dla toastu, banera i panelu (ciemny motyw, dziedziczy zmienne CSS hosta) |
 | `demo.html` | samodzielna strona, która mockuje mostek urządzenia, aby cały UI działał w zwykłej przeglądarce |
 
-Widget jest całkowicie opcjonalny. [[Engine]] działa doskonale samodzielnie z wyzwalaczy rozruchu; WebUI to tylko przyjazna twarz na jego wierzchu. Zobacz [[Quick Start]], aby podpiąć go do modułu.
+Widget jest całkowicie opcjonalny. [[Engine]] działa doskonale samodzielnie z wyzwalaczy rozruchu. WebUI to tylko przyjazna twarz na jego wierzchu. Zobacz [[Quick Start]], aby podpiąć go do modułu.
 
 ---
 
@@ -54,9 +79,9 @@ Renderuje pasek postępu plus linię `phase done/total - current file - bytes` i
 - **PENDING_REBOOT** -> zielony toast plus trwały baner restartu (poniżej).
 - **ERROR** -> czerwony toast z przyczyną z `journal.error` lub stderr, oferujący Retry. Nigdy nie udaje sukcesu.
 - **Cancelled** -> bursztynowy toast, "cancelled - N/M applied, resumable", oferujący **Resume**.
-- **DEFERRED** -> łagodny niebieski toast informacyjny, "download deferred, waiting for the allowed network". To jest łagodne oczekiwanie polityki sieciowej, a nie błąd; wznawia się przy następnym check lub rozruchu we właściwej sieci.
+- **DEFERRED** -> łagodny niebieski toast informacyjny, "download deferred, waiting for the allowed network". To jest łagodne oczekiwanie polityki sieciowej, a nie błąd. Wznawia się przy następnym check lub rozruchu we właściwej sieci.
 
-Poll jest defensywny. Połowicznie zapisany dziennik (silnik zapisuje równolegle) jest ignorowany dla tego taktu, zamiast być błędnie sparsowany. Jeśli dziennik znika po tym, jak zaobserwowano postęp, oznacza to, że commit go wyczyścił: widget raportuje DONE. Jeśli dziennik jest nieobecny od początku przez 8 taktów, raportuje "no response". A jeśli dziennik zamarza na tych samych wartościach przez 20 taktów, widget sprawdza `lock.d` silnika: jeśli blokada żyje, to po prostu powolne pobieranie pojedynczego bloba i toast nadal czeka; jeśli blokada jest martwa, uruchomienie umarło w połowie, więc widget ujawnia błąd z przyciskiem Resume, zamiast kręcić się na "updating" w nieskończoność.
+Poll jest defensywny. Połowicznie zapisany dziennik (silnik zapisuje równolegle) jest ignorowany dla tego taktu, zamiast być błędnie sparsowany. Jeśli dziennik znika po tym, jak zaobserwowano postęp, oznacza to, że commit go wyczyścił: widget raportuje DONE. Jeśli dziennik jest nieobecny od początku przez 8 taktów, raportuje "no response". A jeśli dziennik zamarza na tych samych wartościach przez 20 taktów, widget sprawdza `lock.d` silnika: jeśli blokada żyje, to po prostu powolne pobieranie pojedynczego bloba i toast nadal czeka. Jeśli blokada jest martwa, uruchomienie umarło w połowie, więc widget ujawnia błąd z przyciskiem Resume, zamiast kręcić się na "updating" w nieskończoność.
 
 ---
 
@@ -105,8 +130,8 @@ Każdy ciąg UI domyślnie jest po **angielsku**, co jest neutralnym wyborem dla
 ```
 
 - **Częściowa** mapa jest w porządku: każdy brakujący klucz wraca do angielskiej wartości domyślnej.
-- Etykiety faz i stanów używają kluczy `ph_<phase>` i `st_<STATE>`; reszta to płaskie klucze jak `cancel`, `updateNow`.
-- Przepracowane tłumaczenie (`i18n/pt-BR.js`) dostarczane jest jako szablon; nowy język to po prostu plik `i18n/<lang>.js` w tym samym kształcie lub host buduje mapę z własnego systemu i18n.
+- Etykiety faz i stanów używają kluczy `ph_<phase>` i `st_<STATE>`. Reszta to płaskie klucze jak `cancel`, `updateNow`.
+- Przepracowane tłumaczenie (`i18n/pt-BR.js`) dostarczane jest jako szablon. Nowy język to po prostu plik `i18n/<lang>.js` w tym samym kształcie lub host buduje mapę z własnego systemu i18n.
 
 ---
 
@@ -145,11 +170,11 @@ Host `index.html` ładuje dwa pliki i wywołuje trzy funkcje:
 </script>
 ```
 
-Host musi tylko dostarczyć ścieżki Tier-2 i przydzielić jeden pusty `<div>` dla panelu; toast i baner są wstrzykiwane do `document.body` przez widget. `onWebUIOpen()` to wyzwalacz otwarcia WebUI: to on ocenia baner restartu, oferuje Resume na przerwanej transakcji i uruchamia ciche automatyczne aktualizacje, gdy ustawione jest `auto_on_webui_open`.
+Host musi tylko dostarczyć ścieżki Tier-2 i przydzielić jeden pusty `<div>` dla panelu. Toast i baner są wstrzykiwane do `document.body` przez widget. `onWebUIOpen()` to wyzwalacz otwarcia WebUI: to on ocenia baner restartu, oferuje Resume na przerwanej transakcji i uruchamia ciche automatyczne aktualizacje, gdy ustawione jest `auto_on_webui_open`.
 
 ### Pojedyncze źródło, ponownie wbudowane bajt w bajt
 
-`vdlu.js` i `vdlu.css` to **kopia kanoniczna**. Moduł, który osadza widget, ponownie wbudowuje te pliki niezmienione do swojego `webroot/`; nigdy nie edytuje swojej własnej kopii w miejscu. Nowa funkcja rodzi się w plikach kanonicznych i spływa w dół przez ponowne wbudowanie. Edytowanie wbudowanej kopii produkuje cichą rozbieżność (zdarzało się: przestarzała kopia nie miała `net_policy`, toastu DEFERRED i pól ponawiania przy rozruchu). Strażnik parytetu w drzewie źródłowym znajduje każdą kopię i flaguje lub ponownie wbudowuje te, które rozchodzą się, obejmując tylko widget; keyring ma swoją własną kadencję weryfikuj-nie-kopiuj.
+`vdlu.js` i `vdlu.css` to **kopia kanoniczna**. Moduł, który osadza widget, ponownie wbudowuje te pliki niezmienione do swojego `webroot/`. Nigdy nie edytuje swojej własnej kopii w miejscu. Nowa funkcja rodzi się w plikach kanonicznych i spływa w dół przez ponowne wbudowanie. Edytowanie wbudowanej kopii produkuje cichą rozbieżność (zdarzało się: przestarzała kopia nie miała `net_policy`, toastu DEFERRED i pól ponawiania przy rozruchu). Strażnik parytetu w drzewie źródłowym znajduje każdą kopię i flaguje lub ponownie wbudowuje te, które rozchodzą się, obejmując tylko widget. Keyring ma swoją własną kadencję weryfikuj-nie-kopiuj.
 
 ---
 

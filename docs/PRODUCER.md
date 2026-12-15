@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** English · [العربية](ar/PRODUCER.md) · [Čeština](cs/PRODUCER.md) · [Deutsch](de/PRODUCER.md) · [Español](es/PRODUCER.md) · [فارسی](fa/PRODUCER.md) · [Français](fr/PRODUCER.md) · [हिन्दी](hi/PRODUCER.md) · [Bahasa Indonesia](id/PRODUCER.md) · [Italiano](it/PRODUCER.md) · [日本語](ja/PRODUCER.md) · [한국어](ko/PRODUCER.md) · [Nederlands](nl/PRODUCER.md) · [Polski](pl/PRODUCER.md) · [Português](pt/PRODUCER.md) · [Русский](ru/PRODUCER.md) · [Svenska](sv/PRODUCER.md) · [ไทย](th/PRODUCER.md) · [Türkçe](tr/PRODUCER.md) · [Українська](uk/PRODUCER.md) · [Tiếng Việt](vi/PRODUCER.md) · [中文](zh/PRODUCER.md)
 
 ---
@@ -45,7 +70,7 @@ rewritten, so publishing is incremental and the unchanged / reverted content is 
 A blob is stored once, in one format: `blobs/<sha256>` (raw) or `blobs/<sha256>.gz` (gz). The device
 decompresses with toybox `gunzip` (always present), so no zstd is bundled.
 
-### `class` decision (vdlu-pack) - reboot taxonomy
+### `class` decision (vdlu-pack): reboot taxonomy
 
 Derived from path (INTERFACES §3, doc §4). Defaults only, a path rule never downgrades `reboot`->`live`.
 
@@ -60,14 +85,13 @@ Symlinks are **not followed** (never leaks content from outside the tree, e.g. a
 Non-regular files (dirs, fifos, devices) are skipped. `built` honors `SOURCE_DATE_EPOCH` for
 reproducible manifests.
 
-### Baseline (the install seed) - unsigned, keyless
+### Baseline (the install seed): unsigned, keyless
 
 `baseline.json` (shipped at `vdlu/baseline.json` in the module zip) seeds `current.json` on a fresh install
 so the device is born "current" (no from:0, no re-fetch). The engine treats it as a **local trusted seed**
-(it arrived in the flashed zip, which is the install trust boundary) and **does NOT verify its signature** -
-only the manifest FETCHED from the feed goes through `vdlu-verify`. So the baseline needs **no key**: it is
+(it arrived in the flashed zip, which is the install trust boundary) and **does NOT verify its signature**. Only the manifest FETCHED from the feed goes through `vdlu-verify`. So the baseline needs **no key**: it is
 just `vdlu-pack` output over the shipped tree (unsigned, `sig`/`key_id` stay empty). A CI can therefore
-generate it **keyless**, keeping the signing key 100% out of CI - only the published FEED is signed (operator,
+generate it **keyless**, keeping the signing key 100% out of CI. Only the published FEED is signed (operator,
 locally). `vdlu-pack` excludes `baseline.json` from its own manifest (anti self-reference). Non-fatal if
 absent: the device just starts from:0 on the first update, never broken.
 
@@ -103,8 +127,8 @@ printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
 hashing. The value placeholder being empty (`"sig":""`, sign time) or filled (verify time) yields the
 identical canonical bytes, so sign and verify agree by construction.
 
-Python reproduces it as `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` then sha256 - used
-only to cross-check, the authoritative producers are the two sh tools.
+Python reproduces it as `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` then sha256, used
+only to cross-check. The authoritative producers are the two sh tools.
 
 ## Signature (ed25519)
 
@@ -112,27 +136,27 @@ only to cross-check, the authoritative producers are the two sh tools.
   for signing/openssl) + `openssl pkey -pubout -outform DER | tail -c 32` -> **`.pub.raw` (RAW 32B)** (the ed25519
   SPKI DER is a 12-byte prefix + the 32-byte key, so `tail -c 32` IS the key). It emits BOTH.
 - `vdlu-sign` (PC): `openssl pkeyutl -sign -rawin` over the canonical sha256 hex, signature stored base64.
-- `vdlu-verify` (**device, slim**): `ed25519-mini <pubkey32> <msg> <sig64>` - reads the keyring as the **RAW 32B**
+- `vdlu-verify` (**device, slim**): `ed25519-mini <pubkey32> <msg> <sig64>`, reading the keyring as the **RAW 32B**
   pubkey, NO openssl on the device. `key_id` is path-sanitized (no `/`, `.`, `..`, `"`). 🚨 The keyring ships the
   **`.pub.raw` (32B)**, never the `.pub` PEM (113B): the PEM is PC-side only and `ed25519-mini` cannot read it.
 
-Trust model (INTERFACES §6, doc §11/§13): `profile=hardened` (public) makes verify mandatory - a
+Trust model (INTERFACES §6, doc §11/§13): `profile=hardened` (public) makes verify mandatory. A
 failed or missing signature aborts the update. `profile=trusted` (private, SSH-staged source) treats
 verify as best-effort, but every blob's sha256 is checked regardless.
 
 ## Keyring + rotation
 
 The keyring is a directory of `<key_id>.pub` files, each the **RAW 32B** ed25519 pubkey (from `keygen`'s
-`.pub.raw`), NOT PEM - `ed25519-mini` reads raw 32 bytes. Ship the current **and** the previous raw pubkey
+`.pub.raw`), NOT PEM, since `ed25519-mini` reads raw 32 bytes. Ship the current **and** the previous raw pubkey
 (doc §13) so a rotated key does not brick older installs. `vdlu-sign` with the new `key_id` and the device
-picking `<keyring>/<key_id>.pub` (raw) is the whole rotation mechanism - no engine change. The keyring is
+picking `<keyring>/<key_id>.pub` (raw) is the whole rotation mechanism, with no engine change. The keyring is
 **stable** across releases (only key rotation changes it): a re-vendor must **verify-not-copy** it, and never
 overwrite it with the PC-side `.pub` PEM.
 
 **Multi-key keyrings MUST pin the module key.** The engine restricts which `key_id` may sign a MODULE-UPDATE
 to the config `key_id` allowlist (INTERFACES §5/§6), checked fail-closed before the pubkey is selected. A
 single-key keyring is default-safe (that one key is accepted). But a module whose keyring ALSO carries a
-lower-trust key - e.g. a fingerprint-feed key alongside the release key - is rejected until its `config`
+lower-trust key (e.g. a fingerprint-feed key alongside the release key) is rejected until its `config`
 declares the module key, e.g. `key_id=vd-2026` (comma-separated for rotation, e.g. `key_id=vd-2026,vd-2027`).
 This stops a leaked lower-trust key from signing a flashless root update.
 

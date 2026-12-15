@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Feed Format
 
 **Feed** 是 VDLU 通过网络提供、设备据以更新的东西。它是一个纯静态目录，任何东西都能提供（GitHub Pages、一个 rsync 目标、一个 `file://` 路径）：
@@ -9,7 +34,7 @@
   blobs/<sha256>.gz      # (when the blob is stored gzipped)
 ```
 
-模块本身还会在 `.zip` 内部交付一个额外文件 `baseline.json`（不从 feed 提供）。构建这一切的 producer 在 [[Producer]] 中描述；本页是传输时的契约。
+模块本身还会在 `.zip` 内部交付一个额外文件 `baseline.json`（不从 feed 提供）。构建这一切的 producer 在 [[Producer]] 中描述。本页是传输时的契约。
 
 ---
 
@@ -58,7 +83,7 @@
 | `delete[]` | 存在于上一版本、如今已不在的路径，供设备移除。 |
 | `sig` | ed25519 签名，base64。见下面的规范化。 |
 
-`files[]` 描述**整个**目录树，而不是一个差量。设备自己通过把清单与它已经拥有的内容比较来计算差量，并只拉取它缺失 `sha256` 的那些 blob。`sha256` 始终是原始（未压缩）内容的；`enc` 只说明该 blob 在 `blobs/` 中是如何存储的。`class` 的含义以及设备对每个值的处理在 [[Reboot Handling]] 中有说明。
+`files[]` 描述**整个**目录树，而不是一个差量。设备自己通过把清单与它已经拥有的内容比较来计算差量，并只拉取它缺失 `sha256` 的那些 blob。`sha256` 始终是原始（未压缩）内容的。`enc` 只说明该 blob 在 `blobs/` 中是如何存储的。`class` 的含义以及设备对每个值的处理在 [[Reboot Handling]] 中有说明。
 
 ---
 

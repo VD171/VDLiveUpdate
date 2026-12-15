@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Feed Format
 
 **feed** چیزی است که VDLU روی سیم سرو می‌کند و چیزی است که دستگاه از آن به‌روز می‌شود. یک دایرکتوری ایستای ساده است، که توسط هر چیزی قابل‌سرو است (GitHub Pages، یک هدف rsync، یک مسیر `file://`):
@@ -9,7 +34,7 @@
   blobs/<sha256>.gz      # (when the blob is stored gzipped)
 ```
 
-خود ماژول نیز یک فایل اضافی، `baseline.json`، را درون `.zip` عرضه می‌کند (که از feed سرو نمی‌شود). تولیدکننده‌ای که همه این‌ها را می‌سازد در [[Producer]] توصیف شده؛ این صفحه قرارداد روی-سیم است.
+خود ماژول نیز یک فایل اضافی، `baseline.json`، را درون `.zip` عرضه می‌کند (که از feed سرو نمی‌شود). تولیدکننده‌ای که همه این‌ها را می‌سازد در [[Producer]] توصیف شده. این صفحه قرارداد روی-سیم است.
 
 ---
 
@@ -58,7 +83,7 @@
 | `delete[]` | مسیرهایی که در نسخه قبلی حاضر بودند اما اکنون رفته‌اند، برای اینکه دستگاه آن‌ها را حذف کند. |
 | `sig` | امضای ed25519، base64. کانونیک‌سازی را در پایین ببینید. |
 
-`files[]` **کل** درخت را توصیف می‌کند، نه یک دلتا را. دستگاه دلتا را خودش با مقایسه مانیفست با آنچه از پیش دارد محاسبه می‌کند، و فقط blobهایی را که `sha256` آن‌ها را گم دارد دریافت می‌کند. `sha256` همیشه متعلق به محتوای اصلی (فشرده‌نشده) است؛ `enc` فقط می‌گوید آن blob چگونه در `blobs/` ذخیره شده است. معنای `class` و اینکه دستگاه با هر مقدار چه می‌کند در [[Reboot Handling]] پوشش داده شده است.
+`files[]` **کل** درخت را توصیف می‌کند، نه یک دلتا را. دستگاه دلتا را خودش با مقایسه مانیفست با آنچه از پیش دارد محاسبه می‌کند، و فقط blobهایی را که `sha256` آن‌ها را گم دارد دریافت می‌کند. `sha256` همیشه متعلق به محتوای اصلی (فشرده‌نشده) است. `enc` فقط می‌گوید آن blob چگونه در `blobs/` ذخیره شده است. معنای `class` و اینکه دستگاه با هر مقدار چه می‌کند در [[Reboot Handling]] پوشش داده شده است.
 
 ---
 

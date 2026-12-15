@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Arkitektur
 
 VDLU har två sidor förenade av en sak i mitten. På PC:n förvandlar [[Producer]] ett modulträd till ett signerat, innehållsadresserat flöde. På enheten läser [[Engine]] det flödet, räknar ut vad som ändrats och tillämpar det. Fogen mellan dem är **det signerade manifestet plus blob-lagret** (se [[Feed Format]]). Inget annat korsar gapet.
@@ -19,7 +44,7 @@ VDLU har två sidor förenade av en sak i mitten. På PC:n förvandlar [[Produce
                                                        +------------+
 ```
 
-De två sidorna delar aldrig en körmiljö. Producer använder `python3` och `openssl`; Engine är ren POSIX `sh` med toybox och en inbäddad `ed25519-mini`. De är överens enbart för att båda härleder **samma kanoniska byte** från ett manifest (se [[Security and Trust Model]]). WebUI är en tunn panel i ren JavaScript som driver motorn via root-hanterarens brygga och läser dess förloppsjournal; den innehåller ingen egen uppdateringslogik. Se [[WebUI]].
+De två sidorna delar aldrig en körmiljö. Producer använder `python3` och `openssl`. Engine är ren POSIX `sh` med toybox och en inbäddad `ed25519-mini`. De är överens enbart för att båda härleder **samma kanoniska byte** från ett manifest (se [[Security and Trust Model]]). WebUI är en tunn panel i ren JavaScript som driver motorn via root-hanterarens brygga och läser dess förloppsjournal. Den innehåller ingen egen uppdateringslogik. Se [[WebUI]].
 
 ## De två sidorna
 
@@ -45,15 +70,15 @@ Varje uppdatering är en transaktion, körd i en fast ordning:
 - **DIFF** (`update.sh check` är denna fas, skrivskyddad). Motorn laddar bara ner manifestet, kör `validate_plan()` över varje fält **innan** den rör något, och jämför sedan flödet mot `current.json` för att bygga en plan per fil. Den ändrar inget på disk. En enhet som ligger före flödet är ett ofarligt "ahead"-resultat, inte ett fel.
 - **FETCH.** Laddar bara ner de blobbar som planen saknar, till `<sha>.part`, dekomprimerar `gz`, kontrollerar `sha256sum` mot manifestet och flyttar atomärt varje verifierad blob med `mv` in i cachen. En blob som redan finns i cachen (eller seedats från en oförändrad lokal fil) hoppas över, så en återställning eller en delad fil kostar ingenting. Tre misslyckanden på en blob avbryter fasen utan att något tillämpas. En nedladdning som blockeras av nätverkspolicyn avslutas som `DEFERRED` (återupptagbar), inte som ett fel.
 - **APPLY.** Vanliga (`live` / `soft`) filer skrivs nu: säkerhetskopiera till `rollback/<v>/`, skriv en `.vdlu-tmp`, `chmod`, verifiera och gör sedan en atomär `rename` över målet. Omstartsklass-filer materialiseras till `staged/<path>.vdlu-new` och den aktiva inoden lämnas orörd. En `delete[]`-post säkerhetskopieras och tas sedan bort. Varje steg är idempotent: en fil som redan har målets hash hoppas över.
-- **COMMIT.** Omhasha varje aktiv fil; bara om allt stämmer befordrar motorn `target.json` till `current.json`. Om något förbereddes slutar transaktionen i `PENDING_REBOOT`; annars `DONE`.
+- **COMMIT.** Omhasha varje aktiv fil. Bara om allt stämmer befordrar motorn `target.json` till `current.json`. Om något förbereddes slutar transaktionen i `PENDING_REBOOT`, annars `DONE`.
 
 ## Innehållsadresserat manifest och blobbar
 
 Flödet är innehållsadresserat: manifestet listar det **fullständiga** målträdet, varje fil bärs av sin `sha256`, och blob-lagret håller en kopia av varje distinkt innehåll under `blobs/<sha256>` (eller `blobs/<sha256>.gz`).
 
 - **Deduplicering.** Identiskt innehåll var som helst i trädet, eller mellan releaser, är en enda blob. Publicering är inkrementell: en blob vars `sha256` redan finns på värden skickas aldrig igen, och enheten hämtar aldrig innehåll den redan har.
-- **sha256 är av originalet.** Hashen namnger alltid det okomprimerade innehållet; `enc` (`raw` eller `gz`) registrerar bara hur just den blobben råkar lagras. Enheten dekomprimerar `gz` med toybox `gunzip`, så ingen extra komprimerare paketeras.
-- **Variantstabil.** Eftersom enheten jämför mot det som faktiskt är installerat kan flödet bära en hel modulfamilj; varje installation hämtar bara de blobbar som kompletterar dess egen variant.
+- **sha256 är av originalet.** Hashen namnger alltid det okomprimerade innehållet. `enc` (`raw` eller `gz`) registrerar bara hur just den blobben råkar lagras. Enheten dekomprimerar `gz` med toybox `gunzip`, så ingen extra komprimerare paketeras.
+- **Variantstabil.** Eftersom enheten jämför mot det som faktiskt är installerat kan flödet bära en hel modulfamilj. Varje installation hämtar bara de blobbar som kompletterar dess egen variant.
 
 Fullständig fält-för-fält-layout finns i [[Feed Format]].
 
@@ -76,7 +101,7 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `ERROR` | Hårt fel; modulen lämnad okorrumperad, aktiva filer återställda från `rollback/` |
 | `DEFERRED` | Nedladdning hålls tillbaka av nätverkspolicyn; planen består, återupptas senare |
 
-`DONE` nås **bara** när en omhashning av allt stämmer, så journalen påstår aldrig att en halvtillämpad uppdatering är klar. En krasch, ett tappat nätverk eller en omstart mitt i lämnar en återupptagbar journal; `update.sh resume` (eller `boot`) tar vid från den aktuella fasen. Se [[Engine]] för kommandouppsättningen och tillståndsfilerna på enheten.
+`DONE` nås **bara** när en omhashning av allt stämmer, så journalen påstår aldrig att en halvtillämpad uppdatering är klar. En krasch, ett tappat nätverk eller en omstart mitt i lämnar en återupptagbar journal, och `update.sh resume` (eller `boot`) tar vid från den aktuella fasen. Se [[Engine]] för kommandouppsättningen och tillståndsfilerna på enheten.
 
 ## Atomäritet och återställning
 

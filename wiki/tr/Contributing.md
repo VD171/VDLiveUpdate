@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Katkıda Bulunma
 
 Katkılar memnuniyetle karşılanır. VDLU, KernelSU / APatch / Magisk modüllerine gömülü,
 flash gerektirmeyen, artımlı bir kendini güncelleme motorudur. Bu sayfa pratik geliştirici
-iş akışıdır; parçaların nasıl birbirine uyduğu için önce [[Architecture]], [[Engine]] ve
+iş akışıdır. Parçaların nasıl birbirine uyduğu için önce [[Architecture]], [[Engine]] ve
 [[Producer]]'ı okuyun.
 
 ## Hiçbir şey derlenmez
@@ -59,13 +84,13 @@ ve yeniden başlatma afişini cihaz olmadan çalıştırabilirsiniz. Bkz. [[WebU
 
 - **Cihazda POSIX sh.** `local` ötesinde bashism yok ve `jq` yok. toybox / busybox
   üzerinde çalışmak zorundadır.
-- **Güvenlik pazarlık konusu değildir.** Her manifesto alanı düşmanca girdidir;
+- **Güvenlik pazarlık konusu değildir.** Her manifesto alanı düşmanca girdidir.
   `validate_plan()` hata durumunda kapalı kalır ve özel imzalama anahtarı asla
   CI'ya veya bir cihaza dokunmaz. Bir testi geçirmek için bir denetimi gevşetmeyin.
 - **Başarısızlıkta titizlik.** İşlemi devam ettirilebilir tutun: hiçbir şey eşleşen bir
   yeniden hash olmadan "done" bildirmez, hiçbir şey bir yedek olmadan üzerine yazılmaz ve
   uygulamalar atomik kalır.
-- **Her zaman yayın kalitesi.** Yorumları kısa tutun; gereksiz yorum yok.
+- **Her zaman yayın kalitesi.** Yorumları kısa tutun, gereksiz yorum olmadan.
 - **PR başına bir mantıksal değişiklik.** Neyin değiştiğini ve nedenini söyleyin.
 
 ## Sorun bildirme

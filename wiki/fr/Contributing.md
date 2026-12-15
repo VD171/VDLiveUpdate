@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Contributing
 
 Les contributions sont les bienvenues. VDLU est un moteur de mise à jour automatique, incrémental et sans flashage
 intégré dans les modules KernelSU / APatch / Magisk. Cette page est le flux de travail de développement
-pratique ; pour comprendre comment les pièces s'imbriquent, lisez d'abord [[Architecture]], [[Engine]] et
+pratique. Pour comprendre comment les pièces s'imbriquent, lisez d'abord [[Architecture]], [[Engine]] et
 [[Producer]].
 
 ## Rien ne compile
@@ -59,13 +84,13 @@ et la bannière de redémarrage sans appareil. Voir [[WebUI]].
 
 - **`sh` POSIX sur l'appareil.** Pas de bashismes au-delà de `local`, et pas de `jq`. Il doit
   tourner sur toybox / busybox.
-- **La sécurité est non négociable.** Chaque champ du manifeste est une entrée hostile ;
+- **La sécurité est non négociable.** Chaque champ du manifeste est une entrée hostile.
   `validate_plan()` reste fail-closed, et la clé de signature privée ne touche jamais
   la CI ni un appareil. Ne relâchez pas une vérification pour faire passer un test.
 - **Rigueur à l'échec.** Gardez la transaction reprenable : rien ne rapporte "done"
   sans un re-hachage concordant, rien n'est écrasé sans une sauvegarde, et les
   applies restent atomiques.
-- **Toujours une qualité de release.** Gardez les commentaires concis ; pas de commentaires gratuits.
+- **Toujours une qualité de release.** Gardez les commentaires concis, sans commentaires gratuits.
 - **Un changement logique par PR.** Dites ce qui a changé et pourquoi.
 
 ## Signaler des issues

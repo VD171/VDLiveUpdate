@@ -1,14 +1,39 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · [العربية](../ar/INTERFACES.md) · [Čeština](../cs/INTERFACES.md) · [Deutsch](../de/INTERFACES.md) · [Español](../es/INTERFACES.md) · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · [हिन्दी](../hi/INTERFACES.md) · [Bahasa Indonesia](../id/INTERFACES.md) · [Italiano](../it/INTERFACES.md) · [日本語](../ja/INTERFACES.md) · [한국어](../ko/INTERFACES.md) · [Nederlands](../nl/INTERFACES.md) · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · [Русский](../ru/INTERFACES.md) · Svenska · [ไทย](../th/INTERFACES.md) · [Türkçe](../tr/INTERFACES.md) · [Українська](../uk/INTERFACES.md) · [Tiếng Việt](../vi/INTERFACES.md) · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - Gränssnittskontrakt (skarven mellan komponenterna)
+# VDLU-gränssnittskontrakt (skarven mellan komponenterna)
 
-**Konvergenslag:** varje komponent rättar sig efter den här filen. Delarna från 4 agenter måste **passa ihop** - CLI-
+**Konvergenslag:** varje komponent rättar sig efter den här filen. Delarna från 4 agenter måste **passa ihop**. CLI-
 signaturerna, filnamnen och JSON-nycklarna nedan är **oföränderliga** (en ändring innebär att man först samordnar här).
 
 Principer ärvda från repona: **ren POSIX sh** på enheten (inga bashismer, körs med toybox/busybox +
-toybox's `sha256sum`/`gzip`/`base64` + den hämtade `curl` + den inbäddade `ed25519-mini` - slimmad, inget binär-
+toybox's `sha256sum`/`gzip`/`base64` + den hämtade `curl` + den inbäddade `ed25519-mini`, slimmad, inget binär-
 paket), **noll onödiga kommentarer**, **alltid release**, **rigor vid fel** (återupptagbar transaktion, inget felaktigt
 "klart", inget förlorat), **inget uppluckrat**.
 
@@ -37,7 +62,7 @@ Motorn vendorad i modulen: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$MOD
 
 ## 2. Motor-CLI (ENGINE-komponenten)
 
-`sh update.sh <cmd>` - rc 0 = ok, !=0 = fel (stderr har orsaken):
+`sh update.sh <cmd>` returnerar rc 0 = ok, !=0 = fel (stderr har orsaken):
 
 | cmd | gör |
 |---|---|
@@ -67,12 +92,12 @@ Blob-/manifestkälla: `source` från config. `<source>` + `/manifest.json`, `/bl
   storleken är betydande, `sha256` är ALLTID av originalinnehållet.
 - `sig`: signatur av det kanoniska manifestet UTAN `sig`-fältet (§4 i verify).
 - **Exkludering av tillitsankaret (engine-sidig, VDLU#2):** engine SLÄPPER från planen varje
-  `files[]`/`delete[]`-sökväg under `vdlu/` (dess egen `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config)
-  - aldrig hämtad, tillämpad eller raderad - även om ett signerat flöde bär dem. Tillitsankaret på enheten
+  `files[]`/`delete[]`-sökväg under `vdlu/` (dess egen `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config),
+  aldrig hämtad, tillämpad eller raderad, även om ett signerat flöde bär dem. Tillitsankaret på enheten
   ändras bara genom en fullständig signerad om-flash, inte över nätet, `vdlu-pack` exkluderar också `vdlu/`
   på producent-sidan, så detta är en andra, engine-sidig vakt mot en läckt signeringsnyckel.
 
-## 4. journal.json (ENGINE skriver, WEBUI läser - förloppskontraktet)
+## 4. journal.json (ENGINE skriver, WEBUI läser, förloppskontraktet)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -84,7 +109,7 @@ Blob-/manifestkälla: `source` från config. `<source>` + `/manifest.json`, `/bl
 
 Tillståndsmaskin (fast ordning): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE` endast när en om-hashning av ALLT stämmer. En scenlagd REBOOT-hard ⇒ `PENDING_REBOOT` (inte `DONE`). Utgångar
-från `fetch`-fasen: `ERROR` (hårt fel) eller `DEFERRED` (net_policy blockerade nedladdningen - godartat/återupptagbart,
+från `fetch`-fasen: `ERROR` (hårt fel) eller `DEFERRED` (net_policy blockerade nedladdningen, godartat/återupptagbart,
 inte ett fel).
 
 ## 5. config (key=value, en per rad, redigerbar i WEBUI)
@@ -112,7 +137,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**Boot-retry (offline) - TÅLMODIG, batterisäker:** endast vid `boot` (aldrig vid check/auto-open). Om manifest-
+**Boot-retry (offline), TÅLMODIG, batterisäker:** endast vid `boot` (aldrig vid check/auto-open). Om manifest-
 hämtningen misslyckas på grund av NÄTVERK (`fetch_offline` klassificerar efter hämtarens utgång) väntar den och
 försöker igen tills den lyckas ELLER `boot_retry_minutes` av VAKEN-tid är uttömd. En design som **håller ingenting
 och tömmer inte batteriet**:
@@ -121,13 +146,13 @@ och tömmer inte batteriet**:
 - **Noll hållet lås:** `acquire_lock_try`+release MELLAN försök (håller inte låset medan den väntar) →
   `run`/manuell check blockerar aldrig, om ett manuellt run scenlägger ett TARGET under tiden skjuter booten upp.
 - **Väcker inte radion i onödan:** en `net_allowed`-sondering (via `net_type`/`ip route get`, en kernel-route-
-  uppslagning som respekterar Androids policy-routing, inget paket) grindar varje försök - den spenderar en hämtning
+  uppslagning som respekterar Androids policy-routing, inget paket) grindar varje försök, så den spenderar en hämtning
   först när nätverket har dykt upp.
 - Försöker ALDRIG igen vid ett deterministiskt fel (manifest/sig/nedgradering). `--connect-timeout 15` på hämtningen
   (hänger inte på en captive portal). `service.sh` lägger den i bakgrunden (booten hänger aldrig).
 - ⛔ **HARD: att slå på `boot_retry_minutes>0` kräver den TÅLMODIGA motorn** (den med
   `net_allowed`+`acquire_lock_try`, kanonisk `da7115f4`+). Den TIDIGARE boot-retryn (håller låset hela fönstret +
-  försöker blind curl offline igen) **TÖMMER batteriet/väcker radion** - att slå på omförsöket i en gammal motor
+  försöker blind curl offline igen) **TÖMMER batteriet/väcker radion**. Att slå på omförsöket i en gammal motor
   är att skjuta sig själv i foten. När du aktiverar det, vendora den aktuella motorn.
 
 **`net_policy` (any|wifi|mobile):** grindar **NEDLADDNINGEN** efter nätverkstyp. `net_type()` klassificerar utgången
@@ -149,11 +174,11 @@ konsumerades). Motor `97baf887`+ (`file://` grindas aldrig).
   inbäddade `ed25519-mini`-binären (CLI `ed25519-mini <pub32> <msg> <sig64>`, rc 0=giltig/1=ogiltig/2=användning).
   rc!=0 = avvisa. **`profile=hardened` ⇒ verify obligatoriskt, fel = avbryt.**
   `profile=trusted` ⇒ verify är best-effort (källan redan betrodd via SSH), men varje blobs hash kontrolleras ALLTID.
-- **Allowlist för module-update-nyckel (fail-closed, före pubnyckel-valet):** manifestets `key_id` måste vara en accepterad MODULE-UPDATE-nyckel innan `<key_id>.pub` väljs - configens `key_id` (§5) är den allowlisten. En keyring kan OCKSÅ bära en nyckel med lägre tillit (t.ex. en fingerprint-feed-nyckel, automatiserad, annat konto), utan allowlisten skulle ett manifest signerat av den nyckeln verifieras och vid en läcka tillämpa en fullständig flashless root-uppdatering. `verify_manifest` upprätthåller det i BÅDA profiles och skickar den upplösta mängden till `vdlu-verify` via env `VDLU_KEYID_ALLOW` (så att den fristående verifieraren håller med). Osatt är standardsäkert (keyring med en nyckel: bara den nyckeln, keyring med flera nycklar: avvisad tills `key_id` är fastnålad). Fingerprint-feedens tillitsrot är en SEPARAT väg med sin egen fastnålade nyckel och påverkas inte.
+- **Allowlist för module-update-nyckel (fail-closed, före pubnyckel-valet):** manifestets `key_id` måste vara en accepterad MODULE-UPDATE-nyckel innan `<key_id>.pub` väljs. Configens `key_id` (§5) är den allowlisten. En keyring kan OCKSÅ bära en nyckel med lägre tillit (t.ex. en fingerprint-feed-nyckel, automatiserad, annat konto), utan allowlisten skulle ett manifest signerat av den nyckeln verifieras och vid en läcka tillämpa en fullständig flashless root-uppdatering. `verify_manifest` upprätthåller det i BÅDA profiles och skickar den upplösta mängden till `vdlu-verify` via env `VDLU_KEYID_ALLOW` (så att den fristående verifieraren håller med). Osatt är standardsäkert (keyring med en nyckel: bara den nyckeln, keyring med flera nycklar: avvisad tills `key_id` är fastnålad). Fingerprint-feedens tillitsrot är en SEPARAT väg med sin egen fastnålade nyckel och påverkas inte.
 - `producer/vdlu-keygen <id> <out>` → genererar `<id>.pem` (priv) + `<id>.pub` (PEM, för verktyg på PC:n) +
   `<id>.pub.raw` (**RAW 32B** = `<id>.pub` i den slimmade keyringen på enheten). openssl `genpkey -algorithm ed25519`.
 
-## 7. Blob - verifiering (ENGINE)
+## 7. Blob-verifiering (ENGINE)
 
 Laddar ner `<source>/blobs/<sha>` (eller `.gz` om `enc=gz`), skriver `.part`, om `gz` dekomprimerar (`gunzip`),
 kontrollerar `sha256sum` == manifestets `sha256`, matchning → atomisk `mv` till `$VDLU_DIR/blobs/<sha>`. 3 miss-
@@ -178,7 +203,7 @@ ok hash = hoppar över nedladdningen.
 - Toast: stapel + `phase done/total · current`, vid avslut med `reboot_pending` ⇒ en beständig banner "starta om för att aktivera .so-filen".
 - Auto-open (`auto_on_webui_open=1`): gör först en TYST `check()` (ingen förloppstoast), avfyrar `run`+beständig toast endast om `update && fetch>0`. Aktuell/före/inget nytt = ett inline-resultat i panelen, noll kvarvarande toast. Icke-påträngande som den manuella knappen (toasten visas bara när det finns en riktig nedladdning). curl-bootstrappen är en engångsföreteelse.
 
-## 10. Integration i demon (INTEGRATION-komponenten) - SNIPPETS, redigera inte de levande filerna
+## 10. Integration i demon (INTEGRATION-komponenten): SNIPPETS, redigera inte de levande filerna
 
 Producerar, i `integration/demo/`, snippets + en `INTEGRATION.md` som säger var var och en hör hemma (utan att tillämpa):
 - `auto_on_reboot`-kroken i `post-fs-data`/`service.sh` (pre-zygote → `update.sh boot`) och `auto_on_webui_open`.
@@ -213,7 +238,7 @@ tillgänglig (Tier-2, ELLER `module/bin/<abi>/curl` från en **självpaketerad**
 dem till `.work` (chunkad base64 via `ksu.exec`), anropar `install-tool`. Tillit = kontrollen på enheten, inte nedladdningen.
 
 > 🪤 **Slim (fetch-bootstrap) ≠ obligatorisk.** En modul vars `bin/` finns för SINA EGNA funktioner (t.ex. den paketerar
-> restic/rclone/age/tar/curl...) slimmar **inte** ner till ~2MB och laddar inte ner curl - VDLU antar den slimmade motorn
+> restic/rclone/age/tar/curl...) slimmar **inte** ner till ~2MB och laddar inte ner curl. VDLU antar den slimmade motorn
 > (gz, mini, baseline, fixar) och **återanvänder** den inbäddade verktygskedjan. Endast moduler utan egen verktygskedja får de ~2MB.
 
 **baseline.json** (fix from:0): releasen kopierar den SIGNERADE `manifest.json` för den levererade versionen till

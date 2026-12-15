@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # WebUI
 
 VDLU dodává volitelný drop-in WebUI widget: malý panel "Updates" pro WebUI root manageru KernelSU nebo APatch. Dává uživateli tlačítko Check, tlačítko Update now, živý toast postupu se zrušením, banner restartu a panel nastavení, vše aniž by se uživatel kdy dotkl terminálu.
@@ -10,7 +35,7 @@ Je to **vanilla JavaScript**: žádný framework, žádný build krok, žádné 
 | `vdlu.css` | styly pro toast, banner a panel (tmavý motiv, dědí CSS proměnné hostitele) |
 | `demo.html` | samostatná stránka, která napodobuje most zařízení, takže celé UI běží v obyčejném prohlížeči |
 
-Widget je zcela volitelný. [[Engine]] běží dobře sám o sobě z boot triggeru; WebUI je jen přátelská tvář nad ním. Viz [[Quick Start]] pro zapojení do modulu.
+Widget je zcela volitelný. [[Engine]] běží dobře sám o sobě z boot triggeru. WebUI je jen přátelská tvář nad ním. Viz [[Quick Start]] pro zapojení do modulu.
 
 ---
 
@@ -54,9 +79,9 @@ Vykreslí progress bar plus řádek `phase done/total - current file - bytes` a 
 - **PENDING_REBOOT** -> zelený toast plus trvalý banner restartu (níže).
 - **ERROR** -> červený toast s důvodem z `journal.error` nebo stderr, nabízející Retry. Nikdy nepředstírá úspěch.
 - **Cancelled** -> jantarový toast, "cancelled - N/M applied, resumable", nabízející **Resume**.
-- **DEFERRED** -> jemný modrý informační toast, "download deferred, waiting for the allowed network". To je neškodné čekání na síťovou politiku, ne chyba; obnoví se při příští kontrole nebo bootu na správné síti.
+- **DEFERRED** -> jemný modrý informační toast, "download deferred, waiting for the allowed network". To je neškodné čekání na síťovou politiku, ne chyba. Obnoví se při příští kontrole nebo bootu na správné síti.
 
-Polling je defenzivní. Napůl zapsaný žurnál (engine zapisuje souběžně) se pro ten tick ignoruje místo špatného parsování. Pokud žurnál zmizí poté, co byl viděn postup, znamená to, že ho commit vymazal: widget nahlásí DONE. Pokud je žurnál nepřítomný od začátku po 8 ticků, nahlásí "no response". A pokud žurnál zamrzne na stejných hodnotách po 20 ticků, widget zkontroluje `lock.d` enginu: pokud je zámek živý, je to jen pomalé stahování jednoho blobu a toast dále čeká; pokud je zámek mrtvý, běh zemřel v půlce, takže widget vynoří chybu s tlačítkem Resume místo donekonečna točit na "updating".
+Polling je defenzivní. Napůl zapsaný žurnál (engine zapisuje souběžně) se pro ten tick ignoruje místo špatného parsování. Pokud žurnál zmizí poté, co byl viděn postup, znamená to, že ho commit vymazal: widget nahlásí DONE. Pokud je žurnál nepřítomný od začátku po 8 ticků, nahlásí "no response". A pokud žurnál zamrzne na stejných hodnotách po 20 ticků, widget zkontroluje `lock.d` enginu: pokud je zámek živý, je to jen pomalé stahování jednoho blobu a toast dále čeká. Pokud je zámek mrtvý, běh zemřel v půlce, takže widget vynoří chybu s tlačítkem Resume místo donekonečna točit na "updating".
 
 ---
 
@@ -105,8 +130,8 @@ Každý UI řetězec se výchozí hodnotou vrátí k **angličtině**, což je n
 ```
 
 - **Částečná** mapa je v pořádku: jakýkoli chybějící klíč se vrátí k anglickému výchozímu.
-- Štítky fází a stavů používají klíče `ph_<phase>` a `st_<STATE>`; zbytek jsou ploché klíče jako `cancel`, `updateNow`.
-- Propracovaný překlad (`i18n/pt-BR.js`) se dodává jako šablona; nový jazyk je prostě soubor `i18n/<lang>.js` ve stejném tvaru, nebo hostitel sestaví mapu ze svého vlastního i18n systému.
+- Štítky fází a stavů používají klíče `ph_<phase>` a `st_<STATE>`. Zbytek jsou ploché klíče jako `cancel`, `updateNow`.
+- Propracovaný překlad (`i18n/pt-BR.js`) se dodává jako šablona. Nový jazyk je prostě soubor `i18n/<lang>.js` ve stejném tvaru, nebo hostitel sestaví mapu ze svého vlastního i18n systému.
 
 ---
 
@@ -145,11 +170,11 @@ Hostitelský `index.html` načte dva soubory a volá tři funkce:
 </script>
 ```
 
-Hostitel potřebuje jen dodat Tier-2 cesty a alokovat jeden prázdný `<div>` pro panel; toast a banner vkládá widget do `document.body`. `onWebUIOpen()` je trigger otevření WebUI: je to to, co vyhodnocuje banner restartu, nabízí Resume při přerušené transakci a spouští tichou auto-aktualizaci, když je nastaveno `auto_on_webui_open`.
+Hostitel potřebuje jen dodat Tier-2 cesty a alokovat jeden prázdný `<div>` pro panel. Toast a banner vkládá widget do `document.body`. `onWebUIOpen()` je trigger otevření WebUI: je to to, co vyhodnocuje banner restartu, nabízí Resume při přerušené transakci a spouští tichou auto-aktualizaci, když je nastaveno `auto_on_webui_open`.
 
 ### Jediný zdroj, znovu vendorovaný bajt po bajtu
 
-`vdlu.js` a `vdlu.css` jsou **kanonická kopie**. Modul, který widget vkládá, znovu vendoruje tyto soubory nezměněné do svého `webroot/`; nikdy neupravuje svou vlastní kopii na místě. Nová funkce se narodí v kanonických souborech a steče dolů znovu-vendorováním. Úprava vendorované kopie produkuje tiché posunutí (stalo se to: zastaralá kopie postrádala `net_policy`, toast DEFERRED a pole opakování bootu). Strážce parity ve zdrojovém stromu najde každou kopii a označí nebo znovu vendoruje ty, které se odchylují, pokrývající jen widget; keyring má vlastní kadenci verify-not-copy.
+`vdlu.js` a `vdlu.css` jsou **kanonická kopie**. Modul, který widget vkládá, znovu vendoruje tyto soubory nezměněné do svého `webroot/`. Nikdy neupravuje svou vlastní kopii na místě. Nová funkce se narodí v kanonických souborech a steče dolů znovu-vendorováním. Úprava vendorované kopie produkuje tiché posunutí (stalo se to: zastaralá kopie postrádala `net_policy`, toast DEFERRED a pole opakování bootu). Strážce parity ve zdrojovém stromu najde každou kopii a označí nebo znovu vendoruje ty, které se odchylují, pokrývající jen widget. Keyring má vlastní kadenci verify-not-copy.
 
 ---
 

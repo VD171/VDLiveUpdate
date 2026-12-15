@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · [Français](../fr/TRUST-MODEL.md) · [हिन्दी](../hi/TRUST-MODEL.md) · [Bahasa Indonesia](../id/TRUST-MODEL.md) · [Italiano](../it/TRUST-MODEL.md) · [日本語](../ja/TRUST-MODEL.md) · [한국어](../ko/TRUST-MODEL.md) · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · Português · [Русский](../ru/TRUST-MODEL.md) · [Svenska](../sv/TRUST-MODEL.md) · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,7 +31,7 @@
 
 O VDLiveUpdate (VDLU) aplica **atualizações root flashless** a um módulo vivo: escreve
 em `/data/adb/modules/<mod>` e troca uma `.so` Zygisk no boot. Todo campo de um manifesto
-buscado (`path`, `sha256`, `delete[]`, `mode`, ...) é **input hostil** - uma fonte
+buscado (`path`, `sha256`, `delete[]`, `mode`, ...) é **input hostil**. Uma fonte
 envenenada ou um MITM o entrega. Esta página é o modelo de confiança e a política de
 divulgação responsável. Para o contrato de costura completo veja [`INTERFACES.md`](INTERFACES.md),
 e os internos do engine/producer em [`ENGINE.md`](ENGINE.md) e
@@ -46,7 +71,7 @@ entrada no `CHANGELOG.md`, coordene o timing da divulgação na thread do report
 ## Modelo de confiança
 
 - **Assinaturas ed25519 destacadas.** O producer assina o manifesto canônico no PC
-  (openssl), o device verifica com o `ed25519-mini` embarcado - **sem openssl no
+  (openssl), o device verifica com o `ed25519-mini` embarcado, **sem openssl no
   device**. A mensagem assinada é o hex sha256 do manifesto sem seu campo `sig` (chaves
   ordenadas, compacto, UTF-8), então sign e verify derivam os mesmos bytes em dois
   runtimes sem uma biblioteca JSON no device.
@@ -56,7 +81,7 @@ entrada no `CHANGELOG.md`, coordene o timing da divulgação na thread do report
   confiança on-device pela rede.
 - **Exclusão da âncora de confiança no engine (VDLU#2).** Independentemente da exclusão no
   lado do producer acima, o engine on-device **ignora** todo path `vdlu/` (`update.sh`,
-  `vdlu-verify`, `verify/*`, `keyring/*`, config) em um plano buscado - ele nunca busca, aplica
+  `vdlu-verify`, `verify/*`, `keyring/*`, config) em um plano buscado. Ele nunca busca, aplica
   ou deleta esses paths, mesmo se um feed os carrega. Um feed publicado entrega a árvore inteira
   do módulo, `vdlu/` incluído, então o engine silenciosamente descarta esses paths em vez de
   rejeitar o manifesto: o módulo ainda atualiza, e a âncora de confiança muda apenas por um
@@ -75,7 +100,7 @@ entrada no `CHANGELOG.md`, coordene o timing da divulgação na thread do report
 - **A raiz de confiança do fingerprint-feed é um path separado e fixado** com sua própria
   chave, nunca é alcançável pelo path de module-update acima.
 - **A baseline é uma semente local confiável.** `baseline.json` chega dentro do zip
-  flasheado - a fronteira de confiança da instalação - então é não-assinada e sem chave e
+  flasheado (a fronteira de confiança da instalação), então é não-assinada e sem chave e
   **não** passa pelo `vdlu-verify`, só um manifesto **buscado** do feed é verificado. Isso
   mantém a chave de assinatura fora do CI.
 
@@ -87,17 +112,17 @@ entrada no `CHANGELOG.md`, coordene o timing da divulgação na thread do report
   `^[0-9a-f]{64}$`, ou se qualquer `mode`/`class`/`enc` for inválido. Nenhum campo hostil
   alcança um shell, e `cmd_check` não carrega interpolação `system()`.
 - **Contenção de path.** Toda escrita e deleção é confinada ao `MODULE_DIR` via
-  `contained()` - apply, delete, e o `stage_file` do reboot todos passam pela mesma guarda.
+  `contained()`: apply, delete, e o `stage_file` do reboot todos passam pela mesma guarda.
   Symlinks na árvore são pulados pelo producer (nunca vazam conteúdo de fora dela).
 - **Dois profiles, fail-closed por inversão.** `trusted` (privado, fonte staged via SSH) é o
-  **único** opt-in para verify best-effort, **qualquer** outro valor - incluindo um typo, um
-  espaço/CR final, ou um case diferente - é tratado como `hardened`, onde uma assinatura
+  **único** opt-in para verify best-effort, **qualquer** outro valor (incluindo um typo, um
+  espaço/CR final, ou um case diferente) é tratado como `hardened`, onde uma assinatura
   válida é **obrigatória** e uma falha aborta. O `sha256` de todo blob é conferido em ambos
   os profiles.
 - **Assinatura + hash antes de qualquer exec de ferramenta.** O `curl` estático buscado roda
   como root, então `install-tool` verifica a assinatura do tools-manifest (ed25519-mini,
   obrigatória em **qualquer** profile) e o hash do curl **antes** de ele ser instalado e
-  executado - sig+hash antes do exec fecha o RCE.
+  executado. Sig+hash antes do exec fecha o RCE.
 - **Transação retomável e pin-safe.** O manifesto em voo é fixado em `target.json`, um crash,
   perda de rede, ou reboot retoma do journal sem re-decidir o plano. Downgrade é bloqueado
   (`version` monotônica), o campo `module` assinado deve ser igual a `MODID`, e `delete[]`

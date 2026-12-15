@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # WebUI
 
 VDLU एक वैकल्पिक drop-in WebUI widget भेजता है: एक KernelSU या APatch root-manager WebUI के लिए एक छोटा "Updates" panel. यह एक user को एक Check button, एक Update now button, cancel के साथ एक live progress toast, एक reboot banner, और एक settings panel देता है, वह भी बिना user के कभी एक terminal छुए।
@@ -10,7 +35,7 @@ VDLU एक वैकल्पिक drop-in WebUI widget भेजता है
 | `vdlu.css` | toast, banner और panel के styles (dark theme, host के CSS variables inherit करता है) |
 | `demo.html` | एक standalone page जो device bridge को mock करता है ताकि पूरा UI एक सादे browser में चले |
 
-widget पूरी तरह वैकल्पिक है। [[Engine]] boot triggers से अपने आप ठीक चलता है; WebUI उसके ऊपर बस एक दोस्ताना चेहरा है। इसे एक module में wire करने के लिए देखें [[Quick Start]]।
+widget पूरी तरह वैकल्पिक है। [[Engine]] boot triggers से अपने आप ठीक चलता है। WebUI उसके ऊपर बस एक दोस्ताना चेहरा है। इसे एक module में wire करने के लिए देखें [[Quick Start]]।
 
 ---
 
@@ -54,9 +79,9 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 - **PENDING_REBOOT** -> एक हरा toast और साथ में एक persistent reboot banner (नीचे)।
 - **ERROR** -> `journal.error` या stderr से वजह के साथ एक लाल toast, Retry की पेशकश करता है। यह कभी success का दिखावा नहीं करता।
 - **Cancelled** -> एक amber toast, "cancelled - N/M applied, resumable", **Resume** की पेशकश करता है।
-- **DEFERRED** -> एक सौम्य नीला info toast, "download deferred, waiting for the allowed network". यह एक सौम्य network-policy प्रतीक्षा है, कोई error नहीं; यह सही network पर अगले check या boot पर resume होता है।
+- **DEFERRED** -> एक सौम्य नीला info toast, "download deferred, waiting for the allowed network". यह एक सौम्य network-policy प्रतीक्षा है, कोई error नहीं। यह सही network पर अगले check या boot पर resume होता है।
 
-poll रक्षात्मक है। एक आधा-लिखा journal (engine समानांतर में लिखता है) उस tick के लिए अनदेखा कर दिया जाता है बजाय इसके कि गलत parse हो। अगर progress दिखने के बाद journal अनुपस्थित हो जाता है, तो इसका मतलब है commit ने उसे साफ कर दिया: widget DONE रिपोर्ट करता है। अगर journal शुरू से ही 8 ticks के लिए अनुपस्थित है, तो यह "no response" रिपोर्ट करता है। और अगर journal 20 ticks के लिए उन्हीं values पर जम जाता है, तो widget engine की `lock.d` जाँचता है: अगर lock ज़िंदा है तो यह बस एक धीमा single-blob fetch है और toast इंतज़ार करता रहता है; अगर lock मर चुका है तो run बीच में मर गया, तो widget "updating" पर हमेशा घूमते रहने के बजाय एक Resume button के साथ एक error सामने लाता है।
+poll रक्षात्मक है। एक आधा-लिखा journal (engine समानांतर में लिखता है) उस tick के लिए अनदेखा कर दिया जाता है बजाय इसके कि गलत parse हो। अगर progress दिखने के बाद journal अनुपस्थित हो जाता है, तो इसका मतलब है commit ने उसे साफ कर दिया: widget DONE रिपोर्ट करता है। अगर journal शुरू से ही 8 ticks के लिए अनुपस्थित है, तो यह "no response" रिपोर्ट करता है। और अगर journal 20 ticks के लिए उन्हीं values पर जम जाता है, तो widget engine की `lock.d` जाँचता है: अगर lock ज़िंदा है तो यह बस एक धीमा single-blob fetch है और toast इंतज़ार करता रहता है। अगर lock मर चुका है तो run बीच में मर गया, तो widget "updating" पर हमेशा घूमते रहने के बजाय एक Resume button के साथ एक error सामने लाता है।
 
 ---
 
@@ -105,8 +130,8 @@ Toggles और numeric fields तुरंत save होते हैं और
 ```
 
 - एक **partial** map ठीक है: कोई भी गायब key English default पर वापस आ जाती है।
-- Phase और state labels keys `ph_<phase>` और `st_<STATE>` इस्तेमाल करते हैं; बाकी `cancel`, `updateNow` जैसी flat keys हैं।
-- एक worked translation (`i18n/pt-BR.js`) एक template के रूप में भेजी जाती है; एक नई भाषा बस उसी आकार में एक `i18n/<lang>.js` file है, या host अपने खुद के i18n system से map बनाता है।
+- Phase और state labels keys `ph_<phase>` और `st_<STATE>` इस्तेमाल करते हैं। बाकी `cancel`, `updateNow` जैसी flat keys हैं।
+- एक worked translation (`i18n/pt-BR.js`) एक template के रूप में भेजी जाती है। एक नई भाषा बस उसी आकार में एक `i18n/<lang>.js` file है, या host अपने खुद के i18n system से map बनाता है।
 
 ---
 
@@ -145,11 +170,11 @@ host `index.html` दोनों files load करता है और ती�
 </script>
 ```
 
-host को सिर्फ Tier-2 paths सप्लाई करने और panel के लिए एक खाली `<div>` allocate करने की ज़रूरत है; toast और banner widget द्वारा `document.body` में inject किए जाते हैं। `onWebUIOpen()` ही WebUI-open trigger है: यही वह है जो reboot banner का मूल्यांकन करता है, एक बाधित transaction पर Resume की पेशकश करता है, और जब `auto_on_webui_open` सेट हो तो quiet auto-update चलाता है।
+host को सिर्फ Tier-2 paths सप्लाई करने और panel के लिए एक खाली `<div>` allocate करने की ज़रूरत है। toast और banner widget द्वारा `document.body` में inject किए जाते हैं। `onWebUIOpen()` ही WebUI-open trigger है: यही वह है जो reboot banner का मूल्यांकन करता है, एक बाधित transaction पर Resume की पेशकश करता है, और जब `auto_on_webui_open` सेट हो तो quiet auto-update चलाता है।
 
 ### एक अकेला source, byte for byte दोबारा vendor किया गया
 
-`vdlu.js` और `vdlu.css` **canonical copy** हैं। एक module जो widget embed करता है इन files को अपरिवर्तित अपने `webroot/` में दोबारा vendor करता है; यह कभी अपनी खुद की copy जगह पर edit नहीं करता। एक नया feature canonical files में जन्म लेता है और दोबारा vendor से नीचे बहता है। एक vendored copy को edit करना silent drift पैदा करता है (यह हो चुका है: एक stale copy में `net_policy`, DEFERRED toast और boot-retry fields गायब थे)। source tree में एक parity guardian हर copy ढूँढता है और उन्हें flag या दोबारा vendor करता है जो diverge होती हैं, सिर्फ widget को कवर करते हुए; keyring की अपनी verify-not-copy cadence है।
+`vdlu.js` और `vdlu.css` **canonical copy** हैं। एक module जो widget embed करता है इन files को अपरिवर्तित अपने `webroot/` में दोबारा vendor करता है। यह कभी अपनी खुद की copy जगह पर edit नहीं करता। एक नया feature canonical files में जन्म लेता है और दोबारा vendor से नीचे बहता है। एक vendored copy को edit करना silent drift पैदा करता है (यह हो चुका है: एक stale copy में `net_policy`, DEFERRED toast और boot-retry fields गायब थे)। source tree में एक parity guardian हर copy ढूँढता है और उन्हें flag या दोबारा vendor करता है जो diverge होती हैं, सिर्फ widget को कवर करते हुए। keyring की अपनी verify-not-copy cadence है।
 
 ---
 

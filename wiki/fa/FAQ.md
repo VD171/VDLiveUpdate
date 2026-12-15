@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 پاسخ‌های کوتاه به پرسش‌هایی که بیشتر پیش می‌آیند. هرکدام به صفحه‌ای با
@@ -53,7 +78,7 @@ keyring دستگاه در کنار قبلی بیفزایید، و شروع به 
 بنابراین هیچ تغییر موتوری لازم نیست. عرضه هم کلید عمومی فعلی و هم قبلی
 یعنی یک کلید چرخانده‌شده هرگز نصب‌های قدیمی‌تر را خراب نمی‌کند. چون یک چرخش بیش از یک کلید را در keyring باقی می‌گذارد، باید همچنین تثبیت کنید کدام کلید مجاز به امضای یک به‌روزرسانی ماژول است: پیکربندی `key_id` را تنظیم کنید (جداشده با کاما در طول پنجره چرخش). keyring تک‌کلیدی خودکار تثبیت می‌شود و به پیکربندی نیاز ندارد. ببینید [[Security and Trust Model]].
 
-## hardened در برابر trusted - کدام را استفاده کنم؟
+## hardened در برابر trusted: کدام را استفاده کنم؟
 
 `hardened` را برای هر feed عمومی (سرو‌شده از طریق `https`، مثلاً GitHub Pages) استفاده کنید.
 امضا را اجباری می‌کند و downgradeها را مسدود می‌کند. `trusted` را فقط برای یک
@@ -66,7 +91,7 @@ keyring دستگاه در کنار قبلی بیفزایید، و شروع به 
 
 به‌روزرسانی متوقف می‌شود و هیچ‌چیز اعمال نمی‌شود. یک مانیفست بدشکل به‌طور کامل
 توسط `validate_plan()` پیش از هر fetch رد می‌شود. یک blob که sha256 آن با
-مانیفست مطابقت نکند رد می‌شود؛ سه شکست روی همان blob فاز fetch را بدون
+مانیفست مطابقت نکند رد می‌شود، و سه شکست روی همان blob فاز fetch را بدون
 اعمال هیچ‌چیز متوقف می‌کند. در هر شکست سخت ژورنال `ERROR` را ثبت می‌کند و ماژول
 دست‌نخورده می‌ماند. ببینید [[Engine]].
 
@@ -89,7 +114,7 @@ KernelSU، APatch و Magisk یکسان اجرا می‌شود. از پل WebUI �
 
 ## رد پای روی دستگاه چقدر بزرگ است؟
 
-کوچک. موتور اسکریپت است؛ تنها باینری‌ها تأیید‌کننده `ed25519-mini` به‌ازای هر ABI
+کوچک. موتور اسکریپت است. تنها باینری‌ها تأیید‌کننده `ed25519-mini` به‌ازای هر ABI
 (خیلی کوچک) و، برای یک منبع `https`، یک `curl` ایستا (~1MB) هستند که
 یک‌بار دریافت و کش می‌شود. ماژولی که از پیش `curl` خودش را بسته‌بندی می‌کند آن را دوباره استفاده می‌کند
 و هیچ دانلودی اضافه نمی‌کند. کش blob مربوط به Tier-2 محتوای تأییدشده به‌علاوه

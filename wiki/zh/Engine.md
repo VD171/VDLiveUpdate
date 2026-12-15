@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Engine
 
 引擎是 VDLU 的设备端：在手机上运行、判断什么发生了变化、下载它并应用它的那一部分。它是一个单独的 POSIX shell 脚本 `engine/update.sh`，外加一个微小的签名校验器 `engine/vdlu-verify`。两者都被内嵌进宿主模块的 `<module>/vdlu/` 中，并由 root 运行。
@@ -23,7 +48,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   sh "$MODULE_DIR/vdlu/update.sh" <cmd>
 ```
 
-退出码 `0` 表示成功；任何其他码都表示错误，原因会打印到 stderr。
+退出码 `0` 表示成功。任何其他码都表示错误，原因会打印到 stderr。
 
 | 命令 | 作用 |
 |---|---|
@@ -46,9 +71,9 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 
 **DIFF。**引擎下载 `manifest.json`，校验每个字段（见下文及 [[Security and Trust Model]]），并把已签名的目标目录树与 `current.json`（已安装版本的清单）做 diff。结果是一个写入 `plan.tsv` 的按文件计划：每个文件一行，承载其 class、目标哈希、mode 和进度状态。已处于目标哈希的文件会被标记为跳过。
 
-**FETCH。**对每个仍然需要的文件，引擎从 `<source>/blobs/<sha>`（压缩时为 `<sha>.gz`）下载其按内容寻址的 blob，存入一个 `.part` 文件。如果该 blob 被 gzip 过，就解压它，然后对照清单校验其 SHA-256。只有在匹配时，它才会被原子地 `mv` 进 `blobs/<sha>`。已在缓存中且哈希正确的 blob 会被完全跳过，而一个未变化的本地文件可以在无需任何下载的情况下播种缓存。同一个 blob 上的三次失败会中止该阶段，不应用任何内容。只有当计划中的每个 blob 都已到位并已验证时，该阶段才会到达 `FETCHED`。关于这些 blob 来自的 [[Feed Format]]，参见那一页。在 toolchain 设置时引擎会记录已解析的 TLS 信任 - CA path 及其是否可读，外加 bundle 的大小与证书数量 - 因此 boot 时的 curl `rc 77` 在 `boot.log` 中可自我解释（它能区分一个空信任存储与一个不可读的存储，即 boot 时的 SELinux 上下文情形）。
+**FETCH。**对每个仍然需要的文件，引擎从 `<source>/blobs/<sha>`（压缩时为 `<sha>.gz`）下载其按内容寻址的 blob，存入一个 `.part` 文件。如果该 blob 被 gzip 过，就解压它，然后对照清单校验其 SHA-256。只有在匹配时，它才会被原子地 `mv` 进 `blobs/<sha>`。已在缓存中且哈希正确的 blob 会被完全跳过，而一个未变化的本地文件可以在无需任何下载的情况下播种缓存。同一个 blob 上的三次失败会中止该阶段，不应用任何内容。只有当计划中的每个 blob 都已到位并已验证时，该阶段才会到达 `FETCHED`。关于这些 blob 来自的 [[Feed Format]]，参见那一页。在 toolchain 设置时引擎会记录已解析的 TLS 信任（CA path 及其是否可读，外加 bundle 的大小与证书数量），因此 boot 时的 curl `rc 77` 在 `boot.log` 中可自我解释（它能区分一个空信任存储与一个不可读的存储，即 boot 时的 SELinux 上下文情形）。
 
-fetch 受网络策略控制：一个 feed 可以被限制为仅 Wi-Fi、仅移动网络或任意网络。当当前网络不被允许时，fetch 不会失败；它进入良性的 `DEFERRED` 状态，保持计划和目标被固定，并在正确的网络出现后于下一次 check 或 boot 时续传。其间不消耗任何流量。
+fetch 受网络策略控制：一个 feed 可以被限制为仅 Wi-Fi、仅移动网络或任意网络。当当前网络不被允许时，fetch 不会失败。它进入良性的 `DEFERRED` 状态，保持计划和目标被固定，并在正确的网络出现后于下一次 check 或 boot 时续传。其间不消耗任何流量。
 
 **APPLY。**只会从 `FETCHED` 进入。对每个文件，引擎按 class 行事：
 
@@ -56,21 +81,21 @@ fetch 受网络策略控制：一个 feed 可以被限制为仅 Wi-Fi、仅移�
 - `reboot` 文件（一个 `.so`、一个 `/system` overlay、一个 `sepolicy.rule`）：物化到 `staged/<path>.vdlu-new`。此处绝不触碰在用的 inode。参见 [[Reboot Handling]]。
 - 删除：先备份，再移除。删除只在最后、在一个干净的 `DONE` 上应用，绝不会在重启仍在待处理时进行。
 
-**COMMIT。**引擎对它触碰过的每个 live 和 soft 文件重新哈希。只有当它们全部匹配时，它才写入 `current.json`，使新版本成为 diff 的基准。如果有任何 reboot 类文件被 staged，状态会变成 `PENDING_REBOOT` 而不是 `DONE`；交换与最终的重新验证稍后在 `boot` 命令下进行。
+**COMMIT。**引擎对它触碰过的每个 live 和 soft 文件重新哈希。只有当它们全部匹配时，它才写入 `current.json`，使新版本成为 diff 的基准。如果有任何 reboot 类文件被 staged，状态会变成 `PENDING_REBOOT` 而不是 `DONE`，交换与最终的重新验证稍后在 `boot` 命令下进行。
 
 ## 构造上即安全
 
 让它可以无人值守运行的那些保证：
 
 - **没有匹配的重新哈希就不会被标记为 `DONE`。**`DONE` 只在每个已应用的文件都被回读、且其 SHA-256 已与清单比较之后才会到达。一个被 staged 的 reboot 文件会强制 `PENDING_REBOOT`，绝不会是一个虚假的 `DONE`。
-- **没有东西会丢失。**每个文件在被覆盖之前都会备份到 `rollback/<version>/`，并保留最近三个版本。如果一次应用失败，live 文件会从备份恢复；模块绝不会在半应用的同时对此撒谎。如果备份步骤失败，`apply_live` 会直接中止，而不是在没有退路的情况下覆盖。
+- **没有东西会丢失。**每个文件在被覆盖之前都会备份到 `rollback/<version>/`，并保留最近三个版本。如果一次应用失败，live 文件会从备份恢复，模块绝不会在半应用的同时对此撒谎。如果备份步骤失败，`apply_live` 会直接中止，而不是在没有退路的情况下覆盖。
 - **一切都是原子的。**新内容经由 `rename`/`mv` 覆盖到目标上落地，因此读者看到的要么是旧文件、要么是新文件，绝不会是一次被截断的写入。
-- **崩溃或被杀后可续传。**一次崩溃、一次掉线或中途重启会留下一个有效的日志；`resume`（或 `boot`）会从记录的阶段续接。该设计假定它会被中断。
+- **崩溃或被杀后可续传。**一次崩溃、一次掉线或中途重启会留下一个有效的日志，`resume`（或 `boot`）会从记录的阶段续接。该设计假定它会被中断。
 - **干净地降级。**缺失的二进制、掉线的网络或满了的磁盘，会在 stderr 上产生一个清晰的错误，并在日志中产生 `state:ERROR`，而不会损坏模块。
-- **信任锚被排除（`ENGINE_VERSION` 5）。**引擎会忽略一个被抓取计划中的每一个 `vdlu/` path - 它自己的 `update.sh`、`vdlu-verify`、`verify/` 二进制、keyring 和 config - 因此一个 feed 绝不能通过网络交换校验器或签名密钥；信任锚只通过一次完整的已签名 re-flash 才改变。参见 [[Security and Trust Model]]。
-- **当模块繁忙时更新会延迟。**当可选的 `apply_busy_file` 被设置为一个宿主模块在其自身操作期间触碰的绝对 path（例如一个正在运行的 backup），只要该 path 存在，APPLY 就会等待，因此文件绝不会在操作中途被交换；blob 已被抓取，因此下一次触发时应用而无需重新下载。
+- **信任锚被排除（`ENGINE_VERSION` 5）。**引擎会忽略一个被抓取计划中的每一个 `vdlu/` path（它自己的 `update.sh`、`vdlu-verify`、`verify/` 二进制、keyring 和 config），因此一个 feed 绝不能通过网络交换校验器或签名密钥。信任锚只通过一次完整的已签名 re-flash 才改变。参见 [[Security and Trust Model]]。
+- **当模块繁忙时更新会延迟。**当可选的 `apply_busy_file` 被设置为一个宿主模块在其自身操作期间触碰的绝对 path（例如一个正在运行的 backup），只要该 path 存在，APPLY 就会等待，因此文件绝不会在操作中途被交换。blob 已被抓取，因此下一次触发时应用而无需重新下载。
 - **大小上限。**一个文件被限制为 **128 MiB**，清单被限制为 **2 MiB**，在 `update.sh` 和 `vdlu-verify` 中都于读取任一者之前强制执行（anti decompression-bomb / anti-OOM）。
-- **领先于 feed 的模块绝不会被回退（`ENGINE_VERSION` 7）。** 从模块自身 `module.prop` 读取的实时安装 `versionCode` 作为 "from" 版本的下限，因此一台手动更新到超过陈旧 feed 的设备被读作*领先*：downgrade 守卫返回无害，没有计划也没有回退。`boot` 还会自愈已有安装 - target 低于已安装版本的持久化计划，或 `target <= 0` 的陈旧 journal（`ENGINE_VERSION` 6），会在任何 resume 之前被清除。
+- **领先于 feed 的模块绝不会被回退（`ENGINE_VERSION` 7）。** 从模块自身 `module.prop` 读取的实时安装 `versionCode` 作为 "from" 版本的下限，因此一台手动更新到超过陈旧 feed 的设备被读作*领先*：downgrade 守卫返回无害，没有计划也没有回退。`boot` 还会自愈已有安装：target 低于已安装版本的持久化计划，或 `target <= 0` 的陈旧 journal（`ENGINE_VERSION` 6），会在任何 resume 之前被清除。
 
 ## 锁
 
@@ -86,15 +111,15 @@ fetch 受网络策略控制：一个 feed 可以被限制为仅 Wi-Fi、仅移�
 vdlu-verify <manifest.json> <keyring_dir>
 ```
 
-退出码 `0` 表示清单的签名相对于 keyring 中 id 与清单 `key_id` 匹配的那个公钥是有效的；任何其他码都是一次拒绝。
+退出码 `0` 表示清单的签名相对于 keyring 中 id 与清单 `key_id` 匹配的那个公钥是有效的。任何其他码都是一次拒绝。
 
 让它精简的是它使用**设备上没有 `openssl`**。它把 keyring 公钥读为一个**原始 32 字节**文件，将清单规范化（去掉了 `sig` 字段的清单文本），用 toybox `sha256sum` 对其哈希，base64 解码签名，并把原始密钥、消息和 64 字节签名交给内嵌的 `ed25519-mini` 二进制。该校验器在进行验证之前还会拒绝任何畸形内容：缺失或为空的 `key_id` 或 `sig`、含有路径分隔符的 `key_id`、不恰好是 32 字节的公钥，或者不恰好是 64 字节的签名。
 
-在它选择一个密钥之前，引擎就强制执行一个 **`key_id` 允许列表**：清单的 `key_id` 必须是配置允许签名一次*模块更新*的密钥，而一个仅存在于 keyring 中但不在允许列表里的密钥，会在其 pubkey 被加载之前就被拒绝。单密钥 keyring 无需配置即自动钉定那一个密钥；多密钥 keyring 必须钉定 `key_id`，否则引擎故障即关闭。被允许的集合以 `VDLU_KEYID_ALLOW` 向下传给 `vdlu-verify`，并在两个配置档中都适用。这阻止一个较低信任的密钥（例如一个与之共享 keyring 的指纹 feed 密钥）签名一次完整的 root 更新；独立的指纹 feed 保留它自己钉定的密钥 `FEED_KEY_ID`。完整叙述见 [[Security and Trust Model]]。
+在它选择一个密钥之前，引擎就强制执行一个 **`key_id` 允许列表**：清单的 `key_id` 必须是配置允许签名一次*模块更新*的密钥，而一个仅存在于 keyring 中但不在允许列表里的密钥，会在其 pubkey 被加载之前就被拒绝。单密钥 keyring 无需配置即自动钉定那一个密钥。多密钥 keyring 必须钉定 `key_id`，否则引擎故障即关闭。被允许的集合以 `VDLU_KEYID_ALLOW` 向下传给 `vdlu-verify`，并在两个配置档中都适用。这阻止一个较低信任的密钥（例如一个与之共享 keyring 的指纹 feed 密钥）签名一次完整的 root 更新。独立的指纹 feed 保留它自己钉定的密钥 `FEED_KEY_ID`。完整叙述见 [[Security and Trust Model]]。
 
-该规范化与 producer 的签名器逐字节相同，这正是让一个签名能跨工具验证的原因。对应的私钥从不接触任何设备或 CI；只有原始公钥被内嵌。完整的信任叙述、两个配置档，以及为什么 `hardened` 通过反向判断实现故障即关闭，见 [[Security and Trust Model]]。
+该规范化与 producer 的签名器逐字节相同，这正是让一个签名能跨工具验证的原因。对应的私钥从不接触任何设备或 CI，只有原始公钥被内嵌。完整的信任叙述、两个配置档，以及为什么 `hardened` 通过反向判断实现故障即关闭，见 [[Security and Trust Model]]。
 
-引擎在 diff 阶段调用 `vdlu-verify`。在 `hardened` 配置档下，一次验证失败会中止整个更新；在 `trusted` 下，验证是尽力而为（best-effort），但每个 blob 的哈希始终仍会被校验，因此无论哪个配置档，被损坏的内容都会被抓住。
+引擎在 diff 阶段调用 `vdlu-verify`。在 `hardened` 配置档下，一次验证失败会中止整个更新。在 `trusted` 下，验证是尽力而为（best-effort），但每个 blob 的哈希始终仍会被校验，因此无论哪个配置档，被损坏的内容都会被抓住。
 
 ## 磁盘上的状态
 

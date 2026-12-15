@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Reboot Handling
 
 VDLU का पूरा मकसद एक module को दोबारा फ्लैश किए बिना अपडेट करना है, और, जहाँ भी संभव हो, बिल्कुल reboot किए बिना। एक module में अधिकांश files device के चलते रहते हुए बदली जा सकती हैं। चंद सचमुच नहीं बदल सकतीं, क्योंकि kernel या zygote process उन्हें पहले ही map कर चुका है और अगले boot तक एक बदलाव नहीं नोटिस करेगा।
@@ -18,7 +43,7 @@ feed में हर file को एक class सौंपी जाती ह�
 
 **LIVE** आम मामला है: web UI assets, binaries, scripts जो माँग पर पढ़े जाते हैं, config files, `module.prop`, और कुछ भी और जो नीचे के नियमों से मेल नहीं खाता। एक live file का backup लिया जाता है और फिर system के चलते हुए atomically target के ऊपर rename की जाती है। कोई reboot नहीं, और बदलाव उसी पल प्रभावी होता है जब rename उतरता है।
 
-**SOFT** module की अपनी lifecycle scripts हैं: `service.sh`, `post-fs-data.sh`, और `boot-completed.sh`। ये बिल्कुल LIVE files की तरह live लागू होती हैं, तो नई copy पहले से ही disk पर होती है। इन्हें अपनी class मिलने की वजह यह है कि चल रहे system ने इस boot पर पुरानी copy पहले ही execute कर ली है; नई बस अगले boot चलती है, बिना किसी staging और बिना किसी banner के। defer करने के लिए कुछ नहीं है, बस एक स्वाभाविक handover।
+**SOFT** module की अपनी lifecycle scripts हैं: `service.sh`, `post-fs-data.sh`, और `boot-completed.sh`। ये बिल्कुल LIVE files की तरह live लागू होती हैं, तो नई copy पहले से ही disk पर होती है। इन्हें अपनी class मिलने की वजह यह है कि चल रहे system ने इस boot पर पुरानी copy पहले ही execute कर ली है। नई बस अगले boot चलती है, बिना किसी staging और बिना किसी banner के। defer करने के लिए कुछ नहीं है, बस एक स्वाभाविक handover।
 
 **REBOOT-hard** वह छोटा समूह है जो एक चल रहे system के नीचे नहीं बदल सकता:
 
@@ -72,13 +97,13 @@ staged files को `boot` command द्वारा लागू किया 
 5. अब जगह पर मौजूद file को दोबारा-hash करता है, यह पुष्टि करने के लिए कि swap सही उतरा;
 6. उसे applied चिह्नित करता है।
 
-सिर्फ तभी जब हर staged file swap और दोबारा-verify हो चुकी हो, transaction `PENDING_REBOOT` से `DONE` में बंद होता है। अगर कोई step विफल होता है, तो journal error दर्ज करता है और module अपनी पिछली files रखता है; कुछ भी आधा-swapped नहीं छोड़ा जाता।
+सिर्फ तभी जब हर staged file swap और दोबारा-verify हो चुकी हो, transaction `PENDING_REBOOT` से `DONE` में बंद होता है। अगर कोई step विफल होता है, तो journal error दर्ज करता है और module अपनी पिछली files रखता है। कुछ भी आधा-swapped नहीं छोड़ा जाता।
 
 क्योंकि swap दोबारा-hashes और atomic renames का एक क्रम है, `boot` चलाना तब भी सुरक्षित है जब यह पिछली बार बाधित हुआ हो। यह बस staged files को वापस उठा लेता है।
 
 ## auto_on_reboot
 
-Staging एक reboot-free एहसास का सिर्फ आधा है; दूसरा आधा यह है कि user को कभी swap चलाना याद नहीं रखना चाहिए। config में `auto_on_reboot=1` के साथ, host module की `post-fs-data.sh` हर boot पर `update.sh boot` को call करती है। इसका मतलब:
+Staging एक reboot-free एहसास का सिर्फ आधा है। दूसरा आधा यह है कि user को कभी swap चलाना याद नहीं रखना चाहिए। config में `auto_on_reboot=1` के साथ, host module की `post-fs-data.sh` हर boot पर `update.sh boot` को call करती है। इसका मतलब:
 
 - अगर एक transaction reboot के लिए pending है, तो staged files zygote शुरू होने से पहले अपने आप swap हो जाती हैं, और user बस खुद को पूरी तरह नए version पर पाता है;
 - अगर कुछ भी pending नहीं है, तो `boot` एक ताज़ा cycle चला सकता है और सब कुछ लागू कर सकता है, एक `.so` समेत, उसी एक boot में, क्योंकि यह पहले से ही pre-zygote चल रहा है।
@@ -94,7 +119,7 @@ Staging एक reboot-free एहसास का सिर्फ आधा ह�
 - हर प्रयास से पहले यह एक kernel route lookup से जाँचता है कि network अनुमत है या नहीं, जो कोई packet नहीं भेजता और radio नहीं जगाता;
 - यह कभी एक deterministic failure जैसे एक खराब signature या एक blocked downgrade को retry नहीं करता, सिर्फ एक सच्ची network-absent स्थिति को।
 
-manifest check खुद किसी भी network पर मुफ्त रहता है, तो आप हमेशा जान जाते हैं कि एक update मौजूद है; सिर्फ download network policy के संतुष्ट होने का इंतज़ार करता है, error करने के बजाय साफ-सुथरे defer होते हुए।
+manifest check खुद किसी भी network पर मुफ्त रहता है, तो आप हमेशा जान जाते हैं कि एक update मौजूद है। सिर्फ download network policy के संतुष्ट होने का इंतज़ार करता है, error करने के बजाय साफ-सुथरे defer होते हुए।
 
 ## यह भी देखें
 

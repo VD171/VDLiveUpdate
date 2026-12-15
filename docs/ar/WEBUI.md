@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · العربية · [Čeština](../cs/WEBUI.md) · [Deutsch](../de/WEBUI.md) · [Español](../es/WEBUI.md) · [فارسی](../fa/WEBUI.md) · [Français](../fr/WEBUI.md) · [हिन्दी](../hi/WEBUI.md) · [Bahasa Indonesia](../id/WEBUI.md) · [Italiano](../it/WEBUI.md) · [日本語](../ja/WEBUI.md) · [한국어](../ko/WEBUI.md) · [Nederlands](../nl/WEBUI.md) · [Polski](../pl/WEBUI.md) · [Português](../pt/WEBUI.md) · [Русский](../ru/WEBUI.md) · [Svenska](../sv/WEBUI.md) · [ไทย](../th/WEBUI.md) · [Türkçe](../tr/WEBUI.md) · [Українська](../uk/WEBUI.md) · [Tiếng Việt](../vi/WEBUI.md) · [中文](../zh/WEBUI.md)
 
 ---
 
-# VDLU - عنصر WebUI (تحديث بلا فلاش)
+# VDLU: عنصر WebUI (تحديث بلا فلاش)
 
 واجهة VDLU (VD Live Update) لـ WebUI مدير جذر KernelSU/APatch. Vanilla JS، بلا إطار عمل، بلا
 بناء، بلا CDN. جاهزة للإسقاط (Drop-in): الـ `index.html` المضيف يحمّل الملفين ويستدعي الـ API.
@@ -55,10 +80,10 @@
 
 إن حُذِفت، يستخدم العنصر خاصّته:
 - **`exec(cmd)`** يجب أن يُرجع `Promise` **يُحقَّق (resolves)** بـ stdout (rc 0) و**يُرفَض (rejects)** بـ stderr
-  (rc≠0) - تمامًا توقيع `ex()` في `webroot/index.html` الخاص بالـ Demo. البديل الداخلي يستدعي
+  (rc≠0)، تمامًا توقيع `ex()` في `webroot/index.html` الخاص بالـ Demo. البديل الداخلي يستدعي
   `ksu.exec(cmd, '{}', cb)` بالعقد نفسه.
 - **`toast(msg)`** = إشعار عابر قصير (البديل يحقن نخبه المصغّر الخاص).
-- **`confirm(title,msg,ok,danger,fn)`** = نافذة (modal) (تُستخدَم اليوم من المضيف فقط؛ العنصر لا يتطلّب أي
+- **`confirm(title,msg,ok,danger,fn)`** = نافذة (modal) (تُستخدَم اليوم من المضيف فقط، والعنصر لا يتطلّب أي
   تأكيد في أي تدفّق).
 
 تمرير خاصّة المضيف يجعل العنصر يتكلّم عبر **نفس** الطابور المُسلسَل والمرئيات كبقية الـ
@@ -78,12 +103,12 @@ WebUI.
 | `refreshBanner()` | تعيد تقييم لافتة إعادة الإقلاع المعلّقة الثابتة. |
 
 يحقن العنصر النخب (تراكب ركني، غير حاجب) واللافتة (أعلى، ثابتة) في
-`document.body` - لا يحتاج المضيف أي HTML لهما. تبويب "Updates" هو النقطة الوحيدة التي يخصّصها المضيف (`<div>`
+`document.body`. لا يحتاج المضيف أي HTML لهما. تبويب "Updates" هو النقطة الوحيدة التي يخصّصها المضيف (`<div>`
 فارغ).
 
 ### تدفّق الحالة الذي يعكسه النخب (journal.json، §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`؛ `ERROR` في أي لحظة.
+`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`، مع `ERROR` في أي لحظة.
 النخب يُظهِر **شريطًا + `phase done/total · current · bytes`**. النهايات:
 - **`DONE`** ← نخب أخضر "v&lt;target&gt; applied".
 - **`PENDING_REBOOT`** (أو `reboot_pending=true`) ← نخب أخضر + **لافتة ثابتة** "⚠️ Reboot to
@@ -94,7 +119,7 @@ WebUI.
 ## تشغيل الـ demo
 
 افتح `demo.html` في متصفّح (`xdg-open webui/demo.html`). الـ `ksu.exec` المُحاكى يحاكي `update.sh` و
-‏`journal.json` المتطوّر؛ الأزرار تبدّل بين سيناريوهات **LIVE→DONE** و**reboot_pending** و**error mid-way**
+‏`journal.json` المتطوّر، والأزرار تبدّل بين سيناريوهات **LIVE→DONE** و**reboot_pending** و**error mid-way**
 و**cancellable**. إنه نفس `vdlu.js`/`vdlu.css` الموجود على الجهاز.
 
 ## i18n (اللغة)
@@ -108,7 +133,7 @@ WebUI.
 ```
 
 - الدمج **الجزئي** جائز: مفتاح مفقود يعود إلى الافتراض الإنجليزي.
-- مفاتيح الطور/الحالة هي `ph_<phase>` / `st_<STATE>`؛ الباقي مسطّح (`cancel`، `updateNow`، …).
+- مفاتيح الطور/الحالة هي `ph_<phase>` / `st_<STATE>`، والباقي مسطّح (`cancel`، `updateNow`، …).
 - خريطة المفاتيح الكاملة = كائن `DEFAULT_I18N` في `vdlu.js` (مُظهَر أيضًا كـ `VDLU.i18n`).
 - تُقدَّم ترجمة جاهزة كمثال معالَج: `i18n/pt-BR.js`. اللغات الجديدة = ملف
   `i18n/<lang>.js` على القالب نفسه، أو يبني المضيف الخريطة من نظام i18n الخاص به.
@@ -116,13 +141,13 @@ WebUI.
 ## مصدر واحد (التكافؤ عبر الوحدات)
 
 هذان الـ `vdlu.js`/`vdlu.css` هما **النسخة القانونية**. كل وحدة تُضمِّن العنصر
-**تعيد vendor** هذه النسخة بايتًا ببايت إلى `webroot/` الخاص بها - **أبدًا** لا تحرّر نسختها في مكانها.
-ميزة جديدة في العنصر تولد هنا وتنساب نزولًا بإعادة الـ vendor؛ والعكس يولّد انحرافًا صامتًا
+**تعيد vendor** هذه النسخة بايتًا ببايت إلى `webroot/` الخاص بها، و**أبدًا** لا تحرّر نسختها في مكانها.
+ميزة جديدة في العنصر تولد هنا وتنساب نزولًا بإعادة الـ vendor، والعكس يولّد انحرافًا صامتًا
 (حدث عمليًّا: نسخة مُضمَّنة تأخّرت ونقصها `net_policy` ونخب `DEFERRED`
 وحقول `boot_retry`).
 
 الحارس: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) يجد كل نسخة في شجرة المصدر ويعلّم
-المنحرفة عن القانونية (فقط `vdlu.js`/`vdlu.css`؛ الـ keyring هو "تحقّق، لا تنسخ").
+المنحرفة عن القانونية (فقط `vdlu.js`/`vdlu.css`، فالـ keyring هو "تحقّق، لا تنسخ").
 
 ```sh
 tools/webui-parity.sh         # report; exits 1 if there is drift
@@ -130,10 +155,10 @@ tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 الـ keyring (`keyring/<id>.pub` RAW 32B) والمحرّك (`vdlu/update.sh`) لهما إيقاع إعادة vendor
-> خاص بهما؛ هذا الحارس يغطّي **فقط** عنصر الـ WebUI.
+> خاص بهما، وهذا الحارس يغطّي **فقط** عنصر الـ WebUI.
 
 <!-- doc-footer -->
 
 ---
 
-> _تم إنشاء هذا التوثيق باستخدام Claude (Anthropic) ويتولى صيانته VD171. التصحيحات والتحسينات مرحّب بها؛ راجع [CONTRIBUTING.md](CONTRIBUTING.md)._
+> _تم إنشاء هذا التوثيق باستخدام Claude (Anthropic) ويتولى صيانته VD171. التصحيحات والتحسينات مرحّب بها، راجع [CONTRIBUTING.md](CONTRIBUTING.md)._

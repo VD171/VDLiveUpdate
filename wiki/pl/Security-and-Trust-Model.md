@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Security and Trust Model
 
 VDLU aktualizuje moduł w miejscu, przez sieć, jako root. To dużo mocy wycelowanej w plik, który pochodzi z kanału, więc cały silnik jest zbudowany na jednym założeniu:
@@ -12,7 +37,7 @@ Ta strona to pełna historia zaufania. Zobacz [[Feed Format]], aby poznać schem
 
 ## Wspierane wersje
 
-Poprawki bezpieczeństwa lądują w najnowszym `ENGINE_VERSION`; podpisany manifest deklaruje
+Poprawki bezpieczeństwa lądują w najnowszym `ENGINE_VERSION`. Podpisany manifest deklaruje
 minimalny engine, którego potrzebuje, przez `engine_min`, a engine na urządzeniu odmawia
 manifestowi, który prosi o więcej, niż implementuje. Oczekuje się, że starsze wendorowane
 engine zostaną **ponownie wendorowane**, aby pobrać poprawkę, a nie załatane w miejscu.
@@ -53,7 +78,7 @@ Druga połowa reguły: nawet po tym, jak wartość przejdzie walidację, nigdy n
 
 ### Druga linia obrony w czasie zastosowania
 
-`validate_plan()` blokuje `..` **leksykalnie**, ale wcześniej istniejące dowiązanie symboliczne już wewnątrz drzewa mogło nadal przekierować zapis. Więc w czasie zastosowania `contained()` rozwiązuje rzeczywistą ścieżkę docelową i potwierdza, że siedzi ona pod bazą modułu, zawodząc zamknięta (fail-closed), gdy nie może jej rozwiązać. Zapisy są atomowe (zapis do nazwy tymczasowej, następnie `rename` nad celem), a każde nadpisanie jest najpierw kopiowane do `rollback/`; nieudana kopia zapasowa przerywa zastosowanie, zamiast nadpisać bez siatki bezpieczeństwa.
+`validate_plan()` blokuje `..` **leksykalnie**, ale wcześniej istniejące dowiązanie symboliczne już wewnątrz drzewa mogło nadal przekierować zapis. Więc w czasie zastosowania `contained()` rozwiązuje rzeczywistą ścieżkę docelową i potwierdza, że siedzi ona pod bazą modułu, zawodząc zamknięta (fail-closed), gdy nie może jej rozwiązać. Zapisy są atomowe (zapis do nazwy tymczasowej, następnie `rename` nad celem), a każde nadpisanie jest najpierw kopiowane do `rollback/`. Nieudana kopia zapasowa przerywa zastosowanie, zamiast nadpisać bez siatki bezpieczeństwa.
 
 ---
 
@@ -114,7 +139,7 @@ VDLU zamyka to wiązaniem: podpisane pole `module` wewnątrz manifestu musi rów
 
 Weryfikacja na urządzeniu używa **ed25519-mini**, maleńkiego weryfikatora tylko-do-weryfikacji zbudowanego na TweetNaCl (domena publiczna). **Na urządzeniu nie ma `openssl`.**
 
-- Wpis keyringa to **surowy 32-bajtowy klucz publiczny**, przechowywany jako `keyring/<key_id>.pub`. (Klucz publiczny PEM jest artefaktem tylko po stronie PC; skopiowanie PEM do keyringa na urządzeniu łamie weryfikację, ponieważ weryfikator oczekuje dokładnie 32 surowych bajtów.)
+- Wpis keyringa to **surowy 32-bajtowy klucz publiczny**, przechowywany jako `keyring/<key_id>.pub`. (Klucz publiczny PEM jest artefaktem tylko po stronie PC. Skopiowanie PEM do keyringa na urządzeniu łamie weryfikację, ponieważ weryfikator oczekuje dokładnie 32 surowych bajtów.)
 - `vdlu-verify <manifest.json> <keyring_dir>` rekonstruuje formę kanoniczną (tekst manifestu z usuniętym polem `sig`, kompaktowy, posortowane klucze), haszuje ją do 64-znakowej szesnastkowej wiadomości, którą obejmuje podpis, dekoduje podpis base64, sprawdza, że ma 64 bajty, i pyta `ed25519-mini <pub32> <msg> <sig64>` o werdykt. rc 0 = ważny, cokolwiek innego = odrzucenie.
 - Plik binarny jest statyczny per ABI (arm64-v8a, armeabi-v7a, x86, x86_64), z `PROVENANCE.json` przypinającym dokładne źródła TweetNaCl, skrót wrappera i flagi budowania, więc rzecz działająca jako root jest audytowalna.
 - `key_id` z manifestu jest sam sanityzowany (bez `/`, bez `..`, bez cudzysłowu), zanim zostanie użyty do wyboru pliku keyringa, więc nie może uciec z katalogu keyringa.
@@ -125,7 +150,7 @@ Keyring dostarczany jest wewnątrz modułu w czasie flashowania i nie jest przep
 
 ### Rotacja klucza nie unieruchamia starszych instalacji
 
-Gdy klucz podpisujący jest rotowany, keyring dostarcza **zarówno bieżący, jak i poprzedni surowy klucz publiczny**. Weryfikator wybiera plik klucza po `key_id` manifestu, więc kanał wciąż podpisany starym kluczem weryfikuje się względem starego pubkey, a kanał podpisany nowym kluczem weryfikuje się względem nowego. Urządzenie, które nie zaktualizowało się poza rotację, działa dalej; nic nie jest porzucone.
+Gdy klucz podpisujący jest rotowany, keyring dostarcza **zarówno bieżący, jak i poprzedni surowy klucz publiczny**. Weryfikator wybiera plik klucza po `key_id` manifestu, więc kanał wciąż podpisany starym kluczem weryfikuje się względem starego pubkey, a kanał podpisany nowym kluczem weryfikuje się względem nowego. Urządzenie, które nie zaktualizowało się poza rotację, działa dalej. Nic nie jest porzucone.
 
 ---
 
@@ -148,7 +173,7 @@ Kanał fingerprint zachowuje własny, oddzielny przypięty korzeń zaufania, `FE
 
 ## Wykluczenie kotwicy zaufania po stronie silnika
 
-Lista dozwolonych powyżej decyduje, *który* klucz może podpisać aktualizację modułu. Późniejsza zmiana (`ENGINE_VERSION` 5) zamyka sąsiednie ryzyko z drugiej strony: czego poprawnie podpisany feed w ogóle może dotknąć. Opublikowany feed niesie całe drzewo modułu, a to drzewo zawiera własny katalog `vdlu/` modułu - silnik, shim `vdlu-verify`, binaria `verify/`, keyring i config. To jest kotwica zaufania. Gdyby aktualizacja mogła je przepisać, pojedynczy wyciekły klucz podpisujący mógłby dostarczyć nowy weryfikator lub nowy keyring i utrwalić roota w nieskończoność.
+Lista dozwolonych powyżej decyduje, *który* klucz może podpisać aktualizację modułu. Późniejsza zmiana (`ENGINE_VERSION` 5) zamyka sąsiednie ryzyko z drugiej strony: czego poprawnie podpisany feed w ogóle może dotknąć. Opublikowany feed niesie całe drzewo modułu, a to drzewo zawiera własny katalog `vdlu/` modułu: silnik, shim `vdlu-verify`, binaria `verify/`, keyring i config. To jest kotwica zaufania. Gdyby aktualizacja mogła je przepisać, pojedynczy wyciekły klucz podpisujący mógłby dostarczyć nowy weryfikator lub nowy keyring i utrwalić roota w nieskończoność.
 
 Dlatego silnik **ignoruje** każdą ścieżkę `vdlu/` w pobranym planie. Nigdy ich nie pobiera, nie stosuje ani nie usuwa, nawet gdy manifest je wymienia, i nie odrzuca też manifestu: reszta modułu nadal aktualizuje się normalnie, a tylko ścieżki `vdlu/` są po cichu odrzucane. Kotwica zaufania może zmienić się **tylko** przez pełny podpisany re-flash zipa modułu, nigdy po kablu. To uzupełnia wykluczenie po stronie producera w `vdlu-pack` (które w pierwszej kolejności trzyma te ścieżki poza feedem) o drugą, niezależną straż na urządzeniu. Ta sama zmiana obniżyła też pułapy hardeningu do **128 MiB na plik** i **2 MiB na manifest**. Zgłoszone przez Solomag (VD-Modules#1).
 
@@ -156,7 +181,7 @@ Dlatego silnik **ignoruje** każdą ścieżkę `vdlu/` w pobranym planie. Nigdy 
 
 ## Co zamyka manifest narzędzi
 
-Oszczędny bootstrap pobierania pobiera statyczny `curl` przy pierwszym użyciu dla modułów, które nie dostarczają własnego. Ponieważ ten plik binarny działa jako root, jego własny podpis manifestu (ed25519-mini) i jego skrót są **obowiązkowe w każdym profilu**, łącznie z `trusted`, zanim kiedykolwiek zostanie zainstalowany lub wykonany. Webview jest tylko transportem; zaufanie pochodzi z podpisu i kontroli skrótu na urządzeniu, nigdy z faktu, że pobieranie się powiodło.
+Oszczędny bootstrap pobierania pobiera statyczny `curl` przy pierwszym użyciu dla modułów, które nie dostarczają własnego. Ponieważ ten plik binarny działa jako root, jego własny podpis manifestu (ed25519-mini) i jego skrót są **obowiązkowe w każdym profilu**, łącznie z `trusted`, zanim kiedykolwiek zostanie zainstalowany lub wykonany. Webview jest tylko transportem. Zaufanie pochodzi z podpisu i kontroli skrótu na urządzeniu, nigdy z faktu, że pobieranie się powiodło.
 
 ---
 
@@ -166,14 +191,14 @@ Nawet posiadając kanał lub siedząc na łączu jako pełny MITM, atakujący ni
 
 - **Zapisać poza modułem.** Ścieżki absolutne, `..`, `.`, znaki sterujące i końcowe ukośniki są odrzucane przed każdym zastosowaniem, a przekierowanie dowiązaniem symbolicznym jest wychwytywane ponownie w czasie zastosowania.
 - **Usunąć poza modułem.** Wpisy `delete[]` przechodzą tę samą walidację ścieżki.
-- **Wstrzyknąć polecenie.** Żadna wartość manifestu nie jest interpolowana do powłoki ani `awk system()`; `sha256` musi być czystym 64-znakowym szesnastkowym, albo cały manifest jest odrzucany.
+- **Wstrzyknąć polecenie.** Żadna wartość manifestu nie jest interpolowana do powłoki ani `awk system()`. `sha256` musi być czystym 64-znakowym szesnastkowym, albo cały manifest jest odrzucany.
 - **Dostarczyć niepodpisany kod do publicznej instalacji.** `hardened` czyni podpis obowiązkowym, a profil jest fail-closed przez inwersję, więc żadna literówka ani zniekształcona wartość tego nie obniży.
 - **Podpisać aktualizację modułu kluczem o niższym zaufaniu.** `key_id` aktualizacji modułu jest przypięty do fail-closed listy dozwolonych, sprawdzanej przed wyborem pubkey, więc wyciekły klucz kanału fingerprint współdzielący keyring nie może podpisać pełnej aktualizacji roota.
 - **Podać tutaj podpisany kanał innego modułu.** Podpisane pole `module` musi równać się temu `MODID`.
 - **Cofnąć Cię.** Cofnięcie wersji jest zablokowane w `hardened`.
-- **Uszkodzić blob niewykryty.** Każdy pobrany blob jest ponownie haszowany względem `sha256` manifestu w obu profilach; niezgodność po trzech próbach przerywa fazę bez zastosowania czegokolwiek.
+- **Uszkodzić blob niewykryty.** Każdy pobrany blob jest ponownie haszowany względem `sha256` manifestu w obu profilach. Niezgodność po trzech próbach przerywa fazę bez zastosowania czegokolwiek.
 - **Podmienić fałszywy pobieracz roota.** Zbootstrapowany `curl` jest sprawdzany pod kątem podpisu i skrótu, zanim zostanie zainstalowany lub uruchomiony, w każdym profilu.
-- **Połowicznie zastosować uszkodzoną aktualizację.** Transakcja osiąga `DONE` tylko wtedy, gdy ponowne obliczenie skrótu wszystkiego się zgadza; nieudane zastosowanie cofa się, zamiast nadpisać bez kopii zapasowej.
+- **Połowicznie zastosować uszkodzoną aktualizację.** Transakcja osiąga `DONE` tylko wtedy, gdy ponowne obliczenie skrótu wszystkiego się zgadza. Nieudane zastosowanie cofa się, zamiast nadpisać bez kopii zapasowej.
 
 ---
 

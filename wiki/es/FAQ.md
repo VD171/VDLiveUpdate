@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 Respuestas cortas a las preguntas que surgen más. Cada una enlaza a la página con
@@ -53,7 +78,7 @@ keyring del dispositivo junto a la anterior, y empieza a firmar con el nuevo
 de modo que no se necesita ningún cambio del motor. Enviar tanto la clave pública actual como la anterior
 significa que una clave rotada nunca deja inservibles las instalaciones antiguas. Como una rotación deja más de una clave en el keyring, también debes fijar qué clave puede firmar una actualización de módulo: establece la configuración `key_id` (separada por comas durante la ventana de rotación). Un keyring de una sola clave fija automáticamente y no necesita configuración. Ver [[Security and Trust Model]].
 
-## hardened vs trusted - ¿cuál uso?
+## hardened vs trusted: ¿cuál uso?
 
 Usa `hardened` para cualquier feed público (servido sobre `https`, p. ej. GitHub Pages).
 Hace la firma obligatoria y bloquea los downgrades. Usa `trusted` solo para una
@@ -66,7 +91,7 @@ es el valor por defecto a prueba de fallos, y cualquier valor no-`trusted` se tr
 
 La actualización aborta y no se aplica nada. Un manifiesto malformado se rechaza entero
 por `validate_plan()` antes de cualquier fetch. Un blob cuyo sha256 no coincide con el
-manifiesto se rechaza; tres fallos en el mismo blob abortan la fase de fetch sin
+manifiesto se rechaza, y tres fallos en el mismo blob abortan la fase de fetch sin
 aplicar nada. Ante cualquier fallo duro el diario registra `ERROR` y el módulo
 queda intacto. Ver [[Engine]].
 
@@ -89,7 +114,7 @@ KernelSU, APatch y Magisk por igual. Usa el puente WebUI del gestor de root
 
 ## ¿Qué tan grande es la huella en el dispositivo?
 
-Pequeña. El motor son scripts; los únicos binarios son el verificador `ed25519-mini` por ABI
+Pequeña. El motor son scripts. Los únicos binarios son el verificador `ed25519-mini` por ABI
 (diminuto) y, para una fuente `https`, un `curl` estático (~1MB) que se
 descarga una vez y se cachea. Un módulo que ya empaqueta su propio `curl` lo reutiliza
 y no agrega ninguna descarga. El cache de blobs Tier-2 contiene el contenido verificado más

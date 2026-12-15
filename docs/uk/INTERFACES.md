@@ -1,14 +1,39 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · [العربية](../ar/INTERFACES.md) · [Čeština](../cs/INTERFACES.md) · [Deutsch](../de/INTERFACES.md) · [Español](../es/INTERFACES.md) · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · [हिन्दी](../hi/INTERFACES.md) · [Bahasa Indonesia](../id/INTERFACES.md) · [Italiano](../it/INTERFACES.md) · [日本語](../ja/INTERFACES.md) · [한국어](../ko/INTERFACES.md) · [Nederlands](../nl/INTERFACES.md) · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · [Русский](../ru/INTERFACES.md) · [Svenska](../sv/INTERFACES.md) · [ไทย](../th/INTERFACES.md) · [Türkçe](../tr/INTERFACES.md) · Українська · [Tiếng Việt](../vi/INTERFACES.md) · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - Контракт інтерфейсів (шов між компонентами)
+# Контракт інтерфейсів VDLU (шов між компонентами)
 
-**Закон конвергенції:** кожен компонент узгоджується з цим файлом. Частини від 4 агентів мають **стикуватися разом** -
-сигнатури CLI, імена файлів та ключі JSON нижче є **незмінними** (зміна означає вирівнювання спочатку тут).
+**Закон конвергенції:** кожен компонент узгоджується з цим файлом. Частини від 4 агентів мають **стикуватися разом**.
+Сигнатури CLI, імена файлів та ключі JSON нижче є **незмінними** (зміна означає вирівнювання спочатку тут).
 
 Принципи, успадковані від репозиторіїв: **чистий POSIX sh** на пристрої (без башизмів, працює з toybox/busybox +
-`sha256sum`/`gzip`/`base64` від toybox + завантажений `curl` + вбудований `ed25519-mini` - компактно, без набору
+`sha256sum`/`gzip`/`base64` від toybox + завантажений `curl` + вбудований `ed25519-mini`, компактно, без набору
 бінарників), **нуль зайвих коментарів**, **завжди release**, **суворість у разі збою** (поновлювана транзакція, нічого
 фальшиво "завершеного", нічого не втрачено), **нічого не послаблено**.
 
@@ -37,7 +62,7 @@ Engine, вендоризований у модулі: `$MODULE_DIR/vdlu/update.s
 
 ## 2. CLI engine (компонент ENGINE)
 
-`sh update.sh <cmd>` - rc 0 = ok, !=0 = помилка (причина у stderr):
+`sh update.sh <cmd>` повертає rc 0 = ok, !=0 = помилка (причина у stderr):
 
 | cmd | що робить |
 |---|---|
@@ -67,12 +92,12 @@ Engine, вендоризований у модулі: `$MODULE_DIR/vdlu/update.s
   розмір значущий, `sha256` ЗАВЖДИ береться від оригінального вмісту.
 - `sig`: підпис канонічного маніфесту БЕЗ поля `sig` (§4 verify).
 - **Виключення якоря довіри (з боку engine, VDLU#2):** engine ВІДКИДАЄ з плану будь-який path
-  `files[]`/`delete[]` під `vdlu/` (власні `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config) - ніколи не
-  завантажується, не застосовується й не видаляється - навіть якщо підписана стрічка їх несе. Якір довіри на
+  `files[]`/`delete[]` під `vdlu/` (власні `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config), ніколи не
+  завантажується, не застосовується й не видаляється, навіть якщо підписана стрічка їх несе. Якір довіри на
   пристрої змінюється лише через повну підписану повторну прошивку, а не по мережі, `vdlu-pack` також виключає
   `vdlu/` з боку producer, тож це другий, з боку engine, захист проти витеклого ключа підпису.
 
-## 4. journal.json (ENGINE пише, WEBUI читає - контракт прогресу)
+## 4. journal.json (ENGINE пише, WEBUI читає, контракт прогресу)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -84,7 +109,7 @@ Engine, вендоризований у модулі: `$MODULE_DIR/vdlu/update.s
 
 Машина станів (фіксований порядок): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE` лише коли повторне гешування УСЬОГО збігається. Застейджений REBOOT-hard ⇒ `PENDING_REBOOT` (не `DONE`). Виходи
-з фази `fetch`: `ERROR` (жорсткий збій) або `DEFERRED` (net_policy заблокувала завантаження - доброякісно/поновлювано,
+з фази `fetch`: `ERROR` (жорсткий збій) або `DEFERRED` (net_policy заблокувала завантаження, доброякісно/поновлювано,
 не помилка).
 
 ## 5. config (key=value, по одному в рядку, редагується у WEBUI)
@@ -112,7 +137,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**Повтор завантаження (офлайн) - ТЕРПЛЯЧИЙ, безпечний для батареї:** лише на `boot` (ніколи на check/auto-open). Якщо
+**Повтор завантаження (офлайн), ТЕРПЛЯЧИЙ, безпечний для батареї:** лише на `boot` (ніколи на check/auto-open). Якщо
 завантаження маніфесту не вдається через МЕРЕЖУ (`fetch_offline` класифікує за кодом виходу фетчера), воно чекає й
 повторює до успіху АБО вичерпання `boot_retry_minutes` часу в стані AWAKE. Конструкція, яка **нічого не утримує і не висаджує**:
 - **Нуль wakelock:** між спробами це `sleep`, який замерзає в deep-sleep → пристрій спить нормально
@@ -120,14 +145,14 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
 - **Нуль утримуваного замка:** `acquire_lock_try`+release МІЖ спробами (не утримує замок під час очікування) →
   `run`/ручний check ніколи не блокуються, якщо ручний run стейджить TARGET тим часом, boot відкладається.
 - **Не будить радіо даремно:** проба `net_allowed` (через `net_type`/`ip route get`, пошук маршруту в ядрі,
-  що шанує policy-routing Android, без пакета) контролює кожну спробу - вона витрачає fetch лише коли
+  що шанує policy-routing Android, без пакета) контролює кожну спробу, тож вона витрачає fetch лише коли
   мережа з'явилася.
 - НІКОЛИ не повторює детермінований збій (manifest/sig/downgrade). `--connect-timeout 15` на fetch (не
   зависає на captive portal). `service.sh` переводить його у фон (boot ніколи не зависає).
 - ⛔ **ЖОРСТКО: увімкнення `boot_retry_minutes>0` вимагає ТЕРПЛЯЧОГО engine** (той, що з
   `net_allowed`+`acquire_lock_try`, канонічний `da7115f4`+). ПОПЕРЕДНІЙ boot-retry (утримує замок усе
-  вікно + повторює сліпий curl офлайн) **ВИСАДЖУЄ батарею/будить радіо** - увімкнення повтору у старому
-  engine - це footgun. Вмикаючи його, вендоризуйте поточний engine.
+  вікно + повторює сліпий curl офлайн) **ВИСАДЖУЄ батарею/будить радіо**. Увімкнення повтору у старому
+  engine є footgun. Вмикаючи його, вендоризуйте поточний engine.
 
 **`net_policy` (any|wifi|mobile):** контролює **ЗАВАНТАЖЕННЯ** за типом мережі. `net_type()` класифікує вихід
 `ip route get` (стільниковий iface `rmnet/ccmni/v4-*/clat` = mobile, усе інше = wifi, пошук у ядрі, без
@@ -148,11 +173,11 @@ Engine `97baf887`+ (`file://` ніколи не контролюється).
   бінарник `ed25519-mini` (CLI `ed25519-mini <pub32> <msg> <sig64>`, rc 0=валідний/1=невалідний/2=usage).
   rc!=0 = відхилення. **`profile=hardened` ⇒ verify обов'язковий, збій = abort.**
   `profile=trusted` ⇒ verify є best-effort (джерело вже довірене через SSH), але геш кожного блоба ЗАВЖДИ перевіряється.
-- **Allowlist ключа module-update (fail-closed, перед вибором pubkey):** `key_id` маніфесту має бути прийнятим ключем MODULE-UPDATE, перш ніж буде вибрано `<key_id>.pub` - `key_id` з config (§5) і є цією allowlist. Keyring може НЕСТИ й ключ нижчої довіри (напр., ключ fingerprint-feed, автоматизований, інший акаунт), без allowlist маніфест, підписаний цим ключем, пройшов би перевірку і застосував би повне flashless root-оновлення в разі витоку. `verify_manifest` застосовує це в ОБОХ profiles і передає розв'язану множину до `vdlu-verify` через env `VDLU_KEYID_ALLOW` (щоб окремий верифікатор погоджувався). Невстановлене є безпечним за замовчуванням (keyring з одним ключем: лише той ключ, багатоключовий keyring: відхилено, доки `key_id` не закріплено). Корінь довіри fingerprint-feed - це ОКРЕМИЙ шлях із власним закріпленим ключем, і він не зачіпається.
+- **Allowlist ключа module-update (fail-closed, перед вибором pubkey):** `key_id` маніфесту має бути прийнятим ключем MODULE-UPDATE, перш ніж буде вибрано `<key_id>.pub`. Саме `key_id` з config (§5) і є цією allowlist. Keyring може НЕСТИ й ключ нижчої довіри (напр., ключ fingerprint-feed, автоматизований, інший акаунт), без allowlist маніфест, підписаний цим ключем, пройшов би перевірку і застосував би повне flashless root-оновлення в разі витоку. `verify_manifest` застосовує це в ОБОХ profiles і передає розв'язану множину до `vdlu-verify` через env `VDLU_KEYID_ALLOW` (щоб окремий верифікатор погоджувався). Невстановлене є безпечним за замовчуванням (keyring з одним ключем: лише той ключ, багатоключовий keyring: відхилено, доки `key_id` не закріплено). Корінь довіри fingerprint-feed є ОКРЕМИМ шляхом із власним закріпленим ключем, і він не зачіпається.
 - `producer/vdlu-keygen <id> <out>` → генерує `<id>.pem` (priv) + `<id>.pub` (PEM, для інструментів на ПК) +
   `<id>.pub.raw` (**RAW 32B** = `<id>.pub` компактного keyring на пристрої). openssl `genpkey -algorithm ed25519`.
 
-## 7. Блоб - перевірка (ENGINE)
+## 7. Перевірка блоба (ENGINE)
 
 Завантажує `<source>/blobs/<sha>` (або `.gz`, якщо `enc=gz`), пише `.part`, якщо `gz` розпаковує (`gunzip`),
 перевіряє `sha256sum` == `sha256` маніфесту, збіг → атомарний `mv` до `$VDLU_DIR/blobs/<sha>`. 3 збої на
@@ -164,7 +189,7 @@ Engine `97baf887`+ (`file://` ніколи не контролюється).
 - `live`/`soft`: резервна копія `rollback/<v>/<path>` → пише `$MODULE_DIR/<path>.vdlu-tmp` з блоба → `chmod mode` →
   атомарний `rename` поверх цілі. Уже на цільовому геші = пропуск. (У варіанті Zygisk запис іде в
   змонтований каталог = злиття пофайлово, ніколи `rm -rf` каталогу.)
-- `reboot`: матеріалізується в `$VDLU_DIR/staged/<path>.vdlu-new` (НЕ чіпає живий). Обмін - на `boot`.
+- `reboot`: матеріалізується в `$VDLU_DIR/staged/<path>.vdlu-new` (НЕ чіпає живий). Обмін відбувається на `boot`.
 - `delete[]`: резервна копія → видалення.
 
 ## 9. WEBUI ↔ ENGINE (компонент WEBUI)
@@ -177,7 +202,7 @@ Engine `97baf887`+ (`file://` ніколи не контролюється).
 - Тост: смуга + `phase done/total · current`, на завершенні з `reboot_pending` ⇒ постійний банер "reboot to activate the .so".
 - Авто-відкриття (`auto_on_webui_open=1`): спершу робить ТИХИЙ `check()` (без тосту прогресу), запускає `run`+постійний тост лише якщо `update && fetch>0`. Актуально/попереду/нічого нового = інлайн-результат у панелі, нуль залишкового тосту. Ненав'язливо, як ручна кнопка (тост з'являється лише коли є реальне завантаження). curl-bootstrap одноразовий.
 
-## 10. Інтеграція в демо (компонент INTEGRATION) - СНІПЕТИ, не редагуйте живі файли
+## 10. Інтеграція в демо (компонент INTEGRATION): СНІПЕТИ, не редагуйте живі файли
 
 Виробляє в `integration/demo/` сніпети + `INTEGRATION.md`, що каже, куди кожен іде (без застосування):
 - хук `auto_on_reboot` у `post-fs-data`/`service.sh` (pre-zygote → `update.sh boot`) та `auto_on_webui_open`.
@@ -199,7 +224,7 @@ verify/<abi>/ed25519-mini, baseline.json}`. **БЕЗ** `bin/` (openssl/curl/zstd
   кожного curl (той самий ключ `release-2026`).
 - `<abi>/curl` - СИРИЙ **статичний** curl (самодостатній, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS НЕ
   несе CA bundle: `fetch_url` передає `--capath` (автовизначення сховища довіри Android: `/system/etc/security/cacerts`
-  → APEX conscrypt, `ca_path` перевизначає). Без capath = помилка 60. Цілісність - це ed25519, перевірка сертифіката - defense-in-depth.
+  → APEX conscrypt, `ca_path` перевизначає). Без capath = помилка 60. Гарантією цілісності є ed25519, а перевірка сертифіката є defense-in-depth.
 
 **install-tool** (ENGINE): `update.sh install-tool <abi>` читає `$VDLU_DIR/.work/{tools-manifest.json, tool.<abi>}`
 (WEBUI завантажує його через `fetch()` і записує туди), **перевіряє підпис tools-manifest (ed25519-mini,
@@ -212,7 +237,7 @@ curl працює як root → sig+hash перед exec закриває RCE. �
 їх у `.work` (chunked base64 через `ksu.exec`), викликає `install-tool`. Довіра = перевірка на пристрої, не завантаження.
 
 > 🪤 **Slim (fetch-bootstrap) ≠ обов'язковий.** Модуль, чий `bin/` існує для ЙОГО ВЛАСНИХ функцій (напр. він пакує
-> restic/rclone/age/tar/curl...), **не** стискається до ~2MB і не завантажує curl - VDLU переймає slim engine
+> restic/rclone/age/tar/curl...), **не** стискається до ~2MB і не завантажує curl. VDLU переймає slim engine
 > (gz, mini, baseline, фікси) і **повторно використовує** вбудований toolchain. Лише модулі без власного toolchain
 > набирають ~2MB.
 

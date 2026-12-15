@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # WebUI
 
 VDLU levert een optionele drop-in WebUI-widget mee: een klein "Updates"-paneel voor een KernelSU- of APatch-root-manager-WebUI. Het geeft een gebruiker een Check-knop, een Update now-knop, een live voortgangstoast met annuleren, een herstartbanner en een instellingenpaneel, allemaal zonder dat de gebruiker ooit een terminal aanraakt.
@@ -10,7 +35,7 @@ Het is **vanilla JavaScript**: geen framework, geen build-stap, geen CDN. Drie b
 | `vdlu.css` | de stijlen voor de toast, banner en het paneel (donker thema, erft de CSS-variabelen van de host) |
 | `demo.html` | een standalone pagina die de apparaatbrug mockt zodat de hele UI in een gewone browser draait |
 
-De widget is volledig optioneel. De [[Engine]] draait prima op zichzelf vanaf boot-triggers; de WebUI is er slechts een vriendelijk gezicht bovenop. Zie [[Quick Start]] voor het bedraden ervan in een module.
+De widget is volledig optioneel. De [[Engine]] draait prima op zichzelf vanaf boot-triggers. De WebUI is er slechts een vriendelijk gezicht bovenop. Zie [[Quick Start]] voor het bedraden ervan in een module.
 
 ---
 
@@ -54,9 +79,9 @@ Het rendert een voortgangsbalk plus een regel `phase done/total - current file -
 - **PENDING_REBOOT** -> een groene toast plus een aanhoudende herstartbanner (hieronder).
 - **ERROR** -> een rode toast met de reden uit `journal.error` of stderr, met Retry. Het veinst nooit succes.
 - **Cancelled** -> een amberkleurige toast, "cancelled - N/M applied, resumable", met **Resume**.
-- **DEFERRED** -> een zachte blauwe info-toast, "download deferred, waiting for the allowed network". Dit is een onschuldige netwerkbeleid-wachttijd, geen fout; het hervat bij de volgende check of boot op het juiste netwerk.
+- **DEFERRED** -> een zachte blauwe info-toast, "download deferred, waiting for the allowed network". Dit is een onschuldige netwerkbeleid-wachttijd, geen fout. Het hervat bij de volgende check of boot op het juiste netwerk.
 
-De poll is defensief. Een half geschreven journal (de engine schrijft gelijktijdig) wordt voor die tick genegeerd in plaats van verkeerd geparst. Als het journal afwezig raakt nadat er voortgang is gezien, betekent dat dat de commit het heeft gewist: de widget rapporteert DONE. Als het journal vanaf het begin 8 ticks lang afwezig is, rapporteert het "no response". En als het journal 20 ticks lang op dezelfde waarden blijft hangen, controleert de widget de `lock.d` van de engine: als de lock in leven is, is het slechts een trage fetch van één blob en blijft de toast wachten; als de lock dood is, is de run halverwege gestorven, dus laat de widget een fout zien met een Resume-knop in plaats van eindeloos op "updating" te blijven draaien.
+De poll is defensief. Een half geschreven journal (de engine schrijft gelijktijdig) wordt voor die tick genegeerd in plaats van verkeerd geparst. Als het journal afwezig raakt nadat er voortgang is gezien, betekent dat dat de commit het heeft gewist: de widget rapporteert DONE. Als het journal vanaf het begin 8 ticks lang afwezig is, rapporteert het "no response". En als het journal 20 ticks lang op dezelfde waarden blijft hangen, controleert de widget de `lock.d` van de engine: als de lock in leven is, is het slechts een trage fetch van één blob en blijft de toast wachten. Als de lock dood is, is de run halverwege gestorven, dus laat de widget een fout zien met een Resume-knop in plaats van eindeloos op "updating" te blijven draaien.
 
 ---
 
@@ -105,8 +130,8 @@ Elke UI-string valt standaard terug op **Engels**, wat de neutrale keuze is voor
 ```
 
 - Een **gedeeltelijke** map is prima: elke ontbrekende sleutel valt terug op de Engelse standaard.
-- Fase- en toestandslabels gebruiken de sleutels `ph_<phase>` en `st_<STATE>`; de rest zijn platte sleutels zoals `cancel`, `updateNow`.
-- Een uitgewerkte vertaling (`i18n/pt-BR.js`) levert mee als sjabloon; een nieuwe taal is slechts een `i18n/<lang>.js`-bestand in dezelfde vorm, of de host bouwt de map uit zijn eigen i18n-systeem.
+- Fase- en toestandslabels gebruiken de sleutels `ph_<phase>` en `st_<STATE>`. De rest zijn platte sleutels zoals `cancel`, `updateNow`.
+- Een uitgewerkte vertaling (`i18n/pt-BR.js`) levert mee als sjabloon. Een nieuwe taal is slechts een `i18n/<lang>.js`-bestand in dezelfde vorm, of de host bouwt de map uit zijn eigen i18n-systeem.
 
 ---
 
@@ -145,11 +170,11 @@ De host-`index.html` laadt de twee bestanden en roept drie functies aan:
 </script>
 ```
 
-De host hoeft alleen de Tier-2-paden te leveren en één lege `<div>` voor het paneel toe te wijzen; de toast en banner worden door de widget in `document.body` geinjecteerd. `onWebUIOpen()` is de WebUI-open-trigger: het is wat de herstartbanner evalueert, Resume aanbiedt bij een onderbroken transactie, en de stille auto-update draait wanneer `auto_on_webui_open` is gezet.
+De host hoeft alleen de Tier-2-paden te leveren en één lege `<div>` voor het paneel toe te wijzen. De toast en banner worden door de widget in `document.body` geinjecteerd. `onWebUIOpen()` is de WebUI-open-trigger: het is wat de herstartbanner evalueert, Resume aanbiedt bij een onderbroken transactie, en de stille auto-update draait wanneer `auto_on_webui_open` is gezet.
 
 ### Enkele bron, byte voor byte opnieuw gevendord
 
-`vdlu.js` en `vdlu.css` zijn de **canonieke kopie**. Een module die de widget inbedt vendort deze bestanden ongewijzigd opnieuw in zijn `webroot/`; het bewerkt nooit zijn eigen kopie ter plekke. Een nieuwe functie wordt geboren in de canonieke bestanden en vloeit omlaag via opnieuw vendoren. Een gevendorde kopie bewerken produceert stille drift (het is gebeurd: een verschaalde kopie miste `net_policy`, de DEFERRED-toast en de boot-retry-velden). Een pariteitsbewaker in de bronboom vindt elke kopie en markeert of hervendort de kopieën die afwijken, en dekt alleen de widget; de keyring heeft zijn eigen verify-not-copy-cadans.
+`vdlu.js` en `vdlu.css` zijn de **canonieke kopie**. Een module die de widget inbedt vendort deze bestanden ongewijzigd opnieuw in zijn `webroot/`. Het bewerkt nooit zijn eigen kopie ter plekke. Een nieuwe functie wordt geboren in de canonieke bestanden en vloeit omlaag via opnieuw vendoren. Een gevendorde kopie bewerken produceert stille drift (het is gebeurd: een verschaalde kopie miste `net_policy`, de DEFERRED-toast en de boot-retry-velden). Een pariteitsbewaker in de bronboom vindt elke kopie en markeert of hervendort de kopieën die afwijken, en dekt alleen de widget. De keyring heeft zijn eigen verify-not-copy-cadans.
 
 ---
 

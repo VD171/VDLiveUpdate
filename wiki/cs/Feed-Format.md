@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Feed Format
 
 **Feed** je to, co VDLU poskytuje po drátě a z čeho zařízení aktualizuje. Je to obyčejný statický adresář, servírovatelný čímkoli (GitHub Pages, cíl rsync, cesta `file://`):
@@ -9,7 +34,7 @@
   blobs/<sha256>.gz      # (when the blob is stored gzipped)
 ```
 
-Modul sám také dodává jeden soubor navíc, `baseline.json`, uvnitř `.zip` (neservírovaný z feedu). Producer, který vše toto sestavuje, je popsán v [[Producer]]; tato stránka je kontrakt na drátě.
+Modul sám také dodává jeden soubor navíc, `baseline.json`, uvnitř `.zip` (neservírovaný z feedu). Producer, který vše toto sestavuje, je popsán v [[Producer]]. Tato stránka je kontrakt na drátě.
 
 ---
 
@@ -58,7 +83,7 @@ Manifest je úplný popis jednoho vydání: každý soubor v cílovém stromu, c
 | `delete[]` | Cesty přítomné v předchozím vydání, ale nyní pryč, aby je zařízení odstranilo. |
 | `sig` | ed25519 podpis, base64. Viz kanonizaci níže. |
 
-`files[]` popisuje **celý** strom, ne deltu. Zařízení spočítá deltu samo porovnáním manifestu proti tomu, co již má, a stahuje jen bloby, jejichž `sha256` mu chybí. `sha256` je vždy z originálního (nekomprimovaného) obsahu; `enc` jen říká, jak je ten blob uložen v `blobs/`. Význam `class` a to, co zařízení s každou hodnotou dělá, je pokryto v [[Reboot Handling]].
+`files[]` popisuje **celý** strom, ne deltu. Zařízení spočítá deltu samo porovnáním manifestu proti tomu, co již má, a stahuje jen bloby, jejichž `sha256` mu chybí. `sha256` je vždy z originálního (nekomprimovaného) obsahu. `enc` jen říká, jak je ten blob uložen v `blobs/`. Význam `class` a to, co zařízení s každou hodnotou dělá, je pokryto v [[Reboot Handling]].
 
 ---
 

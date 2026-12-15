@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Contributing
 
 欢迎贡献。VDLU 是一个免刷入、增量式的自更新引擎，
 内嵌进 KernelSU / APatch / Magisk 模块。本页是实用的开发
-工作流；关于各部分如何拼合，请先阅读 [[Architecture]]、[[Engine]] 和
+工作流。关于各部分如何拼合，请先阅读 [[Architecture]]、[[Engine]] 和
 [[Producer]]。
 
 ## 没有东西需要编译
@@ -58,13 +83,13 @@ node --check webui/vdlu.js   # WebUI JS syntax
 
 - **设备上的 POSIX sh。**除了 `local` 之外不用任何 bash 写法，也不用 `jq`。它必须
   在 toybox / busybox 上运行。
-- **安全不可商量。**每个清单字段都是敌对输入；
+- **安全不可商量。**每个清单字段都是敌对输入。
   `validate_plan()` 保持故障即关闭，而私有签名密钥从不接触
   CI 或设备。不要为了让一个测试通过而放松一项检查。
 - **失败时的严谨。**让事务保持可续传：没有匹配的重新哈希
   就没有东西报告 "done"，没有备份就没有东西被覆盖，而且
   apply 保持原子。
-- **始终是发布质量。**保持注释简洁；不要无谓的注释。
+- **始终是发布质量。**保持注释简洁，不要无谓的注释。
 - **每个 PR 一个逻辑改动。**说明改了什么以及为什么。
 
 ## 提交 issue

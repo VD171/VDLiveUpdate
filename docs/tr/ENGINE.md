@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../ENGINE.md) · [العربية](../ar/ENGINE.md) · [Čeština](../cs/ENGINE.md) · [Deutsch](../de/ENGINE.md) · [Español](../es/ENGINE.md) · [فارسی](../fa/ENGINE.md) · [Français](../fr/ENGINE.md) · [हिन्दी](../hi/ENGINE.md) · [Bahasa Indonesia](../id/ENGINE.md) · [Italiano](../it/ENGINE.md) · [日本語](../ja/ENGINE.md) · [한국어](../ko/ENGINE.md) · [Nederlands](../nl/ENGINE.md) · [Polski](../pl/ENGINE.md) · [Português](../pt/ENGINE.md) · [Русский](../ru/ENGINE.md) · [Svenska](../sv/ENGINE.md) · [ไทย](../th/ENGINE.md) · Türkçe · [Українська](../uk/ENGINE.md) · [Tiếng Việt](../vi/ENGINE.md) · [中文](../zh/ENGINE.md)
 
 ---
@@ -46,14 +71,14 @@ check/boot'ta devam eder (WebUI mavi bir bilgi toast'u "X ağı bekleniyor" gös
 
 ## Titizlik güvenceleri
 
-- **FETCH:** `net_policy` tarafından geçitlenir (any/wifi/mobile, yalnızca http/https, `file://` asla) - izin verilmeyen bir ağ ⇒
+- **FETCH:** `net_policy` tarafından geçitlenir (any/wifi/mobile, yalnızca http/https, `file://` asla). İzin verilmeyen bir ağ ⇒
   `DEFERRED` (devam ettirilebilir), veri harcamadan. Yalnızca eksik olanı `<sha>.part` içine indirir (curl ile
   `--connect-timeout` + `--speed-time`, asla takılmaz), `gz`'yi açar (toybox `gunzip`), `sha256sum` ==
   manifest'i kontrol eder, `blobs/<sha>`'ya atomik `mv`. Önbellekte+tamam olan bir blob atlanır. Blob'u değişmemiş bir
   yerel dosyadan tohumlayabilir (dedup/çevrimdışı). **Aynı blob'ta 3 başarısızlık = aşama hiçbir şey uygulamadan iptal olur.**
   Yalnızca planın TÜM blob'ları mevcut+doğrulanmış olduğunda `FETCHED` olur. Araç zinciri kurulumunda,
   çözümlenen TLS güvenini (CA yolu + okunabilirlik, paket boyutu ve sertifika sayısı) günlükler, böylece boot
-  zamanındaki bir curl `rc 77`'si `boot.log`'ta kendi kendini açıklar - boş bir depoyu okunamaz olandan ayırt
+  zamanındaki bir curl `rc 77`'si `boot.log`'ta kendi kendini açıklar ve boş bir depoyu okunamaz olandan ayırt
   eder (boot SELinux-context durumu).
 - **APPLY** (yalnızca `FETCHED`'den): `live`/`soft` → `rollback/<v>/`'ye yedek → `.vdlu-tmp` → `chmod` → doğrula →
   atomik `rename`. `reboot` → `staged/<path>.vdlu-new` içine materyalize eder (canlı inode'a DOKUNMAZ).
@@ -65,17 +90,17 @@ check/boot'ta devam eder (WebUI mavi bir bilgi toast'u "X ağı bekleniyor" gös
   siler, günlüğü devam ettirilebilir bırakır (`cancelled:true`, `error:null`).
 - **mkdir-lock `$VDLU_DIR/lock.d`** serileştirir (flock toybox'ta çalışmaz, PID ile eskimiş-kurtarma). SABIRLI
   boot-retry beklerken ne kilidi tutar (`acquire_lock_try`+denemeler arası release) ne de bir
-  wakelock - pil dostu. Yol ortasında bir çökme/ağ/yeniden başlatma → `resume`/`boot` sürdürür.
+  wakelock, bu yüzden pil dostu kalır. Yol ortasında bir çökme/ağ/yeniden başlatma → `resume`/`boot` sürdürür.
 - **profile=hardened** ⇒ kullanımdan ÖNCE manifest üzerinde `vdlu-verify` zorunlu, başarısızlık = iptal, sürüm düşürme engellendi
   (monoton sürüm). **trusted** ⇒ verify en iyi çabadır, ama her blob'un hash'i HER ZAMAN kontrol edilir.
 - **module-update anahtar allowlist'i (her iki profiles):** `verify_manifest`, `key_id`'si yapılandırılmış `key_id` allowlist'inde (bkz. INTERFACES §5/§6) olmayan her manifesti, pubkey seçilmeden ÖNCE fail-closed reddeder, böylece yalnızca keyring'de duran daha düşük güvenli bir anahtar (ör. bir fingerprint-feed anahtarı) asla bir flashless root güncellemesi imzalayamaz. Ayarlanmamışken varsayılan-güvenli: tek anahtarlı keyring = yalnızca o tek anahtar, çok anahtarlı keyring = `key_id` sabitlenene kadar reddedilir.
 - **Güven çıpası hariç tutma (VDLU#2):** engine getirilen bir plandaki her `vdlu/` yolunu (`update.sh`,
-  `vdlu-verify`, `verify/*`, `keyring/*`, config) YOK SAYAR - asla getirilmez, uygulanmaz veya silinmez -
+  `vdlu-verify`, `verify/*`, `keyring/*`, config) YOK SAYAR. Bunlar asla getirilmez, uygulanmaz veya silinmez,
   imzalı bir besleme onları taşısa bile. Bir besleme cihazdaki doğrulayıcıyı veya imzalama anahtarını asla
   değiştiremez, güven çıpası yalnızca tam imzalı bir yeniden-flaş ile değişir, bu yüzden sızmış tek bir
   imzalama anahtarı root'u ağ üzerinden kalıcı kılamaz.
 - **Busy-defer (opt-in `apply_busy_file`):** `apply_busy_file` ayarlıyken (host modülün kendi işlemleri
-  sırasında dokunduğu mutlak bir yol, ör. çalışan bir yedekleme), o yol var olduğu sürece APPLY ertelenir - bir
+  sırasında dokunduğu mutlak bir yol, ör. çalışan bir yedekleme), o yol var olduğu sürece APPLY ertelenir, böylece bir
   güncelleme modül dosyalarını asla işlem ortasında değiştirmez. Blob'lar zaten getirilmiştir, bu yüzden sonraki
   tetikleme yeniden indirme olmadan uygular.
 - **Boyut tavanları:** dosya başına 128 MiB (`MAX_FILE_BYTES`) ve manifest başına 2 MiB (`MAX_MANIFEST_BYTES`),

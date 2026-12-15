@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Reboot Handling
 
 The whole point of VDLU is to update a module without re-flashing it, and, wherever possible, without rebooting at all. Most files in a module can be replaced while the device is running. A few genuinely cannot, because the kernel or the zygote process has already mapped them and will not notice a change until the next boot.
@@ -18,7 +43,7 @@ Every file in the feed is assigned a class. The producer can set it explicitly i
 
 **LIVE** is the common case: web UI assets, binaries, scripts that are read on demand, config files, `module.prop`, and anything else not matched by the rules below. A live file is backed up and then atomically renamed over the target while the system runs. No reboot, and the change is in effect the moment the rename lands.
 
-**SOFT** is the module's own lifecycle scripts: `service.sh`, `post-fs-data.sh`, and `boot-completed.sh`. These are applied live exactly like LIVE files, so the new copy is already on disk. The reason they get their own class is that the running system has already executed the old copy this boot; the new one simply runs next boot, with no staging and no banner. There is nothing to defer, just a natural handover.
+**SOFT** is the module's own lifecycle scripts: `service.sh`, `post-fs-data.sh`, and `boot-completed.sh`. These are applied live exactly like LIVE files, so the new copy is already on disk. The reason they get their own class is that the running system has already executed the old copy this boot. The new one simply runs next boot, with no staging and no banner. There is nothing to defer, just a natural handover.
 
 **REBOOT-hard** is the small set that cannot change under a running system:
 
@@ -72,13 +97,13 @@ The staged files are applied by the `boot` command, which the host module wires 
 5. re-hashes the file now in place, to confirm the swap landed correctly;
 6. marks it applied.
 
-Only once every staged file has swapped and re-verified does the transaction close from `PENDING_REBOOT` to `DONE`. If any step fails, the journal records the error and the module keeps its previous files; nothing is left half-swapped.
+Only once every staged file has swapped and re-verified does the transaction close from `PENDING_REBOOT` to `DONE`. If any step fails, the journal records the error and the module keeps its previous files. Nothing is left half-swapped.
 
 Because the swap is a sequence of re-hashes and atomic renames, running `boot` is safe even if it was interrupted last time. It simply picks the staged files back up.
 
 ## auto_on_reboot
 
-Staging is only half of a reboot-free feel; the other half is that the user should never have to remember to run the swap. With `auto_on_reboot=1` in the config, the host module's `post-fs-data.sh` calls `update.sh boot` on every boot. That means:
+Staging is only half of a reboot-free feel. The other half is that the user should never have to remember to run the swap. With `auto_on_reboot=1` in the config, the host module's `post-fs-data.sh` calls `update.sh boot` on every boot. That means:
 
 - if a transaction is pending reboot, the staged files are swapped in automatically before zygote starts, and the user just finds themselves fully on the new version;
 - if there is nothing pending, `boot` can run a fresh cycle and apply everything, including a `.so`, in that single boot, since it is already running pre-zygote.
@@ -94,7 +119,7 @@ Sometimes `boot` wants to check the feed but the device has no network yet. VDLU
 - before each attempt it checks whether the network is allowed with a kernel route lookup that sends no packet and does not wake the radio;
 - it never retries a deterministic failure such as a bad signature or a blocked downgrade, only a genuine network-absent condition.
 
-The manifest check itself stays free on any network, so you always learn an update exists; only the download waits for the network policy to be satisfied, deferring cleanly rather than erroring.
+The manifest check itself stays free on any network, so you always learn an update exists. Only the download waits for the network policy to be satisfied, deferring cleanly rather than erroring.
 
 ## See also
 

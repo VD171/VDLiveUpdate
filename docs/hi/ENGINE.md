@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../ENGINE.md) · [العربية](../ar/ENGINE.md) · [Čeština](../cs/ENGINE.md) · [Deutsch](../de/ENGINE.md) · [Español](../es/ENGINE.md) · [فارسی](../fa/ENGINE.md) · [Français](../fr/ENGINE.md) · हिन्दी · [Bahasa Indonesia](../id/ENGINE.md) · [Italiano](../it/ENGINE.md) · [日本語](../ja/ENGINE.md) · [한국어](../ko/ENGINE.md) · [Nederlands](../nl/ENGINE.md) · [Polski](../pl/ENGINE.md) · [Português](../pt/ENGINE.md) · [Русский](../ru/ENGINE.md) · [Svenska](../sv/ENGINE.md) · [ไทย](../th/ENGINE.md) · [Türkçe](../tr/ENGINE.md) · [Українська](../uk/ENGINE.md) · [Tiếng Việt](../vi/ENGINE.md) · [中文](../zh/ENGINE.md)
 
 ---
@@ -46,12 +71,12 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 
 ## कठोरता की गारंटियाँ
 
-- **FETCH:** `net_policy` द्वारा नियंत्रित (any/wifi/mobile, केवल http/https, `file://` कभी नहीं) - एक अननुमत नेटवर्क ⇒
+- **FETCH:** `net_policy` द्वारा नियंत्रित (any/wifi/mobile, केवल http/https, `file://` कभी नहीं)। एक अननुमत नेटवर्क ⇒
   `DEFERRED` (पुनः आरंभ करने योग्य), डेटा खर्च किए बिना। केवल जो गायब है उसे `<sha>.part` में डाउनलोड करता है (curl के साथ
   `--connect-timeout` + `--speed-time`, कभी अटकता नहीं), `gz` को डीकंप्रेस करता है (toybox `gunzip`), `sha256sum` ==
   manifest जाँचता है, `blobs/<sha>` में atomic `mv`। एक cached+ok blob छोड़ दिया जाता है। यह एक अपरिवर्तित स्थानीय फ़ाइल से
   blob को seed कर सकता है (dedup/offline)। **एक ही blob पर 3 विफलताएँ = चरण कुछ भी लागू किए बिना abort हो जाता है।** यह
-  केवल तब `FETCHED` बनता है जब plan के सभी blobs मौजूद+सत्यापित हों। toolchain setup पर यह हल की गई TLS trust (CA path + पठनीयता, bundle size और cert count) log करता है, तो एक boot-time curl `rc 77` `boot.log` में स्वयं-व्याख्यात्मक होता है - यह एक खाली store को एक अपठनीय store से अलग बताता है (boot SELinux-context मामला)।
+  केवल तब `FETCHED` बनता है जब plan के सभी blobs मौजूद+सत्यापित हों। toolchain setup पर यह हल की गई TLS trust (CA path + पठनीयता, bundle size और cert count) log करता है, तो एक boot-time curl `rc 77` `boot.log` में स्वयं-व्याख्यात्मक होता है, यह एक खाली store को एक अपठनीय store से अलग बताता है (boot SELinux-context मामला)।
 - **APPLY** (केवल `FETCHED` से): `live`/`soft` -> `rollback/<v>/` में backup -> `.vdlu-tmp` -> `chmod` -> verify ->
   atomic `rename`। `reboot` -> `staged/<path>.vdlu-new` में materialize करता है (live inode को स्पर्श नहीं करता)।
   `delete[]` -> backup -> हटाता है। Idempotent (पहले से लक्ष्य हैश पर एक फ़ाइल छोड़ दी जाती है)।
@@ -62,12 +87,12 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
   journal को पुनः आरंभ करने योग्य छोड़ देता है (`cancelled:true`, `error:null`)।
 - **mkdir-lock `$VDLU_DIR/lock.d`** क्रमबद्ध करता है (toybox पर flock अव्यवहार्य, PID द्वारा stale-recovery)।
   धैर्यवान boot-retry प्रतीक्षा के दौरान न lock पकड़े रहता है (`acquire_lock_try`+release प्रयासों के बीच) न ही एक
-  wakelock - बैटरी-सुरक्षित। बीच में एक crash/network/reboot -> `resume`/`boot` जारी रखता है।
+  wakelock, तो बैटरी-सुरक्षित। बीच में एक crash/network/reboot -> `resume`/`boot` जारी रखता है।
 - **profile=hardened** ⇒ उपयोग से पहले manifest पर `vdlu-verify` अनिवार्य, विफलता = abort, downgrade अवरुद्ध
   (monotonic संस्करण)। **trusted** ⇒ verify best-effort है, लेकिन हर blob का हैश हमेशा जाँचा जाता है।
 - **module-update कुंजी allowlist (दोनों profiles):** `verify_manifest`, pubkey चुने जाने से पहले, किसी भी ऐसे manifest को fail-closed अस्वीकार करता है जिसका `key_id` कॉन्फ़िगर की गई `key_id` allowlist (देखें INTERFACES §5/§6) में नहीं है, ताकि केवल keyring में पड़ी एक कम-भरोसे वाली कुंजी (जैसे एक fingerprint-feed कुंजी) कभी भी flashless root अपडेट पर हस्ताक्षर न कर सके। अनसेट होने पर डिफ़ॉल्ट-सुरक्षित: एकल-कुंजी keyring = केवल वही एक कुंजी, बहु-कुंजी keyring = `key_id` पिन होने तक अस्वीकृत।
-- **Trust-anchor exclusion (VDLU#2):** engine एक fetch किए गए plan में हर `vdlu/` path (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) को अनदेखा करता है - कभी fetch, apply, या delete नहीं करता - भले ही एक signed feed उन्हें ढोए। एक feed कभी on-device verifier या signing key को swap नहीं कर सकता, trust anchor सिर्फ एक पूर्ण signed re-flash से बदलता है, तो एक अकेली leak हुई signing key wire पर root बनाए नहीं रख सकती।
-- **Busy-defer (opt-in `apply_busy_file`):** `apply_busy_file` सेट होने पर (एक absolute path जिसे host module अपने खुद के operations के दौरान touch करता है, उदा. एक चल रहा backup), जब तक वह path मौजूद है तब तक APPLY स्थगित रहता है - एक update कभी किसी operation के बीच में module files swap नहीं करता। blobs पहले से fetch किए जा चुके होते हैं, तो अगला trigger बिना re-download के apply करता है।
+- **Trust-anchor exclusion (VDLU#2):** engine एक fetch किए गए plan में हर `vdlu/` path (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) को अनदेखा करता है। यह उन्हें कभी fetch, apply, या delete नहीं करता, भले ही एक signed feed उन्हें ढोए। एक feed कभी on-device verifier या signing key को swap नहीं कर सकता, trust anchor सिर्फ एक पूर्ण signed re-flash से बदलता है, तो एक अकेली leak हुई signing key wire पर root बनाए नहीं रख सकती।
+- **Busy-defer (opt-in `apply_busy_file`):** `apply_busy_file` सेट होने पर (एक absolute path जिसे host module अपने खुद के operations के दौरान touch करता है, उदा. एक चल रहा backup), जब तक वह path मौजूद है तब तक APPLY स्थगित रहता है, ताकि एक update कभी किसी operation के बीच में module files swap न करे। blobs पहले से fetch किए जा चुके होते हैं, तो अगला trigger बिना re-download के apply करता है।
 - **Size ceilings:** 128 MiB प्रति file (`MAX_FILE_BYTES`) और 2 MiB प्रति manifest (`MAX_MANIFEST_BYTES`), दोनों `update.sh` और `vdlu-verify` में पढ़े जाने से पहले लागू (anti decompression-bomb / anti-OOM)।
 - सुंदरता से घटता है: गायब बाइनरी / नेटवर्क डाउन / डिस्क भरी -> stderr पर एक स्पष्ट त्रुटि + journal में `state:ERROR`,
   मॉड्यूल को भ्रष्ट किए बिना।

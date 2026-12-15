@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Engine
 
 De engine is de apparaatzijde van VDLU: het deel dat op de telefoon draait, bepaalt wat er is veranderd, het downloadt en het toepast. Het is een enkel POSIX-shellscript, `engine/update.sh`, plus een piepkleine handtekeningcontroleur, `engine/vdlu-verify`. Beide worden in de host-module vendored op `<module>/vdlu/` en door root uitgevoerd.
@@ -23,7 +48,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   sh "$MODULE_DIR/vdlu/update.sh" <cmd>
 ```
 
-Exitcode `0` betekent succes; elke andere code betekent een fout, met de reden naar stderr geprint.
+Exitcode `0` betekent succes. Elke andere code betekent een fout, met de reden naar stderr geprint.
 
 | Commando | Wat het doet |
 |---|---|
@@ -46,9 +71,9 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 
 **DIFF.** De engine haalt `manifest.json` op, valideert elk veld (zie hieronder en [[Security and Trust Model]]), en diffet de gesigneerde doelboom tegen `current.json`, het manifest van de reeds geinstalleerde versie. Het resultaat is een plan per bestand geschreven naar `plan.tsv`: één rij per bestand, met zijn class, doelhash, mode en voortgangstoestand. Bestanden die al op de doelhash staan worden gemarkeerd om over te slaan.
 
-**FETCH.** Voor elk nog benodigd bestand downloadt de engine zijn inhoudsgeadresseerde blob van `<source>/blobs/<sha>` (of `<sha>.gz` indien gecomprimeerd), naar een `.part`-bestand. Als de blob gzipped is wordt die gedecomprimeerd, waarna zijn SHA-256 tegen het manifest wordt gecontroleerd. Alleen bij een match wordt die atomair naar `blobs/<sha>` ge-`mv`-d. Een blob die al gecachet is met een correcte hash wordt volledig overgeslagen, en een ongewijzigd lokaal bestand kan de cache seeden zonder enige download. Drie fouten op dezelfde blob breken de fase af met niets toegepast. De fase bereikt `FETCHED` pas zodra elke blob in het plan aanwezig en geverifieerd is. Voor de [[Feed Format]] waaruit deze blobs komen, zie die pagina. Bij het opzetten van de toolchain logt de engine de opgeloste TLS-trust - het CA-pad en of het leesbaar is, plus de grootte van de bundel en het aantal certificaten - zodat een boot-tijd curl `rc 77` zelfverklarend is in `boot.log` (het onderscheidt een lege trust-store van een onleesbare, het boot-SELinux-context-geval).
+**FETCH.** Voor elk nog benodigd bestand downloadt de engine zijn inhoudsgeadresseerde blob van `<source>/blobs/<sha>` (of `<sha>.gz` indien gecomprimeerd), naar een `.part`-bestand. Als de blob gzipped is wordt die gedecomprimeerd, waarna zijn SHA-256 tegen het manifest wordt gecontroleerd. Alleen bij een match wordt die atomair naar `blobs/<sha>` ge-`mv`-d. Een blob die al gecachet is met een correcte hash wordt volledig overgeslagen, en een ongewijzigd lokaal bestand kan de cache seeden zonder enige download. Drie fouten op dezelfde blob breken de fase af met niets toegepast. De fase bereikt `FETCHED` pas zodra elke blob in het plan aanwezig en geverifieerd is. Voor de [[Feed Format]] waaruit deze blobs komen, zie die pagina. Bij het opzetten van de toolchain logt de engine de opgeloste TLS-trust (het CA-pad en of het leesbaar is, plus de grootte van de bundel en het aantal certificaten) zodat een boot-tijd curl `rc 77` zelfverklarend is in `boot.log` (het onderscheidt een lege trust-store van een onleesbare, het boot-SELinux-context-geval).
 
-De fetch wordt door netwerkbeleid gestuurd: een feed kan beperkt zijn tot alleen wifi, alleen mobiel, of elk netwerk. Wanneer het huidige netwerk niet is toegestaan, faalt de fetch niet; het gaat de onschuldige `DEFERRED`-toestand in, houdt het plan en doel vastgezet, en hervat bij de volgende check of boot zodra het juiste netwerk verschijnt. Er worden in de tussentijd geen data verbruikt.
+De fetch wordt door netwerkbeleid gestuurd: een feed kan beperkt zijn tot alleen wifi, alleen mobiel, of elk netwerk. Wanneer het huidige netwerk niet is toegestaan, faalt de fetch niet. Het gaat de onschuldige `DEFERRED`-toestand in, houdt het plan en doel vastgezet, en hervat bij de volgende check of boot zodra het juiste netwerk verschijnt. Er worden in de tussentijd geen data verbruikt.
 
 **APPLY.** Alleen ooit ingegaan vanuit `FETCHED`. Voor elk bestand handelt de engine naar class:
 
@@ -56,21 +81,21 @@ De fetch wordt door netwerkbeleid gestuurd: een feed kan beperkt zijn tot alleen
 - `reboot`-bestanden (een `.so`, een `/system`-overlay, een `sepolicy.rule`): materialiseer in `staged/<path>.vdlu-new`. De live inode wordt hier nooit aangeraakt. Zie [[Reboot Handling]].
 - verwijderingen: back-up, dan verwijderen. Verwijderingen worden pas helemaal aan het eind toegepast, op een schone `DONE`, nooit terwijl er nog een herstart in afwachting is.
 
-**COMMIT.** De engine herhasht elk live- en soft-bestand dat het aanraakte. Alleen wanneer die allemaal overeenkomen schrijft het `current.json`, waarmee de nieuwe versie de diff-basis wordt. Als er een bestand van de herstartklasse is gefaseerd, wordt de toestand `PENDING_REBOOT` in plaats van `DONE`; de swap en de laatste herverificatie gebeuren later onder het `boot`-commando.
+**COMMIT.** De engine herhasht elk live- en soft-bestand dat het aanraakte. Alleen wanneer die allemaal overeenkomen schrijft het `current.json`, waarmee de nieuwe versie de diff-basis wordt. Als er een bestand van de herstartklasse is gefaseerd, wordt de toestand `PENDING_REBOOT` in plaats van `DONE`, en de swap en de laatste herverificatie gebeuren later onder het `boot`-commando.
 
 ## Fail-safe door constructie
 
 De garanties die dit veilig maken om onbeheerd te draaien:
 
 - **Niets wordt als `DONE` gemarkeerd zonder een overeenkomende herhash.** `DONE` wordt pas bereikt nadat elk toegepast bestand is teruggelezen en zijn SHA-256 is vergeleken met het manifest. Een gefaseerd herstartbestand dwingt `PENDING_REBOOT` af, nooit een valse `DONE`.
-- **Niets gaat verloren.** Elk bestand wordt geback-upt naar `rollback/<version>/` voordat het wordt overschreven, en de laatste drie versies worden bewaard. Als een apply mislukt, worden de live bestanden teruggezet vanuit de back-up; de module wordt nooit half toegepast achtergelaten terwijl die daarover liegt. `apply_live` breekt regelrecht af als de back-upstap mislukt, in plaats van te overschrijven zonder weg terug.
+- **Niets gaat verloren.** Elk bestand wordt geback-upt naar `rollback/<version>/` voordat het wordt overschreven, en de laatste drie versies worden bewaard. Als een apply mislukt, worden de live bestanden teruggezet vanuit de back-up, en de module wordt nooit half toegepast achtergelaten terwijl die daarover liegt. `apply_live` breekt regelrecht af als de back-upstap mislukt, in plaats van te overschrijven zonder weg terug.
 - **Alles is atomair.** Nieuwe inhoud landt via `rename`/`mv` over het doel, zodat een lezer ooit ofwel het oude bestand of het nieuwe ziet, nooit een afgekapte schrijfbewerking.
-- **Hervatbaar na een crash of kill.** Een crash, een verloren netwerk of een herstart halverwege laat een geldig journal achter; `resume` (of `boot`) vervolgt vanaf de vastgelegde fase. Het ontwerp gaat ervan uit dat het onderbroken zal worden.
+- **Hervatbaar na een crash of kill.** Een crash, een verloren netwerk of een herstart halverwege laat een geldig journal achter, en `resume` (of `boot`) vervolgt vanaf de vastgelegde fase. Het ontwerp gaat ervan uit dat het onderbroken zal worden.
 - **Degradeert netjes.** Een ontbrekend binary, een down netwerk of een volle schijf levert een duidelijke fout op stderr op en `state:ERROR` in het journal, zonder de module te beschadigen.
-- **Het vertrouwensanker is uitgesloten (`ENGINE_VERSION` 5).** De engine negeert elk `vdlu/`-pad in een opgehaald plan - zijn eigen `update.sh`, `vdlu-verify`, de `verify/`-binaries, de keyring en de config - zodat een feed de verifier of de signeersleutel nooit over de draad kan omwisselen; het anker verandert alleen door een volledige getekende re-flash. Zie [[Security and Trust Model]].
-- **Een update stelt uit terwijl de module bezig is.** Met de opt-in `apply_busy_file` gezet op een absoluut pad dat de host-module aanraakt tijdens zijn eigen operaties (bijvoorbeeld een lopende back-up), wacht APPLY zolang dat pad bestaat, zodat bestanden nooit midden in een operatie worden omgewisseld; de blobs zijn al opgehaald, dus de volgende trigger past toe zonder opnieuw te downloaden.
+- **Het vertrouwensanker is uitgesloten (`ENGINE_VERSION` 5).** De engine negeert elk `vdlu/`-pad in een opgehaald plan (zijn eigen `update.sh`, `vdlu-verify`, de `verify/`-binaries, de keyring en de config) zodat een feed de verifier of de signeersleutel nooit over de draad kan omwisselen. Het anker verandert alleen door een volledige getekende re-flash. Zie [[Security and Trust Model]].
+- **Een update stelt uit terwijl de module bezig is.** Met de opt-in `apply_busy_file` gezet op een absoluut pad dat de host-module aanraakt tijdens zijn eigen operaties (bijvoorbeeld een lopende back-up), wacht APPLY zolang dat pad bestaat, zodat bestanden nooit midden in een operatie worden omgewisseld. De blobs zijn al opgehaald, dus de volgende trigger past toe zonder opnieuw te downloaden.
 - **Groottelimieten.** Een bestand is begrensd op **128 MiB** en het manifest op **2 MiB**, afgedwongen voordat beide worden gelezen in zowel `update.sh` als `vdlu-verify` (anti decompressie-bom / anti-OOM).
-- **Een module die voorloopt op de feed wordt nooit teruggezet (`ENGINE_VERSION` 7).** De live geïnstalleerde `versionCode`, gelezen uit de eigen `module.prop` van de module, vormt de ondergrens van de "from"-versie, dus een apparaat dat handmatig voorbij een verouderde feed is bijgewerkt, wordt als *vooruit* gelezen: de downgrade-guard geeft benign terug, zonder plan en zonder terugdraaien. `boot` self-healt ook een bestaande installatie - een opgeslagen plan waarvan de target onder de geïnstalleerde versie ligt, of een verouderd `target <= 0`-journal (`ENGINE_VERSION` 6), wordt vóór elke resume gewist.
+- **Een module die voorloopt op de feed wordt nooit teruggezet (`ENGINE_VERSION` 7).** De live geïnstalleerde `versionCode`, gelezen uit de eigen `module.prop` van de module, vormt de ondergrens van de "from"-versie, dus een apparaat dat handmatig voorbij een verouderde feed is bijgewerkt, wordt als *vooruit* gelezen: de downgrade-guard geeft benign terug, zonder plan en zonder terugdraaien. `boot` self-healt ook een bestaande installatie: een opgeslagen plan waarvan de target onder de geïnstalleerde versie ligt, of een verouderd `target <= 0`-journal (`ENGINE_VERSION` 6), wordt vóór elke resume gewist.
 
 ## De lock
 
@@ -86,15 +111,15 @@ De geduldige boot-tijd-retry (gebruikt wanneer het apparaat offline is bij boot)
 vdlu-verify <manifest.json> <keyring_dir>
 ```
 
-Exit `0` betekent dat de handtekening van het manifest geldig is tegen de publieke sleutel in de keyring waarvan de id overeenkomt met de `key_id` van het manifest; elke andere code is een afwijzing.
+Exit `0` betekent dat de handtekening van het manifest geldig is tegen de publieke sleutel in de keyring waarvan de id overeenkomt met de `key_id` van het manifest. Elke andere code is een afwijzing.
 
 Wat het slank maakt, is dat het **geen `openssl` op het apparaat** gebruikt. Het leest de publieke sleutel uit de keyring als een **rauw bestand van 32 bytes**, canonicaliseert het manifest (de manifesttekst met het `sig`-veld verwijderd), hasht het met toybox `sha256sum`, base64-decodeert de handtekening, en overhandigt de rauwe sleutel, het bericht en de 64-byte-handtekening aan het ingebedde `ed25519-mini`-binary. De controleur weigert ook alles wat misvormd is voordat het ooit verifieert: een ontbrekende of lege `key_id` of `sig`, een `key_id` die padscheiders bevat, een publieke sleutel die niet precies 32 bytes is, of een handtekening die niet precies 64 bytes is.
 
-Voordat de engine überhaupt een sleutel selecteert, dwingt hij een **`key_id`-allowlist** af: de `key_id` van het manifest moet er een zijn die de config toestaat om een *module-update* te signeren, en een sleutel die slechts in de keyring aanwezig is maar niet op de allowlist staat, wordt afgewezen voordat zijn pubkey ooit wordt geladen. Een keyring met één sleutel pint die ene sleutel automatisch vast zonder config; een keyring met meerdere sleutels moet `key_id` vastpinnen of de engine faalt gesloten. De toegestane set wordt als `VDLU_KEYID_ALLOW` doorgegeven aan `vdlu-verify`, en geldt in beide profielen. Dit belet dat een sleutel met lager vertrouwen, zoals een fingerprint-feed-sleutel die de keyring deelt, een volledige root-update signeert; de aparte fingerprint-feed houdt zijn eigen vastgepinde sleutel, `FEED_KEY_ID`. Het volledige verhaal staat in [[Security and Trust Model]].
+Voordat de engine überhaupt een sleutel selecteert, dwingt hij een **`key_id`-allowlist** af: de `key_id` van het manifest moet er een zijn die de config toestaat om een *module-update* te signeren, en een sleutel die slechts in de keyring aanwezig is maar niet op de allowlist staat, wordt afgewezen voordat zijn pubkey ooit wordt geladen. Een keyring met één sleutel pint die ene sleutel automatisch vast zonder config. Een keyring met meerdere sleutels moet `key_id` vastpinnen of de engine faalt gesloten. De toegestane set wordt als `VDLU_KEYID_ALLOW` doorgegeven aan `vdlu-verify`, en geldt in beide profielen. Dit belet dat een sleutel met lager vertrouwen, zoals een fingerprint-feed-sleutel die de keyring deelt, een volledige root-update signeert. De aparte fingerprint-feed houdt zijn eigen vastgepinde sleutel, `FEED_KEY_ID`. Het volledige verhaal staat in [[Security and Trust Model]].
 
-De canonicalisatie is byte voor byte identiek aan de signer van de producer, en dat is wat een handtekening over tools heen laat verifiëren. De bijbehorende private sleutel raakt nooit een apparaat of CI aan; alleen de rauwe publieke sleutel is ingebed. Het volledige vertrouwensverhaal, de twee profielen en waarom `hardened` door inversie fail-closed is staan in [[Security and Trust Model]].
+De canonicalisatie is byte voor byte identiek aan de signer van de producer, en dat is wat een handtekening over tools heen laat verifiëren. De bijbehorende private sleutel raakt nooit een apparaat of CI aan, en alleen de rauwe publieke sleutel is ingebed. Het volledige vertrouwensverhaal, de twee profielen en waarom `hardened` door inversie fail-closed is staan in [[Security and Trust Model]].
 
-De engine roept `vdlu-verify` aan tijdens de diff-fase. Onder het `hardened`-profiel breekt een mislukte verificatie de hele update af; onder `trusted` is verificatie best-effort, maar de hash van elke blob wordt nog altijd gecontroleerd, zodat beschadigde inhoud ongeacht het profiel wordt gevangen.
+De engine roept `vdlu-verify` aan tijdens de diff-fase. Onder het `hardened`-profiel breekt een mislukte verificatie de hele update af. Onder `trusted` is verificatie best-effort, maar de hash van elke blob wordt nog altijd gecontroleerd, zodat beschadigde inhoud ongeacht het profiel wordt gevangen.
 
 ## Toestand op schijf
 

@@ -1,15 +1,40 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · [العربية](../ar/INTERFACES.md) · [Čeština](../cs/INTERFACES.md) · [Deutsch](../de/INTERFACES.md) · [Español](../es/INTERFACES.md) · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · [हिन्दी](../hi/INTERFACES.md) · [Bahasa Indonesia](../id/INTERFACES.md) · [Italiano](../it/INTERFACES.md) · [日本語](../ja/INTERFACES.md) · [한국어](../ko/INTERFACES.md) · [Nederlands](../nl/INTERFACES.md) · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · [Русский](../ru/INTERFACES.md) · [Svenska](../sv/INTERFACES.md) · [ไทย](../th/INTERFACES.md) · Türkçe · [Українська](../uk/INTERFACES.md) · [Tiếng Việt](../vi/INTERFACES.md) · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - Arayüz sözleşmesi (bileşenler arasındaki ek yeri)
+# VDLU arayüz sözleşmesi (bileşenler arasındaki ek yeri)
 
-**Yakınsama yasası:** her bileşen bu dosyaya uyar. 4 ajandan gelen parçaların birbirine **uyması** gerekir -
-aşağıdaki CLI imzaları, dosya adları ve JSON anahtarları **değişmezdir** (bir değişiklik önce burada hizalama anlamına
+**Yakınsama yasası:** her bileşen bu dosyaya uyar. 4 ajandan gelen parçaların birbirine **uyması** gerekir.
+Aşağıdaki CLI imzaları, dosya adları ve JSON anahtarları **değişmezdir** (bir değişiklik önce burada hizalama anlamına
 gelir).
 
 Repolardan devralınan ilkeler: cihazda **saf POSIX sh** (bashism yok, toybox/busybox + toybox'ın
-`sha256sum`/`gzip`/`base64` + getirilen `curl` + gömülü `ed25519-mini` ile çalışır - ince, bin paketi yok),
+`sha256sum`/`gzip`/`base64` + getirilen `curl` + gömülü `ed25519-mini` ile çalışır, ince, bin paketi yok),
 **sıfır gereksiz yorum**, **her zaman release**, **başarısızlıkta titizlik** (devam ettirilebilir işlem, hiçbir şey
 sahte şekilde "tamamlandı" değil, hiçbir şey kaybolmaz), **hiçbir şey gevşetilmez**.
 
@@ -38,7 +63,7 @@ Modülde vendor edilen motor: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$
 
 ## 2. Motor CLI (ENGINE bileşeni)
 
-`sh update.sh <cmd>` - rc 0 = tamam, !=0 = hata (stderr'de sebep bulunur):
+`sh update.sh <cmd>` rc 0 = tamam, !=0 = hata döndürür (stderr'de sebep bulunur):
 
 | cmd | yapar |
 |---|---|
@@ -68,12 +93,12 @@ Blob/manifest kaynağı: yapılandırmadan `source`. `<source>` + `/manifest.jso
   boyut önemli olduğunda, `sha256` HER ZAMAN orijinal içeriğindir.
 - `sig`: `sig` alanı OLMADAN kanonik manifestin imzası (verify'nin §4'ü).
 - **Güven çıpası hariç tutma (engine tarafı, VDLU#2):** engine, `vdlu/` altındaki her `files[]`/`delete[]`
-  yolunu (kendi `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config'i) plandan DÜŞÜRÜR - asla getirilmez,
-  uygulanmaz veya silinmez - imzalı bir besleme onları taşısa bile. Cihazdaki güven çıpası yalnızca tam imzalı
+  yolunu (kendi `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config'i) plandan DÜŞÜRÜR, asla getirilmez,
+  uygulanmaz veya silinmez, imzalı bir besleme onları taşısa bile. Cihazdaki güven çıpası yalnızca tam imzalı
   bir yeniden-flaş ile değişir, ağ üzerinden değil, `vdlu-pack` ayrıca `vdlu/`'yu üretici tarafında hariç
   tutar, bu yüzden bu, sızmış bir imzalama anahtarına karşı ikinci, engine tarafı bir korumadır.
 
-## 4. journal.json (ENGINE yazar, WEBUI okur - ilerleme sözleşmesi)
+## 4. journal.json (ENGINE yazar, WEBUI okur, ilerleme sözleşmesi)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -85,7 +110,7 @@ Blob/manifest kaynağı: yapılandırmadan `source`. `<source>` + `/manifest.jso
 
 Durum makinesi (sabit sıra): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE` yalnızca HER ŞEYİN yeniden hash'i eşleştiğinde. Hazırlanmış bir REBOOT-hard ⇒ `PENDING_REBOOT` (`DONE`
-değil). `fetch` aşamasından çıkışlar: `ERROR` (sert başarısızlık) veya `DEFERRED` (net_policy indirmeyi engelledi -
+değil). `fetch` aşamasından çıkışlar: `ERROR` (sert başarısızlık) veya `DEFERRED` (net_policy indirmeyi engelledi,
 iyi huylu/devam ettirilebilir, bir hata değil).
 
 ## 5. config (key=value, satır başına bir tane, WEBUI'de düzenlenebilir)
@@ -113,7 +138,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**Boot yeniden deneme (çevrimdışı) - SABIRLI, pil dostu:** yalnızca `boot`'ta (asla check/auto-open'da değil).
+**Boot yeniden deneme (çevrimdışı), SABIRLI ve pil dostu:** yalnızca `boot`'ta (asla check/auto-open'da değil).
 Manifest getirme AĞ nedeniyle başarısız olursa (`fetch_offline` getiricinin çıkışına göre sınıflandırır) başarılı
 olana VEYA `boot_retry_minutes`'luk UYANIK-zaman tükenene kadar bekler ve yeniden dener. **Hiçbir şey tutmayan ve
 tüketmeyen** bir tasarım:
@@ -122,13 +147,13 @@ tüketmeyen** bir tasarım:
 - **Sıfır tutulan kilit:** denemeler ARASINDA `acquire_lock_try`+release (beklerken kilidi tutmaz) →
   `run`/manuel check asla engellemez, bu arada manuel bir run bir TARGET hazırlarsa, boot erteler.
 - **Radyoyu boş yere uyandırmaz:** her denemeyi bir `net_allowed` sondası (via `net_type`/`ip route get`, Android'in
-  politika-yönlendirmesine saygı duyan bir çekirdek rota araması, paket yok) geçitler - yalnızca ağ ortaya çıktığında
+  politika-yönlendirmesine saygı duyan bir çekirdek rota araması, paket yok) geçitler, böylece yalnızca ağ ortaya çıktığında
   bir getirme harcar.
 - Deterministik bir başarısızlığı (manifest/sig/indirgeme) ASLA yeniden denemez. Getirmede `--connect-timeout 15`
   (bir captive portal'da takılmaz). `service.sh` onu arka plana alır (boot asla takılmaz).
 - ⛔ **SERT: `boot_retry_minutes>0` açmak SABIRLI motoru gerektirir** (`net_allowed`+`acquire_lock_try` olan,
   kanonik `da7115f4`+). ÖNCEKİ boot-yeniden-deneme (tüm pencere boyunca kilidi tutar + çevrimdışı kör curl'u yeniden
-  dener) **pili TÜKETİR/radyoyu uyandırır** - yeniden denemeyi eski bir motorda açmak bir ayak kurşunudur.
+  dener) **pili TÜKETİR/radyoyu uyandırır**. Yeniden denemeyi eski bir motorda açmak bir ayak kurşunudur.
   Etkinleştirirken mevcut motoru vendor et.
 
 **`net_policy` (any|wifi|mobile):** **İNDİRMEYİ** ağ türüne göre geçitler. `net_type()` `ip route get`'in çıkışını
@@ -150,11 +175,11 @@ asla geçitlenmez).
   `ed25519-mini` ikilisi (CLI `ed25519-mini <pub32> <msg> <sig64>`, rc 0=geçerli/1=geçersiz/2=kullanım).
   rc!=0 = reddet. **`profile=hardened` ⇒ verify zorunlu, başarısızlık = iptal.**
   `profile=trusted` ⇒ verify en-iyi-çaba (kaynak SSH aracılığıyla zaten güvenilir), ancak her blob'un hash'i HER ZAMAN kontrol edilir.
-- **module-update anahtar allowlist'i (fail-closed, pubkey seçiminden önce):** manifestin `key_id`'si, `<key_id>.pub` seçilmeden önce kabul edilmiş bir MODULE-UPDATE anahtarı olmalıdır - config'in `key_id`'si (§5) bu allowlist'tir. Bir keyring, daha düşük güvenli bir anahtarı DA taşıyabilir (ör. bir fingerprint-feed anahtarı, otomatik, farklı hesap), allowlist olmadan, o anahtarla imzalanmış bir manifest sızarsa doğrulanır ve tam bir flashless root güncellemesi uygular. `verify_manifest` bunu HER İKİ profiles'ta da uygular ve çözümlenen kümeyi `VDLU_KEYID_ALLOW` env'i aracılığıyla `vdlu-verify`'a geçirir (böylece bağımsız doğrulayıcı da uyumludur). Ayarlanmamış hali varsayılan-güvenlidir (tek anahtarlı keyring: yalnızca o anahtar, çok anahtarlı keyring: `key_id` sabitlenene kadar reddedilir). Fingerprint-feed güven kökü, kendi sabitlenmiş anahtarıyla AYRI bir yoldur ve etkilenmez.
+- **module-update anahtar allowlist'i (fail-closed, pubkey seçiminden önce):** manifestin `key_id`'si, `<key_id>.pub` seçilmeden önce kabul edilmiş bir MODULE-UPDATE anahtarı olmalıdır. Config'in `key_id`'si (§5) bu allowlist'tir. Bir keyring, daha düşük güvenli bir anahtarı DA taşıyabilir (ör. bir fingerprint-feed anahtarı, otomatik, farklı hesap), allowlist olmadan, o anahtarla imzalanmış bir manifest sızarsa doğrulanır ve tam bir flashless root güncellemesi uygular. `verify_manifest` bunu HER İKİ profiles'ta da uygular ve çözümlenen kümeyi `VDLU_KEYID_ALLOW` env'i aracılığıyla `vdlu-verify`'a geçirir (böylece bağımsız doğrulayıcı da uyumludur). Ayarlanmamış hali varsayılan-güvenlidir (tek anahtarlı keyring: yalnızca o anahtar, çok anahtarlı keyring: `key_id` sabitlenene kadar reddedilir). Fingerprint-feed güven kökü, kendi sabitlenmiş anahtarıyla AYRI bir yoldur ve etkilenmez.
 - `producer/vdlu-keygen <id> <out>` → `<id>.pem` (priv) + `<id>.pub` (PEM, PC'deki araçlar için) +
   `<id>.pub.raw` (**HAM 32B** = cihazdaki ince keyring'in `<id>.pub`'u) üretir. openssl `genpkey -algorithm ed25519`.
 
-## 7. Blob - doğrulama (ENGINE)
+## 7. Blob doğrulama (ENGINE)
 
 `<source>/blobs/<sha>` indirir (veya `enc=gz` ise `.gz`), `.part` yazar, `gz` ise açar (`gunzip`),
 `sha256sum` == manifestin `sha256`'sı mı diye kontrol eder, eşleşme → `$VDLU_DIR/blobs/<sha>`'ya atomik `mv`. Aynı
@@ -179,7 +204,7 @@ bulunan bir blob = indirmeyi atlar.
 - Toast: çubuk + `phase done/total · current`, `reboot_pending` ile bitişte ⇒ kalıcı bir afiş "reboot to activate the .so".
 - Auto-open (`auto_on_webui_open=1`): önce SESSİZ bir `check()` yapar (ilerleme toast'ı yok), yalnızca `update && fetch>0` ise `run`+kalıcı toast'ı ateşler. Güncel/ileri/yeni-bir-şey-yok = panelde satır içi bir sonuç, sıfır artık toast. Manuel düğme gibi müdahaleci değil (toast yalnızca gerçek bir indirme olduğunda görünür). curl bootstrap tek seferliktir.
 
-## 10. Demoya entegrasyon (INTEGRATION bileşeni) - PARÇACIKLAR, canlı dosyaları düzenlemeyin
+## 10. Demoya entegrasyon (INTEGRATION bileşeni): PARÇACIKLAR, canlı dosyaları düzenlemeyin
 
 `integration/demo/` içinde, parçacıklar + her birinin nereye gittiğini söyleyen bir `INTEGRATION.md` üretir (uygulamadan):
 - `post-fs-data`/`service.sh`'teki `auto_on_reboot` kancası (pre-zygote → `update.sh boot`) ve `auto_on_webui_open`.
@@ -214,7 +239,7 @@ mevcut (Tier-2, VEYA **kendi kendine paketlenmiş** bir modülden `module/bin/<a
 `.work`'e yazar (`ksu.exec` aracılığıyla parçalı base64), `install-tool`'u çağırır. Güven = cihaz üzerindeki kontrol, indirme değil.
 
 > 🪤 **Slim (fetch-bootstrap) ≠ zorunlu.** `bin/`'i KENDİ ÖZELLİKLERİ için var olan bir modül (ör. restic/rclone/age/tar/curl...
-> paketler) ~2MB'a **inmez** ve curl indirmez - VDLU ince motoru benimser (gz, mini, baseline, düzeltmeler) ve gömülü
+> paketler) ~2MB'a **inmez** ve curl indirmez. VDLU ince motoru benimser (gz, mini, baseline, düzeltmeler) ve gömülü
 > araç zincirini **yeniden kullanır**. Yalnızca kendi araç zinciri olmayan modüller ~2MB kazanır.
 
 **baseline.json** (from:0 düzeltmesi): release gönderilen sürümün İMZALI `manifest.json`'ını `vdlu/baseline.json`'a

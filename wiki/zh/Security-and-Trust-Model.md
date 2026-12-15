@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Security and Trust Model
 
 VDLU 以 root 身份、通过网络、就地更新一个模块。这是对准一个来自 feed 的文件的大量权力，因此整个引擎建立在一个单一假设之上：
@@ -12,7 +37,7 @@ VDLU 以 root 身份、通过网络、就地更新一个模块。这是对准一
 
 ## 受支持的版本
 
-安全修复落入最新的 `ENGINE_VERSION`；一个已签名的清单通过 `engine_min` 声明它所需的最低 engine，
+安全修复落入最新的 `ENGINE_VERSION`。一个已签名的清单通过 `engine_min` 声明它所需的最低 engine，
 而设备上的 engine 会拒绝一个要求超出其实现的清单。较旧的已 vendor engine 预期应**重新 vendor**
 以获取修复，而非就地 back-patch。
 
@@ -52,7 +77,7 @@ VDLU 以 root 身份、通过网络、就地更新一个模块。这是对准一
 
 ### apply 时的第二道防线
 
-`validate_plan()` 在**词法上（lexically）**拦截 `..`，但一个树内已存在的符号链接仍可能把一次写入重定向。因此在 apply 时，`contained()` 解析真实的目标路径并确认它位于模块基址之下，在无法解析时故障即关闭。写入是原子的（写入一个临时名字，然后 `rename` 覆盖目标），而且每一次覆盖都会先备份到 `rollback/`；一次失败的备份会中止 apply，而不是在没有安全网的情况下覆盖。
+`validate_plan()` 在**词法上（lexically）**拦截 `..`，但一个树内已存在的符号链接仍可能把一次写入重定向。因此在 apply 时，`contained()` 解析真实的目标路径并确认它位于模块基址之下，在无法解析时故障即关闭。写入是原子的（写入一个临时名字，然后 `rename` 覆盖目标），而且每一次覆盖都会先备份到 `rollback/`。一次失败的备份会中止 apply，而不是在没有安全网的情况下覆盖。
 
 ---
 
@@ -113,7 +138,7 @@ VDLU 用一个绑定来堵住这一点：清单内部已签名的 `module` 字�
 
 设备上的验证使用 **ed25519-mini**，一个建立在 TweetNaCl（公有领域）之上、微小的仅验证校验器。**设备上没有 `openssl`。**
 
-- keyring 条目是**原始 32 字节公钥**，存储为 `keyring/<key_id>.pub`。（PEM 公钥只是一个 PC 端产物；把一个 PEM 复制进设备 keyring 会破坏验证，因为校验器期望恰好 32 个原始字节。）
+- keyring 条目是**原始 32 字节公钥**，存储为 `keyring/<key_id>.pub`。（PEM 公钥只是一个 PC 端产物。把一个 PEM 复制进设备 keyring 会破坏验证，因为校验器期望恰好 32 个原始字节。）
 - `vdlu-verify <manifest.json> <keyring_dir>` 重建规范化形式（去掉 `sig` 字段的清单文本，紧凑、键已排序），把它哈希成签名所覆盖的 64 字符十六进制消息，解码 base64 签名，检查它是 64 字节，并向 `ed25519-mini <pub32> <msg> <sig64>` 询问一个裁决。rc 0 = 有效，其他任何值 = 拒绝。
 - 该二进制按每个 ABI（arm64-v8a、armeabi-v7a、x86、x86_64）是静态的，并带一个 `PROVENANCE.json` 固定确切的 TweetNaCl 源码、包装器哈希和构建标志，因此以 root 运行的那个东西是可审计的。
 - 来自清单的 `key_id` 本身在被用于挑选一个 keyring 文件之前会被净化（无 `/`、无 `..`、无引号），因此它无法逃出 keyring 目录。
@@ -124,7 +149,7 @@ keyring 在刷入时交付在模块内部，不会被更新引擎重写。在重
 
 ### 密钥轮换不会砖掉较旧的安装
 
-当一个签名密钥被轮换时，keyring 会交付**当前和先前两个原始公钥**。校验器按清单的 `key_id` 选择密钥文件，因此一个仍由旧密钥签名的 feed 会相对于旧 pubkey 验证，而一个由新密钥签名的 feed 会相对于新的验证。一台尚未更新越过轮换的设备会继续工作；没有任何东西被搁浅。
+当一个签名密钥被轮换时，keyring 会交付**当前和先前两个原始公钥**。校验器按清单的 `key_id` 选择密钥文件，因此一个仍由旧密钥签名的 feed 会相对于旧 pubkey 验证，而一个由新密钥签名的 feed 会相对于新的验证。一台尚未更新越过轮换的设备会继续工作。没有任何东西被搁浅。
 
 ---
 
@@ -147,7 +172,7 @@ keyring 在刷入时交付在模块内部，不会被更新引擎重写。在重
 
 ## engine 侧的信任锚排除
 
-上面的允许列表决定*哪个*密钥可以签名一次模块更新。一项较晚的改动（`ENGINE_VERSION` 5）从另一侧堵住了相邻的风险：一个有效签名的 feed 究竟被允许触碰什么。一个已发布的 feed 携带整个模块树，而那棵树包含模块自己的 `vdlu/` 目录 - engine、`vdlu-verify` 垫片、`verify/` 二进制、keyring 和 config。这些就是信任锚。如果一次更新能够重写它们，一个泄露的签名密钥就可能发送一个新的校验器或一个新的 keyring 并无限期地持久化 root。
+上面的允许列表决定*哪个*密钥可以签名一次模块更新。一项较晚的改动（`ENGINE_VERSION` 5）从另一侧堵住了相邻的风险：一个有效签名的 feed 究竟被允许触碰什么。一个已发布的 feed 携带整个模块树，而那棵树包含模块自己的 `vdlu/` 目录：engine、`vdlu-verify` 垫片、`verify/` 二进制、keyring 和 config。这些就是信任锚。如果一次更新能够重写它们，一个泄露的签名密钥就可能发送一个新的校验器或一个新的 keyring 并无限期地持久化 root。
 
 因此 engine 会**忽略**一个被抓取计划中的每一个 `vdlu/` path。它从不抓取、应用或删除它们，即使清单列出了它们，而且它也不拒绝清单：模块的其余部分仍正常更新，只有 `vdlu/` 这些 path 被静默丢弃。信任锚**只能**通过模块 zip 的一次完整的已签名 re-flash 才改变，绝不通过网络。这为 `vdlu-pack` 中 producer 侧的排除（它从一开始就把那些 path 挡在 feed 之外）补上了设备上第二道、独立的防护。同一项改动还把加固上限降到**每文件 128 MiB**和**每清单 2 MiB**。由 Solomag 报告（VD-Modules#1）。
 
@@ -155,7 +180,7 @@ keyring 在刷入时交付在模块内部，不会被更新引擎重写。在重
 
 ## tools-manifest 堵住了什么
 
-精简的 fetch 引导程序在首次使用时为那些不自带 `curl` 的模块下载一个静态 `curl`。由于那个二进制以 root 运行，它自己的清单签名（ed25519-mini）和它的哈希在**任何配置档中都是强制的**，包括 `trusted`，在它被安装或执行之前。webview 只是传输；信任来自设备上的签名和哈希检查，绝不来自一次下载成功这一事实。
+精简的 fetch 引导程序在首次使用时为那些不自带 `curl` 的模块下载一个静态 `curl`。由于那个二进制以 root 运行，它自己的清单签名（ed25519-mini）和它的哈希在**任何配置档中都是强制的**，包括 `trusted`，在它被安装或执行之前。webview 只是传输。信任来自设备上的签名和哈希检查，绝不来自一次下载成功这一事实。
 
 ---
 
@@ -165,14 +190,14 @@ keyring 在刷入时交付在模块内部，不会被更新引擎重写。在重
 
 - **写到模块之外。**绝对路径、`..`、`.`、控制字符和尾部斜杠都在任何 apply 之前被拒绝，而符号链接重定向在 apply 时会再次被抓住。
 - **删除到模块之外。**`delete[]` 条目通过相同的路径校验。
-- **注入一条命令。**没有任何清单值被插值进一个 shell 或 `awk system()`；`sha256` 必须是纯 64 位十六进制，否则整个清单被拒绝。
+- **注入一条命令。**没有任何清单值被插值进一个 shell 或 `awk system()`。`sha256` 必须是纯 64 位十六进制，否则整个清单被拒绝。
 - **向一个公开安装交付未签名代码。**`hardened` 使签名成为强制的，而配置档通过反向判断故障即关闭，因此没有笔误或被篡改的值能降低它。
 - **用一个较低信任的密钥签名一次模块更新。**模块更新 `key_id` 被钉定到一个故障即关闭的允许列表，在 pubkey 被选择之前就加以检查，因此一个与之共享 keyring 的、泄露的指纹 feed 密钥无法签名一次完整的 root 更新。
 - **在此处提供另一个模块的已签名 feed。**已签名的 `module` 字段必须等于这个 `MODID`。
 - **把你回退。**在 `hardened` 中降级被阻止。
-- **不被察觉地损坏一个 blob。**每个下载的 blob 在两个配置档中都相对于清单的 `sha256` 被重新哈希；三次尝试之后的不匹配会中止该阶段，不应用任何内容。
+- **不被察觉地损坏一个 blob。**每个下载的 blob 在两个配置档中都相对于清单的 `sha256` 被重新哈希。三次尝试之后的不匹配会中止该阶段，不应用任何内容。
 - **调包进一个假冒的 root 拉取器。**被引导的 `curl` 在被安装或运行之前，在每个配置档中都经过签名和哈希检查。
-- **半应用一个损坏的更新。**事务只有在对一切的一次重新哈希匹配时才到达 `DONE`；一次失败的 apply 会回滚，而不是在没有备份的情况下覆盖。
+- **半应用一个损坏的更新。**事务只有在对一切的一次重新哈希匹配时才到达 `DONE`。一次失败的 apply 会回滚，而不是在没有备份的情况下覆盖。
 
 ---
 

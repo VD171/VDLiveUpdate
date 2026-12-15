@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../TRUST-MODEL.md) · [العربية](../ar/TRUST-MODEL.md) · [Čeština](../cs/TRUST-MODEL.md) · [Deutsch](../de/TRUST-MODEL.md) · [Español](../es/TRUST-MODEL.md) · [فارسی](../fa/TRUST-MODEL.md) · [Français](../fr/TRUST-MODEL.md) · [हिन्दी](../hi/TRUST-MODEL.md) · [Bahasa Indonesia](../id/TRUST-MODEL.md) · [Italiano](../it/TRUST-MODEL.md) · [日本語](../ja/TRUST-MODEL.md) · [한국어](../ko/TRUST-MODEL.md) · [Nederlands](../nl/TRUST-MODEL.md) · [Polski](../pl/TRUST-MODEL.md) · [Português](../pt/TRUST-MODEL.md) · Русский · [Svenska](../sv/TRUST-MODEL.md) · [ไทย](../th/TRUST-MODEL.md) · [Türkçe](../tr/TRUST-MODEL.md) · [Українська](../uk/TRUST-MODEL.md) · [Tiếng Việt](../vi/TRUST-MODEL.md) · [中文](../zh/TRUST-MODEL.md)
 
 ---
@@ -6,8 +31,8 @@
 
 VDLiveUpdate (VDLU) применяет **flashless root-обновления** к живому модулю: пишет в
 `/data/adb/modules/<mod>` и делает swap `.so` Zygisk при загрузке. Каждое поле загруженного
-манифеста (`path`, `sha256`, `delete[]`, `mode`, ...) это **враждебный ввод** - его доставляет
-отравленный фид или MITM. Эта страница - модель доверия и политика ответственного раскрытия.
+манифеста (`path`, `sha256`, `delete[]`, `mode`, ...) это **враждебный ввод**. Его доставляет
+отравленный фид или MITM. Эта страница является моделью доверия и политикой ответственного раскрытия.
 Полный контракт шва см. в [`INTERFACES.md`](INTERFACES.md), а внутренности engine/producer в
 [`ENGINE.md`](ENGINE.md) и [`PRODUCER.md`](PRODUCER.md), страница вики
 **Security-and-Trust-Model** несёт ту же модель для читателей вне репо.
@@ -45,7 +70,7 @@ VDLiveUpdate (VDLU) применяет **flashless root-обновления** �
 ## Модель доверия
 
 - **Отсоединённые подписи ed25519.** Producer подписывает канонический манифест на ПК
-  (openssl), устройство проверяет встроенным `ed25519-mini` - **без openssl на устройстве**.
+  (openssl), устройство проверяет встроенным `ed25519-mini`, **без openssl на устройстве**.
   Подписанное сообщение это hex sha256 манифеста без его поля `sig` (ключи отсортированы,
   компактный, UTF-8), поэтому sign и verify выводят одни и те же байты на двух рантаймах без
   библиотеки JSON на устройстве.
@@ -55,7 +80,7 @@ VDLiveUpdate (VDLU) применяет **flashless root-обновления** �
   устройстве по сети.
 - **Исключение якоря доверия на стороне engine (VDLU#2).** Независимо от исключения на стороне
   producer выше, engine на устройстве **игнорирует** каждый путь `vdlu/` (`update.sh`,
-  `vdlu-verify`, `verify/*`, `keyring/*`, config) в загруженном плане - он никогда не загружает,
+  `vdlu-verify`, `verify/*`, `keyring/*`, config) в загруженном плане. Он никогда не загружает,
   не применяет и не удаляет их, даже если фид их несёт. Опубликованный фид поставляет всё дерево
   модуля, включая `vdlu/`, поэтому engine молча отбрасывает эти пути, а не отклоняет манифест:
   модуль всё равно обновляется, а якорь доверия меняется только через полный подписанный
@@ -72,8 +97,8 @@ VDLiveUpdate (VDLU) применяет **flashless root-обновления** �
   (через запятую для ротации).
 - **Корень доверия fingerprint-feed это отдельный, закреплённый path** со своим ключом, он
   никогда не достижим через path module-update выше.
-- **Baseline это локальное доверенное семя.** `baseline.json` прибывает внутри прошитого zip -
-  границы доверия установки - поэтому он без подписи и без ключа и **не** проходит через
+- **Baseline это локальное доверенное семя.** `baseline.json` прибывает внутри прошитого zip
+  (граница доверия установки), поэтому он без подписи и без ключа и **не** проходит через
   `vdlu-verify`, проверяется только манифест, **загруженный** из фида. Это держит ключ подписи
   вне CI.
 
@@ -84,20 +109,20 @@ VDLiveUpdate (VDLU) применяет **flashless root-обновления** �
   `.`, заканчивается на `/`, или содержит управляющий символ, если какой-либо `sha256` не
   соответствует `^[0-9a-f]{64}$`, или если какой-либо `mode`/`class`/`enc` недействителен.
   Ни одно враждебное поле не достигает shell, а `cmd_check` не несёт интерполяции `system()`.
-- **Ограничение path.** Каждая запись и удаление ограничены `MODULE_DIR` через `contained()` -
+- **Ограничение path.** Каждая запись и удаление ограничены `MODULE_DIR` через `contained()`:
   apply, delete и `stage_file` перезагрузки проходят через ту же защиту. Симлинки в дереве
   пропускаются producer-ом (никогда не утекает содержимое извне него).
 - **Два profiles, fail-closed через инверсию.** `trusted` (приватный, источник staged через
-  SSH) это **единственный** opt-in к verify по возможности, **любое** другое значение -
-  включая опечатку, завершающий пробел/CR, или другой регистр - трактуется как `hardened`, где
+  SSH) это **единственный** opt-in к verify по возможности, **любое** другое значение
+  (включая опечатку, завершающий пробел/CR, или другой регистр) трактуется как `hardened`, где
   действительная подпись **обязательна**, а сбой прерывает. `sha256` каждого блоба проверяется
   в обоих profiles.
 - **Подпись + хэш до любого exec инструмента.** Загруженный статический `curl` работает как
   root, поэтому `install-tool` проверяет подпись tools-манифеста (ed25519-mini, обязательна в
-  **любом** profile) и хэш curla **прежде** чем он будет установлен и выполнен - sig+hash до
+  **любом** profile) и хэш curla **прежде** чем он будет установлен и выполнен. Sig+hash до
   exec закрывает RCE.
-- **Возобновляемая, pin-safe транзакция.** Выполняемый манифест закреплён в `target.json`;
-  крах, потеря сети, или перезагрузка возобновляет из journal без повторного решения плана.
+- **Возобновляемая, pin-safe транзакция.** Выполняемый манифест закреплён в `target.json`.
+  Крах, потеря сети, или перезагрузка возобновляет из journal без повторного решения плана.
   Downgrade заблокирован (монотонный `version`), подписанное поле `module` должно равняться
   `MODID`, а `delete[]` выполняется только на `finalize_done` (`PENDING_REBOOT` ничего не
   удаляет). Ничто никогда не "готово" без полного re-hash, ничто не перезаписывается без

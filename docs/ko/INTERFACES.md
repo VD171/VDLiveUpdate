@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../INTERFACES.md) · [العربية](../ar/INTERFACES.md) · [Čeština](../cs/INTERFACES.md) · [Deutsch](../de/INTERFACES.md) · [Español](../es/INTERFACES.md) · [فارسی](../fa/INTERFACES.md) · [Français](../fr/INTERFACES.md) · [हिन्दी](../hi/INTERFACES.md) · [Bahasa Indonesia](../id/INTERFACES.md) · [Italiano](../it/INTERFACES.md) · [日本語](../ja/INTERFACES.md) · 한국어 · [Nederlands](../nl/INTERFACES.md) · [Polski](../pl/INTERFACES.md) · [Português](../pt/INTERFACES.md) · [Русский](../ru/INTERFACES.md) · [Svenska](../sv/INTERFACES.md) · [ไทย](../th/INTERFACES.md) · [Türkçe](../tr/INTERFACES.md) · [Українська](../uk/INTERFACES.md) · [Tiếng Việt](../vi/INTERFACES.md) · [中文](../zh/INTERFACES.md)
 
 ---
 
-# VDLU - 인터페이스 계약 (컴포넌트 사이의 이음새)
+# VDLU: 인터페이스 계약 (컴포넌트 사이의 이음새)
 
 **수렴의 법칙:** 모든 컴포넌트는 이 파일을 따른다. 4개 에이전트가 만든 조각들은 **서로 맞물려야** 한다. 아래의
 CLI 시그니처, 파일 이름, JSON 키는 **불변**이다 (변경하려면 먼저 여기에서 정렬할 것).
@@ -37,7 +62,7 @@ journal의 `cancelled:true` = 엔진이 취소로 멈춘 상태 (비종단이며
 
 ## 2. 엔진 CLI (ENGINE 컴포넌트)
 
-`sh update.sh <cmd>` - rc 0 = ok, !=0 = 에러 (이유는 stderr에):
+`sh update.sh <cmd>` 실행 시 rc 0 = ok, !=0 = 에러 (이유는 stderr에):
 
 | cmd | 동작 |
 |---|---|
@@ -66,9 +91,9 @@ Blob/manifest 소스: config의 `source`. `<source>` + `/manifest.json`, `/blobs
 - `enc`: `gz` (gzip `-9 -n`, 결정론적. 기기에서는 toybox gunzip)는 압축이 잘 되고 **또한**
   크기가 유의미할 때만. `sha256`은 **항상** 원본 내용에 대한 것.
 - `sig`: `sig` 필드를 제외한 정규 manifest의 서명 (verify의 §4).
-- **신뢰 앵커 제외 (엔진 측, VDLU#2):** 엔진은 plan에서 `vdlu/` 아래의 모든 `files[]`/`delete[]` 경로 (자신의 `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config)를 **버린다** - 서명된 피드가 그것들을 담고 있어도 결코 가져오거나, 적용하거나, 삭제하지 않는다. 기기 상의 신뢰 앵커는 유선이 아니라 완전한 서명된 재플래시로만 바뀐다. `vdlu-pack`도 프로듀서 측에서 `vdlu/`를 제외하므로, 이것은 유출된 서명 키에 대한 두 번째, 엔진 측 가드다.
+- **신뢰 앵커 제외 (엔진 측, VDLU#2):** 엔진은 plan에서 `vdlu/` 아래의 모든 `files[]`/`delete[]` 경로 (자신의 `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config)를 **버린다**. 서명된 피드가 그것들을 담고 있어도 결코 가져오거나, 적용하거나, 삭제하지 않는다. 기기 상의 신뢰 앵커는 유선이 아니라 완전한 서명된 재플래시로만 바뀐다. `vdlu-pack`도 프로듀서 측에서 `vdlu/`를 제외하므로, 이것은 유출된 서명 키에 대한 두 번째, 엔진 측 가드다.
 
-## 4. journal.json (ENGINE이 기록, WEBUI가 읽음 - 진행 계약)
+## 4. journal.json (ENGINE이 기록, WEBUI가 읽음, 진행 계약)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -80,7 +105,7 @@ Blob/manifest 소스: config의 `source`. `<source>` + `/manifest.json`, `/blobs
 
 상태 기계 (고정 순서): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE`은 **모든 것**의 재해시가 일치할 때만. 스테이징된 REBOOT-hard ⇒ `PENDING_REBOOT` (`DONE`이 아님).
-`fetch` 단계에서의 출구: `ERROR` (하드 실패) 또는 `DEFERRED` (net_policy가 다운로드를 차단함 - 양성/재개 가능,
+`fetch` 단계에서의 출구: `ERROR` (하드 실패) 또는 `DEFERRED` (net_policy가 다운로드를 차단함, 양성/재개 가능,
 에러 아님).
 
 ## 5. config (key=value, 한 줄에 하나. WEBUI에서 편집 가능)
@@ -108,7 +133,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
                        # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
 ```
 
-**Boot retry (오프라인) - 인내심 있고 배터리 안전:** `boot`에서만 (check/auto-open에서는 결코 안 함). manifest
+**Boot retry (오프라인), 인내심 있고 배터리 안전:** `boot`에서만 (check/auto-open에서는 결코 안 함). manifest
 가져오기가 네트워크 때문에 실패하면 (`fetch_offline`이 fetcher의 종료 코드로 분류), 성공하거나
 `boot_retry_minutes`만큼의 AWAKE 시간이 소진될 때까지 기다렸다가 재시도한다. **아무것도 붙잡지 않고 소모시키지 않는** 설계:
 - **wakelock 제로:** 시도 사이에는 `sleep`이며, deep-sleep에서 동결된다 → 기기는 정상적으로 잔다
@@ -116,12 +141,12 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
 - **보유 락 제로:** 시도 **사이**에 `acquire_lock_try`+release (대기 중에 락을 보유하지 않음) →
   `run`/수동 check는 결코 막히지 않는다. 그 사이에 수동 run이 TARGET을 스테이징하면 boot는 양보한다.
 - **쓸데없이 radio를 깨우지 않음:** `net_allowed` 프로브 (`net_type`/`ip route get` 경유, Android의 정책 라우팅을
-  존중하는 커널 라우트 조회. 패킷 없음)가 각 시도를 게이트한다 - 네트워크가 나타났을 때만 fetch를 소비한다.
+  존중하는 커널 라우트 조회. 패킷 없음)가 각 시도를 게이트한다. 네트워크가 나타났을 때만 fetch를 소비한다.
 - 결정론적 실패 (manifest/sig/downgrade)는 결코 재시도하지 않는다. fetch에 `--connect-timeout 15` (captive portal에서
   멈추지 않음). `service.sh`가 그것을 백그라운드로 돌린다 (boot은 결코 멈추지 않음).
 - ⛔ **HARD: `boot_retry_minutes>0`을 켜려면 인내심 있는 엔진이 필요하다** (
   `net_allowed`+`acquire_lock_try`를 가진 것, 정규 `da7115f4`+). 이전 boot-retry (윈도우 전체 동안 락을 보유하고
-  + 오프라인에서 맹목적으로 curl을 재시도함)는 **배터리를 소모시키고/radio를 깨운다** - 오래된 엔진에서 재시도를
+  + 오프라인에서 맹목적으로 curl을 재시도함)는 **배터리를 소모시키고/radio를 깨운다**. 오래된 엔진에서 재시도를
   켜는 것은 자충수다. 켤 때는 현재 엔진을 벤더링할 것.
 
 **`net_policy` (any|wifi|mobile):** **다운로드**를 네트워크 유형으로 게이트한다. `net_type()`는
@@ -143,11 +168,11 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
   `ed25519-mini` 바이너리 (CLI `ed25519-mini <pub32> <msg> <sig64>`, rc 0=유효/1=무효/2=사용법).
   rc!=0 = 거부. **`profile=hardened` ⇒ 검증 필수. 실패 = 중단.**
   `profile=trusted` ⇒ 검증은 best-effort (소스는 SSH를 통해 이미 신뢰됨)이지만, 모든 blob의 해시는 **항상** 검사된다.
-- **module-update 키 allowlist (fail-closed, pubkey 선택 전):** manifest의 `key_id`는 `<key_id>.pub`가 선택되기 전에 허용된 MODULE-UPDATE 키여야 한다 - config의 `key_id` (§5)가 그 allowlist다. keyring은 신뢰도가 낮은 키도 담을 수 있다 (예: fingerprint-feed 키, 자동화됨, 다른 계정). allowlist가 없으면 그 키로 서명된 manifest는 유출될 경우 검증을 통과하고 완전한 flashless root 업데이트를 적용하게 된다. `verify_manifest`는 두 profiles 모두에서 이를 강제하며, 해결된 집합을 env `VDLU_KEYID_ALLOW`를 통해 `vdlu-verify`에 전달한다 (독립 verifier도 동의하도록). 미설정은 기본 안전 (단일 키 keyring: 그 키만, 다중 키 keyring: `key_id`가 고정될 때까지 거부). fingerprint-feed 신뢰 루트는 자체 고정 키를 가진 별도 경로이며 영향을 받지 않는다.
+- **module-update 키 allowlist (fail-closed, pubkey 선택 전):** manifest의 `key_id`는 `<key_id>.pub`가 선택되기 전에 허용된 MODULE-UPDATE 키여야 한다. config의 `key_id` (§5)가 그 allowlist다. keyring은 신뢰도가 낮은 키도 담을 수 있다 (예: fingerprint-feed 키, 자동화됨, 다른 계정). allowlist가 없으면 그 키로 서명된 manifest는 유출될 경우 검증을 통과하고 완전한 flashless root 업데이트를 적용하게 된다. `verify_manifest`는 두 profiles 모두에서 이를 강제하며, 해결된 집합을 env `VDLU_KEYID_ALLOW`를 통해 `vdlu-verify`에 전달한다 (독립 verifier도 동의하도록). 미설정은 기본 안전 (단일 키 keyring: 그 키만, 다중 키 keyring: `key_id`가 고정될 때까지 거부). fingerprint-feed 신뢰 루트는 자체 고정 키를 가진 별도 경로이며 영향을 받지 않는다.
 - `producer/vdlu-keygen <id> <out>` → `<id>.pem` (개인) + `<id>.pub` (PEM, PC의 툴링용) +
   `<id>.pub.raw` (**RAW 32B** = 기기의 슬림 keyring의 `<id>.pub`)을 생성한다. openssl `genpkey -algorithm ed25519`.
 
-## 7. Blob - 검증 (ENGINE)
+## 7. Blob 검증 (ENGINE)
 
 `<source>/blobs/<sha>` (또는 `enc=gz`면 `.gz`)을 다운로드하여 `.part`에 쓰고, `gz`면 압축 해제하고 (`gunzip`),
 `sha256sum` == manifest의 `sha256`을 검사한다. 일치 → 원자적 `mv`로 `$VDLU_DIR/blobs/<sha>`로. 같은 blob에서
@@ -172,7 +197,7 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
 - Toast: 바 + `phase done/total · current`. `reboot_pending`으로 끝나면 ⇒ 영구 배너 "reboot to activate the .so".
 - Auto-open (`auto_on_webui_open=1`): 먼저 QUIET한 `check()`를 수행한다 (진행 토스트 없음). `update && fetch>0`일 때만 `run`+영구 토스트를 실행한다. 최신/ahead/새 것 없음 = 패널 내 인라인 결과, 남는 토스트 제로. 수동 버튼처럼 비침습적 (실제 다운로드가 있을 때만 토스트가 나타남). curl 부트스트랩은 일회성이다.
 
-## 10. 데모로의 통합 (INTEGRATION 컴포넌트) - 스니펫, 라이브 파일은 편집하지 않음
+## 10. 데모로의 통합 (INTEGRATION 컴포넌트): 스니펫, 라이브 파일은 편집하지 않음
 
 `integration/demo/`에, 스니펫 + 각 스니펫이 들어갈 위치를 적은 `INTEGRATION.md`를 (적용하지 않고) 생성한다:
 - `post-fs-data`/`service.sh`의 `auto_on_reboot` 훅 (pre-zygote → `update.sh boot`)과 `auto_on_webui_open`.
@@ -207,7 +232,7 @@ curl은 root로 실행됨 → exec 전의 sig+hash가 RCE를 막는다. Tier-2�
 그것들을 `.work`에 쓰고 (`ksu.exec` 경유 청크 base64), `install-tool`을 호출한다. 신뢰 = 다운로드가 아니라 기기에서의 검사.
 
 > 🪤 **슬림 (fetch-bootstrap) ≠ 필수.** **자신의** 기능을 위해 `bin/`이 존재하는 모듈 (예: 
-> restic/rclone/age/tar/curl... 을 번들함)은 ~2MB로 슬림해지지도, curl을 다운로드하지도 않는다 - VDLU는 슬림 엔진
+> restic/rclone/age/tar/curl... 을 번들함)은 ~2MB로 슬림해지지도, curl을 다운로드하지도 않는다. VDLU는 슬림 엔진
 > (gz, mini, baseline, 수정들)을 채택하고 내장 툴체인을 **재사용**한다. 자체 툴체인이 없는 모듈
 > 만이 ~2MB를 얻는다.
 

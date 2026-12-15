@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 Kurze Antworten auf die Fragen, die am häufigsten aufkommen. Jede verlinkt auf die Seite mit
@@ -53,7 +78,7 @@ Das Gerät wählt `<keyring>/<key_id>.pub` nach dem `key_id` des Manifests,
 sodass keine Engine-Änderung nötig ist. Sowohl den aktuellen als auch den vorherigen öffentlichen Schlüssel auszuliefern
 bedeutet, dass ein rotierter Schlüssel nie ältere Installationen kaputt macht. Weil eine Rotation mehr als einen Schlüssel im Keyring hinterlässt, musst du auch fixieren, welcher Schlüssel ein Modul-Update signieren darf: setze die `key_id`-Konfig (kommagetrennt während des Rotationsfensters). Ein Keyring mit einem einzigen Schlüssel fixiert automatisch und braucht keine Konfig. Siehe [[Security and Trust Model]].
 
-## hardened vs trusted - welches verwende ich?
+## hardened vs trusted: welches verwende ich?
 
 Verwende `hardened` für jeden öffentlichen Feed (über `https` serviert, z. B. GitHub Pages).
 Es macht die Signatur zur Pflicht und blockiert Downgrades. Verwende `trusted` nur für eine
@@ -66,7 +91,7 @@ es ist der fail-closed-Standard, und jeder nicht-`trusted`-Wert wird als
 
 Das Update bricht ab und nichts wird angewendet. Ein fehlerhaftes Manifest wird ganz
 von `validate_plan()` vor jedem Fetch verworfen. Ein Blob, dessen sha256 nicht zum
-Manifest passt, wird abgelehnt; drei Fehlschläge beim selben Blob brechen die Fetch-Phase ab, ohne dass
+Manifest passt, wird abgelehnt, und drei Fehlschläge beim selben Blob brechen die Fetch-Phase ab, ohne dass
 etwas angewendet wird. Bei jedem harten Fehler zeichnet das Journal `ERROR` auf und das Modul
 wird intakt gelassen. Siehe [[Engine]].
 
@@ -89,7 +114,7 @@ KernelSU, APatch und Magisk gleichermaßen läuft. Es nutzt die WebUI-Brücke de
 
 ## Wie groß ist der geräteseitige Fußabdruck?
 
-Klein. Die Engine ist Skripte; die einzigen Binaries sind der Per-ABI-`ed25519-mini`-
+Klein. Die Engine ist Skripte. Die einzigen Binaries sind der Per-ABI-`ed25519-mini`-
 Verifizierer (winzig) und, für eine `https`-Quelle, ein statisches `curl` (~1MB), das
 einmal geladen und gecacht wird. Ein Modul, das bereits sein eigenes `curl` bündelt, nutzt es wieder
 und fügt überhaupt keinen Download hinzu. Der Tier-2-Blob-Cache hält verifizierten Inhalt plus

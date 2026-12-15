@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 Короткі відповіді на запитання, що виникають найчастіше. Кожне посилається на сторінку з
@@ -53,7 +78,7 @@ keyring пристрою поруч із попереднім і почніть 
 Відвантаження і поточного, і попереднього публічного ключа означає, що ротований ключ ніколи
 не вбиває старіші встановлення. Оскільки ротація лишає в keyring більше ніж один ключ, ви також мусите пришпилити, який ключ може підписати оновлення модуля: задайте конфігурацію `key_id` (розділену комами під час вікна ротації). Keyring з одним ключем пришпилює автоматично й не потребує конфігурації. Див. [[Security and Trust Model]].
 
-## hardened чи trusted - який мені використати?
+## hardened чи trusted: який мені використати?
 
 Використовуйте `hardened` для будь-якого публічного feed (що віддається через `https`, наприклад GitHub Pages).
 Він робить підпис обов'язковим і блокує даунґрейди. Використовуйте `trusted` лише для
@@ -66,7 +91,7 @@ best-effort (хеш кожного blob-а все одно перевіряєт�
 
 Оновлення переривається й нічого не застосовується. Спотворений маніфест відхиляється повністю
 `validate_plan()` перед будь-яким fetch. Blob, чий sha256 не збігається з
-маніфестом, відхиляється; три невдачі на тому самому blob-і переривають фазу fetch без
+маніфестом, відхиляється, і три невдачі на тому самому blob-і переривають фазу fetch без
 жодного застосування. При будь-якому тяжкому збої журнал записує `ERROR`, а модуль
 лишається неушкодженим. Див. [[Engine]].
 
@@ -82,14 +107,14 @@ best-effort (хеш кожного blob-а все одно перевіряєт�
 
 ## Чи працює це на KernelSU ТА Magisk ТА APatch?
 
-Так. VDLU - це чистий POSIX sh плюс WebUI, вбудований у модуль, тож він працює на
+Так. VDLU є чистим POSIX sh плюс WebUI, вбудованим у модуль, тож він працює на
 KernelSU, APatch та Magisk однаково. Він використовує міст WebUI root-менеджера
 (`ksu.exec`), щоб керувати рушієм і опитувати прогрес. Див. [[Architecture]] та
 [[WebUI]].
 
 ## Наскільки великий слід на пристрої?
 
-Малий. Рушій - це скрипти; єдині бінарники - це перевіряч `ed25519-mini`
+Малий. Рушій є скриптами. Єдиними бінарниками є перевіряч `ed25519-mini`
 для кожного ABI (крихітний) і, для `https`-джерела, статичний `curl` (~1MB), що
 тягнеться раз і кешується. Модуль, що вже бандлить власний `curl`, перевикористовує його
 й не додає жодного завантаження взагалі. Кеш blob-ів Tier-2 тримає перевірений вміст плюс

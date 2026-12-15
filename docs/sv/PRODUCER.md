@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../PRODUCER.md) · [العربية](../ar/PRODUCER.md) · [Čeština](../cs/PRODUCER.md) · [Deutsch](../de/PRODUCER.md) · [Español](../es/PRODUCER.md) · [فارسی](../fa/PRODUCER.md) · [Français](../fr/PRODUCER.md) · [हिन्दी](../hi/PRODUCER.md) · [Bahasa Indonesia](../id/PRODUCER.md) · [Italiano](../it/PRODUCER.md) · [日本語](../ja/PRODUCER.md) · [한국어](../ko/PRODUCER.md) · [Nederlands](../nl/PRODUCER.md) · [Polski](../pl/PRODUCER.md) · [Português](../pt/PRODUCER.md) · [Русский](../ru/PRODUCER.md) · Svenska · [ไทย](../th/PRODUCER.md) · [Türkçe](../tr/PRODUCER.md) · [Українська](../uk/PRODUCER.md) · [Tiếng Việt](../vi/PRODUCER.md) · [中文](../zh/PRODUCER.md)
 
 ---
@@ -45,7 +70,7 @@ om, så publiceringen är inkrementell och det oförändrade / återställda inn
 En blob lagras en gång, i ett format: `blobs/<sha256>` (raw) eller `blobs/<sha256>.gz` (gz). Enheten
 dekomprimerar med toybox `gunzip` (alltid närvarande), så ingen zstd paketeras.
 
-### `class`-beslutet (vdlu-pack) - reboot-taxonomi
+### `class`-beslutet (vdlu-pack): reboot-taxonomi
 
 Härlett från sökväg (INTERFACES §3, doc §4). Endast standardvärden, en sökvägsregel nedgraderar aldrig `reboot`->`live`.
 
@@ -60,14 +85,14 @@ Symlänkar **följs inte** (läcker aldrig innehåll utanför trädet, t.ex. en 
 Icke-reguljära filer (kataloger, fifos, enheter) hoppas över. `built` respekterar `SOURCE_DATE_EPOCH` för
 reproducerbara manifest.
 
-### Baseline (installationsseeden) - osignerad, nyckellös
+### Baseline (installationsseeden): osignerad, nyckellös
 
 `baseline.json` (levererad vid `vdlu/baseline.json` i modul-zippen) seedar `current.json` vid en ny installation
 så att enheten föds "aktuell" (ingen from:0, ingen om-hämtning). Motorn behandlar den som en **lokal betrodd seed**
-(den anlände i den flashade zippen, som är installationens tillitsgräns) och **verifierar INTE dess signatur** -
-endast manifestet som HÄMTATS från flödet går genom `vdlu-verify`. Så baseline behöver **ingen nyckel**: den är
+(den anlände i den flashade zippen, som är installationens tillitsgräns) och **verifierar INTE dess signatur**.
+Endast manifestet som HÄMTATS från flödet går genom `vdlu-verify`. Så baseline behöver **ingen nyckel**: den är
 bara `vdlu-pack`-utdata över det levererade trädet (osignerad, `sig`/`key_id` förblir tomma). En CI kan därför
-generera den **nyckellöst**, vilket håller signeringsnyckeln 100 % borta från CI - endast det publicerade FLÖDET signeras (operatör,
+generera den **nyckellöst**, vilket håller signeringsnyckeln 100 % borta från CI. Endast det publicerade FLÖDET signeras (operatör,
 lokalt). `vdlu-pack` exkluderar `baseline.json` från sitt eget manifest (anti-självreferens). Icke-fatalt om
 frånvarande: enheten börjar bara från:0 vid den första uppdateringen, aldrig trasig.
 
@@ -103,7 +128,7 @@ printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
 hashning. Att värdesplatshållaren är tom (`"sig":""`, signeringstid) eller fylld (verifieringstid) ger de
 identiska kanoniska byten, så signering och verifiering stämmer genom konstruktion.
 
-Python reproducerar det som `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` sedan sha256 - används
+Python reproducerar det som `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` sedan sha256, används
 bara för att dubbelkolla, de auktoritativa producenterna är de två sh-verktygen.
 
 ## Signatur (ed25519)
@@ -112,24 +137,24 @@ bara för att dubbelkolla, de auktoritativa producenterna är de två sh-verktyg
   för signering/openssl) + `openssl pkey -pubout -outform DER | tail -c 32` -> **`.pub.raw` (RAW 32B)** (ed25519
   SPKI DER är ett 12-byte-prefix + den 32-byte-nyckeln, så `tail -c 32` ÄR nyckeln). Den avger BÅDA.
 - `vdlu-sign` (PC): `openssl pkeyutl -sign -rawin` över den kanoniska sha256-hexen, signatur lagrad base64.
-- `vdlu-verify` (**enhet, slim**): `ed25519-mini <pubkey32> <msg> <sig64>` - läser keyringen som **RAW 32B**-
+- `vdlu-verify` (**enhet, slim**): `ed25519-mini <pubkey32> <msg> <sig64>`, läser keyringen som **RAW 32B**-
   pubnyckeln, INGEN openssl på enheten. `key_id` är sökvägssaniterad (ingen `/`, `.`, `..`, `"`). 🚨 Keyringen levererar
   **`.pub.raw` (32B)**, aldrig `.pub` PEM (113B): PEM:en är endast PC-sidig och `ed25519-mini` kan inte läsa den.
 
-Tillitsmodell (INTERFACES §6, doc §11/§13): `profile=hardened` (public) gör verify obligatoriskt - en
+Tillitsmodell (INTERFACES §6, doc §11/§13): `profile=hardened` (public) gör verify obligatoriskt. En
 misslyckad eller saknad signatur avbryter uppdateringen. `profile=trusted` (private, SSH-scenlagd källa) behandlar
 verify som best-effort, men varje blobs sha256 kontrolleras oavsett.
 
 ## Keyring + rotation
 
 Keyringen är en katalog med `<key_id>.pub`-filer, var och en den **RAW 32B** ed25519-pubnyckeln (från `keygen`:s
-`.pub.raw`), INTE PEM - `ed25519-mini` läser råa 32 byte. Leverera den aktuella **och** den föregående råa pubnyckeln
+`.pub.raw`), INTE PEM, eftersom `ed25519-mini` läser råa 32 byte. Leverera den aktuella **och** den föregående råa pubnyckeln
 (doc §13) så att en roterad nyckel inte tegelstenar äldre installationer. `vdlu-sign` med det nya `key_id` och enheten
-som väljer `<keyring>/<key_id>.pub` (rå) är hela rotationsmekanismen - ingen motorändring. Keyringen är
+som väljer `<keyring>/<key_id>.pub` (rå) är hela rotationsmekanismen, utan någon motorändring. Keyringen är
 **stabil** över releaser (bara nyckelrotation ändrar den): en om-vendoring måste **verifiera-inte-kopiera** den, och aldrig
 skriva över den med den PC-sidiga `.pub` PEM:en.
 
-**Keyringar med flera nycklar MÅSTE nåla fast modulnyckeln.** Engine begränsar vilken `key_id` som får signera en MODULE-UPDATE till configens `key_id`-allowlist (INTERFACES §5/§6), kontrollerad fail-closed innan pubnyckeln väljs. En keyring med en nyckel är standardsäker (den enda nyckeln accepteras). Men en modul vars keyring OCKSÅ bär en nyckel med lägre tillit - t.ex. en fingerprint-feed-nyckel vid sidan av release-nyckeln - avvisas tills dess `config` deklarerar modulnyckeln, t.ex. `key_id=vd-2026` (kommaseparerade för rotation, t.ex. `key_id=vd-2026,vd-2027`). Detta hindrar en läckt nyckel med lägre tillit från att signera en flashless root-uppdatering.
+**Keyringar med flera nycklar MÅSTE nåla fast modulnyckeln.** Engine begränsar vilken `key_id` som får signera en MODULE-UPDATE till configens `key_id`-allowlist (INTERFACES §5/§6), kontrollerad fail-closed innan pubnyckeln väljs. En keyring med en nyckel är standardsäker (den enda nyckeln accepteras). Men en modul vars keyring OCKSÅ bär en nyckel med lägre tillit (t.ex. en fingerprint-feed-nyckel vid sidan av release-nyckeln) avvisas tills dess `config` deklarerar modulnyckeln, t.ex. `key_id=vd-2026` (kommaseparerade för rotation, t.ex. `key_id=vd-2026,vd-2027`). Detta hindrar en läckt nyckel med lägre tillit från att signera en flashless root-uppdatering.
 
 `vdlu-pack` **exkluderar keyringen och `verify/`-binärerna från flödet** (tillitsroten är endast flash, serveras aldrig över nätet), vid sidan av `baseline.json`, installerarställningen (`META-INF/`, `customize.sh`), `.vd/`-flashgrinden, de CI-fyllda `update.json`/`update-mmrl.json` och de per-fil `.sha256`-följeslagarna. Endast modulens eget innehåll är flödesuppdaterbart, så ett manifest kan aldrig skriva om tillitsankaret på enheten.
 

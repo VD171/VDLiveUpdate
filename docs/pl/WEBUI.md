@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · [العربية](../ar/WEBUI.md) · [Čeština](../cs/WEBUI.md) · [Deutsch](../de/WEBUI.md) · [Español](../es/WEBUI.md) · [فارسی](../fa/WEBUI.md) · [Français](../fr/WEBUI.md) · [हिन्दी](../hi/WEBUI.md) · [Bahasa Indonesia](../id/WEBUI.md) · [Italiano](../it/WEBUI.md) · [日本語](../ja/WEBUI.md) · [한국어](../ko/WEBUI.md) · [Nederlands](../nl/WEBUI.md) · Polski · [Português](../pt/WEBUI.md) · [Русский](../ru/WEBUI.md) · [Svenska](../sv/WEBUI.md) · [ไทย](../th/WEBUI.md) · [Türkçe](../tr/WEBUI.md) · [Українська](../uk/WEBUI.md) · [Tiếng Việt](../vi/WEBUI.md) · [中文](../zh/WEBUI.md)
 
 ---
 
-# VDLU - Widget WebUI (flashless aktualizacja)
+# VDLU: Widget WebUI (flashless aktualizacja)
 
 Interfejs VDLU (VD Live Update) dla WebUI menedżera roota KernelSU/APatch. Vanilla JS, bez frameworka, bez
 builda, bez CDN. Drop-in: hostowy `index.html` ładuje 2 pliki i wywołuje API.
@@ -55,7 +80,7 @@ Widget składa komendę engine już niosącą env kontraktu (§1):
 
 Jeśli pominięte, widget używa swoich własnych:
 - **`exec(cmd)`** musi zwrócić `Promise`, który **rozwiązuje się** z stdout (rc 0) i **odrzuca** z stderr
-  (rc≠0) - dokładnie sygnatura `ex()` z `webroot/index.html` Demo. Wewnętrzny fallback wywołuje
+  (rc≠0), dokładnie sygnatura `ex()` z `webroot/index.html` Demo. Wewnętrzny fallback wywołuje
   `ksu.exec(cmd, '{}', cb)` z tym samym kontraktem.
 - **`toast(msg)`** = krótkie przejściowe powiadomienie (fallback wstrzykuje własny mini-toast).
 - **`confirm(title,msg,ok,danger,fn)`** = modal (dziś używany tylko przez hosta, widget nie wymaga
@@ -78,7 +103,7 @@ WebUI.
 | `refreshBanner()` | ponownie ocenia trwały baner pending-reboot. |
 
 Toast (narożny overlay, nieblokujący) i baner (góra, trwały) są wstrzykiwane przez widget do
-`document.body` - host nie potrzebuje HTML dla nich. Zakładka "Updates" to jedyny punkt, który host alokuje (pusty
+`document.body`. Host nie potrzebuje HTML dla nich. Zakładka "Updates" to jedyny punkt, który host alokuje (pusty
 `<div>`).
 
 ### Przepływ stanów, który toast odzwierciedla (journal.json, §4)
@@ -116,7 +141,7 @@ dowolny klucz, przekazując mapę w `init`:
 ## Pojedyncze źródło (parzystość między modułami)
 
 Te `vdlu.js`/`vdlu.css` są **kanoniczną kopią**. Każdy moduł osadzający widget
-**re-wendoruje** tę kopię bajt-w-bajt do swojego `webroot/` - **nigdy** nie edytuje
+**re-wendoruje** tę kopię bajt-w-bajt do swojego `webroot/` i **nigdy** nie edytuje
 swojej na miejscu. Nowa funkcja widgetu rodzi się tutaj i spływa w dół przez re-wendoring, odwrotność produkuje
 cichy dryf (zdarzyło się w praktyce: wendorowana kopia została w tyle i brakowało jej `net_policy`, toasta
 `DEFERRED` i pól `boot_retry`).
@@ -129,7 +154,7 @@ tools/webui-parity.sh         # report; exits 1 if there is drift
 tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
 ```
 
-> 🪤 Keyring (`keyring/<id>.pub` RAW 32B) i engine (`vdlu/update.sh`) mają własną kadencję re-wendoringu;
+> 🪤 Keyring (`keyring/<id>.pub` RAW 32B) i engine (`vdlu/update.sh`) mają własną kadencję re-wendoringu,
 > ten strażnik pokrywa **tylko widget WebUI**.
 
 <!-- doc-footer -->

@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Security and Trust Model
 
 VDLU werkt een module ter plekke bij, over het netwerk, als root. Dat is veel macht gericht op een bestand dat van een feed komt, dus de hele engine is gebouwd op een enkele aanname:
@@ -12,7 +37,7 @@ Deze pagina is het volledige vertrouwensverhaal. Zie [[Feed Format]] voor het ma
 
 ## Ondersteunde versies
 
-Beveiligingsfixes landen in de nieuwste `ENGINE_VERSION`; een getekend manifest declareert
+Beveiligingsfixes landen in de nieuwste `ENGINE_VERSION`. Een getekend manifest declareert
 de minimale engine die het nodig heeft via `engine_min`, en de engine op het toestel weigert
 een manifest dat meer vraagt dan het implementeert. Van oudere gevendorde engines wordt
 verwacht dat ze **opnieuw gevendord** worden om een fix op te pikken, niet dat ze ter plekke
@@ -54,7 +79,7 @@ De tweede helft van de regel: zelfs nadat een waarde de validatie passeert, word
 
 ### Een tweede verdedigingslinie op apply-tijd
 
-`validate_plan()` blokkeert `..` **lexicaal**, maar een reeds bestaande symlink binnen de boom zou een schrijfbewerking alsnog kunnen omleiden. Dus op apply-tijd resolvet `contained()` het echte doelpad en bevestigt dat het onder de modulebasis zit, fail-closed wanneer het niet kan resolven. Schrijfbewerkingen zijn atomair (schrijf naar een temp-naam, dan `rename` over het doel) en elk overschrijven wordt eerst geback-upt naar `rollback/`; een mislukte back-up breekt het apply af in plaats van te overschrijven zonder vangnet.
+`validate_plan()` blokkeert `..` **lexicaal**, maar een reeds bestaande symlink binnen de boom zou een schrijfbewerking alsnog kunnen omleiden. Dus op apply-tijd resolvet `contained()` het echte doelpad en bevestigt dat het onder de modulebasis zit, fail-closed wanneer het niet kan resolven. Schrijfbewerkingen zijn atomair (schrijf naar een temp-naam, dan `rename` over het doel) en elk overschrijven wordt eerst geback-upt naar `rollback/`. Een mislukte back-up breekt het apply af in plaats van te overschrijven zonder vangnet.
 
 ---
 
@@ -115,7 +140,7 @@ VDLU sluit dit met een binding: het gesigneerde `module`-veld binnen het manifes
 
 Verificatie op het apparaat gebruikt **ed25519-mini**, een piepkleine verify-only-controleur gebouwd op TweetNaCl (publiek domein). Er is **geen `openssl` op het apparaat**.
 
-- De keyring-entry is de **rauwe publieke sleutel van 32 bytes**, opgeslagen als `keyring/<key_id>.pub`. (De PEM publieke sleutel is alleen een pc-zijdig artefact; een PEM in de keyring van het apparaat kopiëren breekt de verificatie, aangezien de verifier precies 32 rauwe bytes verwacht.)
+- De keyring-entry is de **rauwe publieke sleutel van 32 bytes**, opgeslagen als `keyring/<key_id>.pub`. (De PEM publieke sleutel is alleen een pc-zijdig artefact. Een PEM in de keyring van het apparaat kopiëren breekt de verificatie, aangezien de verifier precies 32 rauwe bytes verwacht.)
 - `vdlu-verify <manifest.json> <keyring_dir>` reconstrueert de canonieke vorm (de manifesttekst met het `sig`-veld verwijderd, compact, gesorteerde sleutels), hasht die tot het 64-tekens-hex-bericht dat de handtekening dekt, decodeert de base64-handtekening, controleert dat die 64 bytes is, en vraagt `ed25519-mini <pub32> <msg> <sig64>` om een oordeel. rc 0 = geldig, alles anders = afwijzen.
 - Het binary is statisch per ABI (arm64-v8a, armeabi-v7a, x86, x86_64), met een `PROVENANCE.json` die de exacte TweetNaCl-bronnen, wrapper-hash en build-vlaggen vastpint, zodat het ding dat als root draait auditeerbaar is.
 - De `key_id` uit het manifest wordt zelf gesaneerd (geen `/`, geen `..`, geen quote) voordat die wordt gebruikt om een keyring-bestand te kiezen, zodat die niet uit de keyring-directory kan ontsnappen.
@@ -126,7 +151,7 @@ De keyring levert mee in de module op flash-tijd en wordt niet herschreven door 
 
 ### Sleutelrotatie brickt oudere installaties niet
 
-Wanneer een signeringssleutel wordt geroteerd, levert de keyring **zowel de huidige als de vorige rauwe publieke sleutels** mee. De verifier selecteert het sleutelbestand aan de hand van de `key_id` van het manifest, zodat een feed die nog met de oude sleutel is gesigneerd verifieert tegen de oude pubkey, en een feed gesigneerd met de nieuwe sleutel verifieert tegen de nieuwe. Een apparaat dat niet voorbij de rotatie is bijgewerkt blijft werken; niets raakt gestrand.
+Wanneer een signeringssleutel wordt geroteerd, levert de keyring **zowel de huidige als de vorige rauwe publieke sleutels** mee. De verifier selecteert het sleutelbestand aan de hand van de `key_id` van het manifest, zodat een feed die nog met de oude sleutel is gesigneerd verifieert tegen de oude pubkey, en een feed gesigneerd met de nieuwe sleutel verifieert tegen de nieuwe. Een apparaat dat niet voorbij de rotatie is bijgewerkt blijft werken. Niets raakt gestrand.
 
 ---
 
@@ -149,7 +174,7 @@ De fingerprint-feed houdt zijn eigen aparte vastgepinde vertrouwenswortel, `FEED
 
 ## De engine-zijdige uitsluiting van het vertrouwensanker
 
-De allowlist hierboven beslist *welke* sleutel een module-update mag signeren. Een latere wijziging (`ENGINE_VERSION` 5) sluit het aangrenzende risico van de andere kant: wat een geldig gesigneerde feed überhaupt mag aanraken. Een gepubliceerde feed draagt de hele moduleboom, en die boom bevat de eigen `vdlu/`-directory van de module - de engine, de `vdlu-verify`-shim, de `verify/`-binaries, de keyring en de config. Dat zijn het vertrouwensanker. Als een update die kon herschrijven, zou een enkele gelekte signeersleutel een nieuwe verifier of een nieuwe keyring kunnen leveren en root onbepaald laten voortbestaan.
+De allowlist hierboven beslist *welke* sleutel een module-update mag signeren. Een latere wijziging (`ENGINE_VERSION` 5) sluit het aangrenzende risico van de andere kant: wat een geldig gesigneerde feed überhaupt mag aanraken. Een gepubliceerde feed draagt de hele moduleboom, en die boom bevat de eigen `vdlu/`-directory van de module: de engine, de `vdlu-verify`-shim, de `verify/`-binaries, de keyring en de config. Dat zijn het vertrouwensanker. Als een update die kon herschrijven, zou een enkele gelekte signeersleutel een nieuwe verifier of een nieuwe keyring kunnen leveren en root onbepaald laten voortbestaan.
 
 Dus de engine **negeert** elk `vdlu/`-pad in een opgehaald plan. Het haalt ze nooit op, past ze nooit toe en verwijdert ze nooit, zelfs wanneer het manifest ze opsomt, en het weigert het manifest evenmin: de rest van de module wordt nog steeds normaal geüpdatet, en alleen de `vdlu/`-paden worden stil weggelaten. Het vertrouwensanker kan **alleen** veranderen door een volledige getekende re-flash van de module-zip, nooit over de draad. Dit vult de producer-zijdige uitsluiting in `vdlu-pack` (die die paden in de eerste plaats van de feed weghoudt) aan met een tweede, onafhankelijke bewaking op het apparaat. Dezelfde wijziging verlaagde ook de hardening-plafonds tot **128 MiB per bestand** en **2 MiB per manifest**. Gemeld door Solomag (VD-Modules#1).
 
@@ -157,7 +182,7 @@ Dus de engine **negeert** elk `vdlu/`-pad in een opgehaald plan. Het haalt ze no
 
 ## Wat het tools-manifest afsluit
 
-De slanke fetch-bootstrap downloadt bij eerste gebruik een statische `curl` voor modules die niet hun eigen meeleveren. Omdat dat binary als root draait, zijn zijn eigen manifest-handtekening (ed25519-mini) en zijn hash **verplicht in elk profiel**, inclusief `trusted`, voordat het ooit wordt geinstalleerd of uitgevoerd. De webview is slechts transport; vertrouwen komt uit de handtekening- en hashcontrole op het apparaat, nooit uit het feit dat een download slaagde.
+De slanke fetch-bootstrap downloadt bij eerste gebruik een statische `curl` voor modules die niet hun eigen meeleveren. Omdat dat binary als root draait, zijn zijn eigen manifest-handtekening (ed25519-mini) en zijn hash **verplicht in elk profiel**, inclusief `trusted`, voordat het ooit wordt geinstalleerd of uitgevoerd. De webview is slechts transport. Vertrouwen komt uit de handtekening- en hashcontrole op het apparaat, nooit uit het feit dat een download slaagde.
 
 ---
 
@@ -167,14 +192,14 @@ Zelfs met bezit van de feed, of zittend op de draad als een volledige MITM, kan 
 
 - **Buiten de module schrijven.** Absolute paden, `..`, `.`, stuurtekens en afsluitende slashes worden allemaal afgewezen voor elke apply, en symlink-omleiding wordt opnieuw gevangen op apply-tijd.
 - **Buiten de module verwijderen.** `delete[]`-entries passeren dezelfde padvalidatie.
-- **Een commando injecteren.** Geen manifestwaarde wordt in een shell of `awk system()` geinterpoleerd; `sha256` moet pure 64-hex zijn of het hele manifest wordt afgewezen.
+- **Een commando injecteren.** Geen manifestwaarde wordt in een shell of `awk system()` geinterpoleerd. `sha256` moet pure 64-hex zijn of het hele manifest wordt afgewezen.
 - **Ongesigneerde code naar een publieke installatie leveren.** `hardened` maakt de handtekening verplicht, en het profiel is fail-closed door inversie, zodat geen typefout of verminkte waarde dat downgradet.
 - **Een module-update signeren met een sleutel met lager vertrouwen.** De module-update-`key_id` is vastgepind op een fail-closed allowlist, gecontroleerd voordat de pubkey wordt geselecteerd, zodat een gelekte fingerprint-feed-sleutel die de keyring deelt geen volledige root-update kan signeren.
 - **De gesigneerde feed van een andere module hier serveren.** Het gesigneerde `module`-veld moet gelijk zijn aan deze `MODID`.
 - **Je terugrollen.** Downgrade is geblokkeerd in `hardened`.
-- **Een blob onopgemerkt corrumperen.** Elke gedownloade blob wordt in beide profielen herhasht tegen de manifest-`sha256`; een mismatch breekt na drie pogingen de fase af met niets toegepast.
+- **Een blob onopgemerkt corrumperen.** Elke gedownloade blob wordt in beide profielen herhasht tegen de manifest-`sha256`. Een mismatch breekt na drie pogingen de fase af met niets toegepast.
 - **Een valse root-fetcher inwisselen.** De gebootstrapte `curl` wordt handtekening- en hash-gecontroleerd voordat die wordt geinstalleerd of gedraaid, in elk profiel.
-- **Een corrupte update half toepassen.** De transactie bereikt `DONE` pas wanneer een herhash van alles overeenkomt; een mislukt apply rolt terug in plaats van te overschrijven zonder back-up.
+- **Een corrupte update half toepassen.** De transactie bereikt `DONE` pas wanneer een herhash van alles overeenkomt. Een mislukt apply rolt terug in plaats van te overschrijven zonder back-up.
 
 ---
 

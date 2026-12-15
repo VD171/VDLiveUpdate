@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # FAQ
 
 إجابات قصيرة عن الأسئلة التي تتكرّر أكثر. كل واحدة تربط إلى الصفحة ذات
@@ -53,7 +78,7 @@ keyring الجهاز بجانب السابق، وابدأ التوقيع بـ `k
 فلا حاجة لتغيير المحرّك. إرسال المفتاح العام الحالي والسابق كليهما
 يعني أن مفتاحًا مُدوَّرًا لا يُعطب أبدًا التثبيتات الأقدم. ولأن التدوير يترك أكثر من مفتاح في الـ keyring، يجب أن تثبّت أيضًا أي مفتاح مسموح له بتوقيع تحديث وحدة: اضبط `key_id` (مفصولة بفواصل خلال نافذة التدوير). keyring بمفتاح واحد يثبّت تلقائيًا ولا يحتاج ضبطًا. انظر [[Security and Trust Model]].
 
-## hardened مقابل trusted - أيّهما أستخدم؟
+## hardened مقابل trusted: أيّهما أستخدم؟
 
 استخدم `hardened` لأي تغذية عامة (مقدَّمة عبر `https`، مثل GitHub Pages).
 يجعل التوقيع إلزاميًا ويحجب التخفيضات. استخدم `trusted` فقط لمصدر
@@ -66,7 +91,7 @@ keyring الجهاز بجانب السابق، وابدأ التوقيع بـ `k
 
 يُجهَض التحديث ولا يُطبَّق شيء. يُرفض بيان مشوّه بأكمله
 بـ `validate_plan()` قبل أي جلب. وكتلة لا يطابق sha256-ها
-البيان تُرفض؛ ثلاثة إخفاقات على الكتلة نفسها تُجهض مرحلة الجلب دون تطبيق
+البيان تُرفض، وثلاثة إخفاقات على الكتلة نفسها تُجهض مرحلة الجلب دون تطبيق
 أي شيء. عند أي إخفاق صلب يسجّل السجلّ `ERROR` وتُترك الوحدة
 سليمة. انظر [[Engine]].
 
@@ -89,7 +114,7 @@ KernelSU وAPatch وMagisk سواءً بسواء. يستخدم جسر WebUI لم
 
 ## ما حجم البصمة على الجهاز؟
 
-صغيرة. المحرّك سكربتات؛ والثنائيات الوحيدة هي مُتحقِّق `ed25519-mini` لكل ABI
+صغيرة. المحرّك سكربتات. والثنائيات الوحيدة هي مُتحقِّق `ed25519-mini` لكل ABI
 (نحيف) و، لمصدر `https`، `curl` ثابت (~1MB) يُجلب
 مرة ويُخزَّن مؤقّتًا. وحدة تحزم `curl` خاصًا بها أصلًا تعيد استخدامه
 ولا تضيف أي تنزيل إطلاقًا. ذاكرة كتل Tier-2 المؤقّتة تحمل المحتوى المتحقَّق منه إضافةً إلى

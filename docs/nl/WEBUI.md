@@ -1,8 +1,33 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 > **Languages:** [English](../WEBUI.md) · [العربية](../ar/WEBUI.md) · [Čeština](../cs/WEBUI.md) · [Deutsch](../de/WEBUI.md) · [Español](../es/WEBUI.md) · [فارسی](../fa/WEBUI.md) · [Français](../fr/WEBUI.md) · [हिन्दी](../hi/WEBUI.md) · [Bahasa Indonesia](../id/WEBUI.md) · [Italiano](../it/WEBUI.md) · [日本語](../ja/WEBUI.md) · [한국어](../ko/WEBUI.md) · Nederlands · [Polski](../pl/WEBUI.md) · [Português](../pt/WEBUI.md) · [Русский](../ru/WEBUI.md) · [Svenska](../sv/WEBUI.md) · [ไทย](../th/WEBUI.md) · [Türkçe](../tr/WEBUI.md) · [Українська](../uk/WEBUI.md) · [Tiếng Việt](../vi/WEBUI.md) · [中文](../zh/WEBUI.md)
 
 ---
 
-# VDLU - WebUI-widget (flashless update)
+# VDLU: WebUI-widget (flashless update)
 
 De VDLU-interface (VD Live Update) voor een KernelSU/APatch root-manager-WebUI. Vanilla JS, geen framework, geen
 build, geen CDN. Drop-in: de host-`index.html` laadt de 2 bestanden en roept de API aan.
@@ -55,7 +80,7 @@ De widget stelt het engine-commando samen dat al de env van het contract (§1) d
 
 Indien weggelaten gebruikt de widget zijn eigen:
 - **`exec(cmd)`** moet een `Promise` teruggeven die **resolvet** met stdout (rc 0) en **rejectet** met stderr
-  (rc≠0) - exact de signatuur van de `ex()` van de Demo-`webroot/index.html`. De interne fallback roept
+  (rc≠0), exact de signatuur van de `ex()` van de Demo-`webroot/index.html`. De interne fallback roept
   `ksu.exec(cmd, '{}', cb)` aan met hetzelfde contract.
 - **`toast(msg)`** = een korte voorbijgaande notificatie (de fallback injecteert zijn eigen mini-toast).
 - **`confirm(title,msg,ok,danger,fn)`** = een modaal (vandaag alleen door de host gebruikt, de widget vereist geen
@@ -78,7 +103,7 @@ WebUI.
 | `refreshBanner()` | herevalueert de persistente pending-reboot-banner. |
 
 De toast (hoekoverlay, niet-blokkerend) en de banner (boven, persistent) worden door de widget geïnjecteerd in
-`document.body` - de host heeft er geen HTML voor nodig. Het "Updates"-tabblad is het enige punt dat de host alloceert (een
+`document.body`. De host heeft er geen HTML voor nodig. Het "Updates"-tabblad is het enige punt dat de host alloceert (een
 leeg `<div>`).
 
 ### De toestandsflow die de toast weergeeft (journal.json, §4)
@@ -116,7 +141,7 @@ elke sleutel door een map door te geven in `init`:
 ## Enkele bron (pariteit over modules heen)
 
 Deze `vdlu.js`/`vdlu.css` zijn de **canonieke kopie**. Elke module die de widget inbedt
-**her-vendort** deze kopie byte-voor-byte in zijn `webroot/` - hij bewerkt zijn eigen exemplaar **nooit**
+**her-vendort** deze kopie byte-voor-byte in zijn `webroot/` en bewerkt zijn eigen exemplaar **nooit**
 ter plekke. Een nieuwe widget-feature wordt hier geboren en stroomt neerwaarts via her-vendoring, het omgekeerde produceert stille
 drift (het is in de praktijk gebeurd: een mee-geleverde kopie raakte achterop en miste `net_policy`, de `DEFERRED`-
 toast en de `boot_retry`-velden).

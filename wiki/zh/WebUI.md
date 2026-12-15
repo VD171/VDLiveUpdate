@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # WebUI
 
 VDLU 附带一个可选的、即插即用的 WebUI 小部件：一个供 KernelSU 或 APatch root 管理器 WebUI 使用的小型 "Updates" 面板。它给用户一个 Check 按钮、一个 Update now 按钮、一个带取消的实时进度 toast、一个重启横幅，以及一个设置面板，而用户全程无需触碰终端。
@@ -10,7 +35,7 @@ VDLU 附带一个可选的、即插即用的 WebUI 小部件：一个供 KernelS
 | `vdlu.css` | toast、横幅和面板的样式（深色主题，继承宿主的 CSS 变量） |
 | `demo.html` | 一个独立页面，模拟设备桥，使整个 UI 能在普通浏览器中运行 |
 
-该小部件完全可选。[[Engine]] 自身通过启动触发器就能良好运行；WebUI 只是叠在其上的一张友好面孔。关于把它接入一个模块，参见 [[Quick Start]]。
+该小部件完全可选。[[Engine]] 自身通过启动触发器就能良好运行。WebUI 只是叠在其上的一张友好面孔。关于把它接入一个模块，参见 [[Quick Start]]。
 
 ---
 
@@ -54,9 +79,9 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 - **PENDING_REBOOT** -> 一个绿色 toast，外加一个持久的重启横幅（见下文）。
 - **ERROR** -> 一个红色 toast，带来自 `journal.error` 或 stderr 的原因，并提供 Retry。它从不伪造成功。
 - **Cancelled** -> 一个琥珀色 toast，"cancelled - N/M applied, resumable"，并提供 **Resume**。
-- **DEFERRED** -> 一个柔和的蓝色信息 toast，"download deferred, waiting for the allowed network"。这是一次良性的网络策略等待，不是错误；它会在正确网络上的下一次 check 或 boot 时续传。
+- **DEFERRED** -> 一个柔和的蓝色信息 toast，"download deferred, waiting for the allowed network"。这是一次良性的网络策略等待，不是错误。它会在正确网络上的下一次 check 或 boot 时续传。
 
-轮询是防御性的。一个写了一半的日志（引擎并发写入）会在那一拍（tick）被忽略，而不是被错误解析。如果在看到进度之后日志消失了，那意味着 commit 清除了它：小部件报告 DONE。如果日志从一开始就缺席达 8 拍，它报告 "no response"。而如果日志在相同的值上冻结达 20 拍，小部件会检查引擎的 `lock.d`：如果锁还活着，那只是一次缓慢的单 blob 拉取，toast 继续等待；如果锁已死，说明运行在中途死掉了，于是小部件浮现一个带 Resume 按钮的错误，而不是永远在 "updating" 上打转。
+轮询是防御性的。一个写了一半的日志（引擎并发写入）会在那一拍（tick）被忽略，而不是被错误解析。如果在看到进度之后日志消失了，那意味着 commit 清除了它：小部件报告 DONE。如果日志从一开始就缺席达 8 拍，它报告 "no response"。而如果日志在相同的值上冻结达 20 拍，小部件会检查引擎的 `lock.d`：如果锁还活着，那只是一次缓慢的单 blob 拉取，toast 继续等待。如果锁已死，说明运行在中途死掉了，于是小部件浮现一个带 Resume 按钮的错误，而不是永远在 "updating" 上打转。
 
 ---
 
@@ -105,8 +130,8 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 ```
 
 - 一个**部分**映射也可以：任何缺失的键会回退到英文默认值。
-- 阶段和状态标签使用键 `ph_<phase>` 和 `st_<STATE>`；其余是像 `cancel`、`updateNow` 这样的扁平键。
-- 一个演练过的翻译（`i18n/pt-BR.js`）作为模板交付；一种新语言只是一个相同形态的 `i18n/<lang>.js` 文件，或者由宿主从它自己的 i18n 系统构建该映射。
+- 阶段和状态标签使用键 `ph_<phase>` 和 `st_<STATE>`。其余是像 `cancel`、`updateNow` 这样的扁平键。
+- 一个演练过的翻译（`i18n/pt-BR.js`）作为模板交付。一种新语言只是一个相同形态的 `i18n/<lang>.js` 文件，或者由宿主从它自己的 i18n 系统构建该映射。
 
 ---
 
@@ -145,11 +170,11 @@ xdg-open webui/demo.html
 </script>
 ```
 
-宿主只需提供 Tier-2 路径并为面板分配一个空 `<div>`；toast 和横幅由小部件注入 `document.body`。`onWebUIOpen()` 是 WebUI 打开触发器：正是它评估重启横幅、在一笔被中断的事务上提供 Resume，并在设置了 `auto_on_webui_open` 时运行静默的自动更新。
+宿主只需提供 Tier-2 路径并为面板分配一个空 `<div>`。toast 和横幅由小部件注入 `document.body`。`onWebUIOpen()` 是 WebUI 打开触发器：正是它评估重启横幅、在一笔被中断的事务上提供 Resume，并在设置了 `auto_on_webui_open` 时运行静默的自动更新。
 
 ### 单一源，逐字节重新内嵌
 
-`vdlu.js` 和 `vdlu.css` 是**规范副本**。一个内嵌该小部件的模块会把这些文件原封不动地重新内嵌（re-vendor）进它的 `webroot/`；它从不就地编辑自己的副本。一个新特性诞生在规范文件中，并通过重新内嵌向下流动。编辑一个已内嵌的副本会产生悄然的漂移（这发生过：一个陈旧副本缺少 `net_policy`、DEFERRED toast 和 boot-retry 字段）。源目录树中的一个对等性守护者（parity guardian）会找到每一份副本，并标记或重新内嵌那些已偏离的副本，它只覆盖小部件；keyring 有它自己的 verify-not-copy 节奏。
+`vdlu.js` 和 `vdlu.css` 是**规范副本**。一个内嵌该小部件的模块会把这些文件原封不动地重新内嵌（re-vendor）进它的 `webroot/`。它从不就地编辑自己的副本。一个新特性诞生在规范文件中，并通过重新内嵌向下流动。编辑一个已内嵌的副本会产生悄然的漂移（这发生过：一个陈旧副本缺少 `net_policy`、DEFERRED toast 和 boot-retry 字段）。源目录树中的一个对等性守护者（parity guardian）会找到每一份副本，并标记或重新内嵌那些已偏离的副本，它只覆盖小部件。keyring 有它自己的 verify-not-copy 节奏。
 
 ---
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ======================================================================
 #  VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
-#  Curated standalone wiki generator for the VDLiveUpdate docs model.
+#  A self-update engine for KernelSU/APatch/Magisk modules.
 #
 #  Copyright (C) 2026  VD171
 #  SPDX-License-Identifier: Apache-2.0

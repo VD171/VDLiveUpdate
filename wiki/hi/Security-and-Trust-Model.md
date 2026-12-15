@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Security and Trust Model
 
 VDLU एक module को जगह पर, network के ऊपर, root के रूप में अपडेट करता है। यह एक ऐसी file की ओर ताका गया बहुत सारा अधिकार है जो एक feed से आती है, तो पूरा engine एक अकेली धारणा पर बना है:
@@ -12,7 +37,7 @@ VDLU एक module को जगह पर, network के ऊपर, root क�
 
 ## समर्थित संस्करण
 
-सुरक्षा फ़िक्स नवीनतम `ENGINE_VERSION` में उतरते हैं; एक हस्ताक्षरित manifest `engine_min` के माध्यम से
+सुरक्षा फ़िक्स नवीनतम `ENGINE_VERSION` में उतरते हैं। एक हस्ताक्षरित manifest `engine_min` के माध्यम से
 अपनी ज़रूरत के न्यूनतम engine की घोषणा करता है, और on-device engine एक ऐसे manifest को अस्वीकार करता है
 जो उससे अधिक माँगता है जितना वह लागू करता है। पुराने vendored engines से अपेक्षा है कि एक फ़िक्स उठाने के लिए
 वे **re-vendor** करें, न कि उन्हें यथास्थान back-patch किया जाए।
@@ -53,7 +78,7 @@ engine verification या apply logic में कोई भी परिव�
 
 ### Apply time पर एक दूसरी रक्षा पंक्ति
 
-`validate_plan()` `..` को **lexically** रोकता है, लेकिन tree के अंदर पहले से मौजूद एक symlink अभी भी एक write को redirect कर सकता है। तो apply time पर `contained()` असल target path resolve करता है और पुष्टि करता है कि यह module base के नीचे बैठता है, resolve न होने पर fail-closed होते हुए। Writes atomic हैं (एक temp नाम में लिखो, फिर target के ऊपर `rename`) और हर overwrite पहले `rollback/` में backup होता है; एक विफल backup बिना safety net के overwrite करने के बजाय apply को abort कर देता है।
+`validate_plan()` `..` को **lexically** रोकता है, लेकिन tree के अंदर पहले से मौजूद एक symlink अभी भी एक write को redirect कर सकता है। तो apply time पर `contained()` असल target path resolve करता है और पुष्टि करता है कि यह module base के नीचे बैठता है, resolve न होने पर fail-closed होते हुए। Writes atomic हैं (एक temp नाम में लिखो, फिर target के ऊपर `rename`) और हर overwrite पहले `rollback/` में backup होता है। एक विफल backup बिना safety net के overwrite करने के बजाय apply को abort कर देता है।
 
 ---
 
@@ -114,7 +139,7 @@ VDLU इसे एक bind से बंद करता है: manifest के
 
 device पर verification **ed25519-mini** इस्तेमाल करता है, TweetNaCl (public domain) पर बना एक छोटा verify-only checker। **device पर कोई `openssl` नहीं है**।
 
-- keyring entry **raw 32-byte public key** है, जो `keyring/<key_id>.pub` के रूप में संग्रहीत होती है। (PEM public key सिर्फ एक PC-side artifact है; एक PEM को device keyring में copy करना verification तोड़ देता है, क्योंकि verifier ठीक 32 raw bytes की उम्मीद करता है।)
+- keyring entry **raw 32-byte public key** है, जो `keyring/<key_id>.pub` के रूप में संग्रहीत होती है। (PEM public key सिर्फ एक PC-side artifact है। एक PEM को device keyring में copy करना verification तोड़ देता है, क्योंकि verifier ठीक 32 raw bytes की उम्मीद करता है।)
 - `vdlu-verify <manifest.json> <keyring_dir>` canonical form को पुनर्निर्मित करता है (manifest text जिसमें `sig` field हटी हो, compact, sorted keys), उसे उस 64-char hex message में hash करता है जिसे signature कवर करती है, base64 signature decode करता है, जाँचता है कि यह 64 bytes है, और `ed25519-mini <pub32> <msg> <sig64>` से एक फैसला माँगता है। rc 0 = valid, और कुछ भी = reject।
 - binary per ABI static है (arm64-v8a, armeabi-v7a, x86, x86_64), एक `PROVENANCE.json` के साथ जो सटीक TweetNaCl sources, wrapper hash और build flags pin करता है, ताकि जो चीज़ root के रूप में चल रही है वह auditable हो।
 - manifest से `key_id` खुद sanitize की जाती है (कोई `/` नहीं, कोई `..` नहीं, कोई quote नहीं) इससे पहले कि इसका उपयोग एक keyring file चुनने के लिए हो, ताकि यह keyring directory से बच न सके।
@@ -125,7 +150,7 @@ keyring flash time पर module के अंदर भेजी जाती �
 
 ### Key rotation पुराने installs को brick नहीं करती
 
-जब एक signing key rotate होती है, तो keyring **मौजूदा और पिछली दोनों raw public keys** भेजती है। verifier manifest की `key_id` से key file चुनता है, तो पुरानी key से अभी भी signed एक feed पुराने pubkey के विरुद्ध verify होता है, और नई key से signed एक feed नए के विरुद्ध। एक device जो rotation से आगे update नहीं हुआ है वह काम करता रहता है; कुछ भी अटका नहीं रहता।
+जब एक signing key rotate होती है, तो keyring **मौजूदा और पिछली दोनों raw public keys** भेजती है। verifier manifest की `key_id` से key file चुनता है, तो पुरानी key से अभी भी signed एक feed पुराने pubkey के विरुद्ध verify होता है, और नई key से signed एक feed नए के विरुद्ध। एक device जो rotation से आगे update नहीं हुआ है वह काम करता रहता है। कुछ भी अटका नहीं रहता।
 
 ---
 
@@ -148,7 +173,7 @@ fingerprint feed अपनी खुद की अलग pinned trust root, `FEE
 
 ## engine-side trust-anchor exclusion
 
-ऊपर दी गई allowlist यह तय करती है कि *कौन सी* key एक module update sign कर सकती है। एक बाद का बदलाव (`ENGINE_VERSION` 5) आसपास के जोखिम को दूसरी ओर से बंद करता है: एक वैध रूप से signed feed को आख़िर छूने की अनुमति किस चीज़ की है। एक प्रकाशित feed पूरे module tree को ढोता है, और उस tree में module की अपनी `vdlu/` directory शामिल है - engine, `vdlu-verify` shim, `verify/` binaries, keyring और config। वही trust anchor हैं। अगर एक update उन्हें दोबारा लिख सकता, तो एक अकेली leak हुई signing key एक नया verifier या एक नया keyring भेज सकती और अनिश्चित काल तक root बनाए रख सकती।
+ऊपर दी गई allowlist यह तय करती है कि *कौन सी* key एक module update sign कर सकती है। एक बाद का बदलाव (`ENGINE_VERSION` 5) आसपास के जोखिम को दूसरी ओर से बंद करता है: एक वैध रूप से signed feed को आख़िर छूने की अनुमति किस चीज़ की है। एक प्रकाशित feed पूरे module tree को ढोता है, और उस tree में module की अपनी `vdlu/` directory शामिल है: engine, `vdlu-verify` shim, `verify/` binaries, keyring और config। वही trust anchor हैं। अगर एक update उन्हें दोबारा लिख सकता, तो एक अकेली leak हुई signing key एक नया verifier या एक नया keyring भेज सकती और अनिश्चित काल तक root बनाए रख सकती।
 
 तो engine एक fetch किए गए plan में हर `vdlu/` path को **अनदेखा** करता है। यह उन्हें कभी fetch, apply, या delete नहीं करता, भले ही manifest उन्हें सूचीबद्ध करे, और यह manifest को अस्वीकार भी नहीं करता: module का बाकी हिस्सा फिर भी सामान्य रूप से update होता है, और सिर्फ `vdlu/` paths चुपचाप गिरा दिए जाते हैं। trust anchor **सिर्फ** module zip के एक पूर्ण signed re-flash से बदल सकता है, कभी wire पर नहीं। यह `vdlu-pack` में producer-side exclusion (जो उन paths को सबसे पहले feed से बाहर रखता है) को device पर एक दूसरे, स्वतंत्र guard से पूरा करता है। उसी बदलाव ने hardening सीमाओं को भी घटाकर **128 MiB प्रति file** और **2 MiB प्रति manifest** कर दिया। Solomag द्वारा रिपोर्ट किया गया (VD-Modules#1)।
 
@@ -156,7 +181,7 @@ fingerprint feed अपनी खुद की अलग pinned trust root, `FEE
 
 ## tools-manifest क्या बंद करता है
 
-पतला fetch bootstrap उन modules के लिए पहले उपयोग पर एक static `curl` डाउनलोड करता है जो अपना खुद का नहीं भेजते। क्योंकि वह binary root के रूप में चलता है, इसकी अपनी manifest signature (ed25519-mini) और इसका hash किसी भी profile में **अनिवार्य** हैं, `trusted` समेत, इससे पहले कि इसे कभी install या execute किया जाए। webview सिर्फ transport है; trust on-device signature और hash check से आता है, कभी इस तथ्य से नहीं कि एक download सफल हुआ।
+पतला fetch bootstrap उन modules के लिए पहले उपयोग पर एक static `curl` डाउनलोड करता है जो अपना खुद का नहीं भेजते। क्योंकि वह binary root के रूप में चलता है, इसकी अपनी manifest signature (ed25519-mini) और इसका hash किसी भी profile में **अनिवार्य** हैं, `trusted` समेत, इससे पहले कि इसे कभी install या execute किया जाए। webview सिर्फ transport है। trust on-device signature और hash check से आता है, कभी इस तथ्य से नहीं कि एक download सफल हुआ।
 
 ---
 
@@ -166,14 +191,14 @@ feed का मालिक होकर भी, या एक पूरे MITM
 
 - **module के बाहर लिखना।** Absolute paths, `..`, `.`, control characters और trailing slashes सब किसी भी apply से पहले अस्वीकार हो जाते हैं, और symlink redirection apply time पर दोबारा पकड़ी जाती है।
 - **module के बाहर delete करना।** `delete[]` entries वही path validation पास करती हैं।
-- **एक command inject करना।** कोई manifest value एक shell या `awk system()` में interpolate नहीं होती; `sha256` को शुद्ध 64-hex होना चाहिए वरना पूरा manifest अस्वीकार हो जाता है।
+- **एक command inject करना।** कोई manifest value एक shell या `awk system()` में interpolate नहीं होती। `sha256` को शुद्ध 64-hex होना चाहिए वरना पूरा manifest अस्वीकार हो जाता है।
 - **एक public install को unsigned code भेजना।** `hardened` signature को अनिवार्य बनाता है, और profile inversion से fail-closed है, तो कोई typo या विकृत value उसे downgrade नहीं करती।
 - **एक कम-trust वाली key से एक module update sign करना।** module-update `key_id` एक fail-closed allowlist से pin है, जो pubkey चुने जाने से पहले जाँची जाती है, तो keyring साझा करती एक leak हुई fingerprint-feed key एक पूरा root update sign नहीं कर सकती।
 - **यहाँ एक दूसरे module का signed feed परोसना।** signed `module` field इस `MODID` के बराबर होनी चाहिए।
 - **आपको वापस roll करना।** `hardened` में Downgrade blocked है।
-- **एक blob को बिना पकड़े corrupt करना।** हर डाउनलोड किया गया blob दोनों profiles में manifest `sha256` के विरुद्ध दोबारा-hash होता है; तीन प्रयासों के बाद एक mismatch phase को बिना कुछ लागू किए abort कर देता है।
+- **एक blob को बिना पकड़े corrupt करना।** हर डाउनलोड किया गया blob दोनों profiles में manifest `sha256` के विरुद्ध दोबारा-hash होता है। तीन प्रयासों के बाद एक mismatch phase को बिना कुछ लागू किए abort कर देता है।
 - **एक नकली root fetcher swap करना।** bootstrapped `curl` हर profile में install या run होने से पहले signature- और hash-checked होता है।
-- **एक corrupt update को आधा-apply करना।** transaction `DONE` तभी पहुँचता है जब हर चीज़ का re-hash मेल खाता है; एक विफल apply बिना backup के overwrite करने के बजाय rollback हो जाता है।
+- **एक corrupt update को आधा-apply करना।** transaction `DONE` तभी पहुँचता है जब हर चीज़ का re-hash मेल खाता है। एक विफल apply बिना backup के overwrite करने के बजाय rollback हो जाता है।
 
 ---
 

@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Reboot Handling
 
 Toàn bộ mục đích của VDLU là cập nhật một module mà không flash lại nó, và, bất cứ khi nào có thể, không cần khởi động lại chút nào. Phần lớn tệp trong một module có thể được thay thế khi thiết bị đang chạy. Một số ít thực sự không thể, vì kernel hoặc tiến trình zygote đã ánh xạ chúng và sẽ không nhận ra một thay đổi cho tới lần khởi động tiếp theo.
@@ -18,7 +43,7 @@ Mọi tệp trong feed được gán một lớp. Producer có thể đặt nó 
 
 **LIVE** là trường hợp phổ biến: các tài nguyên web UI, các nhị phân, các script được đọc theo yêu cầu, các tệp cấu hình, `module.prop`, và bất cứ thứ gì khác không khớp với các quy tắc bên dưới. Một tệp live được sao lưu rồi rename một cách nguyên tử đè lên đích trong khi hệ thống chạy. Không khởi động lại, và thay đổi có hiệu lực ngay khoảnh khắc lần rename đáp xuống.
 
-**SOFT** là các script vòng đời của chính module: `service.sh`, `post-fs-data.sh`, và `boot-completed.sh`. Những tệp này được áp dụng live chính xác như các tệp LIVE, nên bản sao mới đã có sẵn trên đĩa. Lý do chúng có lớp riêng là hệ thống đang chạy đã thực thi bản sao cũ ở lần boot này rồi; bản mới đơn giản chạy ở lần boot tới, không staging và không biểu ngữ. Không có gì để hoãn, chỉ là một lần bàn giao tự nhiên.
+**SOFT** là các script vòng đời của chính module: `service.sh`, `post-fs-data.sh`, và `boot-completed.sh`. Những tệp này được áp dụng live chính xác như các tệp LIVE, nên bản sao mới đã có sẵn trên đĩa. Lý do chúng có lớp riêng là hệ thống đang chạy đã thực thi bản sao cũ ở lần boot này rồi. Bản mới đơn giản chạy ở lần boot tới, không staging và không biểu ngữ. Không có gì để hoãn, chỉ là một lần bàn giao tự nhiên.
 
 **REBOOT-hard** là tập hợp nhỏ không thể thay đổi dưới một hệ thống đang chạy:
 
@@ -72,13 +97,13 @@ Các tệp đã staged được áp dụng bởi lệnh `boot`, lệnh mà modul
 5. băm lại tệp giờ đang ở đúng chỗ, để xác nhận lần hoán đổi đáp xuống đúng;
 6. đánh dấu nó đã áp dụng.
 
-Chỉ khi mọi tệp đã staged đã hoán đổi và đã xác minh lại thì giao dịch mới đóng từ `PENDING_REBOOT` thành `DONE`. Nếu bất kỳ bước nào thất bại, nhật ký ghi lại lỗi và module giữ các tệp trước đó của nó; không có gì bị bỏ lại hoán đổi dở dang.
+Chỉ khi mọi tệp đã staged đã hoán đổi và đã xác minh lại thì giao dịch mới đóng từ `PENDING_REBOOT` thành `DONE`. Nếu bất kỳ bước nào thất bại, nhật ký ghi lại lỗi và module giữ các tệp trước đó của nó. Không có gì bị bỏ lại hoán đổi dở dang.
 
 Vì lần hoán đổi là một chuỗi các lần băm lại và các lần rename nguyên tử, chạy `boot` an toàn ngay cả khi nó bị gián đoạn lần trước. Nó đơn giản nhặt lại các tệp đã staged.
 
 ## auto_on_reboot
 
-Staging chỉ là một nửa của cảm giác không-cần-khởi-động-lại; nửa còn lại là người dùng không bao giờ phải nhớ chạy lần hoán đổi. Với `auto_on_reboot=1` trong cấu hình, `post-fs-data.sh` của module chủ gọi `update.sh boot` ở mỗi lần boot. Điều đó nghĩa là:
+Staging chỉ là một nửa của cảm giác không-cần-khởi-động-lại. Nửa còn lại là người dùng không bao giờ phải nhớ chạy lần hoán đổi. Với `auto_on_reboot=1` trong cấu hình, `post-fs-data.sh` của module chủ gọi `update.sh boot` ở mỗi lần boot. Điều đó nghĩa là:
 
 - nếu một giao dịch đang chờ khởi động lại, các tệp đã staged được hoán đổi vào tự động trước khi zygote khởi động, và người dùng chỉ thấy mình đã hoàn toàn ở phiên bản mới;
 - nếu không có gì đang chờ, `boot` có thể chạy một chu trình mới và áp dụng mọi thứ, bao gồm cả một `.so`, trong lần boot duy nhất đó, vì nó đã chạy pre-zygote rồi.
@@ -94,7 +119,7 @@ Nói cách khác, một `.so` đã staged không tốn của người dùng gì 
 - trước mỗi lần thử nó kiểm tra xem mạng có được phép không bằng một lần tra cứu tuyến (route) của kernel mà không gửi gói tin nào và không đánh thức sóng;
 - nó không bao giờ thử lại một thất bại tất định như một chữ ký sai hoặc một lần hạ cấp bị chặn, chỉ một điều kiện mạng-vắng-mặt thực sự.
 
-Bản thân lần check manifest vẫn miễn phí trên bất kỳ mạng nào, nên bạn luôn biết có một bản cập nhật tồn tại; chỉ lần tải mới chờ chính sách mạng được thỏa mãn, hoãn lại gọn gàng thay vì báo lỗi.
+Bản thân lần check manifest vẫn miễn phí trên bất kỳ mạng nào, nên bạn luôn biết có một bản cập nhật tồn tại. Chỉ lần tải mới chờ chính sách mạng được thỏa mãn, hoãn lại gọn gàng thay vì báo lỗi.
 
 ## Xem thêm
 

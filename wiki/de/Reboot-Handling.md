@@ -1,3 +1,28 @@
+<!--
+  ======================================================================
+   VDLiveUpdate (VDLU)  ::  flashless, incremental module updates
+   A self-update engine for KernelSU/APatch/Magisk modules: fetch only the
+   files that changed, apply the live ones with no reboot, verified by ed25519.
+
+   Copyright (C) 2026  VD171
+   SPDX-License-Identifier: Apache-2.0
+
+   Licensed under the Apache License, Version 2.0; you may obtain a copy at
+   http://www.apache.org/licenses/LICENSE-2.0
+
+   Site           : https://vd171.ru
+   Site           : https://vd.priv8.ru
+   Site           : https://vd171.github.io/VD-Modules/
+   Source         : https://github.com/VD171/VDLiveUpdate
+   GitHub         : @VD171 https://github.com/VD171
+   XDA-Developers : @VD171 https://xdaforums.com/m/vd171.4699873/
+   Telegram       : @VD_Priv8 https://t.me/VD_Priv8
+   Channel        : @Priv8_VD https://t.me/Priv8_VD
+   Discord        : @VD.Priv8 https://discord.com/users/1296831918989639721
+   E-mail         : vd.priv8@pm.me
+  ======================================================================
+-->
+
 # Reboot Handling
 
 Der ganze Sinn von VDLU ist, ein Modul zu aktualisieren, ohne es neu zu flashen, und, wo immer möglich, ohne überhaupt neu zu starten. Die meisten Dateien in einem Modul können ersetzt werden, während das Gerät läuft. Ein paar können es wirklich nicht, weil der Kernel oder der Zygote-Prozess sie bereits gemappt hat und eine Änderung erst beim nächsten Boot bemerkt.
@@ -18,7 +43,7 @@ Jeder Datei im Feed wird eine Klasse zugewiesen. Der Producer kann sie im Manife
 
 **LIVE** ist der häufige Fall: Web-UI-Assets, Binaries, Skripte, die bei Bedarf gelesen werden, Konfig-Dateien, `module.prop` und alles andere, das nicht von den Regeln unten erfasst wird. Eine Live-Datei wird gesichert und dann atomar über das Ziel umbenannt, während das System läuft. Kein Neustart, und die Änderung ist in dem Moment wirksam, in dem das Rename landet.
 
-**SOFT** sind die eigenen Lebenszyklus-Skripte des Moduls: `service.sh`, `post-fs-data.sh` und `boot-completed.sh`. Diese werden genau wie LIVE-Dateien live angewendet, sodass die neue Kopie bereits auf der Platte ist. Der Grund, warum sie ihre eigene Klasse bekommen, ist, dass das laufende System die alte Kopie diesen Boot bereits ausgeführt hat; die neue läuft einfach nächsten Boot, ohne Inszenierung und ohne Banner. Es gibt nichts zu verschieben, nur eine natürliche Übergabe.
+**SOFT** sind die eigenen Lebenszyklus-Skripte des Moduls: `service.sh`, `post-fs-data.sh` und `boot-completed.sh`. Diese werden genau wie LIVE-Dateien live angewendet, sodass die neue Kopie bereits auf der Platte ist. Der Grund, warum sie ihre eigene Klasse bekommen, ist, dass das laufende System die alte Kopie diesen Boot bereits ausgeführt hat. Die neue läuft einfach nächsten Boot, ohne Inszenierung und ohne Banner. Es gibt nichts zu verschieben, nur eine natürliche Übergabe.
 
 **REBOOT-hard** ist der kleine Satz, der sich unter einem laufenden System nicht ändern kann:
 
@@ -72,13 +97,13 @@ Die inszenierten Dateien werden vom `boot`-Befehl angewendet, den das Host-Modul
 5. hasht die jetzt an ihrem Platz befindliche Datei erneut, um zu bestätigen, dass der Tausch korrekt landete;
 6. markiert sie als angewendet.
 
-Erst wenn jede inszenierte Datei getauscht und erneut verifiziert ist, schließt die Transaktion von `PENDING_REBOOT` zu `DONE`. Schlägt ein Schritt fehl, zeichnet das Journal den Fehler auf und das Modul behält seine vorherigen Dateien; nichts wird halb getauscht gelassen.
+Erst wenn jede inszenierte Datei getauscht und erneut verifiziert ist, schließt die Transaktion von `PENDING_REBOOT` zu `DONE`. Schlägt ein Schritt fehl, zeichnet das Journal den Fehler auf und das Modul behält seine vorherigen Dateien. Nichts wird halb getauscht gelassen.
 
 Weil der Tausch eine Folge von erneutem Hashen und atomaren Umbenennungen ist, ist das Ausführen von `boot` sicher, selbst wenn es letztes Mal unterbrochen wurde. Es nimmt die inszenierten Dateien einfach wieder auf.
 
 ## auto_on_reboot
 
-Die Inszenierung ist nur die Hälfte eines neustartfreien Gefühls; die andere Hälfte ist, dass der Nutzer sich nie merken sollte, den Tausch auszuführen. Mit `auto_on_reboot=1` in der Konfig ruft das `post-fs-data.sh` des Host-Moduls `update.sh boot` bei jedem Boot auf. Das bedeutet:
+Die Inszenierung ist nur die Hälfte eines neustartfreien Gefühls. Die andere Hälfte ist, dass der Nutzer sich nie merken sollte, den Tausch auszuführen. Mit `auto_on_reboot=1` in der Konfig ruft das `post-fs-data.sh` des Host-Moduls `update.sh boot` bei jedem Boot auf. Das bedeutet:
 
 - wenn eine Transaktion auf einen Neustart wartet, werden die inszenierten Dateien automatisch getauscht, bevor zygote startet, und der Nutzer findet sich einfach vollständig auf der neuen Version wieder;
 - wenn nichts aussteht, kann `boot` einen frischen Zyklus laufen und alles anwenden, einschließlich einer `.so`, in diesem einen Boot, da es bereits pre-zygote läuft.
@@ -94,7 +119,7 @@ Manchmal will `boot` den Feed prüfen, aber das Gerät hat noch kein Netz. VDLU 
 - vor jedem Versuch prüft es, ob das Netzwerk erlaubt ist, mit einer Kernel-Route-Abfrage, die kein Paket sendet und das Funkmodul nicht weckt;
 - es versucht nie einen deterministischen Fehler erneut, wie eine schlechte Signatur oder ein blockiertes Downgrade, nur einen echten Netzwerk-abwesend-Zustand.
 
-Die Manifest-Prüfung selbst bleibt in jedem Netzwerk gratis, sodass du immer erfährst, dass ein Update existiert; nur der Download wartet darauf, dass die Netzwerkrichtlinie erfüllt ist, und verschiebt sauber, statt zu fehlern.
+Die Manifest-Prüfung selbst bleibt in jedem Netzwerk gratis, sodass du immer erfährst, dass ein Update existiert. Nur der Download wartet darauf, dass die Netzwerkrichtlinie erfüllt ist, und verschiebt sauber, statt zu fehlern.
 
 ## Siehe auch
 
