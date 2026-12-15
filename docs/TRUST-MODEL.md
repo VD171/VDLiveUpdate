@@ -46,7 +46,8 @@ that asks for more than it implements. Older vendored engines are expected to
 
 | ENGINE_VERSION | status |
 |---|---|
-| 9 (current) | supported: the `check` verb always returns parseable JSON (`busy`/`offline`/`check_failed`, never an empty response) and bounds the manifest fetch time, so the WebUI stays responsive during a concurrent check |
+| 10 (current) | supported: `clear_stale_journal` also runs at the start of `run`/`resume` (not only `boot`), so a module reflashed to a higher `versionCode` cannot resume a stale downgrade plan when run or resume fires before a reboot (closes the pre-reboot revert-ahead-of-feed window) |
+| 9 | superseded: the `check` verb always returns parseable JSON (`busy`/`offline`/`check_failed`, never an empty response) and bounds the manifest fetch time, so the WebUI stays responsive during a concurrent check |
 | 8 | superseded: ABI-aware plan reduction (drops other-ABI paths so a pruned per-ABI install stops re-fetching the universal-full tree; a pure reduction run after `validate_plan`, fail-safe when the device ABI is undetectable) |
 | 7 | superseded: never revert a module ahead of the feed (the live installed `versionCode` floors the "from" version), boot self-heal of a stale downgrade plan |
 | 6 | superseded: boot self-heal of a stale `target <= 0` journal (a removed stub's baseline 0 no longer drives any UI or boot action) |

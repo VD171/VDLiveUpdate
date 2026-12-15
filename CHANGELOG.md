@@ -28,6 +28,15 @@
 Notable changes to the VDLU engine. Entries track ENGINE_VERSION, the on-device compatibility gate a
 signed manifest declares via `engine_min`.
 
+## ENGINE_VERSION 10 (2026-12-15)
+- Engine (revert-ahead self-heal in run/resume): `clear_stale_journal` ran only in `cmd_boot`; `cmd_run`
+  and `cmd_resume` resumed a persisted target without it. A module reflashed to a higher `versionCode`
+  leaves a stale downgrade plan (`target < installed`); triggering run or resume BEFORE a reboot applied
+  that plan, reverting the module ahead of the feed. Both `run` and `resume` now call `clear_stale_journal`
+  right after `acquire_lock`, mirroring `cmd_boot`, which closes the pre-reboot window.
+- Backward-compatible: `engine_min` is unchanged (no manifest needs the new engine). The bump keeps
+  `ENGINE_VERSION` honest per the "any check or apply logic change bumps this" rule.
+
 ## ENGINE_VERSION 9 (2026-11-27)
 - `check` (robustness): a busy lock or an offline/failed check now always returns parseable JSON on
   stdout and exits 0 (`{"ok":false,"error":"busy"|"offline"|"check_failed"}`), keeping the diagnostic
