@@ -55,7 +55,7 @@ Deze gedragscode geldt in alle projectruimtes (de repository, issues, pull reque
 
 ## Handhaving
 
-Meld onacceptabel gedrag aan **vd.priv8@pm.me**. Meldingen worden discreet behandeld. Beheerders mogen bijdragen en opmerkingen die deze gedragscode schenden verwijderen, bewerken of weigeren, en mogen bijdragers verbannen voor gedrag dat zij ongepast, bedreigend of schadelijk achten.
+Onaanvaardbaar gedrag kan privé worden gemeld aan de beheerder (zie [SECURITY.md](SECURITY.md) voor contact). Meldingen worden discreet behandeld. Beheerders mogen bijdragen en opmerkingen die deze gedragscode schenden verwijderen, bewerken of weigeren, en mogen bijdragers verbannen voor gedrag dat zij ongepast, bedreigend of schadelijk achten.
 
 ## Bronvermelding
 

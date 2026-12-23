@@ -58,7 +58,7 @@ her resmi kanal) ve biri projeyi kamuya açık olarak temsil ederken geçerlidir
 
 ## Uygulama
 
-Kabul edilemez davranışları **vd.priv8@pm.me** adresine bildirin. Bildirimler ihtiyatlı bir şekilde ele
+Kabul edilemez davranışlar bakımcıya özel olarak bildirilebilir (iletişim için [SECURITY.md](SECURITY.md) dosyasına bakın). Bildirimler ihtiyatlı bir şekilde ele
 alınır. Bakımcılar, bu Davranış Kuralları'nı ihlal eden katkıları ve yorumları kaldırabilir,
 düzenleyebilir veya reddedebilir ve uygunsuz, tehditkâr ya da zararlı gördükleri davranışlar nedeniyle
 katkıda bulunanları yasaklayabilir.

@@ -59,7 +59,7 @@ varje officiell kanal som listas i README) och när någon representerar projekt
 
 ## Efterlevnad
 
-Rapportera oacceptabelt beteende till **vd.priv8@pm.me**. Rapporter hanteras diskret. Underhållare får
+Oacceptabelt beteende kan rapporteras privat till underhållaren (se [SECURITY.md](SECURITY.md) för kontakt). Rapporter hanteras diskret. Underhållare får
 ta bort, redigera eller avvisa bidrag och kommentarer som bryter mot den här uppförandekoden, och får
 stänga av bidragsgivare för beteende de anser olämpligt, hotfullt eller skadligt.
 

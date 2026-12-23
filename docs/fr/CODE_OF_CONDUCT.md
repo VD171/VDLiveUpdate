@@ -61,7 +61,7 @@ public.
 
 ## Application
 
-Signalez les comportements inacceptables à **vd.priv8@pm.me**. Les signalements sont traités avec
+Les comportements inacceptables peuvent être signalés en privé au mainteneur (voir [SECURITY.md](SECURITY.md) pour le contact). Les signalements sont traités avec
 discrétion. Les mainteneurs peuvent retirer, modifier ou rejeter les contributions et commentaires qui
 enfreignent ce Code de conduite, et peuvent bannir les contributeurs dont le comportement leur paraît
 inapproprié, menaçant ou nuisible.

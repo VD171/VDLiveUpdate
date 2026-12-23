@@ -60,7 +60,7 @@ pubblico.
 
 ## Applicazione
 
-Segnala comportamenti inaccettabili a **vd.priv8@pm.me**. Le segnalazioni sono trattate con
+I comportamenti inaccettabili possono essere segnalati privatamente al manutentore (vedi [SECURITY.md](SECURITY.md) per i contatti). Le segnalazioni sono trattate con
 discrezione. I manutentori possono rimuovere, modificare o rifiutare contributi e commenti che violano
 questo Codice di Condotta, e possono bandire i contributori per comportamenti che ritengono inopportuni,
 minacciosi o dannosi.

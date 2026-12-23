@@ -60,7 +60,7 @@ proyecto en público.
 
 ## Aplicación
 
-Informa de comportamientos inaceptables a **vd.priv8@pm.me**. Los informes se tratan con discreción.
+El comportamiento inaceptable se puede reportar de forma privada al mantenedor (ver [SECURITY.md](SECURITY.md) para el contacto). Los informes se tratan con discreción.
 Los mantenedores pueden eliminar, editar o rechazar contribuciones y comentarios que infrinjan este
 Código de conducta, y pueden vetar a quienes colaboren con un comportamiento que consideren
 inapropiado, amenazante o dañino.

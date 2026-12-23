@@ -60,7 +60,7 @@ reprezentuje projekt publicznie.
 
 ## Egzekwowanie
 
-Zgłaszaj niedopuszczalne zachowania na adres **vd.priv8@pm.me**. Zgłoszenia są rozpatrywane dyskretnie.
+Niedopuszczalne zachowania można zgłaszać prywatnie opiekunowi (zobacz [SECURITY.md](SECURITY.md), aby uzyskać kontakt). Zgłoszenia są rozpatrywane dyskretnie.
 Opiekunowie mogą usuwać, edytować lub odrzucać wkład i komentarze naruszające ten Kodeks postępowania,
 a także mogą zbanować osoby, których zachowanie uznają za niewłaściwe, groźne lub szkodliwe.
 

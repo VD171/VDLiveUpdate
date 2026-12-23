@@ -61,7 +61,7 @@ und jedem offiziellen Kanal, der in der README aufgeführt ist) und wenn jemand 
 
 ## Durchsetzung
 
-Melde inakzeptables Verhalten an **vd.priv8@pm.me**. Meldungen werden diskret behandelt. Betreuer
+Inakzeptables Verhalten kann privat an den Maintainer gemeldet werden (siehe [SECURITY.md](SECURITY.md) für Kontakt). Meldungen werden diskret behandelt. Betreuer
 können Beiträge und Kommentare, die gegen diesen Verhaltenskodex verstoßen, entfernen, bearbeiten
 oder ablehnen und können Mitwirkende für Verhalten sperren, das sie als unangemessen, bedrohlich oder
 schädlich erachten.

@@ -59,7 +59,7 @@ a na jakémkoli oficiálním kanálu uvedeném v README), i když někdo projekt
 
 ## Vymáhání
 
-Nepřijatelné chování nahlas na **vd.priv8@pm.me**. S hlášeními se nakládá diskrétně. Správci mohou
+Nepřijatelné chování lze soukromě nahlásit správci (kontakt viz [SECURITY.md](SECURITY.md)). S hlášeními se nakládá diskrétně. Správci mohou
 odstranit, upravit nebo odmítnout příspěvky a komentáře, které tento kodex chování porušují, a mohou
 zablokovat přispěvatele za chování, které považují za nevhodné, výhrůžné nebo škodlivé.
 

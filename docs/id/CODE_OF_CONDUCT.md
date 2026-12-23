@@ -59,7 +59,7 @@ yang tercantum di README) serta ketika seseorang mewakili proyek di depan umum.
 
 ## Penegakan
 
-Laporkan perilaku yang tidak dapat diterima ke **vd.priv8@pm.me**. Laporan ditangani secara hati-hati.
+Perilaku yang tidak dapat diterima dapat dilaporkan secara pribadi kepada maintainer (lihat [SECURITY.md](SECURITY.md) untuk kontak). Laporan ditangani secara hati-hati.
 Para pengelola dapat menghapus, menyunting, atau menolak kontribusi dan komentar yang melanggar Kode
 Etik ini, serta dapat memblokir kontributor atas perilaku yang mereka anggap tidak pantas, mengancam,
 atau merugikan.

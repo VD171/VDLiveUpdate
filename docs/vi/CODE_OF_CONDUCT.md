@@ -59,7 +59,7 @@ chính thức nào được liệt kê trong README) và khi ai đó đại di�
 
 ## Thực thi
 
-Hãy báo cáo hành vi không thể chấp nhận tới **vd.priv8@pm.me**. Các báo cáo được xử lý một cách kín
+Hành vi không thể chấp nhận có thể được báo cáo riêng cho người bảo trì (xem [SECURITY.md](SECURITY.md) để biết cách liên hệ). Các báo cáo được xử lý một cách kín
 đáo. Người bảo trì có thể gỡ bỏ, chỉnh sửa, hoặc từ chối các đóng góp và bình luận vi phạm Quy tắc ứng
 xử này, và có thể cấm những người đóng góp vì hành vi mà họ cho là không phù hợp, đe dọa, hoặc gây hại.
 
