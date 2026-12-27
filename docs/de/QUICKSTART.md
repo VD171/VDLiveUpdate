@@ -32,7 +32,7 @@
 Eine Copy-paste-Checkliste, um **VDLiveUpdate** in ein Modul zu vendorisieren. VDLU ist selbst
 kein Modul: es wird in `<module>/vdlu/` abgelegt und innerhalb des Zips deines Moduls
 ausgeliefert. Für das vollständige Rationale siehe [`INTERFACES.md`](INTERFACES.md) (den
-Nahtvertrag), [`ENGINE.md`](ENGINE.md), [`PRODUCER.md`](PRODUCER.md) und [`WEBUI.md`](WEBUI.md).
+Schnittstellenvertrag), [`ENGINE.md`](ENGINE.md), [`PRODUCER.md`](PRODUCER.md) und [`WEBUI.md`](WEBUI.md).
 
 Ersetze `<id>` durch deine Signierschlüssel-id, `<abi>` durch die Geräte-ABI(s), die du
 auslieferst (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`), und `<module>` durch deinen

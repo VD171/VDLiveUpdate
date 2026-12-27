@@ -80,7 +80,7 @@ Une mise à jour headless, c'est `check` pour voir s'il y a quelque chose en att
 - `ERROR` porte la raison dans `error`, les fichiers LIVE appliqués sont annulés depuis `rollback/`, le module n'est jamais laissé à moitié appliqué.
 - `cancelled:true` avec `error:null` est un arrêt propre, le journal reste reprenable.
 
-## Le contrat de couture
+## Le contrat d'interface
 
 Chaque composant (moteur, producteur, WebUI) se conforme à [`INTERFACES.md`](INTERFACES.md), la loi de convergence. Les verbes de la CLI, le schéma du `manifest.json`, les clés du `journal.json` et les clés de config qui y sont définies sont **immuables**, traitez ce fichier comme la seule source de vérité et alignez-vous dessus avant de changer l'un d'eux. Pour les internes du moteur (la transaction reprenable, les garanties de rigueur, l'exclusion du trust-anchor) voir [`ENGINE.md`](ENGINE.md), pour le côté flux (construire et signer le flux adressé par contenu) voir [`PRODUCER.md`](PRODUCER.md).
 

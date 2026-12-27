@@ -80,7 +80,7 @@ O `status` (e o arquivo vivo em `$VDLU_DIR/journal.json`) é o contrato de progr
 - `ERROR` carrega o motivo em `error`, os arquivos LIVE aplicados são revertidos de `rollback/`, o módulo nunca fica meio aplicado.
 - `cancelled:true` com `error:null` é uma parada limpa, o journal permanece retomável.
 
-## O contrato de costura
+## O contrato de interface
 
 Todo componente (motor, produtor, WebUI) se conforma a [`INTERFACES.md`](INTERFACES.md), a lei de convergência. Os verbos da CLI, o schema do `manifest.json`, as chaves do `journal.json` e as chaves de config definidas ali são **imutáveis**, trate esse arquivo como a única fonte da verdade e alinhe-se a ele antes de mudar qualquer um deles. Para os internos do motor (a transação retomável, as garantias de rigor, a exclusão do trust-anchor) veja [`ENGINE.md`](ENGINE.md), para o lado do feed (construir e assinar o feed endereçado por conteúdo) veja [`PRODUCER.md`](PRODUCER.md).
 

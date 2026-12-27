@@ -52,13 +52,13 @@ Ele foi feito para ser **vendorizado** dentro de um módulo (copiado para `<modu
 
 ## Por quê
 
-Uma atualização normal de módulo entrega o `.zip` inteiro de novo. Para um módulo grande, isso significa um rebaixamento enorme por causa de poucas linhas alteradas, e um manifesto de atualização estático só consegue apontar para um `zipUrl`, então não consegue servir o flavor (ABI, full vs lite) que o aparelho realmente tem. O VDLU compara a árvore **instalada** com um feed assinado e baixa apenas os deltas, então um install arm64-full continua arm64-full, um install lite continua lite, e a maioria das atualizações se aplica ao vivo.
+Uma atualização normal de módulo entrega o `.zip` inteiro de novo. Para um módulo grande, isso significa baixar tudo de novo por causa de poucas linhas alteradas, e um manifesto de atualização estático só consegue apontar para um `zipUrl`, então não consegue servir o flavor (ABI, full vs lite) que o aparelho realmente tem. O VDLU compara a árvore **instalada** com um feed assinado e baixa apenas os deltas, então um install arm64-full continua arm64-full, um install lite continua lite, e a maioria das atualizações se aplica ao vivo.
 
 ## Como funciona
 
 - **Produtor (PC / release):** o `vdlu-pack` transforma a árvore de um módulo em um feed endereçado por conteúdo (`manifest.json` + `blobs/<sha256>`, gzip, dedup, `delete[]`), `vdlu-keygen` / `vdlu-sign` (ed25519), o `vdlu-gc` poda blobs órfãos por referência aos últimos N manifestos (fail-safe, dry-run por padrão).
 - **Motor (aparelho):** POSIX sh, sem `jq`. O `update.sh` (`check | run | resume | boot | status | cancel`) roda DIFF -> FETCH -> APPLY -> COMMIT como uma **transação retomável** (journal), com rollback e um lock de `mkdir`. A assinatura é verificada pelo `ed25519-mini` embarcado (sem `openssl` no aparelho).
-- **WebUI:** um painel de Updates plug-and-play (toast de progresso, cancelar, banner de reboot), JS puro.
+- **WebUI:** um painel de Atualizações pronto para encaixar (toast de progresso, cancelar, banner de reboot), JS puro.
 
 ## Perfis
 
@@ -67,7 +67,7 @@ Uma atualização normal de módulo entrega o `.zip` inteiro de novo. Para um m�
 
 ## Adote no seu módulo
 
-Vendorize `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` em `<module>/vdlu/`, embarque sua **chave pública raw de 32 bytes** como `vdlu/keyring/<id>.pub`, adicione um `config` (perfil + fonte), fie os gatilhos (`post-fs-data.sh` pré-zygote para autoatualização no boot, um gatilho de abertura da WebUI) e adicione `vdlu-pack` + `vdlu-sign` ao seu release. Veja [`docs/QUICKSTART.md`](docs/QUICKSTART.md) para um template pronto.
+Vendorize `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` em `<module>/vdlu/`, embarque sua **chave pública raw de 32 bytes** como `vdlu/keyring/<id>.pub`, adicione um `config` (perfil + fonte), ligue os gatilhos (`post-fs-data.sh` pré-zygote para autoatualização no boot, um gatilho de abertura da WebUI) e adicione `vdlu-pack` + `vdlu-sign` ao seu release. Veja [`docs/QUICKSTART.md`](docs/QUICKSTART.md) para um template pronto.
 
 ## Segurança
 
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # então run 
 
 ## Agentes de IA
 
-O engine é controlado inteiramente pela shell (`sh engine/update.sh <check|run|resume|boot|status|cancel>` imprime um status legível por máquina), então um agente de IA pode verificar, aplicar e retomar uma atualização sem interface. O contrato de costura entre os componentes está em [`docs/INTERFACES.md`](docs/INTERFACES.md), e patches de IA passam pelo mesmo nível de revisão que qualquer outro.
+O engine é controlado inteiramente pela shell (`sh engine/update.sh <check|run|resume|boot|status|cancel>` imprime um status legível por máquina), então um agente de IA pode verificar, aplicar e retomar uma atualização sem interface. O contrato de interface entre os componentes está em [`docs/INTERFACES.md`](docs/INTERFACES.md), e patches de IA passam pelo mesmo nível de revisão que qualquer outro.
 
 ## Documentação
 
-- [`INTERFACES.md`](docs/INTERFACES.md): o contrato de costura entre os componentes (a lei da convergência, trate-o como imutável).
+- [`INTERFACES.md`](docs/INTERFACES.md): o contrato de interface entre os componentes (a lei da convergência, trate-o como imutável).
 - [`ENGINE.md`](docs/ENGINE.md): o engine do lado do dispositivo (`update.sh`): a transação retomável DIFF -> FETCH -> APPLY -> COMMIT.
 - [`PRODUCER.md`](docs/PRODUCER.md): o lado do PC/release: construir e assinar o feed endereçado por conteúdo (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): o widget encaixável do painel Updates (toast de progresso, cancelar, banner de reboot).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): um guia de adoção passo a passo e snippets de fiação.
+- [`WEBUI.md`](docs/WEBUI.md): o widget encaixável do painel de Atualizações (toast de progresso, cancelar, banner de reboot).
+- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): um guia de adoção passo a passo e os trechos de integração.
 
 ## Veja também
 

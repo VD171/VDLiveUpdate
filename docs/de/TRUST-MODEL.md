@@ -33,7 +33,7 @@ VDLiveUpdate (VDLU) wendet **flashless Root-Updates** auf ein Live-Modul an: es 
 nach `/data/adb/modules/<mod>` und swapt beim Boot eine Zygisk-`.so`. Jedes Feld eines
 geholten Manifests (`path`, `sha256`, `delete[]`, `mode`, ...) ist **feindliche Eingabe**.
 Ein vergifteter Feed oder ein MITM liefert es. Diese Seite ist das Vertrauensmodell und die
-Richtlinie zur verantwortungsvollen Offenlegung. Den vollständigen Nahtvertrag siehe
+Richtlinie zur verantwortungsvollen Offenlegung. Den vollständigen Schnittstellenvertrag siehe
 [`INTERFACES.md`](INTERFACES.md), und die Engine-/Producer-Interna in [`ENGINE.md`](ENGINE.md)
 und [`PRODUCER.md`](PRODUCER.md), die Wiki-Seite **Security-and-Trust-Model** trägt dasselbe
 Modell für Leser außerhalb des Repos.
@@ -154,7 +154,7 @@ Melde-Thread.
 
 ## Siehe auch
 
-- [`INTERFACES.md`](INTERFACES.md) - der unveränderliche Nahtvertrag (§5 config, §6 Signatur, §11 Toolchain).
+- [`INTERFACES.md`](INTERFACES.md) - der unveränderliche Schnittstellenvertrag (§5 config, §6 Signatur, §11 Toolchain).
 - [`ENGINE.md`](ENGINE.md) - die Device-seitige Engine und ihr Zustandsautomat.
 - [`PRODUCER.md`](PRODUCER.md) - Packen, Signieren, Kanonisierung und Schlüsselrotation.
 - Wiki: **Security-and-Trust-Model**.

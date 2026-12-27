@@ -31,7 +31,7 @@
 
 Une checklist copier-coller pour vendorer **VDLiveUpdate** dans un module. VDLU n'est pas un
 module en soi : il est déposé dans `<module>/vdlu/` et voyage dans le zip de ton module.
-Pour le rationale complet voir [`INTERFACES.md`](INTERFACES.md) (le contrat de couture),
+Pour le rationale complet voir [`INTERFACES.md`](INTERFACES.md) (le contrat d'interface),
 [`ENGINE.md`](ENGINE.md), [`PRODUCER.md`](PRODUCER.md) et [`WEBUI.md`](WEBUI.md).
 
 Remplace `<id>` par l'id de ta clé de signature, `<abi>` par la ou les ABI d'appareil que tu livres

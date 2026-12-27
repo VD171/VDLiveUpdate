@@ -32,7 +32,7 @@
 VDLU ist eine flashlose, inkrementelle Selbst-Update-Engine, die in KernelSU/APatch/Magisk-Module eingebettet wird.
 Beiträge sind willkommen.
 
-- Lies zuerst [INTERFACES.md](INTERFACES.md): es ist der Nahtvertrag zwischen den Komponenten (das Gesetz der
+- Lies zuerst [INTERFACES.md](INTERFACES.md): es ist der Schnittstellenvertrag zwischen den Komponenten (das Gesetz der
   Konvergenz). Behandle es als unveränderlich, sofern eine Änderung nicht über Engine, Producer und WebUI koordiniert wird.
 - Teste Ende zu Ende vor einem PR: `producer/vdlu-keygen`, `vdlu-pack`, `vdlu-sign`, dann die Engine
   (`check` / `run` / `boot`). Auch `sh -n engine/*.sh` und `node --check webui/vdlu.js`.

@@ -95,7 +95,7 @@ Die Engine wird vollständig über die Shell gesteuert (`sh engine/update.sh <ch
 
 ## Dokumentation
 
-- [`INTERFACES.md`](docs/INTERFACES.md): der Nahtvertrag zwischen den Komponenten (das Gesetz der Konvergenz, behandle ihn als unveränderlich).
+- [`INTERFACES.md`](docs/INTERFACES.md): der Schnittstellenvertrag zwischen den Komponenten (das Gesetz der Konvergenz, behandle ihn als unveränderlich).
 - [`ENGINE.md`](docs/ENGINE.md): die geräteseitige Engine (`update.sh`): die fortsetzbare Transaktion DIFF -> FETCH -> APPLY -> COMMIT.
 - [`PRODUCER.md`](docs/PRODUCER.md): die PC-/Release-Seite: Bau und Signierung des inhaltsadressierten Feeds (`vdlu-pack`, `vdlu-sign`).
 - [`WEBUI.md`](docs/WEBUI.md): das einbindbare Updates-Panel-Widget (Fortschritts-Toast, Abbrechen, Neustart-Banner).

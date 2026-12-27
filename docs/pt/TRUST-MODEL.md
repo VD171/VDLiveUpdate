@@ -33,7 +33,7 @@ O VDLiveUpdate (VDLU) aplica **atualizações root flashless** a um módulo vivo
 em `/data/adb/modules/<mod>` e troca uma `.so` Zygisk no boot. Todo campo de um manifesto
 buscado (`path`, `sha256`, `delete[]`, `mode`, ...) é **input hostil**. Uma fonte
 envenenada ou um MITM o entrega. Esta página é o modelo de confiança e a política de
-divulgação responsável. Para o contrato de costura completo veja [`INTERFACES.md`](INTERFACES.md),
+divulgação responsável. Para o contrato de interface completo veja [`INTERFACES.md`](INTERFACES.md),
 e os internos do engine/producer em [`ENGINE.md`](ENGINE.md) e
 [`PRODUCER.md`](PRODUCER.md), a página de wiki **Security-and-Trust-Model** carrega o
 mesmo modelo para leitores fora do repo.
@@ -150,7 +150,7 @@ entrada no `CHANGELOG.md`, coordene o timing da divulgação na thread do report
 
 ## Veja também
 
-- [`INTERFACES.md`](INTERFACES.md) - o contrato de costura imutável (§5 config, §6 assinatura, §11 toolchain).
+- [`INTERFACES.md`](INTERFACES.md) - o contrato de interface imutável (§5 config, §6 assinatura, §11 toolchain).
 - [`ENGINE.md`](ENGINE.md) - o engine device-side e sua máquina de estados.
 - [`PRODUCER.md`](PRODUCER.md) - packing, assinatura, canonicalização, e rotação de chave.
 - Wiki: **Security-and-Trust-Model**.

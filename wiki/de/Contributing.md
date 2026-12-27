@@ -36,7 +36,7 @@ VDLU besteht aus Skripten (POSIX sh, ein wenig Python auf der Release-Seite, Van
 WebUI), sodass es keinen Build-Schritt gibt. Du verifizierst eine Änderung, indem du die Pipeline
 end-to-end ausführst und jedes Teil statisch prüfst.
 
-## Nahtvertrag zuerst
+## Schnittstellenvertrag zuerst
 
 Der Schnittstellenvertrag zwischen den Komponenten (die CLI-Signaturen, Dateinamen und
 JSON-Schlüssel, die von der Engine, dem Producer und der WebUI geteilt werden) ist das **Gesetz der

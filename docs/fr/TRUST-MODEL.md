@@ -33,7 +33,7 @@ VDLiveUpdate (VDLU) applique des **mises à jour root flashless** à un module v
 dans `/data/adb/modules/<mod>` et swappe un `.so` Zygisk au boot. Chaque champ d'un
 manifeste récupéré (`path`, `sha256`, `delete[]`, `mode`, ...) est une **entrée hostile**. Un
 feed empoisonné ou un MITM le livre. Cette page est le modèle de confiance et la politique de
-divulgation responsable. Pour le contrat de couture complet voir [`INTERFACES.md`](INTERFACES.md),
+divulgation responsable. Pour le contrat d'interface complet voir [`INTERFACES.md`](INTERFACES.md),
 et les internes engine/producer dans [`ENGINE.md`](ENGINE.md) et
 [`PRODUCER.md`](PRODUCER.md), la page wiki **Security-and-Trust-Model** porte le
 même modèle pour les lecteurs hors du repo.
@@ -148,7 +148,7 @@ reproduit le problème. Les correctifs sont publiés comme un nouveau `ENGINE_VE
 
 ## Voir aussi
 
-- [`INTERFACES.md`](INTERFACES.md) - le contrat de couture immuable (§5 config, §6 signature, §11 toolchain).
+- [`INTERFACES.md`](INTERFACES.md) - le contrat d'interface immuable (§5 config, §6 signature, §11 toolchain).
 - [`ENGINE.md`](ENGINE.md) - l'engine côté appareil et sa machine à états.
 - [`PRODUCER.md`](PRODUCER.md) - packing, signature, canonicalisation, et rotation de clés.
 - Wiki : **Security-and-Trust-Model**.

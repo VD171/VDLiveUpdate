@@ -32,7 +32,7 @@
 VDLU est un engine d'auto-mise-à-jour flashless et incrémentale vendorisé dans les modules KernelSU/APatch/Magisk.
 Les contributions sont bienvenues.
 
-- Lis [INTERFACES.md](INTERFACES.md) d'abord : c'est le contrat de couture entre les composants (la loi de
+- Lis [INTERFACES.md](INTERFACES.md) d'abord : c'est le contrat d'interface entre les composants (la loi de
   convergence). Traite-le comme immuable sauf si un changement est coordonné à travers l'engine, le producer et la WebUI.
 - Teste de bout en bout avant un PR : `producer/vdlu-keygen`, `vdlu-pack`, `vdlu-sign`, puis l'engine
   (`check` / `run` / `boot`). Aussi `sh -n engine/*.sh` et `node --check webui/vdlu.js`.

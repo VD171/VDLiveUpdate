@@ -183,7 +183,7 @@ Non è fatale se assente (il dispositivo parte semplicemente da `0` al primo agg
 
 Questa è l'intera adozione. `sh -n <module>/vdlu/update.sh` deve passare, testa il
 producer e l'engine end-to-end come mostrato in [`PRODUCER.md`](PRODUCER.md) e nel README
-di root prima di spedire.
+principale prima di pubblicare.
 
 <!-- doc-footer -->
 

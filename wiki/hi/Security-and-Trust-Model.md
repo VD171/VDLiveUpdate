@@ -95,7 +95,7 @@ VDLU दो trust profiles में से एक में चलता है
 - **Downgrade blocked है।** एक manifest जिसका `version` इंस्टॉल version से कम है, मना कर दिया जाता है। एक attacker आपको एक ज्ञात-vulnerable build पर वापस roll नहीं कर सकता।
 - यह किसी भी ऐसे module के लिए profile है जो `https://` के ऊपर public को distribute किया जाता है।
 
-### `trusted` (private, SSH-staged source)
+### `trusted` (निजी, SSH से स्टेज किया गया स्रोत)
 
 - Signature verification **best-effort** है: source एक private `file://` या SSH-staged feed है जिसे आप नियंत्रित करते हैं, तो एक गायब या unverifiable signature hard-abort नहीं करती।
 - **लेकिन हर blob का `sha256` फिर भी जाँचा जाता है, हमेशा।** `trusted` *किसने manifest sign किया* इसे ढील देता है, कभी *bytes plan से मेल खाते हैं या नहीं* इसे नहीं। Content integrity दोनों profiles में गैर-परक्राम्य है।

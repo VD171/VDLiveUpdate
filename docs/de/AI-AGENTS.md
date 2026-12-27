@@ -80,7 +80,7 @@ Ein headless Update ist `check`, um zu sehen, ob etwas ansteht, `run`, um alles 
 - `ERROR` trägt den Grund in `error`, die angewendeten LIVE-Dateien werden aus `rollback/` zurückgesetzt, das Modul bleibt nie halb angewendet.
 - `cancelled:true` mit `error:null` ist ein sauberer Stopp, das Journal bleibt fortsetzbar.
 
-## Der Nahtvertrag
+## Der Schnittstellenvertrag
 
 Jede Komponente (Engine, Producer, WebUI) richtet sich nach [`INTERFACES.md`](INTERFACES.md), dem Gesetz der Konvergenz. Die CLI-Verben, das `manifest.json`-Schema, die `journal.json`-Schlüssel und die dort definierten Config-Schlüssel sind **unveränderlich**, behandle diese Datei als einzige Quelle der Wahrheit und richte dich nach ihr aus, bevor du etwas davon änderst. Für die Engine-Interna (die fortsetzbare Transaktion, die Rigoros-Garantien, die Trust-Anchor-Ausschlusslogik) siehe [`ENGINE.md`](ENGINE.md), für die Feed-Seite (den inhaltsadressierten Feed bauen und signieren) siehe [`PRODUCER.md`](PRODUCER.md).
 

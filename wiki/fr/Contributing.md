@@ -36,7 +36,7 @@ VDLU, ce sont des scripts (`sh` POSIX, un peu de Python du côté publication, d
 WebUI), de sorte qu'il n'y a pas d'étape de build. Vous vérifiez un changement en exécutant le pipeline
 de bout en bout et en vérifiant statiquement chaque pièce.
 
-## Le contrat de couture d'abord
+## Le contrat d'interface d'abord
 
 Le contrat d'interface entre les composants (les signatures de CLI, les noms de fichiers et
 les clés JSON partagés par le moteur, le producteur et la WebUI) est la **loi de

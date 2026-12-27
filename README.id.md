@@ -58,7 +58,7 @@ Pembaruan modul biasa mengirim ulang seluruh `.zip`. Untuk modul besar, itu bera
 
 - **Producer (PC / rilis):** `vdlu-pack` mengubah pohon modul menjadi feed ber-alamat-konten (`manifest.json` + `blobs/<sha256>`, gzip, dedup, `delete[]`), `vdlu-keygen` / `vdlu-sign` (ed25519), `vdlu-gc` memangkas blob yatim berdasarkan referensi ke N manifest terakhir (fail-safe, dry-run secara default).
 - **Engine (perangkat):** POSIX sh, tanpa `jq`. `update.sh` (`check | run | resume | boot | status | cancel`) menjalankan DIFF -> FETCH -> APPLY -> COMMIT sebagai **transaksi yang dapat dilanjutkan (resumable)** (journal), dengan rollback dan kunci `mkdir`. Tanda tangan diverifikasi oleh `ed25519-mini` yang tertanam (tanpa `openssl` di perangkat).
-- **WebUI:** panel Updates siap-pakai (toast kemajuan, cancel, banner reboot), vanilla JS.
+- **WebUI:** panel Pembaruan siap-pakai (toast kemajuan, cancel, banner reboot), vanilla JS.
 
 ## Profil
 
@@ -98,7 +98,7 @@ Engine dikendalikan sepenuhnya dari shell (`sh engine/update.sh <check|run|resum
 - [`INTERFACES.md`](docs/INTERFACES.md): kontrak sambungan (seam contract) antar komponen (hukum konvergensi, perlakukan sebagai tak-berubah).
 - [`ENGINE.md`](docs/ENGINE.md): engine sisi perangkat (`update.sh`): transaksi DIFF -> FETCH -> APPLY -> COMMIT yang dapat dilanjutkan.
 - [`PRODUCER.md`](docs/PRODUCER.md): sisi PC/rilis: membangun dan menandatangani feed ber-alamat konten (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): widget panel Updates siap pakai (toast progres, batal, banner reboot).
+- [`WEBUI.md`](docs/WEBUI.md): widget panel Pembaruan siap pakai (toast progres, batal, banner reboot).
 - [`docs/QUICKSTART.md`](docs/QUICKSTART.md): panduan adopsi langkah-demi-langkah dan potongan kode wiring.
 
 ## Lihat juga

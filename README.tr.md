@@ -58,7 +58,7 @@ Normal bir modül güncellemesi tüm `.zip`'i yeniden gönderir. Büyük bir mod
 
 - **Üretici (PC / release):** `vdlu-pack` bir modül ağacını içerik adresli bir akışa dönüştürür (`manifest.json` + `blobs/<sha256>`, gzip, dedup, `delete[]`), `vdlu-keygen` / `vdlu-sign` (ed25519), `vdlu-gc`, son N manifest'e referans yoluyla sahipsiz blobları budar (fail-safe, varsayılan olarak dry-run).
 - **Motor (cihaz):** POSIX sh, `jq` yok. `update.sh` (`check | run | resume | boot | status | cancel`), DIFF -> FETCH -> APPLY -> COMMIT akışını **sürdürülebilir bir işlem** (journal) olarak çalıştırır, rollback ve bir `mkdir` kilidiyle. İmza, gömülü `ed25519-mini` tarafından doğrulanır (cihazda `openssl` yok).
-- **WebUI:** yerleşik bir Updates paneli (ilerleme toast'u, iptal, yeniden başlatma banner'ı), vanilla JS.
+- **WebUI:** yerleşik bir Güncellemeler paneli (ilerleme toast'u, iptal, yeniden başlatma banner'ı), vanilla JS.
 
 ## Profiller
 
@@ -98,7 +98,7 @@ Motor tamamen kabuk üzerinden sürülür (`sh engine/update.sh <check|run|resum
 - [`INTERFACES.md`](docs/INTERFACES.md): bileşenler arasındaki ek yeri (seam) sözleşmesi (yakınsama yasası, değişmez olarak ele al).
 - [`ENGINE.md`](docs/ENGINE.md): cihaz tarafı motor (`update.sh`): sürdürülebilir DIFF -> FETCH -> APPLY -> COMMIT işlemi.
 - [`PRODUCER.md`](docs/PRODUCER.md): PC/sürüm tarafı: içerik adresli beslemeyi oluşturma ve imzalama (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): hazır Updates paneli widget'ı (ilerleme toast'ı, iptal, yeniden başlatma afişi).
+- [`WEBUI.md`](docs/WEBUI.md): hazır Güncellemeler paneli widget'ı (ilerleme toast'ı, iptal, yeniden başlatma afişi).
 - [`docs/QUICKSTART.md`](docs/QUICKSTART.md): adım adım bir benimseme kılavuzu ve bağlama parçacıkları.
 
 ## Ayrıca bakınız

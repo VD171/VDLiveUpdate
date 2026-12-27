@@ -59,8 +59,8 @@ seam 契约见 [`INTERFACES.md`](INTERFACES.md)，engine/producer 内部见 [`EN
 私下报告。对于安全 bug，**不要**开一个公开的 issue、PR 或论坛帖。请使用项目联系方式
 （见 [`CONTRIBUTING.md`](../CONTRIBUTING.md)）：
 
-- Telegram：**@VD_Priv8**（https://t.me/VD_Priv8）
-- 频道：**@Priv8_VD**（https://t.me/Priv8_VD）
+- Telegram：**@VD_Priv8** (https://t.me/VD_Priv8)
+- 频道：**@Priv8_VD** (https://t.me/Priv8_VD)
 - 邮箱：**vd.priv8@pm.me**
 
 请附上 engine 版本、使用中的 `profile`，以及一个能复现问题的清单或 feed。修复以一个带有 `CHANGELOG.md`

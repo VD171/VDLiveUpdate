@@ -56,7 +56,7 @@ problème. Nous répondrons dès que possible et nous vous créditerons si vous 
   sur l'appareil), et chaque blob est contrôlé par rapport à son `sha256` avant d'être
   utilisé.
 - Le profil hardened (la valeur par défaut publique) exige une signature valide et bloque
-  le downgrade. La version "de départ" est plafonnée par le `versionCode` du module
+  le downgrade. La version "de départ" a pour plancher le `versionCode` du module
   installé (lu depuis `module.prop`), de sorte qu'un module n'est jamais ramené derrière le
   feed.
 - La racine de confiance (la clé publique ed25519 brute du `keyring/` et les binaires de

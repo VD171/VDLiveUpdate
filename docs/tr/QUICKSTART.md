@@ -81,7 +81,7 @@ budayabilir.
 producer/vdlu-keygen <id> ./keys
 ```
 
-Bu, `<id>.pem` (priv, her cihazdan ve her repo push'undan uzak tutun), `<id>.pub` (PEM, yalnızca PC tarafı)
+Bu, `<id>.pem` (özel anahtar, her cihazdan ve her repo push'undan uzak tutun), `<id>.pub` (PEM, yalnızca PC tarafı)
 ve `<id>.pub.raw` (RAW 32 bayt, cihaz keyring'i için) yayar.
 
 ## 3. Ham public anahtarı gömün

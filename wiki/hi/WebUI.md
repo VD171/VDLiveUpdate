@@ -117,7 +117,7 @@ Toggles और numeric fields तुरंत save होते हैं और
 
 ---
 
-## i18n (per-language strings)
+## i18n (प्रति-भाषा स्ट्रिंग)
 
 हर UI string **English** पर default होती है, जो public multi-language modules के लिए तटस्थ विकल्प है। पूरा key map `vdlu.js` में `DEFAULT_I18N` object में रहता है (जो `VDLU.i18n` के रूप में भी expose होता है)। एक host `init({ i18n: ... })` को एक map पास करके keys के किसी भी subset को override करता है:
 

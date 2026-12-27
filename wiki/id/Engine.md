@@ -83,7 +83,7 @@ Fetch di-gate oleh kebijakan jaringan: sebuah feed dapat dibatasi ke Wi-Fi saja,
 
 **COMMIT.** Engine me-re-hash setiap file live dan soft yang disentuhnya. Hanya ketika semuanya cocok ia menulis `current.json`, menjadikan versi baru sebagai basis diff. Jika ada file kelas reboot yang di-stage, state menjadi `PENDING_REBOOT` alih-alih `DONE`, dan swap serta re-verify akhir terjadi kemudian di bawah perintah `boot`.
 
-## Fail-safe by construction
+## Aman dari kegagalan sejak rancangan
 
 Jaminan yang membuat ini aman dijalankan tanpa pengawasan:
 

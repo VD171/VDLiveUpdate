@@ -31,7 +31,7 @@
 
 Um checklist copia-e-cola para vendorizar o **VDLiveUpdate** num módulo. O VDLU não é um
 módulo em si: é largado em `<module>/vdlu/` e vai dentro do zip do seu módulo. Para o
-rationale completo veja [`INTERFACES.md`](INTERFACES.md) (o contrato de costura),
+rationale completo veja [`INTERFACES.md`](INTERFACES.md) (o contrato de interface),
 [`ENGINE.md`](ENGINE.md), [`PRODUCER.md`](PRODUCER.md) e [`WEBUI.md`](WEBUI.md).
 
 Substitua `<id>` pelo id da sua chave de assinatura, `<abi>` pela(s) ABI(s) do device que

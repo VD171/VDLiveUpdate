@@ -58,7 +58,7 @@ Una actualización de módulo normal vuelve a enviar el `.zip` completo. Para un
 
 - **Productor (PC / release):** `vdlu-pack` convierte un árbol de módulo en un feed direccionado por contenido (`manifest.json` + `blobs/<sha256>`, gzip, deduplicación, `delete[]`), `vdlu-keygen` / `vdlu-sign` (ed25519), `vdlu-gc` poda los blobs huérfanos por referencia a los últimos N manifiestos (a prueba de fallos, dry-run por defecto).
 - **Motor (dispositivo):** POSIX sh, sin `jq`. `update.sh` (`check | run | resume | boot | status | cancel`) ejecuta DIFF -> FETCH -> APPLY -> COMMIT como una **transacción reanudable** (journal), con rollback y un lock por `mkdir`. La firma se verifica con el `ed25519-mini` embebido (sin `openssl` en el dispositivo).
-- **WebUI:** un panel de Updates listo para integrar (toast de progreso, cancelar, banner de reinicio), JS puro.
+- **WebUI:** un panel de actualizaciones listo para integrar (toast de progreso, cancelar, banner de reinicio), JS puro.
 
 ## Perfiles
 

@@ -52,13 +52,13 @@ Il est conçu pour être **intégré** (vendored) dans un module (déposé dans 
 
 ## Pourquoi
 
-Une mise à jour de module classique renvoie le `.zip` entier. Pour un gros module, cela représente un retéléchargement massif pour quelques lignes modifiées, et un manifeste de mise à jour statique ne peut pointer que vers un seul `zipUrl`, de sorte qu'il ne peut pas servir la saveur (ABI, full vs lite) que l'appareil possède réellement. VDLU compare l'arbre **installé** à un feed signé et ne récupère que les deltas : ainsi une installation arm64-full reste arm64-full, une installation lite reste lite, et la plupart des mises à jour s'appliquent à chaud.
+Une mise à jour de module classique renvoie le `.zip` entier. Pour un gros module, cela représente un retéléchargement massif pour quelques lignes modifiées, et un manifeste de mise à jour statique ne peut pointer que vers un seul `zipUrl`, de sorte qu'il ne peut pas servir la variante (ABI, full vs lite) que l'appareil possède réellement. VDLU compare l'arbre **installé** à un feed signé et ne récupère que les deltas : ainsi une installation arm64-full reste arm64-full, une installation lite reste lite, et la plupart des mises à jour s'appliquent à chaud.
 
 ## Fonctionnement
 
 - **Producteur (PC / release) :** `vdlu-pack` transforme un arbre de module en un feed adressé par contenu (`manifest.json` + `blobs/<sha256>`, gzip, déduplication, `delete[]`), `vdlu-keygen` / `vdlu-sign` (ed25519), `vdlu-gc` élague les blobs orphelins par référence aux N derniers manifestes (fail-safe, dry-run par défaut).
 - **Moteur (appareil) :** POSIX sh, sans `jq`. `update.sh` (`check | run | resume | boot | status | cancel`) exécute DIFF -> FETCH -> APPLY -> COMMIT comme une **transaction reprenable** (journal), avec rollback et un verrou par `mkdir`. La signature est vérifiée par le `ed25519-mini` embarqué (pas d'`openssl` sur l'appareil).
-- **WebUI :** un panneau Updates prêt à intégrer (toast de progression, annulation, bandeau de redémarrage), JS pur.
+- **WebUI :** un panneau des mises à jour prêt à intégrer (toast de progression, annulation, bandeau de redémarrage), JS pur.
 
 ## Profils
 
@@ -95,10 +95,10 @@ Le moteur se pilote entièrement depuis le shell (`sh engine/update.sh <check|ru
 
 ## Documentation
 
-- [`INTERFACES.md`](docs/INTERFACES.md) : le contrat de couture entre les composants (la loi de convergence, à considérer comme immuable).
+- [`INTERFACES.md`](docs/INTERFACES.md) : le contrat d'interface entre les composants (la loi de convergence, à considérer comme immuable).
 - [`ENGINE.md`](docs/ENGINE.md) : le moteur côté appareil (`update.sh`) : la transaction reprenable DIFF -> FETCH -> APPLY -> COMMIT.
 - [`PRODUCER.md`](docs/PRODUCER.md) : le côté PC/release : construire et signer le feed adressé par contenu (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md) : le widget intégrable du panneau Updates (toast de progression, annulation, bannière de redémarrage).
+- [`WEBUI.md`](docs/WEBUI.md) : le widget intégrable du panneau des mises à jour (toast de progression, annulation, bannière de redémarrage).
 - [`docs/QUICKSTART.md`](docs/QUICKSTART.md) : un guide d'adoption pas à pas et des extraits de câblage.
 
 ## Voir aussi
