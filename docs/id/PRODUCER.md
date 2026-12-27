@@ -72,7 +72,7 @@ mendekompresi dengan toybox `gunzip` (selalu ada), jadi tidak ada zstd yang dibu
 
 ### Keputusan `class` (vdlu-pack): taksonomi reboot
 
-Diturunkan dari path (INTERFACES §3, doc §4). Hanya default, sebuah aturan path tidak pernah men-downgrade `reboot`->`live`.
+Diturunkan dari path (INTERFACES §3). Hanya default, sebuah aturan path tidak pernah men-downgrade `reboot`->`live`.
 
 | class | dicocokkan oleh | diterapkan |
 |---|---|---|
@@ -141,7 +141,7 @@ hanya untuk cross-check, produsen yang otoritatif adalah dua tool sh.
   TANPA openssl di perangkat. `key_id` disanitasi sebagai path (tanpa `/`, `.`, `..`, `"`). 🚨 Keyring mengirim
   **`.pub.raw` (32B)**, tidak pernah `.pub` PEM (113B): PEM hanya untuk sisi-PC dan `ed25519-mini` tidak dapat membacanya.
 
-Model kepercayaan (INTERFACES §6, doc §11/§13): `profile=hardened` (publik) membuat verify wajib. Sebuah
+Model kepercayaan (INTERFACES §6): `profile=hardened` (publik) membuat verify wajib. Sebuah
 tanda tangan yang gagal atau hilang membatalkan pembaruan. `profile=trusted` (privat, sumber SSH-staged) memperlakukan
 verify sebagai best-effort, tetapi sha256 setiap blob tetap diperiksa.
 
@@ -149,7 +149,7 @@ verify sebagai best-effort, tetapi sha256 setiap blob tetap diperiksa.
 
 Keyring adalah sebuah direktori berisi file `<key_id>.pub`, masing-masing pubkey ed25519 **RAW 32B** (dari `.pub.raw`
 milik `keygen`), BUKAN PEM, karena `ed25519-mini` membaca 32 byte mentah. Kirim pubkey mentah saat ini **dan** yang sebelumnya
-(doc §13) sehingga kunci yang dirotasi tidak mem-brick instalasi yang lebih lama. `vdlu-sign` dengan `key_id` baru dan perangkat
+sehingga kunci yang dirotasi tidak mem-brick instalasi yang lebih lama. `vdlu-sign` dengan `key_id` baru dan perangkat
 memilih `<keyring>/<key_id>.pub` (mentah) adalah keseluruhan mekanisme rotasi, tanpa perubahan engine. Keyring bersifat
 **stabil** lintas release (hanya rotasi kunci yang mengubahnya): sebuah re-vendor harus **verifikasi-bukan-salin**, dan tidak pernah
 menimpanya dengan `.pub` PEM sisi-PC.

@@ -1,5 +1,5 @@
 {
-  "_comment": "Provenance for the bundled pre-compiled binary in this ABI dir (STANDARDS.md 8, HARD). tooling/provenance-check.sh verifies the binary's name appears under binaries[].file.",
+  "_comment": "Provenance for the bundled pre-compiled binary in this ABI dir. tooling/provenance-check.sh verifies the binary's name appears under binaries[].file.",
   "module": "VDLiveUpdate",
   "abi": "armeabi-v7a",
   "binaries": [

@@ -72,7 +72,7 @@ toybox `gunzip` (항상 존재함)으로 압축 해제하므로, zstd는 번들�
 
 ### `class` 결정 (vdlu-pack): reboot 분류
 
-경로에서 파생됨 (INTERFACES §3, doc §4). 기본값일 뿐. 경로 규칙은 결코 `reboot`->`live`로 다운그레이드하지 않는다.
+경로에서 파생됨 (INTERFACES §3). 기본값일 뿐. 경로 규칙은 결코 `reboot`->`live`로 다운그레이드하지 않는다.
 
 | class | 매칭 대상 | 적용 방식 |
 |---|---|---|
@@ -139,7 +139,7 @@ Python은 그것을 `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)`
   공개키로 읽음. 기기에 openssl 없음. `key_id`는 경로가 정화된다 (`/`, `.`, `..`, `"` 없음). 🚨 keyring은
   **`.pub.raw` (32B)**를 출시하며, 결코 `.pub` PEM (113B)이 아니다: PEM은 PC 측 전용이고 `ed25519-mini`는 읽을 수 없다.
 
-신뢰 모델 (INTERFACES §6, doc §11/§13): `profile=hardened` (공개)는 검증을 필수로 만든다. 서명이
+신뢰 모델 (INTERFACES §6): `profile=hardened` (공개)는 검증을 필수로 만든다. 서명이
 실패하거나 누락되면 업데이트를 중단한다. `profile=trusted` (사설, SSH로 스테이징된 소스)는 검증을
 best-effort로 취급하지만, 모든 blob의 sha256은 무관하게 검사된다.
 
@@ -147,7 +147,7 @@ best-effort로 취급하지만, 모든 blob의 sha256은 무관하게 검사된�
 
 keyring은 `<key_id>.pub` 파일들의 디렉터리이며, 각각 **RAW 32B** ed25519 공개키 (`keygen`의
 `.pub.raw`에서 나옴)이고 PEM이 **아니다**. `ed25519-mini`는 raw 32바이트를 읽는다. 현재 키 **그리고** 이전의 raw 공개키를
-출시할 것 (doc §13). 로테이션된 키가 오래된 설치를 벽돌로 만들지 않도록 하기 위함이다. `vdlu-sign`을 새 `key_id`로 하고
+출시할 것. 로테이션된 키가 오래된 설치를 벽돌로 만들지 않도록 하기 위함이다. `vdlu-sign`을 새 `key_id`로 하고
 기기가 `<keyring>/<key_id>.pub` (raw)를 고르는 것, 이것이 로테이션 메커니즘의 전부다. 엔진 변경 없음. keyring은
 릴리스를 가로질러 **안정적**이다 (키 로테이션만이 그것을 변경함): 재벤더링은 **복사가 아니라 검증**해야 하며,
 결코 PC 측 `.pub` PEM으로 덮어써서는 안 된다.

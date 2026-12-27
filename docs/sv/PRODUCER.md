@@ -72,7 +72,7 @@ dekomprimerar med toybox `gunzip` (alltid närvarande), så ingen zstd paketeras
 
 ### `class`-beslutet (vdlu-pack): reboot-taxonomi
 
-Härlett från sökväg (INTERFACES §3, doc §4). Endast standardvärden, en sökvägsregel nedgraderar aldrig `reboot`->`live`.
+Härlett från sökväg (INTERFACES §3). Endast standardvärden, en sökvägsregel nedgraderar aldrig `reboot`->`live`.
 
 | class | matchas av | tillämpas |
 |---|---|---|
@@ -141,7 +141,7 @@ bara för att dubbelkolla, de auktoritativa producenterna är de två sh-verktyg
   pubnyckeln, INGEN openssl på enheten. `key_id` är sökvägssaniterad (ingen `/`, `.`, `..`, `"`). 🚨 Keyringen levererar
   **`.pub.raw` (32B)**, aldrig `.pub` PEM (113B): PEM:en är endast PC-sidig och `ed25519-mini` kan inte läsa den.
 
-Tillitsmodell (INTERFACES §6, doc §11/§13): `profile=hardened` (public) gör verify obligatoriskt. En
+Tillitsmodell (INTERFACES §6): `profile=hardened` (public) gör verify obligatoriskt. En
 misslyckad eller saknad signatur avbryter uppdateringen. `profile=trusted` (private, SSH-scenlagd källa) behandlar
 verify som best-effort, men varje blobs sha256 kontrolleras oavsett.
 
@@ -149,7 +149,7 @@ verify som best-effort, men varje blobs sha256 kontrolleras oavsett.
 
 Keyringen är en katalog med `<key_id>.pub`-filer, var och en den **RAW 32B** ed25519-pubnyckeln (från `keygen`:s
 `.pub.raw`), INTE PEM, eftersom `ed25519-mini` läser råa 32 byte. Leverera den aktuella **och** den föregående råa pubnyckeln
-(doc §13) så att en roterad nyckel inte tegelstenar äldre installationer. `vdlu-sign` med det nya `key_id` och enheten
+så att en roterad nyckel inte tegelstenar äldre installationer. `vdlu-sign` med det nya `key_id` och enheten
 som väljer `<keyring>/<key_id>.pub` (rå) är hela rotationsmekanismen, utan någon motorändring. Keyringen är
 **stabil** över releaser (bara nyckelrotation ändrar den): en om-vendoring måste **verifiera-inte-kopiera** den, och aldrig
 skriva över den med den PC-sidiga `.pub` PEM:en.

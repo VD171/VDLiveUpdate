@@ -72,7 +72,7 @@ decompresses with toybox `gunzip` (always present), so no zstd is bundled.
 
 ### `class` decision (vdlu-pack): reboot taxonomy
 
-Derived from path (INTERFACES §3, doc §4). Defaults only, a path rule never downgrades `reboot`->`live`.
+Derived from path (INTERFACES §3). Defaults only, a path rule never downgrades `reboot`->`live`.
 
 | class | matched by | applied |
 |---|---|---|
@@ -140,7 +140,7 @@ only to cross-check. The authoritative producers are the two sh tools.
   pubkey, NO openssl on the device. `key_id` is path-sanitized (no `/`, `.`, `..`, `"`). 🚨 The keyring ships the
   **`.pub.raw` (32B)**, never the `.pub` PEM (113B): the PEM is PC-side only and `ed25519-mini` cannot read it.
 
-Trust model (INTERFACES §6, doc §11/§13): `profile=hardened` (public) makes verify mandatory. A
+Trust model (INTERFACES §6): `profile=hardened` (public) makes verify mandatory. A
 failed or missing signature aborts the update. `profile=trusted` (private, SSH-staged source) treats
 verify as best-effort, but every blob's sha256 is checked regardless.
 
@@ -148,7 +148,7 @@ verify as best-effort, but every blob's sha256 is checked regardless.
 
 The keyring is a directory of `<key_id>.pub` files, each the **RAW 32B** ed25519 pubkey (from `keygen`'s
 `.pub.raw`), NOT PEM, since `ed25519-mini` reads raw 32 bytes. Ship the current **and** the previous raw pubkey
-(doc §13) so a rotated key does not brick older installs. `vdlu-sign` with the new `key_id` and the device
+so a rotated key does not brick older installs. `vdlu-sign` with the new `key_id` and the device
 picking `<keyring>/<key_id>.pub` (raw) is the whole rotation mechanism, with no engine change. The keyring is
 **stable** across releases (only key rotation changes it): a re-vendor must **verify-not-copy** it, and never
 overwrite it with the PC-side `.pub` PEM.

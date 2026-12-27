@@ -72,7 +72,7 @@ decompress ด้วย toybox `gunzip` (มีอยู่เสมอ), ดั
 
 ### การตัดสินใจ `class` (vdlu-pack): taxonomy ของ reboot
 
-Derive มาจาก path (INTERFACES §3, doc §4) เป็นค่าดีฟอลต์เท่านั้น, กฎของ path ไม่เคยลดระดับ `reboot`->`live`
+Derive มาจาก path (INTERFACES §3) เป็นค่าดีฟอลต์เท่านั้น, กฎของ path ไม่เคยลดระดับ `reboot`->`live`
 
 | class | จับคู่โดย | การนำไปใช้ |
 |---|---|---|
@@ -140,7 +140,7 @@ Python reproduce มันเป็น `re.sub(r'"sig":"[^"]*",', '', text.rstri
   ไม่มี openssl บนอุปกรณ์ `key_id` ถูก path-sanitize (ไม่มี `/`, `.`, `..`, `"`) 🚨 keyring ship
   **`.pub.raw` (32B)**, ไม่เคย `.pub` PEM (113B): PEM เป็น PC-side เท่านั้นและ `ed25519-mini` อ่านมันไม่ได้
 
-Trust model (INTERFACES §6, doc §11/§13): `profile=hardened` (public) ทำให้ verify จำเป็น ลายเซ็นที่
+Trust model (INTERFACES §6): `profile=hardened` (public) ทำให้ verify จำเป็น ลายเซ็นที่
 ล้มเหลวหรือขาดหายจะ abort การอัปเดต `profile=trusted` (private, แหล่ง SSH-staged) ปฏิบัติกับ
 verify เป็น best-effort, แต่ sha256 ของทุก blob ถูกตรวจสอบไม่ว่ากรณีใด
 
@@ -148,7 +148,7 @@ verify เป็น best-effort, แต่ sha256 ของทุก blob ถู
 
 Keyring คือไดเรกทอรีของไฟล์ `<key_id>.pub`, แต่ละตัวเป็น ed25519 pubkey **RAW 32B** (จาก `.pub.raw`
 ของ `keygen`), ไม่ใช่ PEM เพราะ `ed25519-mini` อ่าน raw 32 bytes Ship pubkey raw ตัวปัจจุบัน **และ** ตัวก่อนหน้า
-(doc §13) เพื่อให้คีย์ที่ rotate แล้วไม่ brick การติดตั้งเก่า `vdlu-sign` ด้วย `key_id` ใหม่และอุปกรณ์
+เพื่อให้คีย์ที่ rotate แล้วไม่ brick การติดตั้งเก่า `vdlu-sign` ด้วย `key_id` ใหม่และอุปกรณ์
 เลือก `<keyring>/<key_id>.pub` (raw) คือกลไกการ rotate ทั้งหมด โดยไม่ต้องเปลี่ยนเอนจิน keyring
 **เสถียร** ข้ามการ release (เปลี่ยนเฉพาะตอน rotate คีย์): การ re-vendor ต้อง **verify-not-copy** มัน, และไม่เคย
 เขียนทับมันด้วย `.pub` PEM ฝั่ง PC

@@ -72,7 +72,7 @@ giải nén với toybox `gunzip` (luôn hiện diện), nên không đóng gói
 
 ### Quyết định `class` (vdlu-pack): phân loại reboot
 
-Suy ra từ path (INTERFACES §3, doc §4). Chỉ là mặc định, một quy tắc path không bao giờ hạ cấp `reboot`->`live`.
+Suy ra từ path (INTERFACES §3). Chỉ là mặc định, một quy tắc path không bao giờ hạ cấp `reboot`->`live`.
 
 | class | khớp bởi | áp dụng |
 |---|---|---|
@@ -141,7 +141,7 @@ Python tái tạo nó như `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), co
   KHÔNG openssl trên thiết bị. `key_id` được làm sạch theo path (không `/`, `.`, `..`, `"`). 🚨 Keyring phát hành
   **`.pub.raw` (32B)**, không bao giờ `.pub` PEM (113B): PEM chỉ dành cho PC và `ed25519-mini` không thể đọc nó.
 
-Mô hình tin cậy (INTERFACES §6, doc §11/§13): `profile=hardened` (public) làm verify bắt buộc. Một
+Mô hình tin cậy (INTERFACES §6): `profile=hardened` (public) làm verify bắt buộc. Một
 chữ ký thất bại hoặc thiếu sẽ hủy bỏ cập nhật. `profile=trusted` (private, nguồn SSH-staged) coi
 verify là best-effort, nhưng sha256 của mỗi blob vẫn được kiểm tra bất kể.
 
@@ -149,7 +149,7 @@ verify là best-effort, nhưng sha256 của mỗi blob vẫn được kiểm tra
 
 Keyring là một thư mục các tệp `<key_id>.pub`, mỗi tệp là khóa công khai ed25519 **RAW 32B** (từ `.pub.raw`
 của `keygen`), KHÔNG phải PEM, vì `ed25519-mini` đọc 32 byte thô. Phát hành khóa công khai thô hiện tại **và** trước đó
-(doc §13) để một khóa đã luân chuyển không làm hỏng các bản cài cũ hơn. `vdlu-sign` với `key_id` mới và thiết bị
+để một khóa đã luân chuyển không làm hỏng các bản cài cũ hơn. `vdlu-sign` với `key_id` mới và thiết bị
 chọn `<keyring>/<key_id>.pub` (thô) là toàn bộ cơ chế luân chuyển, không đổi engine. Keyring là
 **ổn định** qua các release (chỉ luân chuyển khóa mới đổi nó): một lần re-vendor phải **xác minh-không-sao-chép** nó, và không bao giờ
 ghi đè nó bằng `.pub` PEM phía PC.

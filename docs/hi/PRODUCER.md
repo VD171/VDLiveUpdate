@@ -72,7 +72,7 @@ toybox `gunzip` (हमेशा मौजूद) के साथ डीकं�
 
 ### `class` निर्णय (vdlu-pack): reboot वर्गीकरण
 
-path से व्युत्पन्न (INTERFACES §3, doc §4)। केवल डिफ़ॉल्ट, एक path नियम कभी `reboot`->`live` डाउनग्रेड नहीं करता।
+path से व्युत्पन्न (INTERFACES §3)। केवल डिफ़ॉल्ट, एक path नियम कभी `reboot`->`live` डाउनग्रेड नहीं करता।
 
 | class | किससे मेल खाता है | लागू |
 |---|---|---|
@@ -141,7 +141,7 @@ cross-check के लिए उपयोग किया जाता है, �
   पढ़ता है, डिवाइस पर कोई openssl नहीं। `key_id` path-sanitized है (कोई `/`, `.`, `..`, `"` नहीं)। 🚨 keyring
   **`.pub.raw` (32B)** भेजता है, कभी `.pub` PEM (113B) नहीं: PEM केवल PC-side है और `ed25519-mini` इसे नहीं पढ़ सकता।
 
-विश्वास मॉडल (INTERFACES §6, doc §11/§13): `profile=hardened` (सार्वजनिक) verify को अनिवार्य बनाता है। एक
+विश्वास मॉडल (INTERFACES §6): `profile=hardened` (सार्वजनिक) verify को अनिवार्य बनाता है। एक
 विफल या गायब हस्ताक्षर अपडेट को abort करता है। `profile=trusted` (निजी, SSH-staged स्रोत) verify को
 best-effort के रूप में मानता है, लेकिन हर blob का sha256 तब भी जाँचा जाता है।
 
@@ -149,7 +149,7 @@ best-effort के रूप में मानता है, लेकिन �
 
 keyring `<key_id>.pub` फ़ाइलों की एक डायरेक्टरी है, प्रत्येक **RAW 32B** ed25519 pubkey (`keygen` के `.pub.raw` से),
 PEM नहीं, क्योंकि `ed25519-mini` raw 32 बाइट्स पढ़ता है। वर्तमान **और** पिछली raw pubkey भेजें
-(doc §13) ताकि एक rotate की गई कुंजी पुराने इंस्टॉल को brick न करे। नए `key_id` के साथ `vdlu-sign` और डिवाइस का
+ताकि एक rotate की गई कुंजी पुराने इंस्टॉल को brick न करे। नए `key_id` के साथ `vdlu-sign` और डिवाइस का
 `<keyring>/<key_id>.pub` (raw) चुनना ही पूरा rotation तंत्र है, कोई engine बदलाव नहीं। keyring release के पार
 **स्थिर** है (केवल key rotation इसे बदलता है): एक re-vendor को इसे **verify-not-copy** करना चाहिए, और इसे कभी
 PC-side `.pub` PEM से अधिलेखित नहीं करना चाहिए।

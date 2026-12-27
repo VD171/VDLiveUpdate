@@ -72,7 +72,7 @@ dekomprimiert mit toybox `gunzip` (immer vorhanden), sodass kein zstd gebundelt 
 
 ### `class`-Entscheidung (vdlu-pack): Reboot-Taxonomie
 
-Abgeleitet aus dem Pfad (INTERFACES §3, doc §4). Nur Standardwerte, eine Pfadregel stuft `reboot`->`live` nie herab.
+Abgeleitet aus dem Pfad (INTERFACES §3). Nur Standardwerte, eine Pfadregel stuft `reboot`->`live` nie herab.
 
 | class | gematcht durch | angewandt |
 |---|---|---|
@@ -141,15 +141,15 @@ nur zur Gegenprüfung, die maßgeblichen Produzenten sind die beiden sh-Tools.
   Pubkey, KEIN openssl auf dem Gerät. `key_id` ist pfad-bereinigt (kein `/`, `.`, `..`, `"`). 🚨 Das Keyring liefert den
   **`.pub.raw` (32B)** aus, niemals den `.pub` PEM (113B): der PEM ist nur PC-seitig und `ed25519-mini` kann ihn nicht lesen.
 
-Trust-Modell (INTERFACES §6, doc §11/§13): `profile=hardened` (public) macht verify obligatorisch. Eine
+Trust-Modell (INTERFACES §6): `profile=hardened` (public) macht verify obligatorisch. Eine
 fehlgeschlagene oder fehlende Signatur bricht das Update ab. `profile=trusted` (privat, SSH-gestagete Quelle) behandelt
 verify als best-effort, aber der sha256 jedes Blobs wird unabhängig davon geprüft.
 
 ## Keyring + Rotation
 
 Das Keyring ist ein Verzeichnis von `<key_id>.pub`-Dateien, jede der **RAW 32B** ed25519-Pubkey (aus `keygen`s
-`.pub.raw`), NICHT PEM, da `ed25519-mini` rohe 32 Byte liest. Liefere den aktuellen **und** den vorherigen Raw-Pubkey aus
-(doc §13), sodass ein rotierter Schlüssel ältere Installationen nicht brickt. `vdlu-sign` mit dem neuen `key_id` und das Gerät,
+`.pub.raw`), NICHT PEM, da `ed25519-mini` rohe 32 Byte liest. Liefere den aktuellen **und** den vorherigen Raw-Pubkey aus,
+sodass ein rotierter Schlüssel ältere Installationen nicht brickt. `vdlu-sign` mit dem neuen `key_id` und das Gerät,
 das `<keyring>/<key_id>.pub` (raw) wählt, ist der gesamte Rotationsmechanismus, ohne Engine-Änderung. Das Keyring ist
 **stabil** über Releases hinweg (nur Schlüsselrotation ändert es): ein Re-Vendor muss es **verifizieren-nicht-kopieren** und es niemals
 mit dem PC-seitigen `.pub` PEM überschreiben.

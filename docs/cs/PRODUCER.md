@@ -72,7 +72,7 @@ dekomprimuje toyboxovým `gunzip` (vždy přítomný), takže se nebundluje žá
 
 ### Rozhodnutí `class` (vdlu-pack): reboot taxonomie
 
-Odvozeno z cesty (INTERFACES §3, doc §4). Jen výchozí, pravidlo cesty nikdy nesnižuje `reboot`->`live`.
+Odvozeno z cesty (INTERFACES §3). Jen výchozí, pravidlo cesty nikdy nesnižuje `reboot`->`live`.
 
 | class | matchnuto přes | aplikováno |
 |---|---|---|
@@ -141,15 +141,15 @@ jen pro křížovou kontrolu, autoritativní producenti jsou dva sh nástroje.
   veřejný klíč, ŽÁDNÝ openssl na zařízení. `key_id` je path-sanitizován (žádné `/`, `.`, `..`, `"`). 🚨 Keyring dodává
   **`.pub.raw` (32B)**, nikdy `.pub` PEM (113B): PEM je jen PC-side a `ed25519-mini` ho neumí přečíst.
 
-Model důvěry (INTERFACES §6, doc §11/§13): `profile=hardened` (public) činí verify povinné. Selhaný
+Model důvěry (INTERFACES §6): `profile=hardened` (public) činí verify povinné. Selhaný
 nebo chybějící podpis abortuje update. `profile=trusted` (privátní, SSH-stageovaný zdroj) bere
 verify jako best-effort, ale sha256 každého blobu se kontroluje bez ohledu na to.
 
 ## Keyring + rotace
 
 Keyring je adresář souborů `<key_id>.pub`, každý **RAW 32B** ed25519 veřejný klíč (z `keygen`ova
-`.pub.raw`), NE PEM, protože `ed25519-mini` čte holých 32 bajtů. Dodávejte aktuální **i** předchozí raw veřejný klíč
-(doc §13), aby rotovaný klíč nebrickoval starší instalace. `vdlu-sign` s novým `key_id` a zařízení
+`.pub.raw`), NE PEM, protože `ed25519-mini` čte holých 32 bajtů. Dodávejte aktuální **i** předchozí raw veřejný klíč,
+aby rotovaný klíč nebrickoval starší instalace. `vdlu-sign` s novým `key_id` a zařízení
 vybírající `<keyring>/<key_id>.pub` (raw) je celý rotační mechanismus, bez změny enginu. Keyring je
 **stabilní** napříč releasy (mění ho jen rotace klíče): re-vendor musí **ověřit-ne-kopírovat** a nikdy ho
 nepřepsat PC-side `.pub` PEM.

@@ -72,7 +72,7 @@ rozpakowuje przez toybox `gunzip` (zawsze obecny), więc żaden zstd nie jest do
 
 ### Decyzja `class` (vdlu-pack): taksonomia reboot
 
-Wywiedziona z path (INTERFACES §3, doc §4). Tylko domyślne, reguła path nigdy nie obniża `reboot`->`live`.
+Wywiedziona z path (INTERFACES §3). Tylko domyślne, reguła path nigdy nie obniża `reboot`->`live`.
 
 | class | dopasowane przez | stosowane |
 |---|---|---|
@@ -141,7 +141,7 @@ tylko do kontroli krzyżowej. Autorytatywni producenci to dwa narzędzia sh.
   BEZ openssl na urządzeniu. `key_id` jest sanityzowany wg path (bez `/`, `.`, `..`, `"`). 🚨 Keyring dostarcza
   **`.pub.raw` (32B)**, nigdy `.pub` PEM (113B): PEM jest tylko po stronie PC, a `ed25519-mini` nie potrafi go odczytać.
 
-Model zaufania (INTERFACES §6, doc §11/§13): `profile=hardened` (publiczny) czyni verify obowiązkowym. Zawiedziony
+Model zaufania (INTERFACES §6): `profile=hardened` (publiczny) czyni verify obowiązkowym. Zawiedziony
 lub brakujący podpis przerywa aktualizację. `profile=trusted` (prywatny, źródło staged przez SSH) traktuje
 verify jako best-effort, ale sha256 każdego bloba jest sprawdzany tak czy inaczej.
 
@@ -149,7 +149,7 @@ verify jako best-effort, ale sha256 każdego bloba jest sprawdzany tak czy inacz
 
 Keyring to katalog plików `<key_id>.pub`, każdy będący pubkey ed25519 **RAW 32B** (z
 `.pub.raw` z `keygen`), NIE PEM, ponieważ `ed25519-mini` czyta surowe 32 bajty. Dostarcz bieżący **oraz** poprzedni
-surowy pubkey (doc §13), aby zrotowany klucz nie uszkodził starszych instalacji. `vdlu-sign` z nowym `key_id` i urządzenie
+surowy pubkey, aby zrotowany klucz nie uszkodził starszych instalacji. `vdlu-sign` z nowym `key_id` i urządzenie
 wybierające `<keyring>/<key_id>.pub` (surowy) to cały mechanizm rotacji, bez zmiany engine. Keyring jest
 **stabilny** między releasami (zmienia go tylko rotacja klucza): re-wendoring musi **weryfikować-nie-kopiować** i nigdy
 nie nadpisywać go PEM-em `.pub` po stronie PC.

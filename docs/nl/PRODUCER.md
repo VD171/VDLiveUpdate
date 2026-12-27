@@ -72,7 +72,7 @@ decomprimeert met toybox `gunzip` (altijd aanwezig), zodat er geen zstd wordt me
 
 ### `class`-beslissing (vdlu-pack): reboot-taxonomie
 
-Afgeleid uit het pad (INTERFACES §3, doc §4). Alleen standaardwaarden, een padregel downgradt nooit `reboot`->`live`.
+Afgeleid uit het pad (INTERFACES §3). Alleen standaardwaarden, een padregel downgradt nooit `reboot`->`live`.
 
 | class | gematcht door | toegepast |
 |---|---|---|
@@ -141,7 +141,7 @@ om te cross-checken. De gezaghebbende producenten zijn de twee sh-tools.
   pubkey, GEEN openssl op het toestel. `key_id` is pad-gesaneerd (geen `/`, `.`, `..`, `"`). 🚨 De keyring levert de
   **`.pub.raw` (32B)**, nooit de `.pub` PEM (113B): de PEM is alleen PC-zijdig en `ed25519-mini` kan hem niet lezen.
 
-Vertrouwensmodel (INTERFACES §6, doc §11/§13): `profile=hardened` (publiek) maakt verify verplicht. Een
+Vertrouwensmodel (INTERFACES §6): `profile=hardened` (publiek) maakt verify verplicht. Een
 mislukte of ontbrekende handtekening breekt de update af. `profile=trusted` (privé, SSH-gestagede bron) behandelt
 verify als best-effort, maar de sha256 van elke blob wordt hoe dan ook gecontroleerd.
 
@@ -149,7 +149,7 @@ verify als best-effort, maar de sha256 van elke blob wordt hoe dan ook gecontrol
 
 De keyring is een directory van `<key_id>.pub`-bestanden, elk de **RAW 32B** ed25519-pubkey (uit `keygen`'s
 `.pub.raw`), GEEN PEM, want `ed25519-mini` leest raw 32 bytes. Lever de huidige **en** de vorige raw pubkey
-(doc §13) zodat een geroteerde sleutel oudere installaties niet brickt. `vdlu-sign` met de nieuwe `key_id` en het toestel
+zodat een geroteerde sleutel oudere installaties niet brickt. `vdlu-sign` met de nieuwe `key_id` en het toestel
 dat `<keyring>/<key_id>.pub` (raw) kiest, is het hele rotatiemechanisme, zonder engine-wijziging. De keyring is
 **stabiel** over releases heen (alleen sleutelrotatie verandert hem): een her-vendor moet hem **verifiëren-niet-kopiëren**, en nooit
 overschrijven met de PC-zijdige `.pub` PEM.

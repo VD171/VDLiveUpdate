@@ -72,7 +72,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 
 ### `class` 决策（vdlu-pack）：reboot 分类法
 
-从路径派生（INTERFACES §3，doc §4）。仅为默认值，路径规则从不将 `reboot`->`live` 降级。
+从路径派生（INTERFACES §3）。仅为默认值，路径规则从不将 `reboot`->`live` 降级。
 
 | class | 匹配于 | 应用 |
 |---|---|---|
@@ -141,15 +141,15 @@ Python 将它复现为 `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=
   公钥，设备上无 openssl。`key_id` 经过路径净化（无 `/`、`.`、`..`、`"`）。🚨 keyring 发布
   **`.pub.raw`（32B）**，绝不是 `.pub` PEM（113B）：PEM 仅在 PC 侧，且 `ed25519-mini` 无法读取它。
 
-信任模型（INTERFACES §6，doc §11/§13）：`profile=hardened`（public）使 verify 强制。一个
+信任模型（INTERFACES §6）：`profile=hardened`（public）使 verify 强制。一个
 失败或缺失的签名会中止更新。`profile=trusted`（private，SSH-staged 来源）将
 verify 视为尽力而为，但每个 blob 的 sha256 无论如何都被检查。
 
 ## Keyring + 轮换
 
 keyring 是一个 `<key_id>.pub` 文件的目录，每个文件是 **RAW 32B** 的 ed25519 公钥（来自 `keygen` 的
-`.pub.raw`），**不是** PEM，因为 `ed25519-mini` 读取原始 32 字节。发布当前**以及**上一个原始公钥
-（doc §13），使一个已轮换的密钥不会使较旧的安装变砖。`vdlu-sign` 用新 `key_id`，设备
+`.pub.raw`），**不是** PEM，因为 `ed25519-mini` 读取原始 32 字节。发布当前**以及**上一个原始公钥，
+使一个已轮换的密钥不会使较旧的安装变砖。`vdlu-sign` 用新 `key_id`，设备
 选取 `<keyring>/<key_id>.pub`（原始），这就是整个轮换机制，无需更改 engine。keyring 跨
 release 是**稳定的**（只有密钥轮换才改变它）：重新 vendor 必须**验证而非复制**它，且绝不
 用 PC 侧的 `.pub` PEM 覆盖它。

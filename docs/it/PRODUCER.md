@@ -72,7 +72,7 @@ decomprime con toybox `gunzip` (sempre presente), quindi non viene imbarcato zst
 
 ### Decisione `class` (vdlu-pack): tassonomia del reboot
 
-Derivata dal path (INTERFACES §3, doc §4). Solo default, una regola di path non fa mai il downgrade `reboot`->`live`.
+Derivata dal path (INTERFACES §3). Solo default, una regola di path non fa mai il downgrade `reboot`->`live`.
 
 | class | corrisposta da | applicata |
 |---|---|---|
@@ -141,7 +141,7 @@ solo per cross-check, i produttori autoritativi sono i due tool sh.
   NIENTE openssl sul dispositivo. `key_id` è sanificato come path (niente `/`, `.`, `..`, `"`). 🚨 Il keyring spedisce la
   **`.pub.raw` (32B)**, mai la `.pub` PEM (113B): il PEM è solo PC-side e `ed25519-mini` non può leggerlo.
 
-Modello di fiducia (INTERFACES §6, doc §11/§13): `profile=hardened` (pubblico) rende il verify obbligatorio. Una
+Modello di fiducia (INTERFACES §6): `profile=hardened` (pubblico) rende il verify obbligatorio. Una
 firma fallita o mancante aborta l'aggiornamento. `profile=trusted` (privato, sorgente SSH-staged) tratta
 il verify come best-effort, ma lo sha256 di ogni blob viene controllato comunque.
 
@@ -149,7 +149,7 @@ il verify come best-effort, ma lo sha256 di ogni blob viene controllato comunque
 
 Il keyring è una directory di file `<key_id>.pub`, ognuno la pubkey ed25519 **RAW 32B** (dalla `.pub.raw`
 di `keygen`), NON PEM, poiché `ed25519-mini` legge 32 byte grezzi. Spedisci la pubkey grezza corrente **e** la precedente
-(doc §13) così una chiave ruotata non brickizza le installazioni più vecchie. `vdlu-sign` con il nuovo `key_id` e il dispositivo
+così una chiave ruotata non brickizza le installazioni più vecchie. `vdlu-sign` con il nuovo `key_id` e il dispositivo
 che sceglie `<keyring>/<key_id>.pub` (grezza) sono l'intero meccanismo di rotazione, senza modifiche all'engine. Il keyring è
 **stabile** tra le release (solo la rotazione delle chiavi lo cambia): un re-vendor deve **verificare-non-copiare**, e mai
 sovrascriverlo con la `.pub` PEM PC-side.

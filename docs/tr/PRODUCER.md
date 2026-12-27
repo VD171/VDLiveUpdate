@@ -72,7 +72,7 @@ toybox `gunzip` ile açar (her zaman mevcuttur), bu yüzden hiç zstd paketlenme
 
 ### `class` kararı (vdlu-pack): reboot taksonomisi
 
-Yoldan türetilir (INTERFACES §3, doc §4). Yalnızca varsayılanlar, bir yol kuralı asla `reboot`->`live` düşürmesi yapmaz.
+Yoldan türetilir (INTERFACES §3). Yalnızca varsayılanlar, bir yol kuralı asla `reboot`->`live` düşürmesi yapmaz.
 
 | class | neyle eşleşir | uygulanışı |
 |---|---|---|
@@ -140,7 +140,7 @@ Python onu `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` sonra sh
   pubkey olarak okur, cihazda openssl YOK. `key_id` yol-temizlenir (`/`, `.`, `..`, `"` yok). 🚨 Keyring
   **`.pub.raw`'u (32B)** gönderir, asla `.pub` PEM'ini (113B) değil: PEM yalnızca PC tarafıdır ve `ed25519-mini` onu okuyamaz.
 
-Güven modeli (INTERFACES §6, doc §11/§13): `profile=hardened` (public) verify'ı zorunlu kılar. Başarısız
+Güven modeli (INTERFACES §6): `profile=hardened` (public) verify'ı zorunlu kılar. Başarısız
 ya da eksik bir imza güncellemeyi iptal eder. `profile=trusted` (private, SSH-sahnelenmiş kaynak) verify'ı
 en iyi çaba olarak ele alır, ama her blob'un sha256'sı yine de kontrol edilir.
 
@@ -148,7 +148,7 @@ en iyi çaba olarak ele alır, ama her blob'un sha256'sı yine de kontrol edilir
 
 Keyring, `<key_id>.pub` dosyalarından oluşan bir dizindir, her biri **RAW 32B** ed25519 pubkey'dir (`keygen`'in
 `.pub.raw`'undan), PEM DEĞİL, çünkü `ed25519-mini` ham 32 bayt okur. Hem mevcut **hem de** önceki ham pubkey'i gönderin
-(doc §13) ki rotasyona uğramış bir anahtar eski kurulumları bozmasın. Yeni `key_id` ile `vdlu-sign` ve cihazın
+ki rotasyona uğramış bir anahtar eski kurulumları bozmasın. Yeni `key_id` ile `vdlu-sign` ve cihazın
 `<keyring>/<key_id>.pub`'u (ham) seçmesi tüm rotasyon mekanizmasıdır, motor değişikliği olmadan. Keyring,
 sürümler boyunca **kararlıdır** (yalnızca anahtar rotasyonu onu değiştirir): bir yeniden-vendor onu **kopyalamadan-doğrulamalı** ve asla
 onu PC tarafı `.pub` PEM ile üzerine yazmamalıdır.
