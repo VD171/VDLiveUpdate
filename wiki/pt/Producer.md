@@ -51,8 +51,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 Ele grava duas coisas em `<out_dir>`:
 
-- `manifest.json` - a descrição completa da árvore alvo (todo arquivo com seu `sha256`, `size`, `mode`, encoding e classe de reboot), ainda **não assinado** (os campos `key_id` e `sig` são placeholders vazios).
-- `blobs/<sha256>` (ou `blobs/<sha256>.gz`) - um blob por conteúdo de arquivo distinto.
+- `manifest.json`: a descrição completa da árvore alvo (todo arquivo com seu `sha256`, `size`, `mode`, encoding e classe de reboot), ainda **não assinado** (os campos `key_id` e `sig` são placeholders vazios).
+- `blobs/<sha256>` (ou `blobs/<sha256>.gz`): um blob por conteúdo de arquivo distinto.
 
 ### Endereçado por conteúdo e deduplicante
 

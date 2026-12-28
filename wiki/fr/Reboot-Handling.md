@@ -110,6 +110,8 @@ L'échelonnement n'est que la moitié d'une sensation sans redémarrage. L'autre
 
 En d'autres termes, un `.so` échelonné ne coûte à l'utilisateur rien de plus qu'un redémarrage qu'il allait faire de toute façon. Il n'a rien à toucher la seconde fois.
 
+Avec `auto_on_reboot=0`, le module ne cherche pas de mises à jour au démarrage, mais un échange déjà préparé est tout de même terminé : l'utilisateur a demandé cette mise à jour, et sinon les fichiers attendraient indéfiniment.
+
 ## Hors ligne au démarrage, sans vider la batterie
 
 Parfois `boot` veut vérifier le feed mais l'appareil n'a pas encore de réseau. VDLU peut l'attendre, patiemment et à moindre coût, contrôlé par `boot_retry_minutes` (0 le désactive). L'attente est délibérément sûre pour la batterie :

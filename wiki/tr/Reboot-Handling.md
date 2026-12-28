@@ -110,6 +110,8 @@ Aşamalama, yeniden başlatmasız bir hissin yalnızca yarısıdır. Diğer yar�
 
 Başka bir deyişle, aşamalanmış bir `.so`, kullanıcıya zaten yapacakları bir yeniden başlatmanın ötesinde hiçbir maliyet getirmez. İkinci kez hiçbir şeye dokunmak zorunda değiller.
 
+`auto_on_reboot=0` ile modül açılışta güncelleme aramaz, ancak önceden hazırlanmış bir değişim yine de tamamlanır: o güncellemeyi kullanıcı istemiştir, aksi halde dosyalar sonsuza dek beklerdi.
+
 ## Önyüklemede çevrimdışı, pili boşaltmadan
 
 Bazen `boot` feed'i kontrol etmek ister ama cihazın henüz ağı yoktur. VDLU onu bekleyebilir, sabırla ve ucuza, `boot_retry_minutes` ile kontrol edilir (0 onu kapatır). Bekleme kasıtlı olarak pil açısından güvenlidir:

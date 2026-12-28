@@ -73,12 +73,12 @@ El manifiesto es la descripción completa de una release: cada archivo en el ár
 |---|---|
 | `schema` | Versión de formato del manifiesto en sí (actualmente `1`). |
 | `module` | El id del módulo. El dispositivo rechaza el manifiesto si no coincide con su propio id de módulo, de modo que un feed válidamente firmado para un módulo distinto no se puede servir en su lugar. |
-| `version` | Versión entera. El motor actualiza solo hacia adelante; un feed más antiguo que el dispositivo es un estado benigno "ahead", no un error. |
+| `version` | Versión entera. El motor actualiza solo hacia adelante, un feed más antiguo que el dispositivo es un estado benigno "ahead", no un error. |
 | `version_name` | Cadena de versión legible por humanos (por ejemplo `v106`). |
 | `built` | Marca de tiempo de build ISO 8601. Respeta `SOURCE_DATE_EPOCH` para reproducibilidad. |
 | `engine_min` | La versión mínima del motor requerida para aplicar este manifiesto. |
 | `channel` | Canal de release (por ejemplo `stable`). |
-| `key_id` | Qué clave en el keyring del dispositivo firmó este manifiesto. Selecciona la clave pública para la verificación, y debe estar en la allowlist de actualización de módulo del motor (ver [[Security and Trust Model]]); una clave meramente presente en el keyring pero no en la allowlist se rechaza antes de que su pubkey se cargue. |
+| `key_id` | Qué clave en el keyring del dispositivo firmó este manifiesto. Selecciona la clave pública para la verificación, y debe estar en la allowlist de actualización de módulo del motor (ver [[Security and Trust Model]]), una clave meramente presente en el keyring pero no en la allowlist se rechaza antes de que su pubkey se cargue. |
 | `files[]` | El árbol de destino **completo** (no un diff). Cada entrada: `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`). |
 | `delete[]` | Rutas presentes en la release anterior pero ausentes ahora, para que el dispositivo las elimine. |
 | `sig` | La firma ed25519, base64. Ver la canonicalización abajo. |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 La eliminación es un puñado de expansiones de parámetros POSIX, idénticas en el firmador y el verificador, sin `sed` y sin `jq`:
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Paso 3: firmar el hash de eso.** El mensaje firmado/verificado es el **sha256 hex** (64 caracteres ASCII, sin newline) de la forma canónica. ed25519 firma ese hex.
@@ -156,12 +158,12 @@ El feed lleva **solo el contenido propio del módulo**. Un conjunto fijo de ruta
 | Excluido | Por qué |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (la raíz de confianza: claves públicas en crudo + el binario verificador) | **Esta es la razón de seguridad central.** El anclaje de confianza es **solo-flash**. Si el keyring o el verificador fueran entregables por el feed, un manifiesto podría sobrescribir la propia cosa que lo valida. Mantenerlos fuera de la línea significa que un manifiesto nunca puede reescribir el anclaje de confianza en el dispositivo. Como una segunda guarda independiente (`ENGINE_VERSION` 5), el engine también **ignora** cada path `vdlu/` en un plan obtenido, así que incluso un feed que los lleve no puede tocar el anclaje. |
-| `vdlu/baseline.json` | Es una copia del manifiesto firmado (la semilla de instalación); empaquetarla sería un bucle de autorreferencia. |
+| `vdlu/baseline.json` | Es una copia del manifiesto firmado (la semilla de instalación), empaquetarla sería un bucle de autorreferencia. |
 | `.vd/` infraestructura de flasheo | Andamiaje de compuerta de flasheo que se envía en el zip, nunca se aplica en vivo. |
 | `update.json`, `update-mmrl.json` | Su size/sha los rellena CI *después* de que los zips se construyen, de modo que la copia enviada difiere de cualquier copia del feed. Alimentarlos causaría un fetch fantasma de un solo archivo en la primera autoactualización de cada instalación, y de todos modos son vestigiales en el dispositivo (el gestor lee el update JSON remoto en crudo). |
-| `META-INF/`, `customize.sh` (andamiaje del instalador) | Consumidos por el gestor en el momento del **flasheo** y no conservados en el módulo instalado. No son contenido de VDLU; servirlos desperdicia blobs y, si alguno cambiara entre versiones, se escribiría como un archivo del instalador dentro del directorio del módulo en vivo. |
+| `META-INF/`, `customize.sh` (andamiaje del instalador) | Consumidos por el gestor en el momento del **flasheo** y no conservados en el módulo instalado. No son contenido de VDLU, servirlos desperdicia blobs y, si alguno cambiara entre versiones, se escribiría como un archivo del instalador dentro del directorio del módulo en vivo. |
 | Compañeros `.sha256` por archivo | Pertenecen solo al zip flasheable, quedan obsoletos tras una actualización incremental, y duplicarían el manifiesto. |
-| Archivos dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Nunca se envían al dispositivo; servirlos desperdicia blobs y agita el manifiesto firmado en cada edición de doc. |
+| Archivos dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Nunca se envían al dispositivo, servirlos desperdicia blobs y agita el manifiesto firmado en cada edición de doc. |
 
 El razonamiento detrás de la exclusión de la raíz de confianza se amplía en [[Security and Trust Model]].
 

@@ -46,14 +46,17 @@ chỗ.
 
 | ENGINE_VERSION | trạng thái |
 |---|---|
-| 10 (hiện tại) | được hỗ trợ - `clear_stale_journal` giờ cũng chạy ở đầu run/resume (không chỉ khi boot), nên một module được reflash lên `versionCode` cao hơn không tiếp tục một plan downgrade cũ trước khi reboot (đóng cửa sổ hoàn nguyên đi trước feed trước khi reboot) |
-| 9 | đã bị thay thế - lệnh `check` luôn trả về JSON phân tích được (`busy`/`offline`/`check_failed`, không bao giờ là phản hồi rỗng) và giới hạn thời gian fetch manifest, nên WebUI vẫn phản hồi trong một check đồng thời |
-| 8 | đã bị thay thế - giảm plan theo ABI (loại bỏ paths của ABI khác để một install đã tỉa theo ABI ngừng tải lại cây universal-full, một sự giảm thuần túy sau `validate_plan`, fail-safe khi ABI của thiết bị không phát hiện được) |
-| 7 | đã bị thay thế - không bao giờ hoàn nguyên một module đi trước feed (`versionCode` được cài đặt trực tiếp làm sàn cho phiên bản "from"), tự phục hồi khi boot cho một plan downgrade cũ |
-| 6 | đã bị thay thế - tự phục hồi khi boot cho journal cũ với `target <= 0` (baseline 0 do một stub đã bị gỡ để lại không còn điều khiển bất kỳ UI hay hành động boot nào) |
-| 5 | đã bị thay thế - loại trừ neo tin cậy phía engine (thư mục `vdlu/` bị bỏ qua ngay cả khi một feed mang nó), giới hạn 128 MiB mỗi tệp / 2 MiB cho manifest |
-| 4 | đã bị thay thế - allowlist `key_id`, từ chối path có dot-segment/trailing-slash, giới hạn kích thước, check-time lock |
-| <= 3 | không hỗ trợ - re-vendor engine hiện tại |
+| 13 (hiện tại) | được hỗ trợ: mọi `run`/`resume` đều kết thúc ở một trạng thái cuối của nhật ký (`ERROR` kèm lý do, `DONE` hoặc `DEFERRED`), yêu cầu hủy hết hiệu lực cùng với giao dịch của chính nó, và các lớp bảo vệ chống cùng phiên bản và hạ cấp vẫn hoạt động khi không có `current.json` |
+| 12 | đã bị thay thế: một `run` hoặc `boot` không có gì để áp dụng không còn để nhật ký kẹt ở `DIFFING`, và một khóa mà tiến trình khác đang chiếm lấy không bao giờ bị nhầm là khóa cũ |
+| 11 | đã bị thay thế: một feed có `version` bằng `versionCode` đã cài đặt không bao giờ được áp dụng lại lên cây đang chạy (`validate_meta` trả về "đã cập nhật" cho cả profile trusted và hardened), nên một feed cùng phiên bản không thể băm lại và ghi đè một thay đổi trên thiết bị, các bản phát hành là bất biến và luôn tăng `versionCode`, nên một feed cùng phiên bản không bao giờ là một bản cập nhật tiến tới hợp lệ |
+| 10 | đã bị thay thế: `clear_stale_journal` giờ cũng chạy ở đầu run/resume (không chỉ khi boot), nên một module được reflash lên `versionCode` cao hơn không tiếp tục một plan downgrade cũ trước khi reboot (đóng cửa sổ hoàn nguyên đi trước feed trước khi reboot) |
+| 9 | đã bị thay thế: lệnh `check` luôn trả về JSON phân tích được (`busy`/`offline`/`check_failed`, không bao giờ là phản hồi rỗng) và giới hạn thời gian fetch manifest, nên WebUI vẫn phản hồi trong một check đồng thời |
+| 8 | đã bị thay thế: giảm plan theo ABI (loại bỏ paths của ABI khác để một install đã tỉa theo ABI ngừng tải lại cây universal-full, một sự giảm thuần túy sau `validate_plan`, fail-safe khi ABI của thiết bị không phát hiện được) |
+| 7 | đã bị thay thế: không bao giờ hoàn nguyên một module đi trước feed (`versionCode` được cài đặt trực tiếp làm sàn cho phiên bản "from"), tự phục hồi khi boot cho một plan downgrade cũ |
+| 6 | đã bị thay thế: tự phục hồi khi boot cho journal cũ với `target <= 0` (baseline 0 do một stub đã bị gỡ để lại không còn điều khiển bất kỳ UI hay hành động boot nào) |
+| 5 | đã bị thay thế: loại trừ neo tin cậy phía engine (thư mục `vdlu/` bị bỏ qua ngay cả khi một feed mang nó), giới hạn 128 MiB mỗi tệp / 2 MiB cho manifest |
+| 4 | đã bị thay thế: allowlist `key_id`, từ chối path có dot-segment/trailing-slash, giới hạn kích thước, check-time lock |
+| <= 3 | không hỗ trợ: re-vendor engine hiện tại |
 
 Bất kỳ thay đổi nào ở verify của engine hoặc logic apply đều tăng `ENGINE_VERSION`.
 
@@ -138,9 +141,9 @@ công bố trên luồng báo cáo.
 
 ## Xem thêm
 
-- [`INTERFACES.md`](INTERFACES.md) - hợp đồng seam bất biến (§5 config, §6 signature, §11 toolchain).
-- [`ENGINE.md`](ENGINE.md) - engine phía thiết bị và máy trạng thái của nó.
-- [`PRODUCER.md`](PRODUCER.md) - đóng gói, ký, chuẩn hóa, và luân chuyển khóa.
+- [`INTERFACES.md`](INTERFACES.md): hợp đồng seam bất biến (§5 config, §6 signature, §11 toolchain).
+- [`ENGINE.md`](ENGINE.md): engine phía thiết bị và máy trạng thái của nó.
+- [`PRODUCER.md`](PRODUCER.md): đóng gói, ký, chuẩn hóa, và luân chuyển khóa.
 - Wiki: **Security-and-Trust-Model**.
 
 <!-- doc-footer -->

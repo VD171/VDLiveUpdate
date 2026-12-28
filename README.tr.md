@@ -136,7 +136,7 @@ VDLiveUpdate bağımsız, resmi olmayan bir projedir, herhangi bir üçüncü ta
 "Android", Google LLC'nin ticari markasıdır, "KernelSU", "Magisk" ve "APatch" ilgili
 yazarlarının markalarıdır. VDLU tamamen senin cihazında ve kendi release sunucunda çalışır.
 
-## Tags
+## Etiketler
 
 `VDLU` `flashless-update` `incremental-update` `KernelSU` `Magisk` `APatch` `module-update` `ed25519` `content-addressed` `OTA` `self-update` `Android` `VDLiveUpdate`
 

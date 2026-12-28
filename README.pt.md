@@ -46,7 +46,7 @@
   <a href="docs/TRUST-MODEL.md">Trust model</a>
 </p>
 
-O **VDLU** é um motor de autoatualização incremental e sem flash para módulos **KernelSU / APatch / Magisk**. Um módulo instalado se atualiza sozinho baixando **apenas os arquivos que mudaram** (blobs endereçados por conteúdo + um manifesto assinado), aplica os que são aplicáveis ao vivo **sem reboot** e encena e sinaliza os poucos que realmente precisam de um (um `.so`, um overlay de `/system`, uma `sepolicy.rule`). Sem gerenciador de root, sem rebaixar o `.zip` inteiro, sem reboot a não ser pelos arquivos encenados.
+O **VDLU** é um motor de autoatualização incremental e sem flash para módulos **KernelSU / APatch / Magisk**. Um módulo instalado se atualiza sozinho baixando **apenas os arquivos que mudaram** (blobs endereçados por conteúdo + um manifesto assinado), aplica os que são aplicáveis ao vivo **sem reboot** e prepara e sinaliza os poucos que realmente precisam de um (um `.so`, um overlay de `/system`, uma `sepolicy.rule`). Sem gerenciador de root, sem rebaixar o `.zip` inteiro, sem reboot a não ser pelos arquivos preparados.
 
 Ele foi feito para ser **vendorizado** dentro de um módulo (copiado para `<module>/vdlu/`), e não para rodar como um módulo em si.
 
@@ -74,7 +74,7 @@ Vendorize `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` em `<
 - **Todo campo do manifesto é input hostil.** O `validate_plan()` rejeita o manifesto inteiro fail-closed se houver um path absoluto ou com `..`, um `sha256` que não tenha 64 caracteres hex, ou um mode / classe / encoding inválido, **antes** de qualquer fetch ou apply.
 - A **chave privada de assinatura nunca toca a CI nem um aparelho**, apenas a chave pública raw é embarcada, e a verificação usa `ed25519-mini`, não `openssl`.
 - O `hardened` é fail-closed por inversão: qualquer coisa diferente do literal `trusted` é tratada como `hardened`, então um valor de perfil corrompido nunca pode aceitar silenciosamente um manifesto não assinado.
-- Arquivos da classe reboot (`.so`, overlay de `/system`, `sepolicy.rule`) são **encenados, nunca escritos por cima de um inode vivo**, todo o resto se aplica ao vivo. Um apply que falha aborta em vez de sobrescrever sem um backup.
+- Arquivos da classe reboot (`.so`, overlay de `/system`, `sepolicy.rule`) são **preparados, nunca escritos por cima de um inode vivo**, todo o resto se aplica ao vivo. Um apply que falha aborta em vez de sobrescrever sem um backup.
 
 ## Build / teste
 
@@ -137,7 +137,7 @@ O VDLiveUpdate é um projeto independente e não oficial, sem afiliação ou end
 "Android" é uma marca registrada da Google LLC, "KernelSU", "Magisk" e "APatch" são marcas de seus
 respectivos autores. O VDLU roda inteiramente no seu aparelho e no seu próprio host de release.
 
-## Tags
+## Etiquetas
 
 `VDLU` `flashless-update` `incremental-update` `KernelSU` `Magisk` `APatch` `module-update` `ed25519` `content-addressed` `OTA` `self-update` `Android` `VDLiveUpdate`
 

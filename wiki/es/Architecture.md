@@ -87,7 +87,7 @@ La disposición campo por campo completa está en [[Feed Format]].
 Cada transacción es segura ante caídas porque su progreso vive en un diario (`journal.json`), y el destino fijado de la transacción en curso vive en `target.json`. La máquina de estados corre en un orden fijo:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
@@ -98,8 +98,8 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `APPLYING` / `APPLIED_LIVE` | Escribiendo archivos / todos los archivos en vivo escritos |
 | `PENDING_REBOOT` | Un archivo de clase reboot está por etapas, esperando el intercambio de arranque |
 | `DONE` | El re-hash de todo coincidió; `current.json` promovido |
-| `ERROR` | Fallo duro; el módulo queda sin corromper, los archivos en vivo revertidos desde `rollback/` |
-| `DEFERRED` | Descarga retenida por la política de red; el plan persiste, se reanuda luego |
+| `ERROR` | Fallo duro, el módulo queda sin corromper, los archivos en vivo revertidos desde `rollback/` |
+| `DEFERRED` | Descarga retenida por la política de red, el plan persiste, se reanuda luego |
 
 `DONE` se alcanza **solo** una vez que un re-hash de todo coincide, de modo que el diario nunca afirma que una actualización aplicada a medias esté completa. Una caída, una red perdida o un reinicio a mitad de camino deja un diario reanudable, y `update.sh resume` (o `boot`) retoma desde la fase actual. Ver [[Engine]] para el conjunto de comandos y los archivos de estado en el dispositivo.
 

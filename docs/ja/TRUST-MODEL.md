@@ -44,14 +44,17 @@ VDLiveUpdate (VDLU) はライブなモジュールに **flashless root 更新**�
 
 | ENGINE_VERSION | 状態 |
 |---|---|
-| 10 (現行) | サポート対象 - `clear_stale_journal` は起動時だけでなく run/resume の開始時にも走るようになり、より高い `versionCode` に再フラッシュされたモジュールは再起動前に古い downgrade plan を再開しない (再起動前のフィード先行差し戻しの窓を閉じる) |
-| 9 | 置き換え済み - `check` 動詞は常に解析可能な JSON を返し (`busy`/`offline`/`check_failed`、空応答は返さない)、manifest 取得時間を制限するため、同時 check の間も WebUI は応答性を保つ |
-| 8 | 置き換え済み - ABI を考慮した plan 削減 (他 ABI の paths を落とし、ABI 単位で刈り込まれた install が universal-full ツリーを再取得しないようにする、`validate_plan` の後に走る純粋な削減で、デバイスの ABI を検出できない場合は fail-safe) |
-| 7 | 置き換え済み - フィードより先行するモジュールを決して差し戻さない (ライブにインストールされた `versionCode` が "from" バージョンの下限となる)、古い downgrade plan の起動時自己修復 |
-| 6 | 置き換え済み - 起動時の自己修復 - 古い `target <= 0` の journal (削除された stub が残した baseline 0 は UI も起動動作も駆動しない) |
-| 5 | 置き換え済み - エンジン側の信頼アンカー除外 (フィードが運んでも `vdlu/` ディレクトリは無視される)、128 MiB のファイル単位 / 2 MiB の manifest 上限 |
-| 4 | 置き換え済み - `key_id` allowlist、ドットセグメント/末尾スラッシュのパス拒否、サイズ上限、check 時ロック |
-| <= 3 | サポート外 - 現行エンジンを再 vendor する |
+| 13 (現行) | サポート対象: すべての `run`/`resume` はジャーナルの終端状態（理由付きの `ERROR`、`DONE`、`DEFERRED`）で終わり、キャンセル要求は対象のトランザクションとともに失効し、同一バージョンとダウングレードの防止は `current.json` がなくても働く |
+| 12 | 置き換え済み: 適用するものがない `run` や `boot` がジャーナルを `DIFFING` のまま残すことはなくなり、別のプロセスが取得しかけているロックを古いロックと誤認することもない |
+| 11 | 置き換え済み: インストール済みの `versionCode` と `version` が等しいフィードはライブツリーに再適用されることは決してなく (`validate_meta` は trusted と hardened の両方の profiles で最新を返す)、そのため同一バージョンのフィードは再ハッシュしてデバイス上の変更を上書きできない、リリースは不変で常に versionCode を bump するため、同一バージョンのフィードが正当な前進更新であることは決してない |
+| 10 | 置き換え済み: `clear_stale_journal` は起動時だけでなく run/resume の開始時にも走るようになり、より高い `versionCode` に再フラッシュされたモジュールは再起動前に古い downgrade plan を再開しない (再起動前のフィード先行差し戻しの窓を閉じる) |
+| 9 | 置き換え済み: `check` 動詞は常に解析可能な JSON を返し (`busy`/`offline`/`check_failed`、空応答は返さない)、manifest 取得時間を制限するため、同時 check の間も WebUI は応答性を保つ |
+| 8 | 置き換え済み: ABI を考慮した plan 削減 (他 ABI の paths を落とし、ABI 単位で刈り込まれた install が universal-full ツリーを再取得しないようにする、`validate_plan` の後に走る純粋な削減で、デバイスの ABI を検出できない場合は fail-safe) |
+| 7 | 置き換え済み: フィードより先行するモジュールを決して差し戻さない (ライブにインストールされた `versionCode` が "from" バージョンの下限となる)、古い downgrade plan の起動時自己修復 |
+| 6 | 置き換え済み: 起動時の自己修復、古い `target <= 0` の journal (削除された stub が残した baseline 0 は UI も起動動作も駆動しない) |
+| 5 | 置き換え済み: エンジン側の信頼アンカー除外 (フィードが運んでも `vdlu/` ディレクトリは無視される)、128 MiB のファイル単位 / 2 MiB の manifest 上限 |
+| 4 | 置き換え済み: `key_id` allowlist、ドットセグメント/末尾スラッシュのパス拒否、サイズ上限、check 時ロック |
+| <= 3 | サポート外: 現行エンジンを再 vendor する |
 
 エンジンの検証または適用ロジックへのいかなる変更も `ENGINE_VERSION` を bump する。
 
@@ -134,9 +137,9 @@ VDLiveUpdate (VDLU) はライブなモジュールに **flashless root 更新**�
 
 ## 関連項目
 
-- [`INTERFACES.md`](INTERFACES.md) - 不変の seam 契約 (§5 config、§6 署名、§11 ツールチェーン)。
-- [`ENGINE.md`](ENGINE.md) - デバイス側のエンジンとその状態機械。
-- [`PRODUCER.md`](PRODUCER.md) - パッキング、署名、正規化、鍵のローテーション。
+- [`INTERFACES.md`](INTERFACES.md): 不変の seam 契約 (§5 config、§6 署名、§11 ツールチェーン)。
+- [`ENGINE.md`](ENGINE.md): デバイス側のエンジンとその状態機械。
+- [`PRODUCER.md`](PRODUCER.md): パッキング、署名、正規化、鍵のローテーション。
 - Wiki: **Security-and-Trust-Model**。
 
 <!-- doc-footer -->

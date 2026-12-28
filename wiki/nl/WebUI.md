@@ -31,7 +31,7 @@ Het is **vanilla JavaScript**: geen framework, geen build-stap, geen CDN. Drie b
 
 | Bestand | Wat het is |
 |---|---|
-| `vdlu.js` | de widget; stelt `window.VDLU` beschikbaar |
+| `vdlu.js` | de widget, stelt `window.VDLU` beschikbaar |
 | `vdlu.css` | de stijlen voor de toast, banner en het paneel (donker thema, erft de CSS-variabelen van de host) |
 | `demo.html` | een standalone pagina die de apparaatbrug mockt zodat de hele UI in een gewone browser draait |
 
@@ -59,7 +59,7 @@ Een paar concrete aanroepen:
 - **Een update starten:** `update.sh run` wordt op de **achtergrond** gestart (`(... &)`) zodat de UI nooit wordt geblokkeerd door een lange download.
 - **Voortgang lezen:** een lichte poll (ongeveer eens per seconde) van `cat $VDLU_DIR/journal.json`.
 - **Annuleren:** `touch $VDLU_DIR/cancel` (de engine stopt bij het volgende veilige punt).
-- **Config:** lees en schrijf `$VDLU_DIR/config` (key=value), met behoud van volgorde en onbekende sleutels en alleen de sleutels aanraken die de gebruiker wijzigde.
+- **Config:** lees en schrijf `$VDLU_DIR/config` (key=value), met behoud van volgorde, opmerkingen en onbekende sleutels en alleen de sleutels aanraken die de gebruiker wijzigde. Elke schrijfactie begint met een verse leesactie, en er wordt niets geschreven als die leesactie mislukte.
 
 Als de host zijn eigen `exec`-, `toast`- en `confirm`-helpers aan `init()` doorgeeft, routeert de widget via de eigen geserialiseerde commandowachtrij en visuals van de host, zodat het eruitziet en zich gedraagt als de rest van die WebUI. Als ze worden weggelaten, valt de widget terug op het direct aanroepen van `ksu.exec` en injecteert zijn eigen mini-toast.
 
@@ -70,24 +70,24 @@ Als de host zijn eigen `exec`-, `toast`- en `confirm`-helpers aan `init()` doorg
 Zodra een update draait, toont de widget een niet-blokkerende hoektoast en pollt `journal.json`. De toast weerspiegelt de toestandsmachine van de engine:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-Het rendert een voortgangsbalk plus een regel `phase done/total - current file - bytes`, en draagt een **Cancel**-knop gedurende het geheel. De eindtoestanden krijgen elk hun eigen behandeling:
+Het rendert een voortgangsbalk plus een regel `phase done/total · current file · bytes`, en draagt een **Cancel**-knop gedurende het geheel. De eindtoestanden krijgen elk hun eigen behandeling:
 
-- **DONE** -> een groene toast, "vX applied - all verified".
+- **DONE** -> een groene toast, "vX toegepast · alles geverifieerd".
 - **PENDING_REBOOT** -> een groene toast plus een aanhoudende herstartbanner (hieronder).
 - **ERROR** -> een rode toast met de reden uit `journal.error` of stderr, met Retry. Het veinst nooit succes.
-- **Cancelled** -> een amberkleurige toast, "cancelled - N/M applied, resumable", met **Resume**.
-- **DEFERRED** -> een zachte blauwe info-toast, "download deferred, waiting for the allowed network". Dit is een onschuldige netwerkbeleid-wachttijd, geen fout. Het hervat bij de volgende check of boot op het juiste netwerk.
+- **Cancelled** -> een amberkleurige toast, "Geannuleerd · N/M toegepast · hervatbaar", met **Resume**.
+- **DEFERRED** -> een zachte blauwe info-toast, "Download uitgesteld · wacht op het toegestane netwerk, hervat bij de volgende controle". Dit is een onschuldige netwerkbeleid-wachttijd, geen fout. Het hervat bij de volgende check of boot op het juiste netwerk.
 
-De poll is defensief. Een half geschreven journal (de engine schrijft gelijktijdig) wordt voor die tick genegeerd in plaats van verkeerd geparst. Als het journal afwezig raakt nadat er voortgang is gezien, betekent dat dat de commit het heeft gewist: de widget rapporteert DONE. Als het journal vanaf het begin 8 ticks lang afwezig is, rapporteert het "no response". En als het journal 20 ticks lang op dezelfde waarden blijft hangen, controleert de widget de `lock.d` van de engine: als de lock in leven is, is het slechts een trage fetch van één blob en blijft de toast wachten. Als de lock dood is, is de run halverwege gestorven, dus laat de widget een fout zien met een Resume-knop in plaats van eindeloos op "updating" te blijven draaien.
+De poll is defensief. Een half geschreven journal (de engine schrijft gelijktijdig) wordt voor die tick genegeerd in plaats van verkeerd geparst. Een voltooide update laat altijd een DONE-journal achter, dus een journal dat verdwijnt nadat er voortgang is gezien, betekent dat de engine de transactie heeft laten vallen: de widget draait `check` en meldt wat er op dat moment klopt, nooit een succes dat hij niet kan aantonen. Als het journal vanaf het begin 8 ticks lang afwezig is, rapporteert de widget "no response", tenzij de engine zijn lock nog vasthoudt. En als het journal 20 ticks lang op dezelfde waarden blijft hangen, controleert de widget de `lock.d` van de engine en de bijbehorende pid: als de engine in leven is, is het slechts een trage fetch van één blob en blijft de toast wachten. Als de engine dood is, is de run halverwege gestorven, dus laat de widget een fout zien met een Resume-knop in plaats van eindeloos op "updating" te blijven draaien.
 
 ---
 
 ## De herstartbanner
 
-Sommige bestanden kunnen niet op een live systeem worden omgewisseld: een `.so`, een `/system`-overlay, een `sepolicy.rule`. De engine faseert die en markeert de transactie `PENDING_REBOOT`. De widget toont dan een **aanhoudende topbanner**: "Reboot to activate the new `.so` (vX)". Die blijft tot de gefaseerde bestanden bij de volgende boot worden omgewisseld. Bij het openen van de WebUI wordt de banner opnieuw geevalueerd vanuit het journal, zodat een gebruiker die de UI sluit en heropent hem nog steeds ziet. Zie [[Reboot Handling]] voor wat er bij boot gebeurt.
+Sommige bestanden kunnen niet op een live systeem worden omgewisseld: een `.so`, een `/system`-overlay, een `sepolicy.rule`. De engine faseert die en markeert de transactie `PENDING_REBOOT`. De widget toont dan een **aanhoudende topbanner**: "Reboot to activate the new `.so` (vX)". Die blijft tot de gefaseerde bestanden bij de volgende boot worden omgewisseld, tenzij de gebruiker hem met de "x" sluit (onthouden voor die versie) of **Silent update** inschakelt. Bij het openen van de WebUI wordt de banner opnieuw geevalueerd vanuit het journal, zodat een gebruiker die de UI sluit en heropent hem nog steeds ziet. Zie [[Reboot Handling]] voor wat er bij boot gebeurt.
 
 Merk op dat de banner afgaat op de eindtoestand `PENDING_REBOOT`, niet op de `reboot_pending`-vlag (die op true gaat zodra een `.so` het plan binnenkomt). Dat voorkomt dat de banner halverwege een run verschijnt voordat er daadwerkelijk iets is gefaseerd.
 
@@ -104,6 +104,7 @@ Merk op dat de banner afgaat op de eindtoestand `PENDING_REBOOT`, niet op de `re
 **Automation** (onafhankelijke toggles, elk naar `config` geschreven op het moment dat die wordt omgezet)
 - **On WebUI open** (`auto_on_webui_open`) -> draai een stille update wanneer de UI opent.
 - **On reboot** (`auto_on_reboot`) -> pas toe in pre-zygote bij boot.
+- **Silent update** (`silent_update`) -> pas toe op de achtergrond zonder de herstartbalk te tonen.
 - **Boot retry every (s)** en **Boot retry up to (min)** -> numerieke velden voor het opnieuw proberen van een manifest-fetch wanneer het apparaat offline boot.
 
 **Source**
@@ -182,10 +183,10 @@ De host hoeft alleen de Tier-2-paden te leveren en één lege `<div>` voor het p
 
 | Functie | Doet |
 |---|---|
-| `init(opts)` | configureer de widget; geeft `window.VDLU` terug |
+| `init(opts)` | configureer de widget, geeft `window.VDLU` terug |
 | `onWebUIOpen()` | aanroepen bij laden: banner, Resume-aanbod, en stille auto-update |
 | `mountUpdatesPanel(el)` | rendert het Updates-paneel in `el` (id-string of element) |
-| `check()` | draait `update.sh check`; `Promise<{update, from, to, fetch, reboot}>` |
+| `check()` | draait `update.sh check`, `Promise<{update, from, to, fetch, reboot}>` |
 | `startUpdate()` | vuurt `run` op de achtergrond af plus de voortgangstoast met Cancel |
 | `cancel()` | maakt `$VDLU_DIR/cancel` (engine stopt bij een veilig punt) |
 | `resume()` | hervat de huidige transactie plus een toast |

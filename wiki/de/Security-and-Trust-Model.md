@@ -45,14 +45,17 @@ sie an Ort und Stelle nachgepatcht werden.
 
 | ENGINE_VERSION | Status |
 |---|---|
-| 10 (aktuell) | unterstützt - `clear_stale_journal` läuft jetzt auch am Anfang von run/resume (nicht nur beim boot), sodass ein auf einen höheren `versionCode` neu geflashtes Modul vor einem Neustart keinen veralteten Downgrade-Plan fortsetzt (schließt das Fenster des Zurücksetzens vor dem Feed vor dem Neustart) |
-| 9 | abgelöst - das Verb `check` liefert immer parsebares JSON (`busy`/`offline`/`check_failed`, nie eine leere Antwort) und begrenzt die Manifest-Fetch-Zeit, sodass die WebUI während eines gleichzeitigen check reaktionsfähig bleibt |
-| 8 | abgelöst - ABI-bewusste Plan-Reduktion (entfernt Pfade anderer ABIs, damit ein pro-ABI beschnittener Install den universal-full-Baum nicht erneut lädt, eine reine Reduktion nach `validate_plan`, fail-safe wenn die ABI des Geräts nicht erkennbar ist) |
-| 7 | abgelöst - ein Modul, das dem Feed voraus ist, nie zurücksetzen (der live installierte `versionCode` bildet die Untergrenze der "from"-Version), Boot-Self-Heal eines veralteten Downgrade-Plans |
-| 6 | abgelöst - Boot-Self-Heal eines veralteten Journals mit `target <= 0` (die Baseline 0 eines entfernten Stubs steuert keine UI- oder Boot-Aktion mehr) |
-| 5 | abgelöst - engine-seitiger Trust-Anchor-Ausschluss (das `vdlu/`-Verzeichnis wird ignoriert, selbst wenn ein Feed es trägt), 128 MiB pro Datei / 2 MiB Manifest-Obergrenzen |
-| 4 | abgelöst - `key_id`-Allowlist, Ablehnung von Dot-Segment-/Trailing-Slash-Pfaden, Größen-Caps, Lock zur Check-Zeit |
-| <= 3 | nicht unterstützt - die aktuelle Engine neu vendorisieren |
+| 13 (aktuell) | unterstützt: jeder `run`/`resume` endet in einem Endzustand des Journals (`ERROR` mit dem Grund, `DONE` oder `DEFERRED`), eine Abbruchanforderung verfällt mit ihrer eigenen Transaktion, und der Schutz vor gleicher Version und Downgrade greift auch ohne `current.json` |
+| 12 | abgelöst: ein `run` oder `boot` ohne anzuwendende Änderungen lässt das Journal nicht mehr in `DIFFING` stehen, und ein Lock, das ein anderer Prozess gerade erst anlegt, gilt nie als veraltet |
+| 11 | abgelöst: ein Feed, dessen `version` dem installierten `versionCode` entspricht, wird nie erneut über den Live-Baum angewendet (`validate_meta` liefert aktuell, für beide Profile trusted und hardened), sodass ein Feed mit derselben Version eine Änderung auf dem Gerät nicht neu hashen und überschreiben kann, Releases sind unveränderlich und erhöhen immer den versionCode, sodass ein Feed mit derselben Version nie ein legitimes Vorwärts-Update ist |
+| 10 | abgelöst: `clear_stale_journal` läuft jetzt auch am Anfang von run/resume (nicht nur beim boot), sodass ein auf einen höheren `versionCode` neu geflashtes Modul vor einem Neustart keinen veralteten Downgrade-Plan fortsetzt (schließt das Fenster des Zurücksetzens vor dem Feed vor dem Neustart) |
+| 9 | abgelöst: das Verb `check` liefert immer parsebares JSON (`busy`/`offline`/`check_failed`, nie eine leere Antwort) und begrenzt die Manifest-Fetch-Zeit, sodass die WebUI während eines gleichzeitigen check reaktionsfähig bleibt |
+| 8 | abgelöst: ABI-bewusste Plan-Reduktion (entfernt Pfade anderer ABIs, damit ein pro-ABI beschnittener Install den universal-full-Baum nicht erneut lädt, eine reine Reduktion nach `validate_plan`, fail-safe wenn die ABI des Geräts nicht erkennbar ist) |
+| 7 | abgelöst: ein Modul, das dem Feed voraus ist, nie zurücksetzen (der live installierte `versionCode` bildet die Untergrenze der "from"-Version), Boot-Self-Heal eines veralteten Downgrade-Plans |
+| 6 | abgelöst: Boot-Self-Heal eines veralteten Journals mit `target <= 0` (die Baseline 0 eines entfernten Stubs steuert keine UI- oder Boot-Aktion mehr) |
+| 5 | abgelöst: engine-seitiger Trust-Anchor-Ausschluss (das `vdlu/`-Verzeichnis wird ignoriert, selbst wenn ein Feed es trägt), 128 MiB pro Datei / 2 MiB Manifest-Obergrenzen |
+| 4 | abgelöst: `key_id`-Allowlist, Ablehnung von Dot-Segment-/Trailing-Slash-Pfaden, Größen-Caps, Lock zur Check-Zeit |
+| <= 3 | nicht unterstützt: die aktuelle Engine neu vendorisieren |
 
 Jede Änderung an der Engine-Verifizierungs- oder Apply-Logik bumpt `ENGINE_VERSION`.
 
@@ -66,13 +69,13 @@ Ein Manifest wird nur akzeptiert, wenn **alle** diese Bedingungen für **jeden**
 
 | Feld | Regel | Warum |
 |---|---|---|
-| `path` | nicht absolut, keine `..`-Komponente, keine `.`-Komponente, kein führendes `./`, kein eingebettetes `/./`, kein nachgestellter Schrägstrich, kein Steuerzeichen (Tab / Zeilenumbruch) | ein Pfad muss innerhalb von `MODULE_DIR` bleiben; ein absoluter oder `..`-Pfad ist Schreiben-überall |
-| `sha256` | passt exakt auf `^[0-9a-f]{64}$` | ein nicht-hex-sha würde sonst in einen Shell-Pfad interpoliert; es ist die Inhaltsadresse, also muss es ein reines Hex-Digest und nichts anderes sein |
+| `path` | nicht absolut, keine `..`-Komponente, keine `.`-Komponente, kein führendes `./`, kein eingebettetes `/./`, kein nachgestellter Schrägstrich, kein Steuerzeichen (Tab / Zeilenumbruch) | ein Pfad muss innerhalb von `MODULE_DIR` bleiben, ein absoluter oder `..`-Pfad ist Schreiben-überall |
+| `sha256` | passt exakt auf `^[0-9a-f]{64}$` | ein nicht-hex-sha würde sonst in einen Shell-Pfad interpoliert, es ist die Inhaltsadresse, also muss es ein reines Hex-Digest und nichts anderes sein |
 | `mode` | nur oktal (`[0-7]`) | ein Modus-String wird zu einem `chmod`-Argument |
 | `size` | nur Ziffern, und `<=` der Größenobergrenze der Engine | begrenzt den Download und die Dekompression |
-| `class` | exakt `live`, `soft` oder `reboot` | die Klasse entscheidet, ob eine Datei live angewendet oder für einen Neustart inszeniert wird |
+| `class` | exakt `live`, `soft` oder `reboot` | die Klasse entscheidet, ob eine Datei live angewendet oder für einen Neustart bereitgestellt wird |
 | `enc` | exakt `raw` oder `gz` | die Kodierung entscheidet, ob der Blob gunzippt wird |
-| `delete[]`-Einträge | dieselben Pfadregeln wie oben | ein `delete[]`-Eintrag treibt eine Entfernung an; ein ungeprüfter `..` wäre `rm` außerhalb des Baums |
+| `delete[]`-Einträge | dieselben Pfadregeln wie oben | ein `delete[]`-Eintrag treibt eine Entfernung an, ein ungeprüfter `..` wäre `rm` außerhalb des Baums |
 
 Weil dies zuerst läuft, kann ein vergiftetes Manifest nie außerhalb des Moduls schreiben, nie außerhalb des Moduls löschen und nie einen nicht-hex-Token in eine Befehlszeile injizieren.
 
@@ -96,9 +99,9 @@ VDLU läuft in einem von zwei Vertrauensprofilen, gesetzt durch `profile=` in de
 - **Downgrade ist blockiert.** Ein Manifest, dessen `version` niedriger als die installierte Version ist, wird abgelehnt. Ein Angreifer kann dich nicht auf einen bekannt verwundbaren Build zurückrollen.
 - Dies ist das Profil für jedes Modul, das über `https://` an die Öffentlichkeit verteilt wird.
 
-### `trusted` (private, SSH-inszenierte Quelle)
+### `trusted` (private, SSH-bereitgestellte Quelle)
 
-- Die Signaturprüfung ist **Best-Effort**: die Quelle ist ein privater `file://`- oder SSH-inszenierter Feed, den du kontrollierst, sodass eine fehlende oder nicht verifizierbare Signatur nicht hart abbricht.
+- Die Signaturprüfung ist **Best-Effort**: die Quelle ist ein privater `file://`- oder SSH-bereitgestellter Feed, den du kontrollierst, sodass eine fehlende oder nicht verifizierbare Signatur nicht hart abbricht.
 - **Aber der `sha256` jedes Blobs wird dennoch immer geprüft.** `trusted` lockert *wer das Manifest signiert hat*, nie *ob die Bytes zum Plan passen*. Inhaltsintegrität ist in beiden Profilen nicht verhandelbar.
 
 ---
@@ -199,7 +202,7 @@ Selbst wenn er den Feed besitzt oder als voller MITM auf der Leitung sitzt, kann
 - **Unsignierten Code an eine öffentliche Installation ausliefern.** `hardened` macht die Signatur zur Pflicht, und das Profil ist durch Inversion fail-closed, sodass kein Tippfehler oder verstümmelter Wert das herabstuft.
 - **Ein Modul-Update mit einem weniger vertrauenswürdigen Schlüssel signieren.** Das Modul-Update-`key_id` ist auf eine fail-closed Allowlist fixiert, geprüft bevor der Pubkey ausgewählt wird, sodass ein geleakter Fingerprint-Feed-Schlüssel, der sich den Keyring teilt, kein vollständiges Root-Update signieren kann.
 - **Den signierten Feed eines anderen Moduls hier servieren.** Das signierte `module`-Feld muss dieser `MODID` entsprechen.
-- **Dich zurückrollen.** Downgrade ist in `hardened` blockiert.
+- **Dich zurückrollen.** Downgrade ist in jedem Profil blockiert.
 - **Einen Blob unbemerkt beschädigen.** Jeder heruntergeladene Blob wird in beiden Profilen erneut gegen den Manifest-`sha256` gehasht. Eine Nichtübereinstimmung nach drei Versuchen bricht die Phase ab, ohne dass etwas angewendet wird.
 - **Einen gefälschten Root-Fetcher einschleusen.** Das gebootstrappte `curl` wird in jedem Profil signatur- und hash-geprüft, bevor es installiert oder ausgeführt wird.
 - **Ein korruptes Update halb anwenden.** Die Transaktion erreicht `DONE` nur, wenn ein erneutes Hashen von allem übereinstimmt. Ein fehlgeschlagenes Apply rollt zurück, statt ohne Backup zu überschreiben.

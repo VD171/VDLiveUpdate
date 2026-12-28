@@ -38,9 +38,9 @@
 
 | Файл | Що |
 |---|---|
-| `vdlu.js` | компонент - експонує `window.VDLU` |
+| `vdlu.js` | компонент, який експонує `window.VDLU` |
 | `vdlu.css` | тост прогресу, банер reboot, вкладка "Updates" (темна тема, успадковує змінні хоста) |
-| `demo.html` | автономна сторінка з замоканим `ksu.exec` - відкривається в браузері, без пристрою |
+| `demo.html` | автономна сторінка з замоканим `ksu.exec`, відкривається в браузері, без пристрою |
 
 ## Інтеграція в хостовий `index.html`
 
@@ -94,9 +94,9 @@ WebUI.
 | Функція | Що робить |
 |---|---|
 | `init(opts)` | конфігурує (див. вище). Повертає `window.VDLU`. |
-| `onWebUIOpen()` | викликайте на завантаженні: показує банер, якщо `reboot_pending`; пропонує **Resume**, якщо є нетермінальна транзакція; з `auto_on_webui_open=1` запускає **ТИХЕ авто-оновлення** (спершу безшумний `check()`; запускає `run`+постійний тост лише якщо `update && fetch>0` - актуально/попереду = інлайн-результат у панелі, нуль тосту). |
-| `mountUpdatesPanel(el)` | рендерить вкладку "Updates" всередині `el` (строковий id або елемент): **Check for update**, **Update now**, перемикачі `auto_on_webui_open`/`auto_on_reboot`, поля boot-retry, селект **Network** (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) і поля `source`/`channel`/`profile`. |
-| `check()` | запускає `update.sh check`; `Promise<{update,from,to,fetch,reboot}>`. |
+| `onWebUIOpen()` | викликайте на завантаженні: показує банер, якщо `reboot_pending`, пропонує **Resume**, якщо є нетермінальна транзакція, з `auto_on_webui_open=1` запускає **ТИХЕ авто-оновлення** (спершу безшумний `check()`, запускає `run`+постійний тост лише якщо `update && fetch>0`, інакше актуально/попереду = інлайн-результат у панелі, нуль тосту). |
+| `mountUpdatesPanel(el)` | рендерить вкладку "Updates" всередині `el` (строковий id або елемент): **Check for update**, **Update now**, перемикачі `auto_on_webui_open`/`auto_on_reboot`/`silent_update`, поля boot-retry, селект **Network** (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) і поля `source`/`channel`/`profile`. |
+| `check()` | запускає `update.sh check`, `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | запускає `run` у фоні + тост прогресу з **Cancel**. |
 | `cancel()` | створює `$VDLU_DIR/cancel` (engine зупиняється на безпечній точці). |
 | `resume()` | `update.sh resume` + тост (поновлює поточну фазу). |
@@ -108,13 +108,13 @@ WebUI.
 
 ### Потік станів, який відображає тост (journal.json, §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` у будь-який момент.
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` у будь-який момент.
 Тост показує **смугу + `phase done/total · current · bytes`**. Термінали:
-- **`DONE`** → зелений тост "v&lt;target&gt; applied".
-- **`PENDING_REBOOT`** (або `reboot_pending=true`) → зелений тост + **постійний банер** "⚠️ Reboot to
-  activate the new `.so` (vX)".
+- **`DONE`** → зелений тост "v&lt;target&gt; застосовано · усе перевірено".
+- **`PENDING_REBOOT`** → зелений тост + **постійний банер** "⚠️ Reboot to
+  activate the new `.so` (vX)". Кнопка "x" закриває його для цієї версії, а за `silent_update=1` він не показується ніколи.
 - **`ERROR`** → червоний тост з причиною (`journal.error`/stderr). Ніколи не підробляє успіх.
-- **Cancelled** → "cancelled - N/M, resumable" + кнопка **Resume**.
+- **Cancelled** → `Скасовано · N/M застосовано · можна відновити` + кнопка **Resume**.
 
 ## Запуск демо
 
@@ -146,12 +146,12 @@ WebUI.
 drift (це траплялося на практиці: вендоризована копія відстала і їй бракувало `net_policy`, тосту `DEFERRED`
 і полів `boot_retry`).
 
-Вартовий: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) знаходить кожну копію в дереві джерела і помічає
+Вартовий: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) знаходить кожну копію в дереві джерела і помічає
 ті, що розходяться з канонічною (лише `vdlu.js`/`vdlu.css`, keyring є "verify, not copy").
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 Keyring (`keyring/<id>.pub` RAW 32B) та engine (`vdlu/update.sh`) мають свій власний ритм повторної вендоризації.

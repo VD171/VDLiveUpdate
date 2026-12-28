@@ -7,3 +7,6 @@
 #
 # i18n translation data (localized strings ×21, generated from the base locale):
 webui/i18n/**  linguist-generated
+# widget i18n SSOT: per-language string tables (window.VDLU_I18N_<LANG>), translation
+# data lifted byte-identical from the base locale, not engine logic:
+webui/vdlu-i18n/**  linguist-generated

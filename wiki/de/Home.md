@@ -35,7 +35,7 @@ VDLU ist dazu gedacht, in ein Modul **vendored** (eingebettet) zu werden, abgele
 
 - **Flashlose Selbstaktualisierung.** Aktualisiere ein installiertes Modul an Ort und Stelle, over the air, ohne Root-Manager, ohne erneutes Flashen des `.zip` und ohne Verlust der installierten Variante.
 - **Inkrementell nach Inhalt.** Übertrage nur die Blobs, deren Inhalt sich geändert hat. Ein inhaltsadressierter Feed (`manifest.json` + `blobs/<sha256>`) bedeutet, dass unveränderte oder zurückgesetzte Dateien nie erneut geladen werden.
-- **Neustartfrei, wo es sicher ist.** Gewöhnliche Dateien werden sofort live angewendet. Ein inszenierter Neustart ist nur den wenigen Dateien vorbehalten, die ihn wirklich brauchen (eine `.so`, ein `/system`-Overlay, eine `sepolicy.rule`).
+- **Neustartfrei, wo es sicher ist.** Gewöhnliche Dateien werden sofort live angewendet. Ein bereitgestellter Neustart ist nur den wenigen Dateien vorbehalten, die ihn wirklich brauchen (eine `.so`, ein `/system`-Overlay, eine `sepolicy.rule`).
 - **Schlank auf dem Gerät.** Reines POSIX `sh`, kein `jq`, kein `bash`, kein `openssl` auf dem Gerät. Die Prüfung stützt sich auf ein eingebettetes `ed25519-mini`. Das einzige heruntergeladene Binary ist ein statisches `curl`, das nur für `https`-Feeds verwendet wird.
 - **Fail-closed und ehrlich.** Jedes Manifest-Feld wird als feindliche Eingabe behandelt und validiert, bevor irgendetwas heruntergeladen wird. Nichts wird jemals als "fertig" gemeldet, es sei denn, ein erneutes Hashen beweist es, und nichts wird überschrieben, ohne zuvor ein Backup anzulegen.
 
@@ -44,7 +44,7 @@ VDLU ist dazu gedacht, in ein Modul **vendored** (eingebettet) zu werden, abgele
 Was VDLU von einem typischen OTA-Client unterscheidet:
 
 - **Flashlos und inkrementell.** Inhaltsadressiertes Diff / Fetch / Apply mit Deduplizierung: das Gerät berechnet das Delta gegen den signierten Feed und zieht nur fehlende Blobs.
-- **Neustartfrei, wo möglich.** Gewöhnliche Dateien werden live angewendet. Nur `.so`, `/system`-Overlays und `sepolicy.rule`-Dateien werden inszeniert und bei einem einzigen Neustart getauscht. Siehe [[Reboot Handling]].
+- **Neustartfrei, wo möglich.** Gewöhnliche Dateien werden live angewendet. Nur `.so`, `/system`-Overlays und `sepolicy.rule`-Dateien werden bereitgestellt und bei einem einzigen Neustart getauscht. Siehe [[Reboot Handling]].
 - **POSIX `sh` auf dem Gerät.** Läuft unter toybox / busybox / mksh. Kein `jq` (ein `gron`-artiger `awk`-Flattener parst JSON), keine `bash`-Spezialitäten, keine schwere Laufzeitumgebung.
 - **Schlanke Prüfung.** Ein eingebettetes `ed25519-mini` verifiziert Signaturen. Es gibt **kein `openssl` auf dem Gerät**. Der private Schlüssel berührt nie ein Gerät oder CI.
 - **Fail-closed-Sicherheit.** `validate_plan()` verwirft das **gesamte** Manifest bei jedem fehlerhaften Feld (absoluter oder `..`-Pfad, ein `sha256`, der nicht aus 64 Hex-Zeichen besteht, ein ungültiger Modus / eine ungültige Klasse / eine ungültige Kodierung). Zwei Profile, `trusted` und `hardened`, wobei `hardened` durch Inversion fail-closed ist. Siehe [[Security and Trust Model]].

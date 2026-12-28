@@ -87,7 +87,7 @@ Full field-by-field layout is in [[Feed Format]].
 Every transaction is crash-safe because its progress lives in a journal (`journal.json`), and the pinned target of the in-flight transaction lives in `target.json`. The state machine runs in a fixed order:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
@@ -98,8 +98,8 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `APPLYING` / `APPLIED_LIVE` | Writing files / all live files written |
 | `PENDING_REBOOT` | A reboot-class file is staged, waiting for the boot swap |
 | `DONE` | Re-hash of everything matched; `current.json` promoted |
-| `ERROR` | Hard failure; module left uncorrupted, live files reverted from `rollback/` |
-| `DEFERRED` | Download held back by the network policy; plan persists, resumes later |
+| `ERROR` | Hard failure, module left uncorrupted, live files reverted from `rollback/` |
+| `DEFERRED` | Download held back by the network policy, plan persists, resumes later |
 
 `DONE` is reached **only** once a re-hash of everything matches, so the journal never claims a half-applied update is complete. A crash, a dropped network, or a reboot mid-way leaves a resumable journal, and `update.sh resume` (or `boot`) picks up from the current phase. See [[Engine]] for the command set and the on-device state files.
 

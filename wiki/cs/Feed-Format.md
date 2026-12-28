@@ -73,12 +73,12 @@ Manifest je úplný popis jednoho vydání: každý soubor v cílovém stromu, c
 |---|---|
 | `schema` | Verze formátu samotného manifestu (aktuálně `1`). |
 | `module` | Id modulu. Zařízení zamítne manifest, pokud neodpovídá jeho vlastnímu id modulu, takže platně podepsaný feed pro jiný modul nelze servírovat na jeho místě. |
-| `version` | Celočíselná verze. Engine aktualizuje jen vpřed; feed starší než zařízení je neškodný stav "ahead", ne chyba. |
+| `version` | Celočíselná verze. Engine aktualizuje jen vpřed, feed starší než zařízení je neškodný stav "ahead", ne chyba. |
 | `version_name` | Lidsky čitelný řetězec verze (například `v106`). |
 | `built` | Časové razítko buildu ISO 8601. Respektuje `SOURCE_DATE_EPOCH` pro reprodukovatelnost. |
 | `engine_min` | Minimální verze enginu požadovaná k aplikaci tohoto manifestu. |
 | `channel` | Kanál vydání (například `stable`). |
-| `key_id` | Který klíč v keyringu zařízení podepsal tento manifest. Vybírá veřejný klíč pro ověření, a musí být v allowlistu aktualizace modulu enginu (viz [[Security and Trust Model]]); klíč pouze přítomný v keyringu, ale ne na allowlistu, je odmítnut dříve, než je jeho pubkey načten. |
+| `key_id` | Který klíč v keyringu zařízení podepsal tento manifest. Vybírá veřejný klíč pro ověření, a musí být v allowlistu aktualizace modulu enginu (viz [[Security and Trust Model]]), klíč pouze přítomný v keyringu, ale ne na allowlistu, je odmítnut dříve, než je jeho pubkey načten. |
 | `files[]` | **Úplný** cílový strom (ne diff). Každý záznam: `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`). |
 | `delete[]` | Cesty přítomné v předchozím vydání, ale nyní pryč, aby je zařízení odstranilo. |
 | `sig` | ed25519 podpis, base64. Viz kanonizaci níže. |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 Odstranění je hrstka POSIX expanzí parametru, identických v podepisovači a ověřovači, bez `sed` a bez `jq`:
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Krok 3: podepsat hash z toho.** Podepsaná/ověřená zpráva je **sha256 hex** (64 ASCII znaků, bez nového řádku) kanonické formy. ed25519 podepisuje tento hex.
@@ -156,12 +158,12 @@ Feed nese **jen vlastní obsah modulu**. Pevná sada cest je záměrně držena 
 | Vyloučeno | Proč |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (kořen důvěry: syrové veřejné klíče + binární soubor ověřovače) | **Toto je základní bezpečnostní důvod.** Kotva důvěry je **flash-only**. Pokud by keyring nebo ověřovač byly dodatelné feedem, manifest by mohl přepsat právě tu věc, která ho ověřuje. Držení jich mimo drát znamená, že manifest nikdy nemůže přepsat kotvu důvěry na zařízení. Jako druhá, nezávislá pojistka (`ENGINE_VERSION` 5) engine navíc **ignoruje** každou cestu `vdlu/` ve staženém plánu, takže ani feed, který je nese, se nemůže kotvy dotknout. |
-| `vdlu/baseline.json` | Je to kopie podepsaného manifestu (semínko instalace); jeho balení by byla smyčka sebe-reference. |
+| `vdlu/baseline.json` | Je to kopie podepsaného manifestu (semínko instalace), jeho balení by byla smyčka sebe-reference. |
 | `.vd/` flash infrastruktura | Lešení flash-gate, které se dodává v zipu, nikdy aplikované naostro. |
 | `update.json`, `update-mmrl.json` | Jejich velikost/sha vyplňuje CI *poté*, co jsou zipy sestaveny, takže dodaná kopie se liší od jakékoli feed kopie. Jejich feedování by způsobilo fantomové stažení jednoho souboru při první samoaktualizaci každé instalace a na zařízení jsou stejně zbytkové (manager čte vzdálený syrový update JSON). |
-| `META-INF/`, `customize.sh` (instalační lešení) | Konzumováno managerem v čase **flashe** a neuchováváno v nainstalovaném modulu. Nejsou to obsah VDLU; jejich servírování plýtvá bloby a, kdyby se nějaký kdy změnil mezi verzemi, byl by zapsán jako instalační soubor do adresáře živého modulu. |
+| `META-INF/`, `customize.sh` (instalační lešení) | Konzumováno managerem v čase **flashe** a neuchováváno v nainstalovaném modulu. Nejsou to obsah VDLU, jejich servírování plýtvá bloby a, kdyby se nějaký kdy změnil mezi verzemi, byl by zapsán jako instalační soubor do adresáře živého modulu. |
 | Společníci `.sha256` po souborech | Patří jen k flashovatelnému zipu, po inkrementální aktualizaci zastarávají a zdvojnásobili by manifest. |
-| Dev/doc soubory (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Nikdy dodané na zařízení; jejich servírování plýtvá bloby a cvičí podepsaný manifest při každé úpravě dokumentace. |
+| Dev/doc soubory (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Nikdy dodané na zařízení, jejich servírování plýtvá bloby a cvičí podepsaný manifest při každé úpravě dokumentace. |
 
 Úvaha za vyloučením kořene důvěry je rozšířena v [[Security and Trust Model]].
 

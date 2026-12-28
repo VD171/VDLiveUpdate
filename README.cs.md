@@ -137,7 +137,7 @@ VDLiveUpdate je nezávislý, neoficiální projekt, nijak nespojený s žádnou 
 "Android" je ochranná známka Google LLC, "KernelSU", "Magisk" a "APatch" jsou známky jejich
 příslušných autorů. VDLU běží výhradně na tvém zařízení a na tvém vlastním hostiteli vydání.
 
-## Tags
+## Štítky
 
 `VDLU` `flashless-update` `incremental-update` `KernelSU` `Magisk` `APatch` `module-update` `ed25519` `content-addressed` `OTA` `self-update` `Android` `VDLiveUpdate`
 

@@ -45,14 +45,17 @@ VDLiveUpdate (VDLU)는 라이브 모듈에 **flashless root 업데이트**를 �
 
 | ENGINE_VERSION | 상태 |
 |---|---|
-| 10 (현재) | 지원됨 - `clear_stale_journal`이 이제 부팅뿐 아니라 run/resume 시작에도 실행되어, 더 높은 `versionCode`로 reflash된 모듈이 재부팅 전에 오래된 downgrade plan을 재개하지 않음 (재부팅 전 피드보다 앞선 되돌림 창을 닫음) |
-| 9 | 대체됨 - `check` 동사는 항상 파싱 가능한 JSON을 반환하고 (`busy`/`offline`/`check_failed`, 빈 응답은 절대 아님) manifest fetch 시간을 제한하므로, 동시 check 중에도 WebUI가 응답성을 유지함 |
-| 8 | 대체됨 - ABI 인식 plan 축소 (다른 ABI의 paths를 버려서 ABI별로 정리된 install이 universal-full 트리를 다시 받지 않게 함, `validate_plan` 이후의 순수한 축소, 기기 ABI를 감지할 수 없을 때 fail-safe) |
-| 7 | 대체됨 - 피드보다 앞선 모듈을 절대 되돌리지 않음 (라이브로 설치된 `versionCode`가 "from" 버전의 하한이 됨), 오래된 downgrade plan의 부팅 시 자가 복구 |
-| 6 | 대체됨 - 부팅 시 자가 복구 - 오래된 `target <= 0` journal (제거된 stub이 남긴 baseline 0은 더 이상 UI나 부팅 동작을 유발하지 않음) |
-| 5 | 대체됨 - 엔진 측 신뢰 앵커 제외 (피드가 담고 있어도 `vdlu/` 디렉터리는 무시됨), 파일당 128 MiB / manifest 2 MiB 상한 |
-| 4 | 대체됨 - `key_id` allowlist, dot-segment/trailing-slash 경로 거부, 크기 상한, check 시점 락 |
-| <= 3 | 미지원 - 현재 엔진으로 재벤더링할 것 |
+| 13 (현재) | 지원됨: 모든 `run`/`resume`은 저널의 최종 상태(이유가 담긴 `ERROR`, `DONE` 또는 `DEFERRED`)로 끝나고, 취소 요청은 해당 트랜잭션과 함께 만료되며, 동일 버전 및 다운그레이드 방지는 `current.json`이 없어도 유지됩니다 |
+| 12 | 대체됨: 적용할 것이 없는 `run`이나 `boot`가 더 이상 저널을 `DIFFING` 상태로 남기지 않으며, 다른 프로세스가 막 획득하는 중인 잠금을 오래된 잠금으로 오인하지 않습니다 |
+| 11 | 대체됨: 설치된 `versionCode`와 `version`이 같은 피드는 라이브 트리에 결코 다시 적용되지 않으며 (`validate_meta`가 trusted와 hardened 두 profiles 모두에서 최신 상태를 반환함), 따라서 같은 버전의 피드는 재해시하여 기기 상의 변경을 덮어쓸 수 없고, 릴리스는 불변이며 항상 versionCode를 올리므로, 같은 버전의 피드는 결코 정당한 전진 업데이트가 아니다 |
+| 10 | 대체됨: `clear_stale_journal`이 이제 부팅뿐 아니라 run/resume 시작에도 실행되어, 더 높은 `versionCode`로 reflash된 모듈이 재부팅 전에 오래된 downgrade plan을 재개하지 않음 (재부팅 전 피드보다 앞선 되돌림 창을 닫음) |
+| 9 | 대체됨: `check` 동사는 항상 파싱 가능한 JSON을 반환하고 (`busy`/`offline`/`check_failed`, 빈 응답은 절대 아님) manifest fetch 시간을 제한하므로, 동시 check 중에도 WebUI가 응답성을 유지함 |
+| 8 | 대체됨: ABI 인식 plan 축소 (다른 ABI의 paths를 버려서 ABI별로 정리된 install이 universal-full 트리를 다시 받지 않게 함, `validate_plan` 이후의 순수한 축소, 기기 ABI를 감지할 수 없을 때 fail-safe) |
+| 7 | 대체됨: 피드보다 앞선 모듈을 절대 되돌리지 않음 (라이브로 설치된 `versionCode`가 "from" 버전의 하한이 됨), 오래된 downgrade plan의 부팅 시 자가 복구 |
+| 6 | 대체됨: 부팅 시 자가 복구, 오래된 `target <= 0` journal (제거된 stub이 남긴 baseline 0은 더 이상 UI나 부팅 동작을 유발하지 않음) |
+| 5 | 대체됨: 엔진 측 신뢰 앵커 제외 (피드가 담고 있어도 `vdlu/` 디렉터리는 무시됨), 파일당 128 MiB / manifest 2 MiB 상한 |
+| 4 | 대체됨: `key_id` allowlist, dot-segment/trailing-slash 경로 거부, 크기 상한, check 시점 락 |
+| <= 3 | 미지원: 현재 엔진으로 재벤더링할 것 |
 
 엔진 검증 또는 적용 로직의 어떤 변경이든 `ENGINE_VERSION`을 올린다.
 
@@ -133,9 +136,9 @@ VDLiveUpdate (VDLU)는 라이브 모듈에 **flashless root 업데이트**를 �
 
 ## 참고
 
-- [`INTERFACES.md`](INTERFACES.md) - 불변의 seam 계약 (§5 config, §6 서명, §11 toolchain).
-- [`ENGINE.md`](ENGINE.md) - 기기 측 엔진과 그 상태 기계.
-- [`PRODUCER.md`](PRODUCER.md) - 패킹, 서명, 정규화, 그리고 키 로테이션.
+- [`INTERFACES.md`](INTERFACES.md): 불변의 seam 계약 (§5 config, §6 서명, §11 toolchain).
+- [`ENGINE.md`](ENGINE.md): 기기 측 엔진과 그 상태 기계.
+- [`PRODUCER.md`](PRODUCER.md): 패킹, 서명, 정규화, 그리고 키 로테이션.
 - 위키: **Security-and-Trust-Model**.
 
 <!-- doc-footer -->

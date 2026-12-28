@@ -38,9 +38,9 @@
 
 | File | چیست |
 |---|---|
-| `vdlu.js` | مولفه - `window.VDLU` را آشکار می‌کند |
+| `vdlu.js` | مولفه: `window.VDLU` را آشکار می‌کند |
 | `vdlu.css` | toast پیشرفت، بنرِ reboot، زبانه‌ی "Updates" (تم تیره، متغیرهای میزبان را به‌ارث می‌برد) |
-| `demo.html` | صفحه‌ی standalone با یک `ksu.exec`ِ mock‌شده - در مرورگر باز می‌شود، بدون دستگاه |
+| `demo.html` | صفحه‌ی standalone با یک `ksu.exec`ِ mock‌شده، در مرورگر باز می‌شود، بدون دستگاه |
 
 ## ادغام در `index.html`ِ میزبان
 
@@ -90,8 +90,8 @@
 | Function | چه می‌کند |
 |---|---|
 | `init(opts)` | پیکربندی می‌کند (بالا را ببین). `window.VDLU` را برمی‌گرداند. |
-| `onWebUIOpen()` | هنگام بارگذاری صدایش بزن: اگر `reboot_pending` باشد بنر را نشان می‌دهد؛ اگر یک تراکنشِ غیرپایانی باشد **Resume** را پیشنهاد می‌کند؛ با `auto_on_webui_open=1` یک **خودبه‌روزرسانیِ بی‌صدا** اجرا می‌کند (ابتدا یک `check()`ِ خاموش؛ تنها اگر `update && fetch>0` باشد `run`+toast ماندگار را شلیک می‌کند - به‌روز/جلوتر = نتیجه‌ی درون‌خطی در پنل، صفر toast). |
-| `mountUpdatesPanel(el)` | زبانه‌ی "Updates" را درونِ `el` (idِ رشته‌ای یا element) رندر می‌کند: **Check for update**، **Update now**، توگل‌های `auto_on_webui_open`/`auto_on_reboot`، فیلدهای boot-retry، selectِ **Network** (`net_policy`: Wi-Fi+mobile / تنها Wi-Fi / تنها mobile) و فیلدهای `source`/`channel`/`profile`. |
+| `onWebUIOpen()` | هنگام بارگذاری صدایش بزن: اگر `reboot_pending` باشد بنر را نشان می‌دهد؛ اگر یک تراکنشِ غیرپایانی باشد **Resume** را پیشنهاد می‌کند؛ با `auto_on_webui_open=1` یک **خودبه‌روزرسانیِ بی‌صدا** اجرا می‌کند (ابتدا یک `check()`ِ خاموش؛ تنها اگر `update && fetch>0` باشد `run`+toast ماندگار را شلیک می‌کند، وگرنه به‌روز/جلوتر = نتیجه‌ی درون‌خطی در پنل، صفر toast). |
+| `mountUpdatesPanel(el)` | زبانه‌ی "Updates" را درونِ `el` (idِ رشته‌ای یا element) رندر می‌کند: **Check for update**، **Update now**، توگل‌های `auto_on_webui_open`/`auto_on_reboot`/`silent_update`، فیلدهای boot-retry، selectِ **Network** (`net_policy`: Wi-Fi+mobile / تنها Wi-Fi / تنها mobile) و فیلدهای `source`/`channel`/`profile`. |
 | `check()` | `update.sh check` را اجرا می‌کند؛ `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | `run` را در پس‌زمینه شلیک می‌کند + یک toast پیشرفت با **Cancel**. |
 | `cancel()` | `$VDLU_DIR/cancel` را می‌سازد (موتور در نقطه‌ی امن می‌ایستد). |
@@ -103,13 +103,13 @@ toast (اوورلیِ گوشه، غیرمسدودکننده) و بنر (بالا
 
 ### جریانِ وضعیتی که toast بازتاب می‌دهد (journal.json، §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`، با `ERROR` در هر لحظه. toast **یک نوار +
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`، با `ERROR` در هر لحظه. toast **یک نوار +
 `phase done/total · current · bytes`** نشان می‌دهد. پایانی‌ها:
-- **`DONE`** → toast سبز "v&lt;target&gt; applied".
-- **`PENDING_REBOOT`** (یا `reboot_pending=true`) → toast سبز + **بنرِ ماندگار** "⚠️ Reboot to
-  activate the new `.so` (vX)".
+- **`DONE`** → toast سبز "v&lt;target&gt; اعمال شد · همه تأیید شد".
+- **`PENDING_REBOOT`** → toast سبز + **بنرِ ماندگار** "⚠️ Reboot to
+  activate the new `.so` (vX)". با "x" برای همان نسخه بسته می‌شود، و با `silent_update=1` هرگز نشان داده نمی‌شود.
 - **`ERROR`** → toast قرمز با دلیل (`journal.error`/stderr). هرگز موفقیت را جعل نمی‌کند.
-- **لغوشده** → "cancelled - N/M, resumable" + یک دکمه‌ی **Resume**.
+- **لغوشده** → `لغو شد · N/M اعمال شد · قابل ازسرگیری` + یک دکمه‌ی **Resume**.
 
 ## اجرای demo
 
@@ -140,12 +140,12 @@ toast (اوورلیِ گوشه، غیرمسدودکننده) و بنر (بالا
 با re-vendor به پایین جاری می‌شود، و عکسِ آن driftِ خاموش می‌سازد (در عمل رخ داده: یک نسخه‌ی vendorشده عقب ماند و `net_policy`،
 toastِ `DEFERRED` و فیلدهای `boot_retry` را کم داشت).
 
-نگهبان: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) هر نسخه را در درختِ منبع می‌یابد و آن‌هایی را که از نسخه‌ی
+نگهبان: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) هر نسخه را در درختِ منبع می‌یابد و آن‌هایی را که از نسخه‌ی
 canonical واگرا شده‌اند متهم می‌کند (تنها `vdlu.js`/`vdlu.css`، و keyring «تایید، نه کپی» است).
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 keyring (`keyring/<id>.pub` RAW 32B) و موتور (`vdlu/update.sh`) آهنگِ re-vendor خودشان را دارند، و این نگهبان **تنها

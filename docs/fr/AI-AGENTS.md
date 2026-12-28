@@ -52,13 +52,13 @@ Pendant le développement le même script se trouve dans `engine/update.sh` dans
 | Verbe | Fait | Imprime |
 |------|------|--------|
 | `check` | DIFF en lecture seule contre le flux, ne change rien | `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, ou `{"update":false,"ahead":true,"from":N,"to":M}` quand l'appareil est en avance sur le flux (downgrade bloqué, bénin, rc 0) |
-| `run` | cycle LIVE complet DIFF -> FETCH -> APPLY -> COMMIT, applique les fichiers LIVE et met en scène les REBOOT-hard, respecte `cancel` | progression dans `journal.json` |
+| `run` | cycle LIVE complet DIFF -> FETCH -> APPLY -> COMMIT, applique les fichiers LIVE et prépare les REBOOT-hard, respecte `cancel` | progression dans `journal.json` |
 | `resume` | reprend la transaction en attente depuis sa phase actuelle, idempotent, ne remplace jamais le `.so` | `journal.json` mis à jour |
-| `boot` | mode pre-zygote, `resume` plus l'échange du `.so` mis en scène, ferme `PENDING_REBOOT` en `DONE` | `journal.json` mis à jour |
+| `boot` | mode pre-zygote, `resume` plus l'échange du `.so` préparé, ferme `PENDING_REBOOT` en `DONE` | `journal.json` mis à jour |
 | `status` | instantané en lecture seule, ne change rien | `journal.json`, ou `{"state":"idle"}` quand aucune transaction n'est active |
 | `cancel` | demande un arrêt, un `run` en cours s'arrête au prochain point sûr | crée `$VDLU_DIR/cancel` |
 
-Une mise à jour headless, c'est `check` pour voir s'il y a quelque chose en attente, `run` pour appliquer tout ce qui peut passer en direct, puis `boot` au prochain démarrage pour échanger tout `.so` mis en scène (ou `resume` pour réessayer un fetch différé). Chaque verbe est sûr à rappeler, un plantage ou une coupure réseau en milieu de cycle laisse un journal reprenable, jamais un module à moitié appliqué.
+Une mise à jour headless, c'est `check` pour voir s'il y a quelque chose en attente, `run` pour appliquer tout ce qui peut passer en direct, puis `boot` au prochain démarrage pour échanger tout `.so` préparé (ou `resume` pour réessayer un fetch différé). Chaque verbe est sûr à rappeler, un plantage ou une coupure réseau en milieu de cycle laisse un journal reprenable, jamais un module à moitié appliqué.
 
 ## JSON de statut
 
@@ -74,8 +74,8 @@ Une mise à jour headless, c'est `check` pour voir s'il y a quelque chose en att
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` avance dans un ordre fixe: `PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
-- `DONE` n'est atteint qu'une fois qu'un re-hash de tout correspond. Un fichier REBOOT-hard mis en scène donne `PENDING_REBOOT`, jamais un `DONE` bidon, lancez `boot` pour le terminer.
+- `state` avance dans un ordre fixe: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- `DONE` n'est atteint qu'une fois qu'un re-hash de tout correspond. Un fichier REBOOT-hard préparé donne `PENDING_REBOOT`, jamais un `DONE` bidon, lancez `boot` pour le terminer.
 - `DEFERRED` signifie que `net_policy` a bloqué le téléchargement, un état bénin et reprenable et non une erreur, le plan persiste et le prochain `check`/`boot` continue.
 - `ERROR` porte la raison dans `error`, les fichiers LIVE appliqués sont annulés depuis `rollback/`, le module n'est jamais laissé à moitié appliqué.
 - `cancelled:true` avec `error:null` est un arrêt propre, le journal reste reprenable.

@@ -51,8 +51,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 यह `<out_dir>` में दो चीज़ें लिखता है:
 
-- `manifest.json` - target tree का पूरा विवरण (हर file अपने `sha256`, `size`, `mode`, encoding और reboot class के साथ), अभी भी **unsigned** (`key_id` और `sig` fields खाली placeholders हैं)।
-- `blobs/<sha256>` (या `blobs/<sha256>.gz`) - हर अलग file content के लिए एक blob।
+- `manifest.json`: target tree का पूरा विवरण (हर file अपने `sha256`, `size`, `mode`, encoding और reboot class के साथ), अभी भी **unsigned** (`key_id` और `sig` fields खाली placeholders हैं)।
+- `blobs/<sha256>` (या `blobs/<sha256>.gz`): हर अलग file content के लिए एक blob।
 
 ### Content-addressed और deduplicating
 

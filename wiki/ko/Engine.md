@@ -37,7 +37,7 @@
 
 특히 `jq`가 없습니다. VDLU는 `awk`로 작성된 작은 gron 스타일 평탄화기로 `manifest.json`을 파싱합니다: JSON을 한 글자씩 순회하며 리프마다 `path<TAB>value` 줄 하나를 내보냅니다(예: `files/0/sha256<TAB>ab..` 또는 `version<TAB>6`). 그런 다음 셸이 `grep`과 `cut`으로 그 줄들을 읽습니다. 이것은 compact JSON과 pretty-print JSON 모두에서 동작하며, 거기 없는 JSON 도구로 절대 빠져나가지 않습니다.
 
-엔진은 toybox가 이미 제공하는 것(`sha256sum`, `gzip`/`gunzip`, `base64`, `date`), 내장된 `ed25519-mini` 검증기, 그리고 `https://` 피드의 경우 한 번 가져와 검증되는 작은 정적 `curl`에만 의존합니다. `file://` 피드는 `curl`이 전혀 필요 없습니다.
+엔진은 toybox가 이미 제공하는 것(`sha256sum`, `gzip`/`gunzip`, `base64`, `date`, `awk`, `sed`, `grep -o`, `find`, `head -c`, `tail -c`, `wc -c`), 내장된 `ed25519-mini` 검증기, 그리고 `https://` 피드의 경우 한 번 가져와 검증되는 작은 정적 `curl`에만 의존합니다. `file://` 피드는 `curl`이 전혀 필요 없습니다.
 
 ## 여섯 가지 명령
 
@@ -66,7 +66,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 모든 `run`은 `journal.json`에 기록되는 고정된 상태 기계를 거치므로, WebUI(그리고 여러분)가 지켜볼 수 있습니다:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 **DIFF.** 엔진은 `manifest.json`을 가져와 모든 필드를 검증하고(아래와 [[Security and Trust Model]] 참조), 서명된 대상 트리를 이미 설치된 버전의 매니페스트인 `current.json`과 비교합니다. 그 결과가 `plan.tsv`에 기록되는 파일별 계획입니다: 파일마다 한 행으로, 그 클래스, 대상 해시, 모드, 진행 상태를 담습니다. 이미 대상 해시인 파일은 건너뛰도록 표시됩니다.
@@ -91,6 +91,7 @@ fetch는 네트워크 정책에 의해 게이팅됩니다: 피드는 Wi-Fi 전�
 - **어떤 것도 잃어버리지 않음.** 모든 파일은 덮어쓰이기 전에 `rollback/<version>/`에 백업되고, 최근 세 개 버전이 보관됩니다. 적용이 실패하면 라이브 파일은 백업에서 되돌려집니다. 모듈은 완료된 척하며 절반만 적용된 채로 절대 남겨지지 않습니다. `apply_live`는 백업 단계가 실패하면 되돌릴 길 없이 덮어쓰는 대신 즉시 중단합니다.
 - **모든 것이 원자적.** 새 콘텐츠는 대상 위로 `rename`/`mv`를 거쳐 안착하므로, 읽는 쪽은 잘린 쓰기가 아니라 언제나 옛 파일이나 새 파일 중 하나를 봅니다.
 - **크래시나 종료 이후 재개 가능.** 크래시, 끊긴 네트워크, 또는 도중의 재부팅은 유효한 저널을 남깁니다. `resume`(또는 `boot`)이 기록된 단계에서 이어집니다. 설계는 중단될 것을 전제합니다.
+- **재부팅 전에 일어난 일은 존중됩니다.** 파일이 적용된 뒤 바뀌면, 즉 사용자가 편집했거나 모듈이 자신의 `module.prop`을 다시 썼다면 그 파일은 유지되고 업데이트는 그대로 완료됩니다. 사라지거나 0으로 채워진 파일은 복원됩니다. 고정된 매니페스트에는 `target.bak` 사본이 있으며, 둘 다 손상되면 최신이라고 보고하는 대신 서명된 피드에서 같은 버전을 다시 받아 완료합니다.
 - **깨끗하게 저하됨.** 빠진 바이너리, 끊긴 네트워크, 또는 꽉 찬 디스크는 모듈을 손상시키지 않고 stderr에 명확한 오류와 저널에 `state:ERROR`를 냅니다.
 - **신뢰 앵커는 제외됩니다 (`ENGINE_VERSION` 5).** 엔진은 가져온 계획 안의 모든 `vdlu/` 경로(자신의 `update.sh`, `vdlu-verify`, `verify/` 바이너리, keyring, 그리고 config)를 무시하므로, 피드가 회선 너머로 검증기나 서명 키를 교체하는 일은 결코 없습니다. 앵커는 완전한 서명된 재플래시로만 바뀝니다. [[Security and Trust Model]]을 참조하세요.
 - **모듈이 바쁜 동안 업데이트는 지연됩니다.** 옵트인 `apply_busy_file`을 호스트 모듈이 자신의 작업 중에 touch하는 절대 경로 (예를 들어 실행 중인 백업)로 설정하면, 그 경로가 존재하는 동안 APPLY가 기다리므로 파일이 작업 도중에 교체되는 일이 결코 없습니다. 블롭은 이미 가져와 있으므로 다음 트리거는 재다운로드 없이 적용합니다.
@@ -132,7 +133,7 @@ vdlu-verify <manifest.json> <keyring_dir>
 | `target.json` | 진행 중인 트랜잭션의 고정된 매니페스트. 존재 자체가 활성 트랜잭션을 표시하며, `DONE`에서 `current.json`이 됨 |
 | `plan.tsv` / `plan.del` | 파일별 계획과 진행 상황, 그리고 삭제할 경로 목록 |
 | `journal.json` | WebUI용 진행 상황, 상태가 바뀔 때마다 다시 쓰임 |
-| `blobs/<sha256>` | 검증되고 압축 해제된 원본 콘텐츠의 캐시 |
+| `blobs/<sha256>` | 검증되고 압축 해제된 원본 콘텐츠의 캐시, 트랜잭션이 완료되면 비워집니다 |
 | `rollback/<version>/<path>` | 덮어쓰인 파일의 백업, 최근 세 개 버전이 보관됨 |
 | `staged/<path>.vdlu-new` | 부팅 교체를 기다리는 reboot 클래스 파일 |
 | `lock.d/` | mkdir 잠금 |

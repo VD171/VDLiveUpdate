@@ -70,7 +70,7 @@ Jedes Update ist eine Transaktion, ausgeführt in fester Reihenfolge:
 - **DIFF** (`update.sh check` ist diese Phase, schreibgeschützt). Die Engine lädt nur das Manifest, führt `validate_plan()` über jedes Feld aus, **bevor** sie irgendetwas anfasst, und vergleicht dann den Feed mit `current.json`, um einen Plan pro Datei zu erstellen. Sie ändert nichts auf der Platte. Ein Gerät, das dem Feed voraus ist, ist ein harmloses "ahead"-Ergebnis, kein Fehler.
 - **FETCH.** Lädt nur die Blobs herunter, die dem Plan fehlen, nach `<sha>.part`, dekomprimiert `gz`, prüft `sha256sum` gegen das Manifest und verschiebt (`mv`) jeden verifizierten Blob atomar in den Cache. Ein bereits zwischengespeicherter Blob (oder einer, der aus einer unveränderten lokalen Datei geseedet wurde) wird übersprungen, sodass ein Zurücksetzen oder eine gemeinsam genutzte Datei nichts kostet. Drei Fehlschläge bei einem Blob brechen die Phase ab, ohne etwas anzuwenden. Ein durch die Netzwerkrichtlinie blockierter Download endet als `DEFERRED` (wiederaufnehmbar), nicht als Fehler.
 - **APPLY.** Gewöhnliche (`live` / `soft`) Dateien werden jetzt geschrieben: Backup nach `rollback/<v>/`, eine `.vdlu-tmp` schreiben, `chmod`, verifizieren, dann atomares `rename` über das Ziel. Dateien der Reboot-Klasse werden in `staged/<path>.vdlu-new` materialisiert und der Live-Inode bleibt unberührt. Ein `delete[]`-Eintrag wird gesichert und dann entfernt. Jeder Schritt ist idempotent: eine Datei, die bereits den Ziel-Hash hat, wird übersprungen.
-- **COMMIT.** Hasht jede Live-Datei erneut. Nur wenn alles übereinstimmt, befördert die Engine `target.json` zu `current.json`. Wurde etwas inszeniert, endet die Transaktion in `PENDING_REBOOT`, andernfalls in `DONE`.
+- **COMMIT.** Hasht jede Live-Datei erneut. Nur wenn alles übereinstimmt, befördert die Engine `target.json` zu `current.json`. Wurde etwas bereitgestellt, endet die Transaktion in `PENDING_REBOOT`, andernfalls in `DONE`.
 
 ## Inhaltsadressiertes Manifest und Blobs
 
@@ -87,7 +87,7 @@ Das vollständige Layout Feld für Feld steht in [[Feed Format]].
 Jede Transaktion ist absturzsicher, weil ihr Fortschritt in einem Journal (`journal.json`) lebt, und das fixierte Ziel der laufenden Transaktion in `target.json` lebt. Der Zustandsautomat läuft in fester Reihenfolge:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
@@ -96,10 +96,10 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `PLANNED` | Plan erstellt, noch nichts geladen |
 | `FETCHING` / `FETCHED` | Blobs werden geladen / alle Blobs vorhanden und verifiziert |
 | `APPLYING` / `APPLIED_LIVE` | Dateien werden geschrieben / alle Live-Dateien geschrieben |
-| `PENDING_REBOOT` | Eine Datei der Reboot-Klasse ist inszeniert, wartet auf den Boot-Tausch |
+| `PENDING_REBOOT` | Eine Datei der Reboot-Klasse ist bereitgestellt, wartet auf den Boot-Tausch |
 | `DONE` | Erneutes Hashen von allem stimmte überein; `current.json` befördert |
-| `ERROR` | Harter Fehler; Modul unbeschädigt gelassen, Live-Dateien aus `rollback/` zurückgesetzt |
-| `DEFERRED` | Download durch die Netzwerkrichtlinie zurückgehalten; Plan bleibt bestehen, wird später fortgesetzt |
+| `ERROR` | Harter Fehler, Modul unbeschädigt gelassen, Live-Dateien aus `rollback/` zurückgesetzt |
+| `DEFERRED` | Download durch die Netzwerkrichtlinie zurückgehalten, Plan bleibt bestehen, wird später fortgesetzt |
 
 `DONE` wird **erst** erreicht, sobald ein erneutes Hashen von allem übereinstimmt, sodass das Journal nie behauptet, ein halb angewendetes Update sei vollständig. Ein Absturz, ein abgebrochenes Netzwerk oder ein Neustart auf halbem Weg hinterlässt ein wiederaufnehmbares Journal, und `update.sh resume` (oder `boot`) setzt bei der aktuellen Phase an. Siehe [[Engine]] für den Befehlssatz und die geräteseitigen Zustandsdateien.
 
@@ -113,7 +113,7 @@ Nichts wird jemals an Ort und Stelle überschrieben und nichts geht verloren:
 
 ## Das neustartfreie Prinzip
 
-Die meisten Dateien können getauscht werden, während das Modul live ist, sodass VDLU sie sofort anwendet. Nur drei Klassen brauchen einen Neustart, weil ein laufender Prozess sie bereits gemappt hat: eine `.so` (von Zygisk geladen), ein `/system`-Overlay und eine `sepolicy.rule`. Diese werden **inszeniert, nie über einen Live-Inode geschrieben** und in einem Pre-Zygote-Schritt beim nächsten Boot eingetauscht. Die vollständige Taxonomie und der Boot-Ablauf stehen in [[Reboot Handling]].
+Die meisten Dateien können getauscht werden, während das Modul live ist, sodass VDLU sie sofort anwendet. Nur drei Klassen brauchen einen Neustart, weil ein laufender Prozess sie bereits gemappt hat: eine `.so` (von Zygisk geladen), ein `/system`-Overlay und eine `sepolicy.rule`. Diese werden **bereitgestellt, nie über einen Live-Inode geschrieben** und in einem Pre-Zygote-Schritt beim nächsten Boot eingetauscht. Die vollständige Taxonomie und der Boot-Ablauf stehen in [[Reboot Handling]].
 
 ## Die Fail-closed-Vertrauenshaltung
 

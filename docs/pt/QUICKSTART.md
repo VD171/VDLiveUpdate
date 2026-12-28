@@ -31,7 +31,7 @@
 
 Um checklist copia-e-cola para vendorizar o **VDLiveUpdate** num módulo. O VDLU não é um
 módulo em si: é largado em `<module>/vdlu/` e vai dentro do zip do seu módulo. Para o
-rationale completo veja [`INTERFACES.md`](INTERFACES.md) (o contrato de interface),
+raciocínio completo veja [`INTERFACES.md`](INTERFACES.md) (o contrato de interface),
 [`ENGINE.md`](ENGINE.md), [`PRODUCER.md`](PRODUCER.md) e [`WEBUI.md`](WEBUI.md).
 
 Substitua `<id>` pelo id da sua chave de assinatura, `<abi>` pela(s) ABI(s) do device que
@@ -118,7 +118,7 @@ Use `profile=trusted` só para uma fonte privada `file://`/SSH (verify best-effo
 o sha256 de todo blob ainda é conferido). Qualquer valor que não seja o literal `trusted`
 é tratado como `hardened` (fail-closed).
 
-## 5. Fie os gatilhos
+## 5. Ligue os gatilhos
 
 **No reboot** (`auto_on_reboot`): chame o engine pre-zygote a partir do `post-fs-data.sh`
 para que arquivos staged (uma `.so`, um overlay de `/system`, um `sepolicy.rule`) troquem
@@ -127,10 +127,23 @@ sem reboot extra:
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
-sh "$MODDIR/vdlu/update.sh" boot
+export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
+[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+# auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
+# always swapped in, or they would wait forever. A failed update waits for the user.
+pending=0
+grep '"reboot_pending":true' "$VDLU_DIR/journal.json" 2>/dev/null | grep -qv '"state":"ERROR"' && pending=1
+if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
+	sh "$MODDIR/vdlu/update.sh" boot &
+	engine=$!
+	# Staged files must land before zygote and need no network: wait for them, but never more than 6 s, because every
+	# module shares the time the manager allows here. Any other boot may wait for the network, so it is not waited for.
+	n=0
+	while [ "$pending" = 1 ] && kill -0 "$engine" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.1; n=$((n + 1)); done
+fi
 ```
 
-**Na abertura da WebUI** (`auto_on_webui_open`): fie o painel de Updates drop-in no seu
+**Na abertura da WebUI** (`auto_on_webui_open`): ligue o painel de Atualizações pronto no seu
 `webroot/index.html`:
 
 ```html
@@ -176,6 +189,25 @@ cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 Não é fatal se ausente (o device só começa de `0` na primeira atualização).
+
+## 8. Limpe na desinstalação
+
+O diretório de estado fica fora do módulo, então o gerenciador não o remove junto com o módulo. Sem limpeza, as cópias de rollback, o cache de download e o journal ficam no aparelho, e uma instalação futura tomaria esse journal como seu. Adicione isto ao `uninstall.sh`:
+
+```sh
+VDLU_DIR=/data/adb/<module>/vdlu
+case "${VDLU_DIR:-}" in
+  /data/adb/?*/vdlu)
+    if [ -d "$VDLU_DIR" ] && [ ! -L "$VDLU_DIR" ]; then
+      for _v in "$VDLU_DIR"/* "$VDLU_DIR"/.[!.]* "$VDLU_DIR"/..?*; do
+        [ -e "$_v" ] || [ -L "$_v" ] || continue
+        [ "${_v##*/}" = config ] || rm -rf "$_v"
+      done
+    fi ;;
+esac
+```
+
+O `config` guarda as escolhas do usuário, por isso é a única coisa que fica.
 
 ---
 

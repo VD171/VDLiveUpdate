@@ -51,8 +51,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 Ia menulis dua hal ke `<out_dir>`:
 
-- `manifest.json` - deskripsi lengkap dari tree target (setiap file dengan `sha256`, `size`, `mode`, encoding dan kelas reboot-nya), masih **belum ditandatangani** (field `key_id` dan `sig` adalah placeholder kosong).
-- `blobs/<sha256>` (atau `blobs/<sha256>.gz`) - satu blob per konten file yang berbeda.
+- `manifest.json`: deskripsi lengkap dari tree target (setiap file dengan `sha256`, `size`, `mode`, encoding dan kelas reboot-nya), masih **belum ditandatangani** (field `key_id` dan `sig` adalah placeholder kosong).
+- `blobs/<sha256>` (atau `blobs/<sha256>.gz`): satu blob per konten file yang berbeda.
 
 ### Content-addressed dan dedup
 

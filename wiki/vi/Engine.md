@@ -37,7 +37,7 @@ Nếu bạn muốn xem bức tranh lớn trước, hãy xem [[Architecture]]. Đ
 
 Cụ thể, không có `jq`. VDLU phân tích `manifest.json` bằng một bộ làm phẳng nhỏ theo kiểu gron viết bằng `awk`: nó duyệt JSON từng ký tự một và phát ra một dòng `path<TAB>value` cho mỗi nút lá (ví dụ `files/0/sha256<TAB>ab..` hoặc `version<TAB>6`). Shell sau đó đọc những dòng đó bằng `grep` và `cut`. Cách này hoạt động trên cả JSON dạng gọn lẫn JSON in đẹp, và nó không bao giờ gọi ra một công cụ JSON vốn không có mặt ở đó.
 
-Engine chỉ phụ thuộc vào những gì toybox đã có sẵn (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`), bộ xác minh `ed25519-mini` được nhúng sẵn, và, với các feed `https://`, một `curl` tĩnh nhỏ được tải về và xác minh một lần. Một feed `file://` không cần `curl` chút nào.
+Engine chỉ phụ thuộc vào những gì toybox đã có sẵn (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`, `awk`, `sed`, `grep -o`, `find`, `head -c`, `tail -c`, `wc -c`), bộ xác minh `ed25519-mini` được nhúng sẵn, và, với các feed `https://`, một `curl` tĩnh nhỏ được tải về và xác minh một lần. Một feed `file://` không cần `curl` chút nào.
 
 ## Sáu lệnh
 
@@ -66,7 +66,7 @@ Lệnh `check` được cố ý làm cho rẻ, nên giao diện có thể cho b�
 Mỗi `run` di chuyển qua một máy trạng thái cố định, được ghi lại trong `journal.json` để WebUI (và bạn) có thể theo dõi:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 **DIFF.** Engine tải `manifest.json`, xác thực mọi trường (xem bên dưới và [[Security and Trust Model]]), và diff cây đích đã ký so với `current.json`, manifest của phiên bản đã được cài. Kết quả là một kế hoạch theo từng tệp được ghi vào `plan.tsv`: một hàng cho mỗi tệp, mang theo lớp (class), hash đích, mode, và trạng thái tiến trình của nó. Các tệp đã ở đúng hash đích được đánh dấu để bỏ qua.
@@ -91,6 +91,7 @@ Những bảo đảm khiến việc chạy không giám sát này an toàn:
 - **Không có gì bị mất.** Mọi tệp đều được sao lưu vào `rollback/<version>/` trước khi bị ghi đè, và ba phiên bản gần nhất được giữ lại. Nếu một lần áp dụng thất bại, các tệp live được hoàn nguyên từ bản sao lưu, và module không bao giờ bị bỏ lại áp dụng dở dang mà nói dối về điều đó. `apply_live` hủy ngay nếu bước sao lưu thất bại, thay vì ghi đè mà không có đường lui.
 - **Mọi thứ đều nguyên tử.** Nội dung mới đáp xuống qua `rename`/`mv` đè lên đích, nên một tiến trình đọc luôn thấy hoặc tệp cũ hoặc tệp mới, không bao giờ thấy một lần ghi bị cắt cụt.
 - **Có thể tiếp tục sau sự cố hoặc bị giết tiến trình.** Một sự cố, một lần mất mạng, hay một lần khởi động lại giữa chừng để lại một nhật ký hợp lệ, và `resume` (hoặc `boot`) tiếp tục từ pha đã ghi. Thiết kế giả định rằng nó sẽ bị gián đoạn.
+- **Những gì xảy ra trước khi khởi động lại được tôn trọng.** Nếu một tệp thay đổi sau khi được áp dụng, vì bạn đã chỉnh sửa hoặc mô-đun tự ghi lại `module.prop` của nó, tệp đó được giữ nguyên và bản cập nhật vẫn hoàn tất. Tệp bị mất hoặc bị ghi thành số không sẽ được khôi phục. Bản kê được ghim có một bản sao là `target.bak`, và nếu cả hai đều hỏng, cùng phiên bản đó được tải lại từ nguồn cấp đã ký và hoàn tất, thay vì được báo là mới nhất.
 - **Suy giảm một cách gọn gàng.** Một nhị phân thiếu, một mạng bị sập, hay một đĩa đầy sẽ tạo ra một lỗi rõ ràng trên stderr và `state:ERROR` trong nhật ký, mà không làm hỏng module.
 - **Mỏ neo tin cậy bị loại trừ (`ENGINE_VERSION` 5).** Engine bỏ qua mọi path `vdlu/` trong một kế hoạch được tải về (chính các `update.sh`, `vdlu-verify`, các nhị phân `verify/`, keyring và config của nó), nên một feed không bao giờ có thể hoán đổi bộ xác minh hay khóa ký qua mạng. Mỏ neo chỉ thay đổi qua một lần re-flash có ký đầy đủ. Xem [[Security and Trust Model]].
 - **Một bản cập nhật hoãn lại trong khi module bận.** Với `apply_busy_file` tùy chọn được đặt thành một path tuyệt đối mà module chủ chạm vào trong các thao tác của chính nó (ví dụ một backup đang chạy), APPLY chờ trong khi path đó tồn tại, nên các tệp không bao giờ bị hoán đổi giữa thao tác. Các blob đã được tải, nên lần kích hoạt kế tiếp apply mà không tải lại.
@@ -128,15 +129,15 @@ Toàn bộ trạng thái của engine nằm trong `$VDLU_DIR` (bên ngoài thư 
 | Đường dẫn | Vai trò |
 |---|---|
 | `config` | cài đặt key=value (source, profile, channel, chính sách mạng, thử lại lúc boot) |
-| `current.json` | manifest của phiên bản đang hoạt động; đây là cơ sở để diff. Vắng mặt nghĩa là chưa bao giờ cập nhật |
-| `target.json` | manifest đã ghim của giao dịch đang diễn ra. Sự hiện diện của nó đánh dấu một giao dịch đang hoạt động; nó trở thành `current.json` khi `DONE` |
+| `current.json` | manifest của phiên bản đang hoạt động, đây là cơ sở để diff. Vắng mặt nghĩa là chưa bao giờ cập nhật |
+| `target.json` | manifest đã ghim của giao dịch đang diễn ra. Sự hiện diện của nó đánh dấu một giao dịch đang hoạt động, nó trở thành `current.json` khi `DONE` |
 | `plan.tsv` / `plan.del` | kế hoạch và tiến trình theo từng tệp, và danh sách các đường dẫn cần xóa |
 | `journal.json` | tiến trình cho WebUI, được ghi lại ở mỗi lần đổi trạng thái |
-| `blobs/<sha256>` | cache nội dung gốc đã xác minh, đã giải nén |
-| `rollback/<version>/<path>` | bản sao lưu các tệp bị ghi đè; ba phiên bản gần nhất được giữ lại |
+| `blobs/<sha256>` | cache nội dung gốc đã xác minh, đã giải nén, được dọn sạch khi giao dịch hoàn tất |
+| `rollback/<version>/<path>` | bản sao lưu các tệp bị ghi đè, ba phiên bản gần nhất được giữ lại |
 | `staged/<path>.vdlu-new` | một tệp thuộc lớp reboot đang chờ hoán đổi lúc boot |
 | `lock.d/` | khóa mkdir |
-| `tools/<abi>/curl` | curl tĩnh đã tải, đã xác minh; tồn tại xuyên các bản cập nhật |
+| `tools/<abi>/curl` | curl tĩnh đã tải, đã xác minh, tồn tại xuyên các bản cập nhật |
 | `cancel` | một yêu cầu hủy |
 
 ## Xem thêm

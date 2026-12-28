@@ -52,13 +52,13 @@ Geliştirme sırasında aynı betik bu depoda `engine/update.sh` konumunda bulun
 | Fiil | Yapar | Yazdırır |
 |------|------|--------|
 | `check` | akışa karşı salt okunur DIFF, hiçbir şeyi değiştirmez | `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, veya cihaz akışın ilerisinde olduğunda `{"update":false,"ahead":true,"from":N,"to":M}` (sürüm düşürme engellendi, zararsız, rc 0) |
-| `run` | tam LIVE döngüsü DIFF -> FETCH -> APPLY -> COMMIT, LIVE dosyalarını uygular ve REBOOT-hard olanları sahneler, `cancel`'a uyar | `journal.json` içinde ilerleme |
+| `run` | tam LIVE döngüsü DIFF -> FETCH -> APPLY -> COMMIT, LIVE dosyalarını uygular ve REBOOT-hard olanları hazırlar, `cancel`'a uyar | `journal.json` içinde ilerleme |
 | `resume` | bekleyen işlemi mevcut fazından sürdürür, idempotent, asla `.so`'yu değiştirmez | güncellenmiş `journal.json` |
-| `boot` | pre-zygote modu, `resume` artı sahnelenmiş `.so`'nun değişimi, `PENDING_REBOOT`'u `DONE`'a kapatır | güncellenmiş `journal.json` |
+| `boot` | pre-zygote modu, `resume` artı hazırlanmış `.so`'nun değişimi, `PENDING_REBOOT`'u `DONE`'a kapatır | güncellenmiş `journal.json` |
 | `status` | salt okunur anlık görüntü, hiçbir şeyi değiştirmez | `journal.json`, veya hiçbir işlem etkin değilken `{"state":"idle"}` |
 | `cancel` | bir durdurma ister, sürmekte olan bir `run` bir sonraki güvenli noktada durur | `$VDLU_DIR/cancel` oluşturur |
 
-Başsız bir güncelleme, bekleyen bir şey olup olmadığını görmek için `check`, canlıya gidebilecek her şeyi uygulamak için `run`, ardından sahnelenmiş her `.so`'yu değiştirmek için sonraki önyüklemede `boot`'tur (veya ertelenmiş bir fetch'i yeniden denemek için `resume`). Her fiili yeniden çağırmak güvenlidir, döngü ortasında bir çökme veya düşen ağ, sürdürülebilir bir günlük bırakır, asla yarı uygulanmış bir modül değil.
+Başsız bir güncelleme, bekleyen bir şey olup olmadığını görmek için `check`, canlıya gidebilecek her şeyi uygulamak için `run`, ardından hazırlanmış her `.so`'yu değiştirmek için sonraki önyüklemede `boot`'tur (veya ertelenmiş bir fetch'i yeniden denemek için `resume`). Her fiili yeniden çağırmak güvenlidir, döngü ortasında bir çökme veya düşen ağ, sürdürülebilir bir günlük bırakır, asla yarı uygulanmış bir modül değil.
 
 ## Durum JSON'u
 
@@ -74,8 +74,8 @@ Başsız bir güncelleme, bekleyen bir şey olup olmadığını görmek için `c
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` sabit bir sırada ilerler: `PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
-- `DONE`'a yalnızca her şeyin yeniden karması eşleştikten sonra ulaşılır. Sahnelenmiş bir REBOOT-hard dosyası `PENDING_REBOOT` verir, asla sahte bir `DONE` değil, bitirmek için `boot` çalıştır.
+- `state` sabit bir sırada ilerler: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- `DONE`'a yalnızca her şeyin yeniden karması eşleştikten sonra ulaşılır. Hazırlanmış bir REBOOT-hard dosyası `PENDING_REBOOT` verir, asla sahte bir `DONE` değil, bitirmek için `boot` çalıştır.
 - `DEFERRED`, `net_policy`'nin indirmeyi engellediği anlamına gelir, zararsız ve sürdürülebilir bir durum, hata değil, plan kalıcıdır ve sonraki `check`/`boot` devam eder.
 - `ERROR`, nedeni `error`'da taşır, uygulanan LIVE dosyaları `rollback/`'ten geri alınır, modül asla yarı uygulanmış bırakılmaz.
 - `error:null` ile `cancelled:true` temiz bir durmadır, günlük sürdürülebilir kalır.

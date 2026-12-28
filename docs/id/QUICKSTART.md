@@ -126,7 +126,20 @@ ditukar masuk tanpa reboot tambahan:
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
-sh "$MODDIR/vdlu/update.sh" boot
+export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
+[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+# auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
+# always swapped in, or they would wait forever. A failed update waits for the user.
+pending=0
+grep '"reboot_pending":true' "$VDLU_DIR/journal.json" 2>/dev/null | grep -qv '"state":"ERROR"' && pending=1
+if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
+	sh "$MODDIR/vdlu/update.sh" boot &
+	engine=$!
+	# Staged files must land before zygote and need no network: wait for them, but never more than 6 s, because every
+	# module shares the time the manager allows here. Any other boot may wait for the network, so it is not waited for.
+	n=0
+	while [ "$pending" = 1 ] && kill -0 "$engine" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.1; n=$((n + 1)); done
+fi
 ```
 
 **Saat WebUI dibuka** (`auto_on_webui_open`): kaitkan panel Updates drop-in di
@@ -175,6 +188,25 @@ cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 Tidak fatal jika tidak ada (perangkat cukup mulai dari `0` pada pembaruan pertama).
+
+## 8. Bersihkan saat pencopotan
+
+Direktori status berada di luar modul, sehingga manajer tidak menghapusnya bersama modul. Tanpa pembersihan, salinan rollback, cache unduhan, dan journal tetap tertinggal di perangkat, dan pemasangan berikutnya akan menganggap journal itu miliknya. Tambahkan ini ke `uninstall.sh`:
+
+```sh
+VDLU_DIR=/data/adb/<module>/vdlu
+case "${VDLU_DIR:-}" in
+  /data/adb/?*/vdlu)
+    if [ -d "$VDLU_DIR" ] && [ ! -L "$VDLU_DIR" ]; then
+      for _v in "$VDLU_DIR"/* "$VDLU_DIR"/.[!.]* "$VDLU_DIR"/..?*; do
+        [ -e "$_v" ] || [ -L "$_v" ] || continue
+        [ "${_v##*/}" = config ] || rm -rf "$_v"
+      done
+    fi ;;
+esac
+```
+
+`config` menyimpan pilihan pengguna, jadi hanya itu yang tetap ada.
 
 ---
 

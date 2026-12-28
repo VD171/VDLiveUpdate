@@ -44,14 +44,17 @@ který žádá víc, než implementuje. Od starších vendorovaných enginů se 
 
 | ENGINE_VERSION | stav |
 |---|---|
-| 10 (aktuální) | podporováno - `clear_stale_journal` nyní běží i na začátku run/resume (nejen při bootu), takže modul přeflashovaný na vyšší `versionCode` neobnoví zastaralý downgrade plán před restartem (uzavírá okno vrácení před feedem před restartem) |
-| 9 | nahrazeno - příkaz `check` vždy vrací parsovatelný JSON (`busy`/`offline`/`check_failed`, nikdy prázdnou odpověď) a omezuje čas stažení manifestu, takže WebUI zůstává responzivní během souběžného check |
-| 8 | nahrazeno - redukce plánu zohledňující ABI (zahodí cesty jiných ABI, aby instalace ořezaná na jedno ABI přestala znovu stahovat strom universal-full, čistá redukce po `validate_plan`, fail-safe když ABI zařízení nelze zjistit) |
-| 7 | nahrazeno - nikdy nevracet modul, který je před feedem (živě nainstalovaný `versionCode` tvoří spodní hranici verze "from"), self-heal při bootu zastaralého downgrade plánu |
-| 6 | nahrazeno - self-heal při bootu pro zastaralý journal s `target <= 0` (baseline 0 po odstraněném stubu už neřídí žádné UI ani boot akci) |
-| 5 | nahrazeno - vyloučení kotvy důvěry na straně enginu (adresář `vdlu/` je ignorován, i když ho feed nese), stropy 128 MiB na soubor / 2 MiB na manifest |
-| 4 | nahrazeno - allowlist `key_id`, odmítnutí paths s dot-segmentem/trailing-slashem, stropy velikosti, lock v check-time |
-| <= 3 | nepodporováno - re-vendorovat aktuální engine |
+| 13 (aktuální) | podporováno: každý `run`/`resume` končí v koncovém stavu žurnálu (`ERROR` s důvodem, `DONE` nebo `DEFERRED`), požadavek na zrušení zaniká se svou transakcí a ochrany proti stejné verzi a downgradu platí i bez `current.json` |
+| 12 | nahrazeno: `run` nebo `boot`, který nemá co použít, už nenechává žurnál ve stavu `DIFFING` a zámek, který právě získává jiný proces, se nikdy nepovažuje za zastaralý |
+| 11 | nahrazeno: feed, jehož `version` se rovná nainstalovanému `versionCode`, se nikdy znovu neaplikuje na živý strom (`validate_meta` vrací aktuální, pro profily trusted i hardened), takže feed se stejnou verzí nemůže znovu zhašovat a přepsat změnu v zařízení, vydání jsou neměnná a vždy zvyšují versionCode, takže feed se stejnou verzí nikdy není legitimní dopředná aktualizace |
+| 10 | nahrazeno: `clear_stale_journal` nyní běží i na začátku run/resume (nejen při bootu), takže modul přeflashovaný na vyšší `versionCode` neobnoví zastaralý downgrade plán před restartem (uzavírá okno vrácení před feedem před restartem) |
+| 9 | nahrazeno: příkaz `check` vždy vrací parsovatelný JSON (`busy`/`offline`/`check_failed`, nikdy prázdnou odpověď) a omezuje čas stažení manifestu, takže WebUI zůstává responzivní během souběžného check |
+| 8 | nahrazeno: redukce plánu zohledňující ABI (zahodí cesty jiných ABI, aby instalace ořezaná na jedno ABI přestala znovu stahovat strom universal-full, čistá redukce po `validate_plan`, fail-safe když ABI zařízení nelze zjistit) |
+| 7 | nahrazeno: nikdy nevracet modul, který je před feedem (živě nainstalovaný `versionCode` tvoří spodní hranici verze "from"), self-heal při bootu zastaralého downgrade plánu |
+| 6 | nahrazeno: self-heal při bootu pro zastaralý journal s `target <= 0` (baseline 0 po odstraněném stubu už neřídí žádné UI ani boot akci) |
+| 5 | nahrazeno: vyloučení kotvy důvěry na straně enginu (adresář `vdlu/` je ignorován, i když ho feed nese), stropy 128 MiB na soubor / 2 MiB na manifest |
+| 4 | nahrazeno: allowlist `key_id`, odmítnutí paths s dot-segmentem/trailing-slashem, stropy velikosti, lock v check-time |
+| <= 3 | nepodporováno: re-vendorovat aktuální engine |
 
 Jakákoli změna ověřování enginu nebo apply logiky zvyšuje `ENGINE_VERSION`.
 
@@ -65,13 +68,13 @@ Manifest je přijat jen tehdy, pokud **všechny** tyto podmínky platí pro **ka
 
 | Pole | Pravidlo | Proč |
 |---|---|---|
-| `path` | není absolutní, žádná komponenta `..`, žádná komponenta `.`, žádné úvodní `./`, žádné vložené `/./`, žádné koncové lomítko, žádný řídicí znak (tab / nový řádek) | cesta musí zůstat uvnitř `MODULE_DIR`; absolutní cesta nebo cesta s `..` je zápis kamkoli |
-| `sha256` | odpovídá přesně `^[0-9a-f]{64}$` | ne-hex sha by se jinak interpoloval do cesty shellu; je to obsahová adresa, takže musí být čistý hex digest a nic jiného |
+| `path` | není absolutní, žádná komponenta `..`, žádná komponenta `.`, žádné úvodní `./`, žádné vložené `/./`, žádné koncové lomítko, žádný řídicí znak (tab / nový řádek) | cesta musí zůstat uvnitř `MODULE_DIR`, absolutní cesta nebo cesta s `..` je zápis kamkoli |
+| `sha256` | odpovídá přesně `^[0-9a-f]{64}$` | ne-hex sha by se jinak interpoloval do cesty shellu, je to obsahová adresa, takže musí být čistý hex digest a nic jiného |
 | `mode` | jen oktalové (`[0-7]`) | řetězec módu se stane argumentem `chmod` |
 | `size` | jen číslice, a `<=` stropu velikosti enginu | omezuje stažení a dekompresi |
-| `class` | přesně `live`, `soft` nebo `reboot` | třída rozhoduje, zda se soubor aplikuje naostro nebo je inscenován pro restart |
+| `class` | přesně `live`, `soft` nebo `reboot` | třída rozhoduje, zda se soubor aplikuje naostro nebo je připraven pro restart |
 | `enc` | přesně `raw` nebo `gz` | kódování rozhoduje, zda se blob gunzipuje |
-| záznamy `delete[]` | stejná pravidla cest jako výše | záznam `delete[]` řídí odstranění; nekontrolované `..` by bylo `rm` mimo strom |
+| záznamy `delete[]` | stejná pravidla cest jako výše | záznam `delete[]` řídí odstranění, nekontrolované `..` by bylo `rm` mimo strom |
 
 Protože toto běží jako první, otrávený manifest nikdy nemůže zapsat mimo modul, nikdy smazat mimo modul a nikdy vložit ne-hex token do příkazové řádky.
 
@@ -95,9 +98,9 @@ VDLU běží v jednom ze dvou profilů důvěry, nastaveného pomocí `profile=`
 - **Downgrade je zablokován.** Manifest, jehož `version` je nižší než nainstalovaná verze, je odmítnut. Útočník vás nemůže vrátit na známý zranitelný build.
 - To je profil pro jakýkoli modul distribuovaný veřejnosti přes `https://`.
 
-### `trusted` (privátní, SSH-inscenovaný zdroj)
+### `trusted` (privátní, SSH-připravený zdroj)
 
-- Ověření podpisu je **best-effort**: zdroj je privátní `file://` nebo SSH-inscenovaný feed, který řídíte, takže chybějící nebo neověřitelný podpis tvrdě nepřeruší.
+- Ověření podpisu je **best-effort**: zdroj je privátní `file://` nebo SSH-připravený feed, který řídíte, takže chybějící nebo neověřitelný podpis tvrdě nepřeruší.
 - **Ale `sha256` každého blobu se stále vždy kontroluje.** `trusted` uvolňuje *kdo podepsal manifest*, nikdy *zda bajty odpovídají plánu*. Integrita obsahu je nezměnitelná v obou profilech.
 
 ---
@@ -198,7 +201,7 @@ I když vlastní feed, nebo sedí na drátě jako plný MITM, útočník nemůž
 - **Dodat nepodepsaný kód veřejné instalaci.** `hardened` činí podpis povinným a profil je fail-closed inverze, takže žádný překlep nebo zkomolená hodnota to nesníží.
 - **Podepsat aktualizaci modulu klíčem nižší důvěry.** `key_id` aktualizace modulu je připnut na fail-closed allowlist, kontrolovanou dříve, než je pubkey vybrán, takže uniklý klíč fingerprint feedu sdílející keyring nemůže podepsat plnou root aktualizaci.
 - **Servírovat zde podepsaný feed jiného modulu.** Podepsané pole `module` se musí rovnat tomuto `MODID`.
-- **Vrátit vás zpět.** Downgrade je v `hardened` zablokován.
+- **Vrátit vás zpět.** Downgrade je zablokován ve všech profilech.
 - **Poškodit blob nezjištěně.** Každý stažený blob se znovu zahashuje proti manifestovému `sha256` v obou profilech. Neshoda po třech pokusech fázi přeruší, aniž by se cokoli aplikovalo.
 - **Vyměnit falešný root fetcher.** Bootstrapované `curl` se kontroluje podpisem a hashem dříve, než se nainstaluje nebo spustí, v každém profilu.
 - **Napůl aplikovat poškozenou aktualizaci.** Transakce dosáhne `DONE` jen tehdy, když opětovné zahashování všeho souhlasí. Neúspěšná aplikace se vrátí zpět místo přepsání bez zálohy.

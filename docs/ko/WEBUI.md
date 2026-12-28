@@ -38,9 +38,9 @@ KernelSU/APatch root 매니저 WebUI를 위한 VDLU (VD Live Update) 인터페�
 
 | 파일 | 내용 |
 |---|---|
-| `vdlu.js` | 컴포넌트 - `window.VDLU`를 노출한다 |
+| `vdlu.js` | `window.VDLU`를 노출하는 컴포넌트 |
 | `vdlu.css` | 진행 토스트, reboot 배너, "Updates" 탭 (다크 테마, 호스트의 변수를 상속함) |
-| `demo.html` | 모킹된 `ksu.exec`를 가진 독립 페이지 - 브라우저에서 열림, 기기 불필요 |
+| `demo.html` | 모킹된 `ksu.exec`를 가진 독립 페이지. 브라우저에서 열림, 기기 불필요 |
 
 ## 호스트 `index.html`로의 통합
 
@@ -93,8 +93,8 @@ KernelSU/APatch root 매니저 WebUI를 위한 VDLU (VD Live Update) 인터페�
 | 함수 | 동작 |
 |---|---|
 | `init(opts)` | 설정한다 (위 참조). `window.VDLU`를 반환한다. |
-| `onWebUIOpen()` | load 시 호출: `reboot_pending`이면 배너를 표시한다. 비종단 트랜잭션이 있으면 **Resume**을 제공한다. `auto_on_webui_open=1`이면 **QUIET 자동 업데이트**를 실행한다 (먼저 조용한 `check()`. `update && fetch>0`일 때만 `run`+영구 토스트를 실행함 - 최신/ahead = 패널 내 인라인 결과, 토스트 제로). |
-| `mountUpdatesPanel(el)` | `el` (문자열 id 또는 요소) 안에 "Updates" 탭을 렌더링한다: **Check for update**, **Update now**, `auto_on_webui_open`/`auto_on_reboot` 토글, boot-retry 필드, **Network** 셀렉트 (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only), `source`/`channel`/`profile` 필드. |
+| `onWebUIOpen()` | load 시 호출: `reboot_pending`이면 배너를 표시한다. 비종단 트랜잭션이 있으면 **Resume**을 제공한다. `auto_on_webui_open=1`이면 **QUIET 자동 업데이트**를 실행한다 (먼저 조용한 `check()`. `update && fetch>0`일 때만 `run`+영구 토스트를 실행함. 그 외 최신/ahead = 패널 내 인라인 결과, 토스트 제로). |
+| `mountUpdatesPanel(el)` | `el` (문자열 id 또는 요소) 안에 "Updates" 탭을 렌더링한다: **Check for update**, **Update now**, `auto_on_webui_open`/`auto_on_reboot`/`silent_update` 토글, boot-retry 필드, **Network** 셀렉트 (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only), `source`/`channel`/`profile` 필드. |
 | `check()` | `update.sh check`를 실행한다. `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | `run`을 백그라운드로 실행 + **Cancel**이 있는 진행 토스트. |
 | `cancel()` | `$VDLU_DIR/cancel`을 생성한다 (엔진은 안전 지점에서 멈춤). |
@@ -107,13 +107,13 @@ KernelSU/APatch root 매니저 WebUI를 위한 VDLU (VD Live Update) 인터페�
 
 ### 토스트가 반영하는 상태 흐름 (journal.json, §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`. 언제든 `ERROR`.
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`. 언제든 `ERROR`.
 토스트는 **바 + `phase done/total · current · bytes`**를 표시한다. 종단:
-- **`DONE`** → 초록 토스트 "v&lt;target&gt; applied".
-- **`PENDING_REBOOT`** (또는 `reboot_pending=true`) → 초록 토스트 + **영구 배너** "⚠️ Reboot to
-  activate the new `.so` (vX)".
+- **`DONE`** → 초록 토스트 "v&lt;target&gt; 적용됨 · 모두 검증됨".
+- **`PENDING_REBOOT`** → 초록 토스트 + **영구 배너** "⚠️ Reboot to
+  activate the new `.so` (vX)". "x"를 누르면 그 버전에 대해서는 닫히고, `silent_update=1`이면 아예 표시되지 않는다.
 - **`ERROR`** → 이유가 있는 빨간 토스트 (`journal.error`/stderr). 결코 성공을 위조하지 않음.
-- **Cancelled** → "cancelled - N/M, resumable" + **Resume** 버튼.
+- **Cancelled** → "취소됨 · N/M 적용됨 · 재개 가능" + **Resume** 버튼.
 
 ## 데모 실행
 
@@ -144,12 +144,12 @@ KernelSU/APatch root 매니저 WebUI를 위한 VDLU (VD Live Update) 인터페�
 새 위젯 기능은 여기서 태어나 재벤더링으로 하류로 흐른다. 반대는 조용한 드리프트를 낳는다 (실제로 발생함: 벤더링된 사본이
 뒤처져 `net_policy`, `DEFERRED` 토스트, `boot_retry` 필드를 누락했음).
 
-가디언: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh)은 소스 트리의 모든 사본을 찾아,
+가디언: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh)은 소스 트리의 모든 사본을 찾아,
 정규의 것과 갈라진 것을 지적한다 (`vdlu.js`/`vdlu.css`만. keyring은 "복사가 아니라 검증").
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 keyring (`keyring/<id>.pub` RAW 32B)과 엔진 (`vdlu/update.sh`)은 각자의 재벤더링 주기를 가진다.

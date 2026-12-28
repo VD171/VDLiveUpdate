@@ -86,10 +86,10 @@ producer/vdlu-keygen <id> ./keys
 
 Dies gibt drei Dateien aus:
 
-- `<id>.pem` - der private Schlüssel. Halte ihn von jedem Gerät und aus jedem Repo-
+- `<id>.pem`: der private Schlüssel. Halte ihn von jedem Gerät und aus jedem Repo-
   Push oder CI-Secret fern.
-- `<id>.pub` - der PEM-öffentliche-Schlüssel. Nur PC-seitig (von `vdlu-sign` verwendet).
-- `<id>.pub.raw` - der ROHE 32-Byte-öffentliche-Schlüssel, für den Geräte-Keyring.
+- `<id>.pub`: der PEM-öffentliche-Schlüssel. Nur PC-seitig (von `vdlu-sign` verwendet).
+- `<id>.pub.raw`: der ROHE 32-Byte-öffentliche-Schlüssel, für den Geräte-Keyring.
 
 Siehe [[Security and Trust Model]] für den Grund, warum die Trennung wichtig ist.
 
@@ -129,13 +129,26 @@ dem wörtlichen `trusted` wird als `hardened` behandelt, fail-closed. Siehe
 ## 5. Die Trigger verdrahten
 
 **Beim Neustart** (`auto_on_reboot`): rufe die Engine pre-zygote aus
-`post-fs-data.sh` auf, sodass inszenierte Dateien der Reboot-Klasse (eine `.so`, ein `/system`-Overlay,
+`post-fs-data.sh` auf, sodass bereitgestellte Dateien der Reboot-Klasse (eine `.so`, ein `/system`-Overlay,
 eine `sepolicy.rule`) ohne zusätzlichen Neustart eingetauscht werden:
 
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
-sh "$MODDIR/vdlu/update.sh" boot
+export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
+[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+# auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
+# always swapped in, or they would wait forever. A failed update waits for the user.
+pending=0
+grep '"reboot_pending":true' "$VDLU_DIR/journal.json" 2>/dev/null | grep -qv '"state":"ERROR"' && pending=1
+if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
+	sh "$MODDIR/vdlu/update.sh" boot &
+	engine=$!
+	# Staged files must land before zygote and need no network: wait for them, but never more than 6 s, because every
+	# module shares the time the manager allows here. Any other boot may wait for the network, so it is not waited for.
+	n=0
+	while [ "$pending" = 1 ] && kill -0 "$engine" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.1; n=$((n + 1)); done
+fi
 ```
 
 **Beim Öffnen der WebUI** (`auto_on_webui_open`): verdrahte das Drop-in-Updates-Panel in deiner
@@ -189,6 +202,25 @@ cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 Sie ist nicht fatal, wenn abwesend: das Gerät startet beim ersten Update einfach von Version `0`.
+
+## 8. Bei der Deinstallation aufräumen
+
+Das Zustandsverzeichnis liegt außerhalb des Moduls, daher entfernt der Manager es nicht zusammen mit dem Modul. Ohne Aufräumen bleiben die Rollback-Kopien, der Download-Cache und das Journal auf dem Gerät, und eine spätere Installation würde dieses Journal für ihr eigenes halten. Füge dies in `uninstall.sh` ein:
+
+```sh
+VDLU_DIR=/data/adb/<module>/vdlu
+case "${VDLU_DIR:-}" in
+  /data/adb/?*/vdlu)
+    if [ -d "$VDLU_DIR" ] && [ ! -L "$VDLU_DIR" ]; then
+      for _v in "$VDLU_DIR"/* "$VDLU_DIR"/.[!.]* "$VDLU_DIR"/..?*; do
+        [ -e "$_v" ] || [ -L "$_v" ] || continue
+        [ "${_v##*/}" = config ] || rm -rf "$_v"
+      done
+    fi ;;
+esac
+```
+
+`config` enthält die Entscheidungen des Nutzers und ist deshalb das Einzige, was bleibt.
 
 ---
 

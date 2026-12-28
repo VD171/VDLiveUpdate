@@ -87,7 +87,7 @@ Tam alan-alan düzeni [[Feed Format]] içindedir.
 Her işlem çökmeye karşı güvenlidir çünkü ilerlemesi bir günlükte (`journal.json`) yaşar ve devam eden işlemin sabitlenmiş hedefi `target.json`'da yaşar. Durum makinesi sabit bir sırada çalışır:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
@@ -98,8 +98,8 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `APPLYING` / `APPLIED_LIVE` | Dosyalar yazılıyor / tüm canlı dosyalar yazıldı |
 | `PENDING_REBOOT` | Bir yeniden başlatma sınıfı dosya aşamalandı, önyükleme değişimini bekliyor |
 | `DONE` | Her şeyin yeniden hash'i eşleşti; `current.json` yükseltildi |
-| `ERROR` | Sert başarısızlık; modül bozulmadan bırakıldı, canlı dosyalar `rollback/`'tan geri alındı |
-| `DEFERRED` | İndirme ağ politikasıyla geri tutuldu; plan devam eder, sonra sürdürülür |
+| `ERROR` | Sert başarısızlık, modül bozulmadan bırakıldı, canlı dosyalar `rollback/`'tan geri alındı |
+| `DEFERRED` | İndirme ağ politikasıyla geri tutuldu, plan devam eder, sonra sürdürülür |
 
 `DONE` yalnızca her şeyin yeniden hash'i eşleştiğinde **ulaşılır**, bu yüzden günlük asla yarı uygulanmış bir güncellemenin tamamlandığını iddia etmez. Bir çökme, kopan bir ağ veya ortada bir yeniden başlatma devam ettirilebilir bir günlük bırakır ve `update.sh resume` (veya `boot`) mevcut aşamadan devam eder. Komut seti ve cihaz üzerindeki durum dosyaları için bkz. [[Engine]].
 

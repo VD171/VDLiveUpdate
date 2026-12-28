@@ -33,7 +33,7 @@ Klien pembaruan flashless dan inkremental untuk modul KSU/Magisk. Mengimplementa
 siklus `DIFF -> FETCH -> APPLY -> COMMIT` sebagai transaksi yang dapat dilanjutkan. Menyesuaikan diri dengan `INTERFACES.md` (hukum
 konvergensi).
 
-sh POSIX murni (mksh/busybox/toybox). **RAMPING:** ia hanya bergantung pada toybox (`sha256sum`/`gzip`/`base64`/`date`) +
+sh POSIX murni (mksh/busybox/toybox). **RAMPING:** ia hanya bergantung pada toybox (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) +
 `ed25519-mini` yang tertanam (verify ed25519, **tanpa openssl di perangkat**) + `curl` statis yang **diambil** pada
 pembaruan https pertama (WebUI melakukan `fetch()`, menyimpannya di Tier-2, dan `install-tool` memverifikasi
 tanda tangan+hash-nya SEBELUM menggunakannya). `file://` tidak membutuhkan curl. Nol ketergantungan pada `jq`.
@@ -50,22 +50,22 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 
 | cmd | melakukan |
 |---|---|
-| `check` | DIFF hanya-baca; mencetak `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`; tidak mengubah apa pun |
-| `run` | siklus LIVE penuh + men-stage REBOOT-hard; menghormati `cancel`; progres di `journal.json` |
-| `resume` | melanjutkan transaksi yang tertunda (`target.json`) dari fase saat ini; idempoten; **tidak** men-swap `.so` |
+| `check` | DIFF hanya-baca, mencetak `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, tidak mengubah apa pun |
+| `run` | siklus LIVE penuh + men-stage REBOOT-hard, menghormati `cancel`, progres di `journal.json` |
+| `resume` | melanjutkan transaksi yang tertunda (`target.json`) dari fase saat ini, idempoten, **tidak** men-swap `.so` |
 | `boot` | mode pre-zygote: resume **+** men-swap `staged/*.vdlu-new` -> menutup `PENDING_REBOOT`->`DONE`. Tanpa transaksi yang tertunda, ia menjalankan siklus segar dan menerapkan segalanya (termasuk `.so`) dalam satu boot |
 | `status` | mencetak `journal.json` (atau `{"state":"idle"}`) |
-| `cancel` | membuat `$VDLU_DIR/cancel`; sebuah `run` yang sedang berlangsung berhenti pada titik aman berikutnya |
+| `cancel` | membuat `$VDLU_DIR/cancel`, sebuah `run` yang sedang berlangsung berhenti pada titik aman berikutnya |
 
 ## Mesin state (journal.json)
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 `DONE` hanya setelah re-hash SEGALANYA cocok. Jika ada REBOOT-hard yang di-stage ⇒ `PENDING_REBOOT` (tidak pernah
 `DONE` palsu). `ERROR` pada kegagalan apa pun, tanpa merusak modul (file LIVE yang diterapkan dikembalikan
-dari `rollback/<v>/`, tidak ada yang "setengah-diterapkan sambil berbohong tentangnya"). Jalan keluar benign dari fase `fetch`: **`DEFERRED`** -
+dari `rollback/<v>/`, tidak ada yang "setengah-diterapkan sambil berbohong tentangnya"). Fase `fetch` juga memiliki jalan keluar benign, **`DEFERRED`**:
 unduhan ditunda oleh `net_policy` (jaringan tidak diizinkan), plan/target tetap ada dan dilanjutkan pada
 check/boot berikutnya (WebUI menampilkan toast info biru "menunggu jaringan X", bukan error).
 
@@ -91,8 +91,12 @@ check/boot berikutnya (WebUI menampilkan toast info biru "menunggu jaringan X", 
 - **mkdir-lock `$VDLU_DIR/lock.d`** menserialisasi (flock tidak praktis di toybox, pemulihan stale berdasarkan PID). 
   boot-retry SABAR tidak menahan lock selama menunggu (`acquire_lock_try`+release di antara percobaan) maupun
   wakelock, sehingga hemat baterai. Sebuah crash/jaringan/reboot di tengah jalan -> `resume`/`boot` melanjutkan.
+- `boot` berjalan secara **sinkron** di post-fs-data (pre-zygote, wajib agar swap `.so` selesai sebelum ada proses
+  yang memetakannya). Boot-retry yang sabar hanya aktif dengan sumber non-file (http) DAN `boot_retry_minutes>0`.
+  Potensi boot tersendat hanya ada pada konfigurasi itu.
 - **profile=hardened** ⇒ `vdlu-verify` wajib atas manifest SEBELUM digunakan, kegagalan = abort, downgrade diblokir
   (versi monotonik). **trusted** ⇒ verify bersifat best-effort, tetapi hash setiap blob SELALU diperiksa.
+  Downgrade juga diblokir di sini: untuk kembali, pasang `.zip` yang lebih lama.
 - **allowlist kunci module-update (kedua profiles):** `verify_manifest` menolak, fail-closed, setiap manifest yang `key_id`-nya tidak ada dalam allowlist `key_id` yang dikonfigurasi (lihat INTERFACES §5/§6) SEBELUM pubkey dipilih, sehingga kunci kepercayaan lebih rendah yang hanya berada di keyring (mis. kunci fingerprint-feed) tidak pernah dapat menandatangani pembaruan flashless root. Aman-secara-default saat tidak disetel: keyring kunci tunggal = hanya satu kunci itu, keyring multi-kunci = ditolak sampai `key_id` dipin.
 - **Pengecualian jangkar-kepercayaan (VDLU#2):** engine MENGABAIKAN setiap path `vdlu/` dalam sebuah plan yang diambil (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Path-path itu tidak pernah diambil, diterapkan, atau dihapus, bahkan jika sebuah feed bertanda tangan membawanya. Sebuah feed tidak pernah dapat menukar verifier atau kunci penandatanganan di perangkat, jangkar kepercayaan hanya berubah melalui re-flash bertanda tangan penuh, sehingga sebuah kunci penandatanganan tunggal yang bocor tidak dapat mempertahankan root lewat kabel.
 - **Busy-defer (opt-in `apply_busy_file`):** dengan `apply_busy_file` disetel (sebuah path absolut yang disentuh modul host selama operasinya sendiri, mis. sebuah backup yang berjalan), APPLY ditunda selama path itu ada, sehingga sebuah pembaruan tidak pernah menukar file modul di tengah operasi. Blob sudah diambil, sehingga trigger berikutnya menerapkan tanpa unduh ulang.
@@ -112,16 +116,16 @@ parameter) men-tokenisasi manifest karakter-demi-karakter dan memancarkan satu b
 
 | file | peran |
 |---|---|
-| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…; lihat INTERFACES §5) |
-| `current.json` | manifest versi AKTIF (basis diff); tidak ada = belum pernah diperbarui |
-| `target.json` | manifest yang dipatok dari transaksi berjalan (keberadaan = transaksi aktif); menjadi `current.json` saat `DONE` |
+| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…, lihat INTERFACES §5) |
+| `current.json` | manifest versi AKTIF (basis diff), tidak ada = belum pernah diperbarui |
+| `target.json` | manifest yang dipatok dari transaksi berjalan (keberadaan = transaksi aktif), menjadi `current.json` saat `DONE` |
 | `plan.tsv` / `plan.del` | plan + progres per-file (st) / path untuk dihapus |
 | `journal.json` | progres untuk WebUI (diregenerasi pada setiap transisi) |
 | `blobs/<sha256>` | cache konten asli yang terverifikasi |
-| `rollback/<version>/<path>` | backup file yang ditimpa (undo; menyimpan 3 terakhir) |
+| `rollback/<version>/<path>` | backup file yang ditimpa (undo, menyimpan 3 terakhir) |
 | `staged/<path>.vdlu-new` | REBOOT-hard menunggu swap saat boot |
-| `lock.d/` | mkdir-lock (flock tidak praktis di toybox; pemulihan stale berdasarkan PID) |
-| `tools/<abi>/curl` | curl statis yang diambil (bootstrap ramping); bertahan lintas pembaruan |
+| `lock.d/` | mkdir-lock (flock tidak praktis di toybox, pemulihan stale berdasarkan PID) |
+| `tools/<abi>/curl` | curl statis yang diambil (bootstrap ramping), bertahan lintas pembaruan |
 | `cancel` | permintaan pembatalan |
 
 <!-- doc-footer -->

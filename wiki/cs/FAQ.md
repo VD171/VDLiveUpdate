@@ -40,7 +40,7 @@ celý zip jen kvůli dodání pár změněných řádků. Viz [[Architecture]].
 Obvykle ne. Většina souborů (vaše WebUI, binární soubory, knihovny, konfigy, `module.prop`)
 je třídy **live** a aplikuje se atomicky bez restartu. Jen soubory třídy reboot
 (`.so` pod `zygisk/`, overlay `/system/**`, soubor sepolicy `*.rule`) se
-**inscenují** a vymění při příštím bootu, protože běžící proces již namapoval
+**připravují** a vymění při příštím bootu, protože běžící proces již namapoval
 živý inode. Když se to stane, WebUI zobrazí trvalý banner "reboot to
 activate". Viz [[Reboot Handling]].
 
@@ -58,7 +58,7 @@ takže platně podepsaný feed pro jiný modul nelze servírovat na jeho místě
 ## Co to potřebuje na zařízení (závislosti)?
 
 Velmi málo. Čisté POSIX sh (mksh / busybox / toybox) plus toyboxův `sha256sum`,
-`gzip`, `base64` a `date`; vestavěný ověřovač `ed25519-mini`; a, jen pro
+`gzip`, `base64` a `date`, vestavěný ověřovač `ed25519-mini`, a, jen pro
 `https` zdroj, statické `curl`, které se jednou stáhne a uloží do cache v Tier-2.
 `file://` zdroj nepotřebuje žádné curl. **Není žádná závislost na `jq`**:
 engine parsuje JSON gron-podobným flattenerem napsaným v `awk`. Viz [[Engine]].
@@ -82,7 +82,7 @@ znamená, že rotovaný klíč nikdy nezabije starší instalace. Protože rotac
 
 Použijte `hardened` pro jakýkoli veřejný feed (servírován přes `https`, např. GitHub Pages).
 Činí podpis povinným a blokuje downgrady. Použijte `trusted` jen pro
-privátní `file://` nebo SSH-inscenovaný zdroj, který již řídíte, kde je podpis
+privátní `file://` nebo SSH-připravený zdroj, který již řídíte, kde je podpis
 best-effort (hash každého blobu se stále kontroluje). Při pochybnostech použijte `hardened`:
 je to fail-closed výchozí a jakákoli hodnota jiná než `trusted` je považována za
 `hardened`. Viz [[Security and Trust Model]].

@@ -46,9 +46,12 @@ that asks for more than it implements. Older vendored engines are expected to
 
 | ENGINE_VERSION | status |
 |---|---|
-| 10 (current) | supported: `clear_stale_journal` also runs at the start of `run`/`resume` (not only `boot`), so a module reflashed to a higher `versionCode` cannot resume a stale downgrade plan when run or resume fires before a reboot (closes the pre-reboot revert-ahead-of-feed window) |
+| 13 (current) | supported: every `run`/`resume` ends in a terminal journal state (`ERROR` with the reason, `DONE` or `DEFERRED`), a cancel request expires with its own transaction, and the same-version and downgrade guards hold even without a `current.json` |
+| 12 | superseded: a `run` or `boot` with nothing to apply no longer leaves the journal in `DIFFING`, and a lock another process is just taking is never mistaken for a stale one |
+| 11 | superseded: a feed whose `version` equals the installed `versionCode` is never re-applied over the live tree (`validate_meta` returns "up to date", both profiles), so a same-version feed cannot re-hash and overwrite an on-device change. Releases are immutable and always bump the versionCode, so same-version is never a legitimate forward update |
+| 10 | superseded: `clear_stale_journal` also runs at the start of `run`/`resume` (not only `boot`), so a module reflashed to a higher `versionCode` cannot resume a stale downgrade plan when run or resume fires before a reboot (closes the pre-reboot revert-ahead-of-feed window) |
 | 9 | superseded: the `check` verb always returns parseable JSON (`busy`/`offline`/`check_failed`, never an empty response) and bounds the manifest fetch time, so the WebUI stays responsive during a concurrent check |
-| 8 | superseded: ABI-aware plan reduction (drops other-ABI paths so a pruned per-ABI install stops re-fetching the universal-full tree; a pure reduction run after `validate_plan`, fail-safe when the device ABI is undetectable) |
+| 8 | superseded: ABI-aware plan reduction (drops other-ABI paths so a pruned per-ABI install stops re-fetching the universal-full tree, a pure reduction run after `validate_plan`, fail-safe when the device ABI is undetectable) |
 | 7 | superseded: never revert a module ahead of the feed (the live installed `versionCode` floors the "from" version), boot self-heal of a stale downgrade plan |
 | 6 | superseded: boot self-heal of a stale `target <= 0` journal (a removed stub's baseline 0 no longer drives any UI or boot action) |
 | 5 | superseded: engine-side trust-anchor exclusion (the `vdlu/` dir is ignored even if a feed carries it), 128 MiB per-file / 2 MiB manifest ceilings |
@@ -146,9 +149,9 @@ entry, coordinate disclosure timing on the report thread.
 
 ## See also
 
-- [`INTERFACES.md`](INTERFACES.md) - the immutable seam contract (§5 config, §6 signature, §11 toolchain).
-- [`ENGINE.md`](ENGINE.md) - the device-side engine and its state machine.
-- [`PRODUCER.md`](PRODUCER.md) - packing, signing, canonicalization, and key rotation.
+- [`INTERFACES.md`](INTERFACES.md): the immutable seam contract (§5 config, §6 signature, §11 toolchain).
+- [`ENGINE.md`](ENGINE.md): the device-side engine and its state machine.
+- [`PRODUCER.md`](PRODUCER.md): packing, signing, canonicalization, and key rotation.
 - Wiki: **Security-and-Trust-Model**.
 
 <!-- doc-footer -->

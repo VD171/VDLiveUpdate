@@ -51,8 +51,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 Het schrijft twee dingen in `<out_dir>`:
 
-- `manifest.json` - de complete beschrijving van de doelboom (elk bestand met zijn `sha256`, `size`, `mode`, encoding en herstartklasse), nog steeds **ongesigneerd** (de `key_id`- en `sig`-velden zijn lege placeholders).
-- `blobs/<sha256>` (of `blobs/<sha256>.gz`) - één blob per afzonderlijke bestandsinhoud.
+- `manifest.json`: de complete beschrijving van de doelboom (elk bestand met zijn `sha256`, `size`, `mode`, encoding en herstartklasse), nog steeds **ongesigneerd** (de `key_id`- en `sig`-velden zijn lege placeholders).
+- `blobs/<sha256>` (of `blobs/<sha256>.gz`): één blob per afzonderlijke bestandsinhoud.
 
 ### Inhoudsgeadresseerd en dedupliceert
 

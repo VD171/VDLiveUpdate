@@ -86,10 +86,10 @@ producer/vdlu-keygen <id> ./keys
 
 Detta skickar ut tre filer:
 
-- `<id>.pem` - den privata nyckeln. Håll den borta från varje enhet och utanför varje repo-
+- `<id>.pem`: den privata nyckeln. Håll den borta från varje enhet och utanför varje repo-
   push eller CI-hemlighet.
-- `<id>.pub` - den publika PEM-nyckeln. Endast PC-sidan (används av `vdlu-sign`).
-- `<id>.pub.raw` - den RÅA 32-byte publika nyckeln, för enhetens nyckelring.
+- `<id>.pub`: den publika PEM-nyckeln. Endast PC-sidan (används av `vdlu-sign`).
+- `<id>.pub.raw`: den RÅA 32-byte publika nyckeln, för enhetens nyckelring.
 
 Se [[Security and Trust Model]] för varför uppdelningen spelar roll.
 
@@ -135,7 +135,20 @@ en `sepolicy.rule`) byts in utan någon extra omstart:
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
-sh "$MODDIR/vdlu/update.sh" boot
+export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
+[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+# auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
+# always swapped in, or they would wait forever. A failed update waits for the user.
+pending=0
+grep '"reboot_pending":true' "$VDLU_DIR/journal.json" 2>/dev/null | grep -qv '"state":"ERROR"' && pending=1
+if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
+	sh "$MODDIR/vdlu/update.sh" boot &
+	engine=$!
+	# Staged files must land before zygote and need no network: wait for them, but never more than 6 s, because every
+	# module shares the time the manager allows here. Any other boot may wait for the network, so it is not waited for.
+	n=0
+	while [ "$pending" = 1 ] && kill -0 "$engine" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.1; n=$((n + 1)); done
+fi
 ```
 
 **Vid WebUI-öppning** (`auto_on_webui_open`): koppla in den inbyggbara Updates-panelen i din
@@ -190,6 +203,25 @@ cp ./seed/manifest.json <module>/vdlu/baseline.json
 
 Det är icke-fatalt om det saknas: enheten startar helt enkelt från version `0` vid den
 första uppdateringen.
+
+## 8. Städa vid avinstallation
+
+Tillståndskatalogen ligger utanför modulen, så hanteraren tar inte bort den tillsammans med modulen. Utan städning blir rollback-kopiorna, nedladdningscachen och journalen kvar på enheten, och en senare installation skulle ta den journalen för sin egen. Lägg till detta i `uninstall.sh`:
+
+```sh
+VDLU_DIR=/data/adb/<module>/vdlu
+case "${VDLU_DIR:-}" in
+  /data/adb/?*/vdlu)
+    if [ -d "$VDLU_DIR" ] && [ ! -L "$VDLU_DIR" ]; then
+      for _v in "$VDLU_DIR"/* "$VDLU_DIR"/.[!.]* "$VDLU_DIR"/..?*; do
+        [ -e "$_v" ] || [ -L "$_v" ] || continue
+        [ "${_v##*/}" = config ] || rm -rf "$_v"
+      done
+    fi ;;
+esac
+```
+
+`config` innehåller användarens val och är därför det enda som blir kvar.
 
 ---
 

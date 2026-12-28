@@ -31,7 +31,7 @@ Es **JavaScript plano**: sin framework, sin paso de build, sin CDN. Tres archivo
 
 | Archivo | Qué es |
 |---|---|
-| `vdlu.js` | el widget; expone `window.VDLU` |
+| `vdlu.js` | el widget, expone `window.VDLU` |
 | `vdlu.css` | los estilos para el toast, el banner y el panel (tema oscuro, hereda las variables CSS del anfitrión) |
 | `demo.html` | una página autónoma que simula el puente del dispositivo, de modo que toda la UI corre en un navegador normal |
 
@@ -59,7 +59,7 @@ Unas pocas llamadas concretas:
 - **Iniciar una actualización:** `update.sh run` se lanza en **segundo plano** (`(... &)`) para que la UI nunca quede bloqueada por una descarga larga.
 - **Leer el progreso:** un sondeo ligero (alrededor de una vez por segundo) de `cat $VDLU_DIR/journal.json`.
 - **Cancelar:** `touch $VDLU_DIR/cancel` (el motor se detiene en el siguiente punto seguro).
-- **Config:** leer y escribir `$VDLU_DIR/config` (clave=valor), preservando el orden y las claves desconocidas y tocando solo las claves que el usuario cambió.
+- **Config:** leer y escribir `$VDLU_DIR/config` (clave=valor), preservando el orden, las líneas comentadas y las claves desconocidas y tocando solo las claves que el usuario cambió. Cada escritura parte de una lectura fresca, y no se escribe nada si esa lectura falló.
 
 Si el anfitrión pasa sus propios ayudantes `exec`, `toast` y `confirm` a `init()`, el widget se enruta a través de la propia cola de comandos serializada y los visuales del anfitrión, de modo que luce y se comporta como el resto de esa WebUI. Si se omiten, el widget recurre a llamar `ksu.exec` directamente e inyecta su propio mini-toast.
 
@@ -70,24 +70,24 @@ Si el anfitrión pasa sus propios ayudantes `exec`, `toast` y `confirm` a `init(
 Una vez que una actualización está corriendo, el widget muestra un toast no bloqueante en la esquina y sondea `journal.json`. El toast refleja la máquina de estados del motor:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-Renderiza una barra de progreso más una línea de `phase done/total - current file - bytes`, y lleva un botón **Cancel** en todo momento. Los estados terminales reciben cada uno su propio tratamiento:
+Renderiza una barra de progreso más una línea de `phase done/total · current file · bytes`, y lleva un botón **Cancel** en todo momento. Los estados terminales reciben cada uno su propio tratamiento:
 
-- **DONE** -> un toast verde, "vX applied - all verified".
+- **DONE** -> un toast verde, "vX aplicado · todo verificado".
 - **PENDING_REBOOT** -> un toast verde más un banner de reinicio persistente (abajo).
 - **ERROR** -> un toast rojo con la razón de `journal.error` o stderr, ofreciendo Retry. Nunca finge éxito.
-- **Cancelled** -> un toast ámbar, "cancelled - N/M applied, resumable", ofreciendo **Resume**.
-- **DEFERRED** -> un toast informativo azul suave, "download deferred, waiting for the allowed network". Esta es una espera benigna de política de red, no un error. Se reanuda en el siguiente check o arranque en la red correcta.
+- **Cancelled** -> un toast ámbar, "Cancelado · N/M aplicados · reanudable", ofreciendo **Resume**.
+- **DEFERRED** -> un toast informativo azul suave, "Descarga aplazada · esperando la red permitida, se reanuda en la próxima comprobación". Esta es una espera benigna de política de red, no un error. Se reanuda en el siguiente check o arranque en la red correcta.
 
-El sondeo es defensivo. Un diario a medio escribir (el motor escribe de forma concurrente) se ignora en ese tick en vez de malinterpretarlo. Si el diario desaparece después de que se vio progreso, eso significa que el commit lo limpió: el widget reporta DONE. Si el diario está ausente desde el inicio durante 8 ticks, reporta "no response". Y si el diario se congela en los mismos valores durante 20 ticks, el widget comprueba el `lock.d` del motor: si el lock está vivo es solo un fetch lento de un único blob y el toast sigue esperando. Si el lock está muerto la ejecución murió a mitad de camino, así que el widget muestra un error con un botón Resume en vez de girar en "updating" para siempre.
+El sondeo es defensivo. Un diario a medio escribir (el motor escribe de forma concurrente) se ignora en ese tick en vez de malinterpretarlo. Una actualización terminada siempre deja un diario DONE, así que si el diario desaparece después de que se vio progreso, el motor descartó la transacción: el widget ejecuta `check` y reporta lo que es cierto ahora, nunca un éxito que no puede demostrar. Si el diario está ausente desde el inicio durante 8 ticks, reporta "no response", salvo que el motor aún retenga su lock. Y si el diario se congela en los mismos valores durante 20 ticks, el widget comprueba el `lock.d` del motor y su pid: si el motor está vivo es solo un fetch lento de un único blob y el toast sigue esperando. Si está muerto, la ejecución murió a mitad de camino, así que el widget muestra un error con un botón Resume en vez de girar en "updating" para siempre.
 
 ---
 
 ## El banner de reinicio
 
-Algunos archivos no se pueden intercambiar en un sistema en vivo: un `.so`, un overlay de `/system`, un `sepolicy.rule`. El motor prepara esos por etapas y marca la transacción como `PENDING_REBOOT`. El widget muestra entonces un **banner superior persistente**: "Reboot to activate the new `.so` (vX)". Permanece hasta que los archivos por etapas se intercambien en el siguiente arranque. Al abrir la WebUI el banner se reevalúa desde el diario, de modo que un usuario que cierra y reabre la UI aún lo ve. Ver [[Reboot Handling]] para lo que sucede en el arranque.
+Algunos archivos no se pueden intercambiar en un sistema en vivo: un `.so`, un overlay de `/system`, un `sepolicy.rule`. El motor prepara esos por etapas y marca la transacción como `PENDING_REBOOT`. El widget muestra entonces un **banner superior persistente**: "Reboot to activate the new `.so` (vX)". Permanece hasta que los archivos por etapas se intercambien en el siguiente arranque, salvo que el usuario lo cierre con la "x" (se recuerda para esa versión) o active **Silent update**. Al abrir la WebUI el banner se reevalúa desde el diario, de modo que un usuario que cierra y reabre la UI aún lo ve. Ver [[Reboot Handling]] para lo que sucede en el arranque.
 
 Nota que el banner se activa por el estado terminal `PENDING_REBOOT`, no por la bandera `reboot_pending` (que se pone en true tan pronto como cualquier `.so` entra en el plan). Eso evita que el banner aparezca a mitad de ejecución antes de que nada esté realmente por etapas.
 
@@ -104,6 +104,7 @@ Nota que el banner se activa por el estado terminal `PENDING_REBOOT`, no por la 
 **Automation** (alternadores independientes, cada uno escrito en `config` en el momento en que se cambia)
 - **On WebUI open** (`auto_on_webui_open`) -> ejecutar una actualización silenciosa cuando se abre la UI.
 - **On reboot** (`auto_on_reboot`) -> aplicar en pre-zygote en el arranque.
+- **Silent update** (`silent_update`) -> aplicar en segundo plano sin mostrar la barra de reinicio.
 - **Boot retry every (s)** y **Boot retry up to (min)** -> campos numéricos para reintentar un fetch de manifiesto cuando el dispositivo arranca sin conexión.
 
 **Source**
@@ -182,10 +183,10 @@ El anfitrión solo necesita suministrar las rutas Tier-2 y asignar un `<div>` va
 
 | Función | Hace |
 |---|---|
-| `init(opts)` | configura el widget; devuelve `window.VDLU` |
+| `init(opts)` | configura el widget, devuelve `window.VDLU` |
 | `onWebUIOpen()` | llamar al cargar: banner, oferta de Resume y autoactualización silenciosa |
 | `mountUpdatesPanel(el)` | renderiza el panel de Updates dentro de `el` (cadena id o elemento) |
-| `check()` | ejecuta `update.sh check`; `Promise<{update, from, to, fetch, reboot}>` |
+| `check()` | ejecuta `update.sh check`, `Promise<{update, from, to, fetch, reboot}>` |
 | `startUpdate()` | dispara `run` en segundo plano más el toast de progreso con Cancel |
 | `cancel()` | crea `$VDLU_DIR/cancel` (el motor se detiene en un punto seguro) |
 | `resume()` | reanuda la transacción actual más un toast |

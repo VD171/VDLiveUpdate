@@ -59,7 +59,7 @@ official channel listed in the README) and when someone is representing the proj
 
 ## Enforcement
 
-Report unacceptable behaviour to **vd.priv8@pm.me**. Reports are handled discreetly. Maintainers may
+Unacceptable behaviour can be reported privately to the maintainer (see [SECURITY.md](SECURITY.md) for contact). Reports are handled discreetly. Maintainers may
 remove, edit, or reject contributions and comments that violate this Code of Conduct, and may ban
 contributors for behaviour they consider inappropriate, threatening, or harmful.
 

@@ -58,7 +58,7 @@ id से भी bound है, तो एक अलग module के लिए �
 ## device पर इसे क्या चाहिए (dependencies)?
 
 बहुत कम। शुद्ध POSIX sh (mksh / busybox / toybox) और साथ में toybox के `sha256sum`,
-`gzip`, `base64` और `date`; embedded `ed25519-mini` verifier; और, सिर्फ एक
+`gzip`, `base64` और `date`, embedded `ed25519-mini` verifier, और, सिर्फ एक
 `https` source के लिए, एक static `curl` जो एक बार fetch और Tier-2 में cache होता है।
 एक `file://` source को किसी curl की ज़रूरत ही नहीं। **`jq` पर कोई dependency नहीं है**:
 engine JSON को `awk` में लिखे एक gron-शैली के flattener से parse करता है। देखें [[Engine]]।

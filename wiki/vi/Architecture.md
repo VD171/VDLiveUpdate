@@ -87,7 +87,7 @@ Bố cục đầy đủ theo từng trường nằm trong [[Feed Format]].
 Mọi giao dịch đều an toàn trước sự cố vì tiến trình của nó nằm trong một nhật ký (`journal.json`), và đích đã ghim của giao dịch đang diễn ra nằm trong `target.json`. Máy trạng thái chạy theo một thứ tự cố định:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
@@ -98,8 +98,8 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `APPLYING` / `APPLIED_LIVE` | Đang ghi tệp / mọi tệp live đã ghi xong |
 | `PENDING_REBOOT` | Một tệp thuộc lớp reboot đã được staged, đang chờ hoán đổi lúc khởi động |
 | `DONE` | Băm lại mọi thứ đều khớp; `current.json` đã được đề bạt |
-| `ERROR` | Thất bại nặng; module không bị hỏng, các tệp live được hoàn nguyên từ `rollback/` |
-| `DEFERRED` | Lần tải bị chính sách mạng giữ lại; kế hoạch được lưu lại, tiếp tục sau |
+| `ERROR` | Thất bại nặng, module không bị hỏng, các tệp live được hoàn nguyên từ `rollback/` |
+| `DEFERRED` | Lần tải bị chính sách mạng giữ lại, kế hoạch được lưu lại, tiếp tục sau |
 
 `DONE` **chỉ** đạt được khi một lần băm lại mọi thứ đều khớp, nên nhật ký không bao giờ tuyên bố một bản cập nhật áp dụng dở dang là hoàn tất. Một sự cố, một lần rớt mạng, hay một lần khởi động lại giữa chừng sẽ để lại một nhật ký có thể tiếp tục, và `update.sh resume` (hoặc `boot`) tiếp nối từ pha hiện tại. Xem [[Engine]] để biết bộ lệnh và các tệp trạng thái trên thiết bị.
 

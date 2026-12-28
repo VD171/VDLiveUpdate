@@ -44,14 +44,17 @@ antigos sejam **re-vendorizados** para pegar uma correção, não corrigidos no 
 
 | ENGINE_VERSION | status |
 |---|---|
-| 10 (atual) | suportado - `clear_stale_journal` agora também roda no início de run/resume (não só no boot), então um módulo reflashado para um `versionCode` maior não retoma um plano de downgrade obsoleto antes de um reboot (fecha a janela de reverter à frente do feed antes do reboot) |
-| 9 | substituído - o verbo `check` sempre retorna JSON parseável (`busy`/`offline`/`check_failed`, nunca uma resposta vazia) e limita o tempo de fetch do manifesto, então a WebUI segue responsiva durante um check concorrente |
-| 8 | substituído - redução de plano ciente de ABI (remove paths de outras ABIs para que um install podado por ABI pare de re-baixar a árvore universal-full, uma redução pura depois do `validate_plan`, fail-safe quando a ABI do device é indetectável) |
-| 7 | substituído - nunca reverter um módulo à frente do feed (o `versionCode` instalado ao vivo serve de piso para a versão "from"), auto-reparo no boot de um plano de downgrade obsoleto |
-| 6 | substituído - auto-reparo no boot de um journal obsoleto com `target <= 0` (o baseline 0 deixado por um stub removido não aciona mais nenhuma UI ou ação de boot) |
-| 5 | substituído - exclusão da âncora de confiança no engine (o dir `vdlu/` é ignorado mesmo se um feed o carrega), tetos de 128 MiB por arquivo / 2 MiB de manifesto |
-| 4 | substituído - allowlist de `key_id`, rejeição de path com dot-segment/barra-final, limites de tamanho, trava em tempo de check |
-| <= 3 | não suportado - re-vendorize o engine atual |
+| 13 (atual) | suportado: todo `run`/`resume` termina em um estado final do journal (`ERROR` com o motivo, `DONE` ou `DEFERRED`), um pedido de cancelamento expira junto com a própria transação, e as proteções de mesma versão e de downgrade valem mesmo sem `current.json` |
+| 12 | substituído: um `run` ou `boot` sem nada a aplicar não deixa mais o journal em `DIFFING`, e um lock que outro processo está acabando de pegar nunca é confundido com um obsoleto |
+| 11 | substituído: um feed cujo `version` é igual ao `versionCode` instalado nunca é reaplicado sobre a árvore viva (`validate_meta` retorna atualizado, para ambos os profiles trusted e hardened), então um feed de mesma versão não pode re-hashear e sobrescrever uma mudança on-device, os releases são imutáveis e sempre incrementam o versionCode, então um feed de mesma versão nunca é uma atualização legítima para frente |
+| 10 | substituído: `clear_stale_journal` agora também roda no início de run/resume (não só no boot), então um módulo reflashado para um `versionCode` maior não retoma um plano de downgrade obsoleto antes de um reboot (fecha a janela de reverter à frente do feed antes do reboot) |
+| 9 | substituído: o verbo `check` sempre retorna JSON parseável (`busy`/`offline`/`check_failed`, nunca uma resposta vazia) e limita o tempo de fetch do manifesto, então a WebUI segue responsiva durante um check concorrente |
+| 8 | substituído: redução de plano ciente de ABI (remove paths de outras ABIs para que um install podado por ABI pare de re-baixar a árvore universal-full, uma redução pura depois do `validate_plan`, fail-safe quando a ABI do device é indetectável) |
+| 7 | substituído: nunca reverter um módulo à frente do feed (o `versionCode` instalado ao vivo serve de piso para a versão "from"), auto-reparo no boot de um plano de downgrade obsoleto |
+| 6 | substituído: auto-reparo no boot de um journal obsoleto com `target <= 0` (o baseline 0 deixado por um stub removido não aciona mais nenhuma UI ou ação de boot) |
+| 5 | substituído: exclusão da âncora de confiança no engine (o dir `vdlu/` é ignorado mesmo se um feed o carrega), tetos de 128 MiB por arquivo / 2 MiB de manifesto |
+| 4 | substituído: allowlist de `key_id`, rejeição de path com dot-segment/barra-final, limites de tamanho, trava em tempo de check |
+| <= 3 | não suportado: re-vendorize o engine atual |
 
 Qualquer mudança na verificação do engine ou na lógica de apply incrementa o `ENGINE_VERSION`.
 
@@ -65,13 +68,13 @@ Um manifesto é aceito apenas se **todas** estas condições valem para **cada**
 
 | Campo | Regra | Por que |
 |---|---|---|
-| `path` | não absoluto, sem componente `..`, sem componente `.`, sem `./` inicial, sem `/./` embutido, sem barra final, sem caractere de controle (tab / newline) | um caminho deve permanecer dentro de `MODULE_DIR`; um caminho absoluto ou `..` é escrita em qualquer lugar |
-| `sha256` | corresponde a `^[0-9a-f]{64}$` exatamente | um sha não hex seria de outra forma interpolado em um caminho de shell; ele é o endereço de conteúdo, então deve ser um digest hex puro e nada mais |
+| `path` | não absoluto, sem componente `..`, sem componente `.`, sem `./` inicial, sem `/./` embutido, sem barra final, sem caractere de controle (tab / newline) | um caminho deve permanecer dentro de `MODULE_DIR`, um caminho absoluto ou `..` é escrita em qualquer lugar |
+| `sha256` | corresponde a `^[0-9a-f]{64}$` exatamente | um sha não hex seria de outra forma interpolado em um caminho de shell, ele é o endereço de conteúdo, então deve ser um digest hex puro e nada mais |
 | `mode` | apenas octal (`[0-7]`) | uma string de mode vira um argumento de `chmod` |
 | `size` | apenas dígitos, e `<=` o teto de tamanho do motor | limita o download e a descompressão |
 | `class` | exatamente `live`, `soft` ou `reboot` | a classe decide se um arquivo aplica ao vivo ou é estagiado para reboot |
 | `enc` | exatamente `raw` ou `gz` | o encoding decide se o blob é descomprimido com gunzip |
-| entradas de `delete[]` | as mesmas regras de caminho acima | uma entrada de `delete[]` dirige uma remoção; um `..` não verificado seria um `rm` fora da árvore |
+| entradas de `delete[]` | as mesmas regras de caminho acima | uma entrada de `delete[]` dirige uma remoção, um `..` não verificado seria um `rm` fora da árvore |
 
 Como isso roda primeiro, um manifesto envenenado nunca pode escrever fora do módulo, nunca pode deletar fora do módulo e nunca pode injetar um token não hex em uma linha de comando.
 
@@ -198,7 +201,7 @@ Mesmo sendo dono do feed, ou sentado no fio como um MITM completo, um atacante n
 - **Enviar código não assinado para uma instalação pública.** O `hardened` torna a assinatura obrigatória, e o perfil é fail-closed por inversão, então nenhum typo ou valor adulterado rebaixa isso.
 - **Assinar uma atualização de módulo com uma chave de menor confiança.** O `key_id` de atualização de módulo é fixado a uma lista de permissão fail-closed, conferida antes de a pubkey ser selecionada, então uma chave de feed de fingerprint vazada compartilhando o keyring não pode assinar uma atualização root completa.
 - **Servir o feed assinado de outro módulo aqui.** O campo assinado `module` deve ser igual a este `MODID`.
-- **Revertê-lo.** Downgrade é bloqueado em `hardened`.
+- **Revertê-lo.** Downgrade é bloqueado em todos os perfis.
 - **Corromper um blob sem detecção.** Todo blob baixado é re-hasheado contra o `sha256` do manifesto em ambos os perfis. Uma divergência depois de três tentativas aborta a fase sem nada aplicado.
 - **Trocar por um fetcher root falso.** O `curl` bootstrapado tem a assinatura e o hash conferidos antes de ser instalado ou executado, em todo perfil.
 - **Aplicar pela metade uma atualização corrompida.** A transação só alcança `DONE` quando um re-hash de tudo bate. Um apply que falha reverte em vez de sobrescrever sem um backup.

@@ -73,12 +73,12 @@ Das Manifest ist die vollständige Beschreibung eines Release: jede Datei im Zie
 |---|---|
 | `schema` | Formatversion des Manifests selbst (derzeit `1`). |
 | `module` | Die Modul-Id. Das Gerät lehnt das Manifest ab, wenn es nicht zu seiner eigenen Modul-Id passt, sodass ein gültig signierter Feed für ein anderes Modul nicht an seiner Stelle serviert werden kann. |
-| `version` | Ganzzahlige Version. Die Engine aktualisiert nur vorwärts; ein Feed älter als das Gerät ist ein harmloser "ahead"-Zustand, kein Fehler. |
+| `version` | Ganzzahlige Version. Die Engine aktualisiert nur vorwärts, ein Feed älter als das Gerät ist ein harmloser "ahead"-Zustand, kein Fehler. |
 | `version_name` | Menschenlesbarer Versions-String (zum Beispiel `v106`). |
 | `built` | ISO-8601-Build-Zeitstempel. Respektiert `SOURCE_DATE_EPOCH` für Reproduzierbarkeit. |
 | `engine_min` | Die minimale Engine-Version, die erforderlich ist, um dieses Manifest anzuwenden. |
 | `channel` | Release-Kanal (zum Beispiel `stable`). |
-| `key_id` | Welcher Schlüssel im Geräte-Keyring dieses Manifest signierte. Wählt den öffentlichen Schlüssel für die Prüfung aus, und muss in der Modul-Update-Allowlist der Engine stehen (siehe [[Security and Trust Model]]); ein Schlüssel, der lediglich im Keyring vorhanden, aber nicht in der Allowlist ist, wird abgelehnt, bevor sein Pubkey geladen wird. |
+| `key_id` | Welcher Schlüssel im Geräte-Keyring dieses Manifest signierte. Wählt den öffentlichen Schlüssel für die Prüfung aus, und muss in der Modul-Update-Allowlist der Engine stehen (siehe [[Security and Trust Model]]), ein Schlüssel, der lediglich im Keyring vorhanden, aber nicht in der Allowlist ist, wird abgelehnt, bevor sein Pubkey geladen wird. |
 | `files[]` | Der **vollständige** Zielbaum (kein Diff). Jeder Eintrag: `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`). |
 | `delete[]` | Pfade, die im vorherigen Release vorhanden waren, aber jetzt fort sind, damit das Gerät sie entfernt. |
 | `sig` | Die ed25519-Signatur, base64. Siehe die Kanonisierung unten. |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 Das Entfernen ist eine Handvoll POSIX-Parameter-Expansionen, identisch im Signierer und im Verifizierer, ohne `sed` und ohne `jq`:
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Schritt 3: den Hash davon signieren.** Die signierte/verifizierte Nachricht ist das **sha256-Hex** (64 ASCII-Zeichen, kein Zeilenumbruch) der kanonischen Form. ed25519 signiert dieses Hex.
@@ -156,12 +158,12 @@ Der Feed trägt **nur den eigenen Inhalt des Moduls**. Ein fester Satz von Pfade
 | Ausgeschlossen | Warum |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (die Vertrauenswurzel: rohe öffentliche Schlüssel + das Verifizierer-Binary) | **Dies ist der zentrale Sicherheitsgrund.** Der Vertrauensanker ist **flash-only**. Wären der Keyring oder Verifizierer feed-lieferbar, könnte ein Manifest genau das Ding überschreiben, das es validiert. Sie von der Leitung fernzuhalten bedeutet, dass ein Manifest nie den geräteseitigen Vertrauensanker neu schreiben kann. Als zweiter, unabhängiger Schutz (`ENGINE_VERSION` 5) **ignoriert** die Engine zudem jeden `vdlu/`-Pfad in einem geholten Plan, sodass selbst ein Feed, der sie trägt, den Anker nicht berühren kann. |
-| `vdlu/baseline.json` | Es ist eine Kopie des signierten Manifests (der Install-Seed); es zu packen wäre eine Selbstreferenzschleife. |
+| `vdlu/baseline.json` | Es ist eine Kopie des signierten Manifests (der Install-Seed), es zu packen wäre eine Selbstreferenzschleife. |
 | `.vd/` Flash-Infrastruktur | Flash-Gate-Gerüstbau, der im Zip ausgeliefert wird, nie live angewendet. |
 | `update.json`, `update-mmrl.json` | Ihre Größe/sha werden von CI *nachdem* die Zips gebaut sind eingefüllt, sodass die ausgelieferte Kopie von jeder Feed-Kopie abweicht. Sie zu feeden würde ein Phantom-Einzeldatei-Fetch bei jeder Erst-Selbstaktualisierung einer Installation verursachen, und sie sind geräteseitig ohnehin vestigial (der Manager liest das Remote-Roh-Update-JSON). |
-| `META-INF/`, `customize.sh` (Installer-Gerüstbau) | Vom Manager zur **Flash**-Zeit konsumiert und nicht im installierten Modul behalten. Sie sind kein VDLU-Inhalt; sie zu servieren verschwendet Blobs und, wenn eine je zwischen Versionen geändert würde, würde sie als Installer-Datei in das Live-Modulverzeichnis geschrieben. |
+| `META-INF/`, `customize.sh` (Installer-Gerüstbau) | Vom Manager zur **Flash**-Zeit konsumiert und nicht im installierten Modul behalten. Sie sind kein VDLU-Inhalt, sie zu servieren verschwendet Blobs und, wenn eine je zwischen Versionen geändert würde, würde sie als Installer-Datei in das Live-Modulverzeichnis geschrieben. |
 | Per-Datei-`.sha256`-Begleiter | Sie gehören nur zum flashbaren Zip, werden nach einem inkrementellen Update veraltet und würden das Manifest verdoppeln. |
-| Dev-/Doc-Dateien (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Nie an das Gerät ausgeliefert; sie zu servieren verschwendet Blobs und wühlt das signierte Manifest bei jeder Doc-Bearbeitung auf. |
+| Dev-/Doc-Dateien (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Nie an das Gerät ausgeliefert, sie zu servieren verschwendet Blobs und wühlt das signierte Manifest bei jeder Doc-Bearbeitung auf. |
 
 Die Begründung hinter dem Vertrauenswurzel-Ausschluss ist in [[Security and Trust Model]] erweitert.
 

@@ -37,7 +37,7 @@ Si vous voulez d'abord la vue d'ensemble, voir [[Architecture]]. Pour savoir com
 
 En particulier, il n'y a pas de `jq`. VDLU analyse `manifest.json` avec un petit aplatisseur de style gron écrit en `awk` : il parcourt le JSON un caractère à la fois et émet une ligne `path<TAB>value` par feuille (par exemple `files/0/sha256<TAB>ab..` ou `version<TAB>6`). Le shell lit ensuite ces lignes avec `grep` et `cut`. Cela fonctionne sur du JSON compact comme sur du JSON formaté, et ne fait jamais appel à un outil JSON qui n'est pas là.
 
-Le moteur ne dépend que de ce que toybox livre déjà (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`), du vérificateur `ed25519-mini` embarqué, et, pour les feeds `https://`, d'un petit `curl` statique récupéré et vérifié une fois. Un feed `file://` n'a besoin d'aucun `curl`.
+Le moteur ne dépend que de ce que toybox livre déjà (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`, `awk`, `sed`, `grep -o`, `find`, `head -c`, `tail -c`, `wc -c`), du vérificateur `ed25519-mini` embarqué, et, pour les feeds `https://`, d'un petit `curl` statique récupéré et vérifié une fois. Un feed `file://` n'a besoin d'aucun `curl`.
 
 ## Les six commandes
 
@@ -66,7 +66,7 @@ La commande `check` est délibérément peu coûteuse, afin que l'UI puisse vous
 Chaque `run` traverse une machine à états fixe, enregistrée dans `journal.json` afin que la WebUI (et vous) puissiez l'observer :
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 **DIFF.** Le moteur récupère `manifest.json`, valide chaque champ (voir ci-dessous et [[Security and Trust Model]]), et compare l'arborescence cible signée à `current.json`, le manifeste de la version déjà installée. Le résultat est un plan fichier par fichier écrit dans `plan.tsv` : une ligne par fichier, portant sa classe, son hachage cible, son mode et son état de progression. Les fichiers déjà au hachage cible sont marqués à sauter.
@@ -91,6 +91,7 @@ Les garanties qui le rendent sûr à exécuter sans surveillance :
 - **Rien n'est perdu.** Chaque fichier est sauvegardé vers `rollback/<version>/` avant d'être écrasé, et les trois dernières versions sont conservées. Si un apply échoue, les fichiers en direct sont revenus depuis la sauvegarde, et le module n'est jamais laissé appliqué à moitié en mentant à ce sujet. `apply_live` interrompt purement et simplement si l'étape de sauvegarde échoue, plutôt que d'écraser sans retour possible.
 - **Tout est atomique.** Le nouveau contenu atterrit via `rename`/`mv` par-dessus la cible, de sorte qu'un lecteur voit toujours soit l'ancien fichier soit le nouveau, jamais une écriture tronquée.
 - **Reprenable après une panne ou un kill.** Une panne, une coupure réseau ou un redémarrage à mi-chemin laisse un journal valide, et `resume` (ou `boot`) continue depuis la phase enregistrée. La conception suppose qu'elle sera interrompue.
+- **Ce qui se passe avant le redémarrage est respecté.** Si un fichier change après avoir été appliqué, parce que vous l'avez modifié ou que le module a réécrit son propre `module.prop`, il est conservé et la mise à jour se termine quand même. Un fichier perdu ou mis à zéro est restauré. Le manifeste épinglé a une copie, `target.bak`, et si les deux sont endommagés, la même version est récupérée à nouveau depuis le flux signé et terminée, au lieu d'être déclarée à jour.
 - **Se dégrade proprement.** Un binaire manquant, un réseau coupé ou un disque plein produit une erreur claire sur stderr et `state:ERROR` dans le journal, sans corrompre le module.
 - **L'ancre de confiance est exclue (`ENGINE_VERSION` 5).** Le moteur ignore chaque chemin `vdlu/` dans un plan récupéré (ses propres `update.sh`, `vdlu-verify`, les binaires `verify/`, le keyring et la config), de sorte qu'un feed ne peut jamais échanger le vérificateur ou la clé de signature par le réseau. L'ancre ne change que par un re-flash signé complet. Voir [[Security and Trust Model]].
 - **Une mise à jour est différée pendant que le module est occupé.** Avec l'option `apply_busy_file` définie à un chemin absolu que le module hôte touche pendant ses propres opérations (par exemple une sauvegarde en cours), APPLY attend tant que ce chemin existe, de sorte que les fichiers ne sont jamais échangés en pleine opération. Les blobs sont déjà récupérés, donc le prochain trigger applique sans re-téléchargement.
@@ -128,15 +129,15 @@ Tout l'état du moteur vit dans `$VDLU_DIR` (hors du répertoire du module), de 
 | Chemin | Rôle |
 |---|---|
 | `config` | paramètres clé=valeur (source, profile, channel, politique réseau, nouvel essai au boot) |
-| `current.json` | manifeste de la version active ; c'est la base du diff. Absent signifie jamais mis à jour |
-| `target.json` | le manifeste épinglé de la transaction en cours. Sa présence marque une transaction active ; il devient `current.json` sur `DONE` |
+| `current.json` | manifeste de la version active , c'est la base du diff. Absent signifie jamais mis à jour |
+| `target.json` | le manifeste épinglé de la transaction en cours. Sa présence marque une transaction active , il devient `current.json` sur `DONE` |
 | `plan.tsv` / `plan.del` | le plan fichier par fichier et la progression, et la liste des chemins à supprimer |
 | `journal.json` | progression pour la WebUI, réécrit à chaque changement d'état |
-| `blobs/<sha256>` | cache de contenu original vérifié et décompressé |
-| `rollback/<version>/<path>` | sauvegardes des fichiers écrasés ; les trois dernières versions sont conservées |
+| `blobs/<sha256>` | cache de contenu original vérifié et décompressé, vidé une fois la transaction terminée |
+| `rollback/<version>/<path>` | sauvegardes des fichiers écrasés , les trois dernières versions sont conservées |
 | `staged/<path>.vdlu-new` | un fichier de classe reboot en attente de l'échange au démarrage |
 | `lock.d/` | le verrou mkdir |
-| `tools/<abi>/curl` | le curl statique récupéré et vérifié ; persiste d'une mise à jour à l'autre |
+| `tools/<abi>/curl` | le curl statique récupéré et vérifié , persiste d'une mise à jour à l'autre |
 | `cancel` | une demande d'annulation |
 
 ## Voir aussi

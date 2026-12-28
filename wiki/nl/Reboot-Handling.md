@@ -110,6 +110,8 @@ Fasering is slechts de helft van een herstartvrij gevoel. De andere helft is dat
 
 Met andere woorden, een gefaseerde `.so` kost de gebruiker niets boven een herstart die die toch al ging doen. Ze hoeven de tweede keer nergens op te tikken.
 
+Met `auto_on_reboot=0` zoekt de module bij het opstarten niet naar updates, maar een al klaargezette wissel wordt toch afgerond: de gebruiker heeft om die update gevraagd, en anders zouden de bestanden eeuwig wachten.
+
 ## Offline bij boot, zonder de batterij leeg te trekken
 
 Soms wil `boot` de feed controleren maar heeft het apparaat nog geen netwerk. VDLU kan erop wachten, geduldig en goedkoop, geregeld door `boot_retry_minutes` (0 schakelt het uit). Het wachten is bewust batterijveilig:

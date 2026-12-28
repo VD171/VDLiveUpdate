@@ -137,7 +137,7 @@ VDLiveUpdate یک پروژهٔ مستقل و غیررسمی است که به ه�
 «Android» یک نشان تجاری Google LLC است، و «KernelSU»، «Magisk» و «APatch» نشان‌های نویسندگان مربوط به خودشان
 هستند. VDLU به‌طور کامل روی دستگاه شما و روی هاست انتشار خودتان اجرا می‌شود.
 
-## Tags
+## برچسب‌ها
 
 `VDLU` `flashless-update` `incremental-update` `KernelSU` `Magisk` `APatch` `module-update` `ed25519` `content-addressed` `OTA` `self-update` `Android` `VDLiveUpdate`
 

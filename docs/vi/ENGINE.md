@@ -33,7 +33,7 @@ Client cập nhật tăng tiến, flashless cho các module KSU/Magisk. Hiện t
 `DIFF -> FETCH -> APPLY -> COMMIT` dưới dạng một giao dịch có thể tiếp tục. Tuân theo `INTERFACES.md` (luật
 hội tụ).
 
-POSIX sh thuần (mksh/busybox/toybox). **SLIM:** nó chỉ phụ thuộc vào toybox (`sha256sum`/`gzip`/`base64`/`date`) +
+POSIX sh thuần (mksh/busybox/toybox). **SLIM:** nó chỉ phụ thuộc vào toybox (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) +
 `ed25519-mini` nhúng (xác minh ed25519, **không có openssl trên thiết bị**) + một `curl` tĩnh được **tải về** ở
 lần cập nhật https đầu tiên (WebUI làm `fetch()`, lưu nó trong Tier-2, và `install-tool` xác minh
 chữ ký+băm của nó TRƯỚC khi dùng). `file://` không cần curl. Không phụ thuộc vào `jq`.
@@ -50,22 +50,22 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 
 | cmd | làm gì |
 |---|---|
-| `check` | DIFF chỉ-đọc; in `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`; không thay đổi gì |
-| `run` | chu trình LIVE đầy đủ + staging REBOOT-hard; tôn trọng `cancel`; tiến độ trong `journal.json` |
-| `resume` | tiếp tục giao dịch đang chờ (`target.json`) từ pha hiện tại; idempotent; **không** hoán đổi `.so` |
+| `check` | DIFF chỉ-đọc, in `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, không thay đổi gì |
+| `run` | chu trình LIVE đầy đủ + staging REBOOT-hard, tôn trọng `cancel`, tiến độ trong `journal.json` |
+| `resume` | tiếp tục giao dịch đang chờ (`target.json`) từ pha hiện tại, idempotent, **không** hoán đổi `.so` |
 | `boot` | chế độ pre-zygote: resume **+** hoán đổi `staged/*.vdlu-new` → đóng `PENDING_REBOOT`→`DONE`. Không có giao dịch đang chờ, nó chạy một chu trình mới và áp dụng mọi thứ (bao gồm `.so`) trong một lần khởi động |
 | `status` | in `journal.json` (hoặc `{"state":"idle"}`) |
-| `cancel` | tạo `$VDLU_DIR/cancel`; một `run` đang chạy dừng tại điểm an toàn kế tiếp |
+| `cancel` | tạo `$VDLU_DIR/cancel`, một `run` đang chạy dừng tại điểm an toàn kế tiếp |
 
 ## Máy trạng thái (journal.json)
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 `DONE` chỉ khi băm lại TẤT CẢ khớp. Nếu bất kỳ REBOOT-hard nào đã staging ⇒ `PENDING_REBOOT` (không bao giờ một
 `DONE` giả). `ERROR` khi có bất kỳ thất bại nào, mà không làm hỏng module (các tệp LIVE đã áp dụng được hoàn nguyên
-từ `rollback/<v>/`, không có gì "nửa-áp-dụng mà nói dối về điều đó"). Lối ra lành của pha `fetch`: **`DEFERRED`** -
+từ `rollback/<v>/`, không có gì "nửa-áp-dụng mà nói dối về điều đó"). Lối ra lành của pha `fetch` là **`DEFERRED`**:
 việc tải đã bị hoãn bởi `net_policy` (mạng không được phép), plan/target tồn tại và nó tiếp tục ở lần
 check/boot kế tiếp (WebUI hiện một toast info xanh "đang chờ mạng X", không phải lỗi).
 
@@ -91,8 +91,12 @@ check/boot kế tiếp (WebUI hiện một toast info xanh "đang chờ mạng X
 - **mkdir-lock `$VDLU_DIR/lock.d`** tuần tự hóa (flock không khả thi trên toybox, khôi phục khóa cũ theo PID).
   Boot-retry KIÊN NHẪN không giữ khóa trong khi chờ (`acquire_lock_try`+release giữa các lần thử) cũng không giữ
   wakelock, nên an toàn pin. Một crash/mạng/khởi động lại giữa chừng → `resume`/`boot` tiếp tục.
+- `boot` chạy **đồng bộ** trong post-fs-data (pre-zygote, bắt buộc để việc hoán đổi `.so` hoàn tất trước khi bất kỳ
+  tiến trình nào ánh xạ nó). Boot-retry kiên nhẫn chỉ hoạt động với nguồn không phải file (http) VÀ
+  `boot_retry_minutes>0`. Nguy cơ tiềm ẩn làm chậm khởi động chỉ tồn tại trong cấu hình đó.
 - **profile=hardened** ⇒ `vdlu-verify` bắt buộc trên manifest TRƯỚC khi dùng, thất bại = abort, downgrade bị chặn
   (phiên bản đơn điệu). **trusted** ⇒ verify là best-effort, nhưng băm của mỗi blob LUÔN được kiểm tra.
+  Hạ cấp cũng bị chặn ở đây: để quay lại, hãy cài tệp `.zip` cũ hơn.
 - **allowlist khóa module-update (cả hai profiles):** `verify_manifest` từ chối, fail-closed, bất kỳ manifest nào có `key_id` không nằm trong allowlist `key_id` đã cấu hình (xem INTERFACES §5/§6) TRƯỚC khi pubkey được chọn, nên một khóa tin cậy thấp hơn chỉ nằm trong keyring (ví dụ một khóa fingerprint-feed) không bao giờ có thể ký một bản cập nhật flashless root. An toàn mặc định khi chưa đặt: keyring một khóa = chỉ một khóa đó, keyring nhiều khóa = bị từ chối cho đến khi `key_id` được ghim.
 - **Loại trừ neo tin cậy (VDLU#2):** engine BỎ QUA mọi path `vdlu/` trong một kế hoạch được tải về (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Chúng không bao giờ được tải, apply hay xóa, ngay cả khi một feed đã ký mang chúng. Một feed không bao giờ có thể hoán đổi verifier hay khóa ký trên thiết bị, neo tin cậy chỉ thay đổi qua một lần re-flash có ký đầy đủ, nên một khóa ký bị rò rỉ duy nhất không thể duy trì root qua mạng.
 - **Hoãn khi bận (opt-in `apply_busy_file`):** với `apply_busy_file` được đặt (một path tuyệt đối mà module chủ chạm vào trong các thao tác của chính nó, ví dụ một backup đang chạy), APPLY bị hoãn trong khi path đó tồn tại, nên một bản cập nhật không bao giờ hoán đổi các tệp module giữa thao tác. Các blob đã được tải, nên lần kích hoạt kế tiếp apply mà không tải lại.
@@ -112,16 +116,16 @@ in đẹp. `sh` tiêu thụ nó với `grep`/`cut`, kế hoạch theo từng t�
 
 | tệp | vai trò |
 |---|---|
-| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…; xem INTERFACES §5) |
-| `current.json` | manifest của phiên bản ĐANG HOẠT ĐỘNG (cơ sở diff); vắng mặt = chưa bao giờ cập nhật |
-| `target.json` | manifest được ghim của giao dịch đang bay (hiện diện = giao dịch đang hoạt động); trở thành `current.json` khi `DONE` |
+| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…, xem INTERFACES §5) |
+| `current.json` | manifest của phiên bản ĐANG HOẠT ĐỘNG (cơ sở diff), vắng mặt = chưa bao giờ cập nhật |
+| `target.json` | manifest được ghim của giao dịch đang bay (hiện diện = giao dịch đang hoạt động), trở thành `current.json` khi `DONE` |
 | `plan.tsv` / `plan.del` | kế hoạch + tiến độ theo từng tệp (st) / các path cần xóa |
 | `journal.json` | tiến độ cho WebUI (tái tạo ở mỗi lần chuyển) |
 | `blobs/<sha256>` | bộ nhớ đệm nội dung gốc đã xác minh |
-| `rollback/<version>/<path>` | sao lưu các tệp bị ghi đè (undo; giữ 3 cái cuối) |
+| `rollback/<version>/<path>` | sao lưu các tệp bị ghi đè (undo, giữ 3 cái cuối) |
 | `staged/<path>.vdlu-new` | REBOOT-hard chờ hoán đổi lúc khởi động |
-| `lock.d/` | mkdir-lock (flock không khả thi trên toybox; khôi phục khóa cũ theo PID) |
-| `tools/<abi>/curl` | curl tĩnh được tải (slim bootstrap); tồn tại qua các lần cập nhật |
+| `lock.d/` | mkdir-lock (flock không khả thi trên toybox, khôi phục khóa cũ theo PID) |
+| `tools/<abi>/curl` | curl tĩnh được tải (slim bootstrap), tồn tại qua các lần cập nhật |
 | `cancel` | yêu cầu hủy |
 
 <!-- doc-footer -->

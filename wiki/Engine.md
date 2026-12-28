@@ -37,7 +37,7 @@ If you want the big picture first, see [[Architecture]]. For how updates avoid a
 
 In particular, there is no `jq`. VDLU parses `manifest.json` with a small gron-style flattener written in `awk`: it walks the JSON one character at a time and emits one `path<TAB>value` line per leaf (for example `files/0/sha256<TAB>ab..` or `version<TAB>6`). The shell then reads those lines with `grep` and `cut`. This works on both compact and pretty-printed JSON, and it never shells out to a JSON tool that is not there.
 
-The engine depends only on what toybox already ships (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`), the embedded `ed25519-mini` verifier, and, for `https://` feeds, a small static `curl` that is fetched and verified once. A `file://` feed needs no `curl` at all.
+The engine depends only on what toybox already ships (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`, `awk`, `sed`, `grep -o`, `find`, `head -c`, `tail -c`, `wc -c`), the embedded `ed25519-mini` verifier, and, for `https://` feeds, a small static `curl` that is fetched and verified once. A `file://` feed needs no `curl` at all.
 
 ## The six commands
 
@@ -66,7 +66,7 @@ The `check` command is deliberately cheap, so the UI can tell you an update exis
 Every `run` moves through a fixed state machine, recorded in `journal.json` so the WebUI (and you) can watch it:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 **DIFF.** The engine fetches `manifest.json`, validates every field (see below and [[Security and Trust Model]]), and diffs the signed target tree against `current.json`, the manifest of the version already installed. The result is a per-file plan written to `plan.tsv`: one row per file, carrying its class, target hash, mode, and progress state. Files already at the target hash are marked to skip.
@@ -91,6 +91,7 @@ The guarantees that make this safe to run unattended:
 - **Nothing is lost.** Every file is backed up to `rollback/<version>/` before it is overwritten, and the last three versions are kept. If an apply fails, the live files are reverted from the backup, and the module is never left half-applied lying about it. `apply_live` aborts outright if the backup step fails, rather than overwrite with no way back.
 - **Everything is atomic.** New content lands via `rename`/`mv` over the target, so a reader ever sees either the old file or the new one, never a truncated write.
 - **Resumable after a crash or kill.** A crash, a lost network, or a reboot mid-way leaves a valid journal, and `resume` (or `boot`) continues from the recorded phase. The design assumes it will be interrupted.
+- **What happens before the reboot is respected.** If a file changes after it was applied, because you edited it or the module rewrote its own `module.prop`, it is kept and the update still finishes. A lost or zeroed file is put back. The pinned manifest has a copy, `target.bak`, and if both are damaged the same version is fetched again from the signed feed and finished, instead of being reported as up to date.
 - **Degrades cleanly.** A missing binary, a down network, or a full disk produces a clear error on stderr and `state:ERROR` in the journal, without corrupting the module.
 - **The trust anchor is excluded (`ENGINE_VERSION` 5).** The engine ignores every `vdlu/` path in a fetched plan (its own `update.sh`, `vdlu-verify`, the `verify/` binaries, the keyring and the config), so a feed can never swap the verifier or the signing key over the wire. The anchor changes only by a full signed re-flash. See [[Security and Trust Model]].
 - **An update defers while the module is busy.** With the opt-in `apply_busy_file` set to an absolute path the host module touches during its own operations (for example a running backup), APPLY waits while that path exists, so files are never swapped mid-operation. The blobs are already fetched, so the next trigger applies with no re-download.
@@ -128,15 +129,15 @@ All of the engine's state lives in `$VDLU_DIR` (outside the module directory), s
 | Path | Role |
 |---|---|
 | `config` | key=value settings (source, profile, channel, network policy, boot retry) |
-| `current.json` | manifest of the active version; this is the diff base. Absent means never updated |
-| `target.json` | the pinned manifest of the in-flight transaction. Its presence marks an active transaction; it becomes `current.json` on `DONE` |
+| `current.json` | manifest of the active version, this is the diff base. Absent means never updated |
+| `target.json` | the pinned manifest of the in-flight transaction. Its presence marks an active transaction, it becomes `current.json` on `DONE` |
 | `plan.tsv` / `plan.del` | the per-file plan and progress, and the list of paths to delete |
 | `journal.json` | progress for the WebUI, rewritten on every state change |
-| `blobs/<sha256>` | cache of verified, decompressed original content |
-| `rollback/<version>/<path>` | backups of overwritten files; the last three versions are kept |
+| `blobs/<sha256>` | cache of verified, decompressed original content, emptied when the transaction is done |
+| `rollback/<version>/<path>` | backups of overwritten files, the last three versions are kept |
 | `staged/<path>.vdlu-new` | a reboot-class file waiting for the boot swap |
 | `lock.d/` | the mkdir lock |
-| `tools/<abi>/curl` | the fetched, verified static curl; persists across updates |
+| `tools/<abi>/curl` | the fetched, verified static curl, persists across updates |
 | `cancel` | a cancel request |
 
 ## See also

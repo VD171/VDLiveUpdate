@@ -73,12 +73,12 @@ The manifest is the complete description of one release: every file in the targe
 |---|---|
 | `schema` | Format version of the manifest itself (currently `1`). |
 | `module` | The module id. The device rejects the manifest if it does not match its own module id, so a validly signed feed for a different module cannot be served in its place. |
-| `version` | Integer version. The engine updates forward only; a feed older than the device is a benign "ahead" state, not an error. |
+| `version` | Integer version. The engine updates forward only, a feed older than the device is a benign "ahead" state, not an error. |
 | `version_name` | Human-readable version string (for example `v106`). |
 | `built` | ISO 8601 build timestamp. Honors `SOURCE_DATE_EPOCH` for reproducibility. |
 | `engine_min` | The minimum engine version required to apply this manifest. |
 | `channel` | Release channel (for example `stable`). |
-| `key_id` | Which key in the device keyring signed this manifest. Selects the public key for verification, and must be in the engine's module-update allowlist (see [[Security and Trust Model]]); a key merely present in the keyring but not allowlisted is rejected before its pubkey is loaded. |
+| `key_id` | Which key in the device keyring signed this manifest. Selects the public key for verification, and must be in the engine's module-update allowlist (see [[Security and Trust Model]]), a key merely present in the keyring but not allowlisted is rejected before its pubkey is loaded. |
 | `files[]` | The **complete** target tree (not a diff). Each entry: `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`). |
 | `delete[]` | Paths present in the previous release but gone now, for the device to remove. |
 | `sig` | The ed25519 signature, base64. See the canonicalization below. |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 The removal is a handful of POSIX parameter expansions, identical in the signer and the verifier, with no `sed` and no `jq`:
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Step 3: sign the hash of that.** The signed/verified message is the **sha256 hex** (64 ASCII characters, no newline) of the canonical form. ed25519 signs that hex.
@@ -156,12 +158,12 @@ The feed carries **only the module's own content**. A fixed set of paths is kept
 | Excluded | Why |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (the trust root: raw public keys + the verifier binary) | **This is the core security reason.** The trust anchor is **flash-only**. If the keyring or verifier were feed-deliverable, a manifest could overwrite the very thing that validates it. Keeping them off the wire means a manifest can never rewrite the on-device trust anchor. As a second, independent guard (`ENGINE_VERSION` 5), the engine also **ignores** every `vdlu/` path in a fetched plan, so even a feed that carries them cannot touch the anchor. |
-| `vdlu/baseline.json` | It is a copy of the signed manifest (the install seed); packing it would be a self-reference loop. |
+| `vdlu/baseline.json` | It is a copy of the signed manifest (the install seed), packing it would be a self-reference loop. |
 | `.vd/` flash infrastructure | Flash-gate scaffolding that ships in the zip, never applied live. |
 | `update.json`, `update-mmrl.json` | Their size/sha are filled in by CI *after* the zips are built, so the shipped copy differs from any feed copy. Feeding them would cause a phantom single-file fetch on every install's first self-update, and they are vestigial on-device anyway (the manager reads the remote raw update JSON). |
-| `META-INF/`, `customize.sh` (installer scaffolding) | Consumed by the manager at **flash** time and not kept in the installed module. They are not VDLU content; serving them wastes blobs and, if one ever changed between versions, it would get written as an installer file into the live module directory. |
+| `META-INF/`, `customize.sh` (installer scaffolding) | Consumed by the manager at **flash** time and not kept in the installed module. They are not VDLU content, serving them wastes blobs and, if one ever changed between versions, it would get written as an installer file into the live module directory. |
 | Per-file `.sha256` companions | They belong to the flashable zip only, go stale after an incremental update, and would double the manifest. |
-| Dev/doc files (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Never shipped to the device; serving them wastes blobs and churns the signed manifest on every doc edit. |
+| Dev/doc files (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Never shipped to the device, serving them wastes blobs and churns the signed manifest on every doc edit. |
 
 The reasoning behind the trust-root exclusion is expanded in [[Security and Trust Model]].
 

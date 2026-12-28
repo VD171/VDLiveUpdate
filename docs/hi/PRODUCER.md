@@ -37,7 +37,7 @@
 | `producer/vdlu-pack` | PC / CI | python3 | अंतिम मॉड्यूल वृक्ष को walk करता है -> `manifest.json` + `blobs/` |
 | `producer/vdlu-keygen` | PC | sh + openssl | ed25519 keypair (`<id>.pem` priv, `<id>.pub` PEM, slim keyring के लिए `<id>.pub.raw` RAW 32B) |
 | `producer/vdlu-sign` | PC | sh + openssl | एक manifest में `key_id` + `sig` इंजेक्ट करता है, in place |
-| `engine/vdlu-verify` | **डिवाइस** | sh + ed25519-mini | अंतर्निहित ed25519-mini के माध्यम से `sig` सत्यापित करता है; keyring = RAW 32B pubkey (डिवाइस पर कोई openssl नहीं) |
+| `engine/vdlu-verify` | **डिवाइस** | sh + ed25519-mini | अंतर्निहित ed25519-mini के माध्यम से `sig` सत्यापित करता है, keyring = RAW 32B pubkey (डिवाइस पर कोई openssl नहीं) |
 
 ## Pipeline
 
@@ -117,11 +117,13 @@ Symlinks का **अनुसरण नहीं किया जाता** (�
 POSIX sh में हटाना (दोनों tools में समान फ़ंक्शन, कोई `sed`/`jq` नहीं):
 
 ```sh
-# $1 = full manifest text (trailing newline already stripped by $(cat ...))
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 `key_id` कैनोनिकल रूप का हिस्सा है (केवल `sig` हटाया जाता है), `vdlu-sign` हैशिंग से **पहले** `key_id` सेट करता है।

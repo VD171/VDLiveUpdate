@@ -19,27 +19,27 @@
   "verify_primitive": "crypto_sign_open over sig||msg (detached); message NOT hashed by the tool",
   "build": {
     "toolchain": "Android NDK r29 clang",
-    "api": 28,
+    "api": 26,
     "linkage": "dynamic against bionic libc.so/libdl.so only (no third-party .so, no closure)",
     "flags": "-O2 -ffunction-sections -fdata-sections -Wl,--gc-sections, then llvm-strip",
     "script": "build.sh"
   },
   "binaries": {
     "arm64-v8a": {
-      "sha256": "a05deda8f50671b899f9ae4adaf64e28be5a7242c76e0a3273852f415180e0f7",
-      "bytes": 18152
+      "sha256": "e1162dab26b6cfb6dfe5dd144ef7d03c767c22b9ed97bbaedcf502bdb9e0cf30",
+      "bytes": 18120
     },
     "armeabi-v7a": {
-      "sha256": "868a7cdc934ecdd6d502522c8c21f5fb0b1f0e2d0aabf0f59b6bad4552bf795f",
-      "bytes": 25336
+      "sha256": "0ad2c891553f9e340544a4a16dd44af8b67dde02c030a29c457708c75d44a608",
+      "bytes": 25304
     },
     "x86_64": {
-      "sha256": "0c8304fee06ce65d3a109318de63cd44ffa21708837c8b3d6bdea4eff33928e4",
-      "bytes": 25312
+      "sha256": "b6e0cc5cdc3ba1b696721715470a3a7b49fcc9af897a679df891a288d745a42d",
+      "bytes": 25232
     },
     "x86": {
-      "sha256": "db77349009438f8b936fd2797c6e9939c1588cdcd7421653e0683e9da0991828",
-      "bytes": 25864
+      "sha256": "4d7a1455c8b3380283dd19e627c3480dca195a5be94b3899b50bf1d4fb9f47bb",
+      "bytes": 25832
     }
   },
   "tested_on_device": "an aarch64 device: valid=rc0, tampered=rc1, wrong-size=rc2, usage=rc2"

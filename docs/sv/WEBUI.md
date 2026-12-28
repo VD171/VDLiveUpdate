@@ -38,9 +38,9 @@ Konvergens: `INTERFACES.md` §9 (WEBUI↔ENGINE), §4 (journal.json), §5 (confi
 
 | Fil | Vad |
 |---|---|
-| `vdlu.js` | komponenten - exponerar `window.VDLU` |
+| `vdlu.js` | komponenten som exponerar `window.VDLU` |
 | `vdlu.css` | förloppstoast, reboot-banner, "Updates"-flik (mörkt tema, ärver värdens variabler) |
-| `demo.html` | fristående sida med en mockad `ksu.exec` - öppnas i en webbläsare, ingen enhet |
+| `demo.html` | fristående sida med en mockad `ksu.exec` som öppnas i en webbläsare, ingen enhet |
 
 ## Integration i värdens `index.html`
 
@@ -94,9 +94,9 @@ WebUI:et.
 | Funktion | Gör |
 |---|---|
 | `init(opts)` | konfigurerar (se ovan). Returnerar `window.VDLU`. |
-| `onWebUIOpen()` | anropa det vid laddning: visar bannern om `reboot_pending`; erbjuder **Resume** om det finns en icke-terminal transaktion; med `auto_on_webui_open=1` kör den en **TYST autouppdatering** (en tyst `check()` först; avfyrar `run`+beständig toast endast om `update && fetch>0` - aktuell/före = inline-resultat i panelen, noll toast). |
-| `mountUpdatesPanel(el)` | renderar "Updates"-fliken inuti `el` (sträng-id eller element): **Check for update**, **Update now**, `auto_on_webui_open`/`auto_on_reboot`-togglarna, boot-retry-fälten, **Network**-väljaren (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) och `source`/`channel`/`profile`-fälten. |
-| `check()` | kör `update.sh check`; `Promise<{update,from,to,fetch,reboot}>`. |
+| `onWebUIOpen()` | anropa det vid laddning: visar bannern om `reboot_pending`, erbjuder **Resume** om det finns en icke-terminal transaktion, med `auto_on_webui_open=1` kör den en **TYST autouppdatering** (en tyst `check()` först, avfyrar `run`+beständig toast endast om `update && fetch>0`, annars aktuell/före = inline-resultat i panelen, noll toast). |
+| `mountUpdatesPanel(el)` | renderar "Updates"-fliken inuti `el` (sträng-id eller element): **Check for update**, **Update now**, `auto_on_webui_open`/`auto_on_reboot`/`silent_update`-togglarna, boot-retry-fälten, **Network**-väljaren (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) och `source`/`channel`/`profile`-fälten. |
+| `check()` | kör `update.sh check`, `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | avfyrar `run` i bakgrunden + en förloppstoast med **Cancel**. |
 | `cancel()` | skapar `$VDLU_DIR/cancel` (motorn stoppar vid den säkra punkten). |
 | `resume()` | `update.sh resume` + toast (återupptar den aktuella fasen). |
@@ -108,13 +108,13 @@ tom `<div>`).
 
 ### Tillståndsflödet som toasten återspeglar (journal.json, §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` när som helst. Toasten
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` när som helst. Toasten
 visar **en stapel + `phase done/total · current · bytes`**. Terminaler:
-- **`DONE`** → grön toast "v&lt;target&gt; tillämpad".
-- **`PENDING_REBOOT`** (eller `reboot_pending=true`) → grön toast + **beständig banner** "⚠️ Starta om för att
-  aktivera den nya `.so` (vX)".
+- **`DONE`** → grön toast "v&lt;target&gt; tillämpad · allt verifierat".
+- **`PENDING_REBOOT`** → grön toast + **beständig banner** "⚠️ Starta om för att
+  aktivera den nya `.so` (vX)". "x" stänger den för den versionen, och med `silent_update=1` visas den aldrig.
 - **`ERROR`** → röd toast med orsaken (`journal.error`/stderr). Fejkar aldrig framgång.
-- **Cancelled** → "avbruten - N/M, återupptagbar" + en **Resume**-knapp.
+- **Cancelled** → `Avbruten · N/M tillämpade · kan återupptas` + en **Resume**-knapp.
 
 ## Köra demon
 
@@ -146,12 +146,12 @@ sin egen på plats. En ny widgetfunktion föds här och flödar nedåt genom om-
 drift (det har hänt i praktiken: en vendorad kopia hamnade på efterkälken och saknade `net_policy`, `DEFERRED`-
 toasten och `boot_retry`-fälten).
 
-Väktare: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) hittar varje kopia i källträdet och flaggar
+Väktare: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) hittar varje kopia i källträdet och flaggar
 dem som avviker från den kanoniska (endast `vdlu.js`/`vdlu.css`, keyringen är "verifiera, inte kopiera").
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 Keyringen (`keyring/<id>.pub` RAW 32B) och motorn (`vdlu/update.sh`) har sin egen om-vendorings-

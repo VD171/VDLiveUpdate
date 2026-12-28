@@ -74,7 +74,7 @@ Một bản cập nhật không giao diện là `check` để xem có gì đang 
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` di chuyển theo thứ tự cố định: `PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- `state` di chuyển theo thứ tự cố định: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
 - `DONE` chỉ đạt được sau khi băm lại mọi thứ khớp. Một tệp REBOOT-hard đã dàn dựng cho ra `PENDING_REBOOT`, không bao giờ là `DONE` giả, chạy `boot` để hoàn tất nó.
 - `DEFERRED` nghĩa là `net_policy` đã chặn việc tải, một trạng thái lành tính và có thể tiếp tục chứ không phải lỗi, kế hoạch vẫn còn và `check`/`boot` kế tiếp sẽ tiếp tục.
 - `ERROR` mang lý do trong `error`, các tệp LIVE đã áp dụng được hoàn nguyên từ `rollback/`, mô-đun không bao giờ bị để lại áp dụng dở.

@@ -136,7 +136,7 @@ VDLiveUpdate เป็นโปรเจกต์อิสระที่ไม�
 "Android" เป็นเครื่องหมายการค้าของ Google LLC, "KernelSU", "Magisk" และ "APatch" เป็นเครื่องหมายของ
 ผู้สร้างแต่ละราย VDLU ทำงานทั้งหมดบนอุปกรณ์ของคุณและบนโฮสต์ release ของคุณเอง
 
-## Tags
+## แท็ก
 
 `VDLU` `flashless-update` `incremental-update` `KernelSU` `Magisk` `APatch` `module-update` `ed25519` `content-addressed` `OTA` `self-update` `Android` `VDLiveUpdate`
 

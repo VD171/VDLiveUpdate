@@ -34,7 +34,7 @@ satu sama lain**. Tanda tangan CLI, nama file, dan kunci JSON di bawah ini bersi
 menyelaraskannya di sini terlebih dahulu).
 
 Prinsip yang diwarisi dari repo: **sh POSIX murni** di perangkat (tanpa bashism, berjalan dengan toybox/busybox +
-`sha256sum`/`gzip`/`base64` milik toybox + `curl` yang diambil + `ed25519-mini` yang tertanam, ramping, tanpa
+`sha256sum`/`gzip`/`base64`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c` milik toybox + `curl` yang diambil + `ed25519-mini` yang tertanam, ramping, tanpa
 bundle biner), **nol komentar cuma-cuma**, **selalu release**, **ketat saat gagal** (transaksi yang dapat dilanjutkan, tidak ada
 yang palsu "selesai", tidak ada yang hilang), **tidak ada yang dilonggarkan**.
 
@@ -48,12 +48,13 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   current.json         # manifest of the ACTIVE version (diff base); absent = never updated
   journal.json         # transaction in progress (§4); absent = idle
   cancel               # presence = cancel request (WebUI creates it; engine deletes it on stop)
-  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID)
-  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed)
+  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID + its start time)
+  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed); emptied when the transaction is DONE
   rollback/<version>/<path>   # backup of overwritten files
   staged/<path>.vdlu-new      # REBOOT-hard awaiting swap at boot
   target.json          # PINNED manifest of the in-flight transaction (presence = active transaction; becomes current.json on DONE)
   plan.tsv  plan.del   # engine's internal plan (progress); the WebUI IGNORES it (reads only journal/config/current)
+  target.bak  plan.settled  repair   # target copy, 'live files verified' mark, version to finish after both copies are lost
 ```
 `cancelled:true` di journal = engine berhenti karena pembatalan (state non-terminal yang dapat dilanjutkan, `error`
 tetap null).
@@ -67,8 +68,8 @@ Engine di-vendor dalam modul: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$
 
 | cmd | melakukan |
 |---|---|
-| `check` | DIFF: mengunduh manifest, membandingkan; mencetak JSON 1 baris `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`; tidak mengubah apa pun. Perangkat LEBIH MAJU dari feed (downgrade diblokir, hardened) = state BENIGN: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (tidak pernah "check failed"). rc do_diff: 2 fetch/parse, 3 verify/meta, 4 ahead |
-| `run` | siklus penuh: DIFF->FETCH->APPLY->COMMIT; menghormati `cancel`; menulis progres ke `journal.json`; menerapkan LIVE, men-stage REBOOT-hard |
+| `check` | DIFF: mengunduh manifest, membandingkan, mencetak JSON 1 baris `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, tidak mengubah apa pun. Perangkat LEBIH MAJU dari feed (downgrade diblokir) = state BENIGN: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (tidak pernah "check failed"). rc do_diff: 2 fetch/parse, 3 verify/meta, 4 ahead |
+| `run` | siklus penuh: DIFF->FETCH->APPLY->COMMIT, menghormati `cancel`, menulis progres ke `journal.json`, menerapkan LIVE, men-stage REBOOT-hard |
 | `resume` | melanjutkan transaksi `journal.json` dari fase saat ini (idempoten) |
 | `boot` | mode pre-zygote: `resume` + melakukan SWAP dari `staged/*.vdlu-new` (menerapkan `.so`), menutup `PENDING_REBOOT`->`DONE` |
 | `status` | mencetak `journal.json` (atau `{"state":"idle"}`) |
@@ -91,23 +92,27 @@ Sumber blob/manifest: `source` dari config. `<source>` + `/manifest.json`, `/blo
   Default berdasarkan path, tidak pernah men-downgrade `reboot`->`live`.
 - `enc`: `gz` (gzip `-9 -n`, deterministik, gunzip toybox di perangkat) hanya ketika kompresi bagus DAN
   ukurannya signifikan, `sha256` SELALU dari konten asli.
-- `sig`: tanda tangan manifest kanonik TANPA field `sig` (§4 dari verify).
+- `sig`: tanda tangan manifest kanonik TANPA field `sig` (§6).
 - **Pengecualian jangkar-kepercayaan (sisi-engine, VDLU#2):** engine MEMBUANG dari plan setiap path `files[]`/`delete[]` di bawah `vdlu/` (`update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config miliknya sendiri), tidak pernah diambil, diterapkan, atau dihapus, bahkan jika sebuah feed bertanda tangan membawanya. Jangkar kepercayaan di perangkat hanya berubah melalui re-flash bertanda tangan penuh, bukan lewat kabel, `vdlu-pack` juga mengecualikan `vdlu/` di sisi-producer, sehingga ini adalah penjaga kedua, sisi-engine, terhadap kunci penandatanganan yang bocor.
+- **Pengurangan plan per-ABI (sisi-engine, VDLU#3):** feed dikemas dari zip universal-full (keempat ABI, `arm64-v8a`/`armeabi-v7a`/`x86`/`x86_64`), tetapi `customize.sh` memangkas setiap instalasi hingga hanya tersisa SATU ABI yang dipakai perangkat. Engine mendeteksi satu ABI di perangkat itu (yang memiliki `bin/<abi>`, `vdlu/verify/<abi>`, `verify/<abi>`, `lib/<abi>`, atau `zygisk/<abi>.so` di bawah `MODULE_DIR`, jika tidak ada maka `getprop ro.product.cpu.abi`) dan MEMBUANG dari plan setiap path yang memuat segmen ABI dikenal yang BUKAN milik perangkat, sehingga instalasi yang sudah dipangkas per-ABI tidak didorong kembali ke pohon universal-full (~255 MiB). ⛔ **HARD: ini hanya PENGURANGAN plan (tidak pernah menambah atau mengubah path) dan berjalan SETELAH `validate_plan`, sehingga pemeriksaan keamanan selalu melihat manifest LENGKAP**. Mekanisme ini tidak dapat menyembunyikan pembaruan berbahaya atas file ABI milik perangkat maupun file non-ABI. **Fail-SAFE:** jika ABI tidak dapat dideteksi, tidak ada yang dibuang (berperilaku seperti sebelumnya). Feed tetap dikemas sebagai universal-full (tanpa perubahan pada `vdlu-pack`).
+  ABI kedua yang juga dijalankan perangkat (`ro.product.cpu.abilist`) tetap ada dalam rencana hanya di bawah `zygisk/`, tempat sistem memuat pustaka ke setiap aplikasi, sehingga pustaka Zygisk 32-bit di samping yang 64-bit ikut diperbarui.
 
 ## 4. journal.json (ENGINE menulis, WEBUI membaca, kontrak progres)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
-  "phase":"diff|fetch|apply|commit", "state":"PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
+  "phase":"diff|fetch|apply|commit", "state":"DIFFING|PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
   "total":<int>, "done":<int>, "current":"<path>", "bytes":<int>, "reboot_pending":bool,
   "cancelled":bool, "error":"<str|null>", "updated":"<ISO8601>",
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-Mesin state (urutan tetap): `PLANNED->FETCHING->FETCHED->APPLYING->APPLIED_LIVE->(PENDING_REBOOT|DONE)`.
+Mesin state (urutan tetap): `DIFFING→PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE` hanya setelah re-hash SEGALANYA cocok. Sebuah REBOOT-hard yang di-stage ⇒ `PENDING_REBOOT` (bukan `DONE`). Jalan keluar
 dari fase `fetch`: `ERROR` (kegagalan keras) atau `DEFERRED` (net_policy memblokir unduhan, benign/dapat dilanjutkan,
 bukan error).
+
+Setiap `run`/`resume` berakhir pada status akhir, bahkan jika berhenti di tahap diff: `ERROR` (`error` berisi `offline` atau alasannya), atau `DONE` dengan `phase:"diff"` bila tidak ada yang perlu diterapkan. Modul yang sibuk (`apply_busy_file`) berakhir di `DEFERRED`.
 
 ## 5. config (key=value, satu per baris, dapat diedit di WEBUI)
 
@@ -119,6 +124,9 @@ channel=stable
 profile=trusted        # trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed, 9a9a824)
 net_policy=any         # any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
 allow_metered=0        # ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
+silent_update=0        # WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
+                       # the update still applies in the background. The bar's per-version "x" dismissal is
+                       # persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
 pubkey_dir=keyring     # relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
 key_id=                # ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
                        # UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
@@ -145,14 +153,16 @@ berhasil ATAU `boot_retry_minutes` waktu AWAKE habis. Sebuah desain yang **tidak
   yang menghormati policy-routing Android, tanpa paket) mengatur setiap percobaan, ia hanya menghabiskan sebuah fetch setelah
   jaringan muncul.
 - TIDAK PERNAH mencoba lagi kegagalan deterministik (manifest/sig/downgrade). `--connect-timeout 15` pada fetch (tidak
-  menggantung pada captive portal). `service.sh` menjalankannya di background (boot tidak pernah menggantung).
+  menggantung pada captive portal). `boot` sendiri sinkron di post-fs-data (swap `.so` membutuhkannya), jadi dengan
+  `boot_retry_minutes>0`, sumber http, dan tanpa jaringan, proses boot MENUNGGU hingga batas itu. Biarkan 0 kecuali
+  waktu tunggu tersebut dapat diterima.
 - ⛔ **HARD: mengaktifkan `boot_retry_minutes>0` membutuhkan engine SABAR** (yang dengan
   `net_allowed`+`acquire_lock_try`, kanonik `da7115f4`+). Boot-retry SEBELUMNYA (menahan lock sepanjang
   jendela + mencoba lagi curl buta offline) **MENGURAS baterai/membangunkan radio**. Mengaktifkan retry pada engine lama
   adalah bumerang. Saat mengaktifkannya, vendor engine saat ini.
 
 **`net_policy` (any|wifi|mobile):** mengatur **UNDUHAN** berdasarkan tipe jaringan. `net_type()` mengklasifikasikan egress
-dari `ip route get` (iface seluler `rmnet/ccmni/v4-*/clat` = mobile, segala sesuatu yang lain = wifi, lookup kernel, tanpa
+dari `ip route get` (iface seluler `rmnet`/`ccmni` = mobile, segala sesuatu yang lain = wifi, dan clat `v4-<iface>` dihitung sebagai iface dasarnya, lookup kernel, tanpa
 paket). `net_allowed()` membandingkannya dengan `net_policy` dan mengatur `do_fetch` (blob) + probe boot-retry
 sabar. **Check manifest tetap bebas** (kecil -> UI melaporkan pembaruan pada jaringan apa pun), hanya unduhan yang
 menunggu jaringan yang diizinkan. Sebuah unduhan pada jaringan yang tidak diizinkan = state **`DEFERRED`** di journal
@@ -193,18 +203,20 @@ melewati unduhan.
 
 - Memicu: `ksu.exec("sh $MODULE_DIR/vdlu/update.sh run")` (background).
 - Progres: poll ringan `ksu.exec("cat $VDLU_DIR/journal.json")` setiap ~1s, merender `{phase,state,total,done,current,bytes}`.
-- Liveness: journal tidak ada selama 8 tick ⇒ "tidak ada respons". Journal BEKU (nilai sama) selama 20 tick ⇒ memeriksa `lock.d`: hidup = berlanjut (fetch lambat 1 blob), mati = error + Resume. Tanpa ini, sebuah run yang mati di tengah fetch akan membekukan toast pada "updating".
-- Cancel: `ksu.exec("touch $VDLU_DIR/cancel")`.
-- Config: membaca/menulis `$VDLU_DIR/config` (key=value) di tab "Updates".
+- Liveness: journal tidak ada selama 8 tick ⇒ "tidak ada respons". Journal BEKU (nilai sama) selama 20 tick (5 tick saat `DIFFING`) ⇒ memeriksa `lock.d` dan pid-nya: hidup = berlanjut (fetch lambat 1 blob), mati = error + Resume. Tanpa ini, sebuah run yang mati di tengah fetch akan membekukan toast pada "updating". Journal yang ditinggalkan run SEBELUMNYA bukan jawaban untuk run yang baru: perintah peluncuran mengembalikannya, dan poll mengabaikannya sampai isinya berubah atau engine sudah tidak berjalan.
+- Cancel: `ksu.exec("touch $VDLU_DIR/cancel")`. Perintah peluncuran terlebih dahulu menghapus permintaan yang tersisa, dan engine membersihkannya saat transaksi berakhir.
+- Config: membaca/menulis `$VDLU_DIR/config` (key=value) di tab "Updates". Satu penulisan pada satu waktu, masing-masing berdasarkan pembacaan baru dan disimpan melalui rename, dan tidak pernah dilakukan jika pembacaan itu gagal. Komentar dan kunci yang tidak dikenal tetap dipertahankan.
 - Toast: bar + `phase done/total · current`, saat selesai dengan `reboot_pending` ⇒ sebuah banner persisten "reboot untuk mengaktifkan .so".
+- Bilah pembaruan (banner reboot): dapat ditutup lewat "x", dan penutupan itu disimpan di sisi WebUI (localStorage, per modul, dengan versi target sebagai kunci) sehingga bertahan setelah WebUI dimulai ulang. Versi yang LEBIH BARU menampilkan bilah itu lagi. Toggle config `silent_update` (panel Updates) menyembunyikan bilah sepenuhnya, tetapi pembaruan tetap diterapkan.
 - Auto-open (`auto_on_webui_open=1`): melakukan `check()` SENYAP terlebih dahulu (tanpa toast progres), hanya memicu `run`+toast persisten jika `update && fetch>0`. Terkini/ahead/tidak-ada-yang-baru = hasil inline di panel, nol toast sisa. Tidak mengganggu seperti tombol manual (toast hanya muncul ketika ada unduhan nyata). Bootstrap curl bersifat sekali-saja.
 
-## 10. Integrasi ke dalam demo (komponen INTEGRATION): SNIPPET, jangan edit file live
+## 10. Adopsi ke dalam modul host (ADOPTION): penyambungan yang diterapkan oleh pengadopsi
 
-Menghasilkan, di `integration/demo/`, snippet + sebuah `INTEGRATION.md` yang menyebutkan di mana masing-masing ditempatkan (tanpa menerapkan):
-- hook `auto_on_reboot` di `post-fs-data`/`service.sh` (pre-zygote -> `update.sh boot`) dan `auto_on_webui_open`.
-- default `config` + keyring tertanam + vendoring (`modules/<mod>/vdlu/`).
-- varian PARSIAL (merge ke dalam direktori yang di-mount).
+Mem-vendor VDLU ke dalam sebuah modul berarti menerapkan sekumpulan snippet salin-tempel, bukan komponen yang berjalan.
+[`docs/QUICKSTART.md`](QUICKSTART.md) adalah daftar periksa langkah demi langkah, yang mencakup:
+- hook `auto_on_reboot` di `post-fs-data`/`service.sh` (pre-zygote → `update.sh boot`) dan `auto_on_webui_open`.
+- default `config` + keyring tertanam + vendoring (`<module>/vdlu/`).
+- penyambungan panel WebUI serta langkah-langkah di sisi rilis: `vdlu-pack` + `vdlu-sign` + `baseline.json`.
 
 ## 11. Toolchain yang diambil + baseline (RAMPING, Pendekatan B)
 
@@ -217,9 +229,9 @@ verify/<abi>/ed25519-mini, baseline.json}`. **TANPA** `bin/` (openssl/curl/zstd)
 
 **tools-feed** (hanya profil publik/https): disajikan di `<tools_source>` (default diturunkan: menukar segmen terakhir
 dari `source` dengan `vdlu-tools`, mis. `https://<user>.github.io/<repo>/vdlu-tools`). Berisi:
-- `tools-manifest.json` - sebuah manifest `vdlu-pack` DITANDATANGANI atas pohon `<abi>/curl`, memaku `sha256` dari
+- `tools-manifest.json`: sebuah manifest `vdlu-pack` DITANDATANGANI atas pohon `<abi>/curl`, memaku `sha256` dari
   setiap curl (kunci `release-2026` yang sama).
-- `<abi>/curl` - curl **statis** MENTAH (mandiri, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS TIDAK
+- `<abi>/curl`: curl **statis** MENTAH (mandiri, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS TIDAK
   membawa CA bundle: `fetch_url` meneruskan `--capath` (auto-deteksi trust store Android: `/system/etc/security/cacerts`
   -> conscrypt APEX, `ca_path` menimpa). Tanpa capath = error 60. Integritasnya adalah ed25519, cert-check adalah pertahanan berlapis.
 

@@ -52,13 +52,13 @@ Durante o desenvolvimento o mesmo script fica em `engine/update.sh` neste reposi
 | Verbo | Faz | Imprime |
 |------|------|--------|
 | `check` | DIFF somente leitura contra o feed, não muda nada | `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, ou `{"update":false,"ahead":true,"from":N,"to":M}` quando o aparelho está à frente do feed (downgrade bloqueado, benigno, rc 0) |
-| `run` | ciclo LIVE completo DIFF -> FETCH -> APPLY -> COMMIT, aplica os arquivos LIVE e encena os REBOOT-hard, honra o `cancel` | progresso em `journal.json` |
+| `run` | ciclo LIVE completo DIFF -> FETCH -> APPLY -> COMMIT, aplica os arquivos LIVE e prepara os REBOOT-hard, honra o `cancel` | progresso em `journal.json` |
 | `resume` | retoma a transação pendente a partir da fase atual, idempotente, nunca troca o `.so` | `journal.json` atualizado |
-| `boot` | modo pre-zygote, `resume` mais a troca do `.so` encenado, fecha `PENDING_REBOOT` em `DONE` | `journal.json` atualizado |
+| `boot` | modo pre-zygote, `resume` mais a troca do `.so` preparado, fecha `PENDING_REBOOT` em `DONE` | `journal.json` atualizado |
 | `status` | snapshot somente leitura, não muda nada | `journal.json`, ou `{"state":"idle"}` quando nenhuma transação está ativa |
 | `cancel` | pede uma parada, um `run` em andamento para no próximo ponto seguro | cria `$VDLU_DIR/cancel` |
 
-Uma atualização headless é `check` para ver se há algo pendente, `run` para aplicar tudo que pode ir ao vivo, e então `boot` no próximo boot para trocar qualquer `.so` encenado (ou `resume` para repetir um fetch adiado). Todo verbo é seguro de chamar de novo, uma falha ou uma queda de rede no meio do ciclo deixa um journal retomável, nunca um módulo meio aplicado.
+Uma atualização headless é `check` para ver se há algo pendente, `run` para aplicar tudo que pode ir ao vivo, e então `boot` no próximo boot para trocar qualquer `.so` preparado (ou `resume` para repetir um fetch adiado). Todo verbo é seguro de chamar de novo, uma falha ou uma queda de rede no meio do ciclo deixa um journal retomável, nunca um módulo meio aplicado.
 
 ## JSON de status
 
@@ -74,8 +74,8 @@ O `status` (e o arquivo vivo em `$VDLU_DIR/journal.json`) é o contrato de progr
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` avança em ordem fixa: `PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
-- `DONE` só é alcançado depois que um re-hash de tudo bate. Um arquivo REBOOT-hard encenado resulta em `PENDING_REBOOT`, nunca um `DONE` falso, rode `boot` para concluí-lo.
+- `state` avança em ordem fixa: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- `DONE` só é alcançado depois que um re-hash de tudo bate. Um arquivo REBOOT-hard preparado resulta em `PENDING_REBOOT`, nunca um `DONE` falso, rode `boot` para concluí-lo.
 - `DEFERRED` significa que o `net_policy` bloqueou o download, um estado benigno e retomável e não um erro, o plano persiste e o próximo `check`/`boot` continua.
 - `ERROR` carrega o motivo em `error`, os arquivos LIVE aplicados são revertidos de `rollback/`, o módulo nunca fica meio aplicado.
 - `cancelled:true` com `error:null` é uma parada limpa, o journal permanece retomável.

@@ -87,7 +87,7 @@ Il layout completo campo per campo è in [[Feed Format]].
 Ogni transazione è crash-safe perché il suo avanzamento vive in un journal (`journal.json`), e il target fissato della transazione in corso vive in `target.json`. La macchina a stati gira in un ordine fisso:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
@@ -98,8 +98,8 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `APPLYING` / `APPLIED_LIVE` | Scrittura dei file / tutti i file live scritti |
 | `PENDING_REBOOT` | Un file di classe reboot è in staging, in attesa dello swap al boot |
 | `DONE` | Il re-hash di tutto ha corrisposto; `current.json` promosso |
-| `ERROR` | Fallimento grave; modulo lasciato non corrotto, file live ripristinati da `rollback/` |
-| `DEFERRED` | Download trattenuto dalla network policy; il piano persiste, riprende più tardi |
+| `ERROR` | Fallimento grave, modulo lasciato non corrotto, file live ripristinati da `rollback/` |
+| `DEFERRED` | Download trattenuto dalla network policy, il piano persiste, riprende più tardi |
 
 `DONE` viene raggiunto **solo** una volta che un re-hash di tutto corrisponde, così il journal non dichiara mai completo un aggiornamento applicato a metà. Un crash, una rete caduta o un riavvio a metà lasciano un journal riprendibile, e `update.sh resume` (o `boot`) riprende dalla fase corrente. Vedi [[Engine]] per l'insieme dei comandi e i file di stato sul dispositivo.
 

@@ -73,12 +73,12 @@ Manifest là mô tả đầy đủ của một bản phát hành: mọi tệp tr
 |---|---|
 | `schema` | Phiên bản định dạng của chính manifest (hiện là `1`). |
 | `module` | Id module. Thiết bị từ chối manifest nếu nó không khớp với id module của chính nó, nên một feed được ký hợp lệ cho một module khác không thể được phục vụ thay thế. |
-| `version` | Phiên bản dạng số nguyên. Engine chỉ cập nhật tiến tới; một feed cũ hơn thiết bị là một trạng thái "ahead" lành tính, không phải lỗi. |
+| `version` | Phiên bản dạng số nguyên. Engine chỉ cập nhật tiến tới, một feed cũ hơn thiết bị là một trạng thái "ahead" lành tính, không phải lỗi. |
 | `version_name` | Chuỗi phiên bản dễ đọc cho người (ví dụ `v106`). |
 | `built` | Dấu thời gian build ISO 8601. Tôn trọng `SOURCE_DATE_EPOCH` để tái lập. |
 | `engine_min` | Phiên bản engine tối thiểu cần để áp dụng manifest này. |
 | `channel` | Kênh phát hành (ví dụ `stable`). |
-| `key_id` | Khóa nào trong keyring thiết bị đã ký manifest này. Chọn khóa công khai để xác minh, và phải nằm trong danh sách cho phép cập nhật module của engine (xem [[Security and Trust Model]]); một khóa chỉ hiện diện trong keyring nhưng không nằm trong danh sách cho phép sẽ bị từ chối trước khi pubkey của nó được nạp. |
+| `key_id` | Khóa nào trong keyring thiết bị đã ký manifest này. Chọn khóa công khai để xác minh, và phải nằm trong danh sách cho phép cập nhật module của engine (xem [[Security and Trust Model]]), một khóa chỉ hiện diện trong keyring nhưng không nằm trong danh sách cho phép sẽ bị từ chối trước khi pubkey của nó được nạp. |
 | `files[]` | Cây đích **đầy đủ** (không phải một diff). Mỗi mục: `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`). |
 | `delete[]` | Các đường dẫn có mặt trong bản phát hành trước nhưng giờ đã mất, để thiết bị gỡ bỏ. |
 | `sig` | Chữ ký ed25519, base64. Xem việc chuẩn tắc hóa bên dưới. |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 Việc gỡ bỏ là một nhúm các phép mở rộng tham số POSIX, giống hệt nhau ở bộ ký và bộ xác minh, không có `sed` và không có `jq`:
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Bước 3: ký hash của cái đó.** Thông điệp được ký/xác minh là **sha256 hex** (64 ký tự ASCII, không newline) của dạng chuẩn tắc. ed25519 ký hex đó.
@@ -156,12 +158,12 @@ Feed chỉ mang **nội dung của riêng module**. Một tập hợp đường 
 | Bị loại trừ | Tại sao |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (trust root: các khóa công khai thô + nhị phân bộ xác minh) | **Đây là lý do bảo mật cốt lõi.** Mỏ neo tin cậy (trust anchor) là **chỉ-qua-flash**. Nếu keyring hoặc bộ xác minh có thể được giao qua feed, một manifest có thể ghi đè chính thứ xác thực nó. Giữ chúng ngoài đường truyền nghĩa là một manifest không bao giờ có thể viết lại mỏ neo tin cậy trên thiết bị. Như một lớp bảo vệ thứ hai, độc lập (`ENGINE_VERSION` 5), engine cũng **bỏ qua** mọi path `vdlu/` trong một kế hoạch được tải về, nên ngay cả một feed mang chúng cũng không thể chạm tới mỏ neo. |
-| `vdlu/baseline.json` | Nó là một bản sao của manifest đã ký (mầm cài đặt); pack nó sẽ là một vòng lặp tự tham chiếu. |
+| `vdlu/baseline.json` | Nó là một bản sao của manifest đã ký (mầm cài đặt), pack nó sẽ là một vòng lặp tự tham chiếu. |
 | hạ tầng flash `.vd/` | Giàn giáo flash-gate được ship trong zip, không bao giờ áp dụng live. |
 | `update.json`, `update-mmrl.json` | Kích thước/sha của chúng được CI điền *sau khi* các zip được dựng, nên bản sao được ship khác với bất kỳ bản sao feed nào. Feed chúng sẽ gây một lần fetch một-tệp bóng ma ở mỗi lần tự cập nhật đầu tiên của mỗi bản cài, và dù sao chúng cũng là vết tích trên thiết bị (manager đọc JSON cập nhật thô từ xa). |
-| `META-INF/`, `customize.sh` (giàn giáo installer) | Được manager tiêu thụ lúc **flash** và không được giữ trong module đã cài. Chúng không phải nội dung VDLU; phục vụ chúng lãng phí các blob và, nếu một cái từng thay đổi giữa các phiên bản, nó sẽ bị ghi như một tệp installer vào thư mục module đang sống. |
+| `META-INF/`, `customize.sh` (giàn giáo installer) | Được manager tiêu thụ lúc **flash** và không được giữ trong module đã cài. Chúng không phải nội dung VDLU, phục vụ chúng lãng phí các blob và, nếu một cái từng thay đổi giữa các phiên bản, nó sẽ bị ghi như một tệp installer vào thư mục module đang sống. |
 | Các tệp bạn đồng hành `.sha256` theo từng tệp | Chúng chỉ thuộc về zip có thể flash, trở nên lỗi thời sau một bản cập nhật tăng dần, và sẽ làm manifest gấp đôi. |
-| Các tệp dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Không bao giờ được ship tới thiết bị; phục vụ chúng lãng phí các blob và làm xáo trộn manifest đã ký ở mỗi lần sửa doc. |
+| Các tệp dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Không bao giờ được ship tới thiết bị, phục vụ chúng lãng phí các blob và làm xáo trộn manifest đã ký ở mỗi lần sửa doc. |
 
 Lý luận đằng sau việc loại trừ trust-root được mở rộng trong [[Security and Trust Model]].
 

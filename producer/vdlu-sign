@@ -19,7 +19,7 @@
 # vdlu-sign <manifest.json> <privkey.pem> <key_id>, sign a VDLU manifest in place.
 # Injects key_id + ed25519 signature (base64) over the sha256 of the canonical form.
 # POSIX sh + openssl. The canonical form MUST match engine/vdlu-verify byte for byte
-# (see producer/README.md "Canonicalization"). INTERFACES.md §6.
+# (see docs/PRODUCER.md "Canonicalization"). INTERFACES.md §6.
 set -eu
 
 if [ $# -ne 3 ]; then
@@ -33,53 +33,80 @@ key_id=$3
 
 [ -f "$manifest" ] || { echo "vdlu-sign: no such manifest: $manifest" >&2; exit 2; }
 [ -f "$priv" ] || { echo "vdlu-sign: no such private key: $priv" >&2; exit 2; }
-case "$key_id" in *'"'*|'') echo "vdlu-sign: invalid key_id" >&2; exit 2;; esac
+case "$key_id" in ''|*[!A-Za-z0-9._-]*) echo "vdlu-sign: invalid key_id (letters, digits, dot, dash and underscore only)" >&2; exit 2;; esac
 
-# --- shared canonicalization (identical in engine/vdlu-verify) -------------------
-# Canonical form = the manifest text with the "sig" field removed. The manifest is
-# stored compact + sorted-keys (vdlu-pack), so "sig" is always ,"sig":"...", bracketed
-# by "schema" (before) and "version" (after). We hash the sha256 hex of that form.
+# --- shared canonicalization (identical in engine/vdlu-verify and producer/vdlu-sign) ---
+# Canonical form = the manifest bytes with the "sig" field cut out. The manifest is stored compact + sorted-keys
+# (vdlu-pack), so the field is always ,"sig":"...", between "schema" and "version". The message the signature covers
+# is the sha256 hex of that form (64 ASCII chars).
+# Only the last bytes of the file go through the shell. Cutting the whole manifest with ${x#*pattern} costs time that
+# grows with the square of its size (a minute at 190 KiB on a phone), and where printf is a program (Android) an
+# argument over 128 KiB does not fit in its command line at all.
+# Portable on purpose: grep -o, head -c, tail -c, wc -c and nothing else. busybox, which runs module scripts at boot,
+# has no grep -b.
+# vdlu_canon_sha256 <manifest file> -> prints "<sha256 hex> <sig value>"
 vdlu_canon_sha256() {
-	_c=$1
-	case "$_c" in *'"sig":"'*) : ;; *) echo "vdlu: manifest has no sig field" >&2; return 1;; esac
-	_pre=${_c%%\"sig\":\"*}
-	_rest=${_c#*\"sig\":\"}
-	_tail=${_rest#*\",}
-	printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+	_f=$1
+	# One "sig":" in the whole file: a quote inside a JSON string is written \", so this text can only be a key.
+	case "$(grep -o '"sig":"' "$_f" 2>/dev/null | wc -l | tr -d ' ')" in
+		1) : ;;
+		0|'') echo "vdlu: manifest has no sig field" >&2; return 1 ;;
+		*) echo "vdlu: more than one sig field" >&2; return 1 ;;
+	esac
+	# what follows it is the signature, version and version_name: a few hundred bytes at most
+	_size=$(wc -c <"$_f" | tr -d ' ')
+	_win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+	_t=$(tail -c "$_win" "$_f")
+	case "$_t" in *'"sig":"'*) : ;; *) echo "vdlu: sig field out of place" >&2; return 1;; esac
+	_rest=${_t#*\"sig\":\"}
+	# where the field starts, in bytes: the window's own start plus what comes before the field inside it
+	_before=${_t%%\"sig\":\"*}
+	_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))
+	# ONLY the base64 value may be left out of the hash: cutting up to the next `",` let bytes injected between
+	# the closing quote and that comma (valid JSON to the engine) travel unsigned.
+	_sig=${_rest%%\"*}
+	case "$_sig" in *[!A-Za-z0-9+/=]*) echo "vdlu: malformed sig value" >&2; return 1;; esac
+	_tail=${_rest#"$_sig"}
+	case "$_tail" in '",'*) _tail=${_tail#'",'} ;; *) echo "vdlu: malformed sig field" >&2; return 1;; esac
+	# The hash does not see WHERE the field was, so moving it would re-cut the document the engine parses. Its place is
+	# fixed: right after "schema":1, with nothing but version and version_name left. Only one position fits that.
+	[ "$(head -c "$_off" "$_f" | tail -c 11)" = '"schema":1,' ] || { echo "vdlu: sig field out of place" >&2; return 1; }
+	_v=${_tail#'"version":'}; _n=${_v%%[!0-9]*}
+	case "$_tail" in '"version":'[0-9]*) ;; *) echo "vdlu: sig field out of place" >&2; return 1;; esac
+	_v=${_v#"$_n"}
+	case "$_v" in
+		'}') ;;
+		',"version_name":"'*'"}')
+			_v=${_v#',"version_name":"'}; _v=${_v%'"}'}
+			case "$_v" in *[\"\\]*) echo "vdlu: sig field out of place" >&2; return 1;; esac ;;
+		*) echo "vdlu: sig field out of place" >&2; return 1;;
+	esac
+	_hex=$({ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1)
+	printf '%s %s\n' "$_hex" "$_sig"
 }
 # --------------------------------------------------------------------------------
 
-set_key_id() {
-	_c=$1; _v=$2
-	_pre=${_c%%\"key_id\":\"*}
-	_rest=${_c#*\"key_id\":\"}
-	_tail=${_rest#*\"}
-	printf '%s"key_id":"%s"%s' "$_pre" "$_v" "$_tail"
-}
-
-set_sig() {
-	_c=$1; _v=$2
-	_pre=${_c%%\"sig\":\"*}
-	_rest=${_c#*\"sig\":\"}
-	_tail=${_rest#*\",}
-	printf '%s"sig":"%s",%s' "$_pre" "$_v" "$_tail"
-}
-
-c=$(cat "$manifest")
-case "$c" in *'"key_id":"'*) : ;; *) echo "vdlu-sign: manifest missing key_id field (regenerate with vdlu-pack)" >&2; exit 1;; esac
-case "$c" in *'"sig":"'*) : ;; *) echo "vdlu-sign: manifest missing sig field (regenerate with vdlu-pack)" >&2; exit 1;; esac
-
-c=$(set_key_id "$c" "$key_id")
-hex=$(vdlu_canon_sha256 "$c")
+grep -q '"key_id":"' "$manifest" || { echo "vdlu-sign: manifest missing key_id field (regenerate with vdlu-pack)" >&2; exit 1; }
+grep -q '"sig":"' "$manifest" || { echo "vdlu-sign: manifest missing sig field (regenerate with vdlu-pack)" >&2; exit 1; }
 
 tmpd=$(mktemp -d "${TMPDIR:-/tmp}/vdlu-sign.XXXXXX")
 trap 'rm -rf "$tmpd"' EXIT INT TERM
+# key_id is part of the signed form, so it goes in first. sed touches the first match of a line, and the id and the
+# base64 signature hold no character that is special to it with these delimiters.
+sed 's/"key_id":"[^"]*"/"key_id":"'"$key_id"'"/' "$manifest" > "$tmpd/m"
+canon=$(vdlu_canon_sha256 "$tmpd/m") || exit 1
+hex=${canon%% *}
 printf '%s' "$hex" > "$tmpd/msg"
 openssl pkeyutl -sign -inkey "$priv" -rawin -in "$tmpd/msg" -out "$tmpd/sig.bin"
 sig=$(openssl base64 -A -in "$tmpd/sig.bin")
 
-c=$(set_sig "$c" "$sig")
-printf '%s\n' "$c" > "$tmpd/manifest.new"
+sed 's|"sig":"[^"]*",|"sig":"'"$sig"'",|' "$tmpd/m" > "$tmpd/manifest.new"
+[ -z "$(tail -c 1 "$tmpd/manifest.new")" ] || echo >> "$tmpd/manifest.new"    # ends with a newline, as before
+# What leaves here must be what the device accepts: the same function reads the signed file back (a version_name long
+# enough to push the field out of the verifier's window fails here, not on every device), under the manifest ceiling.
+[ "$(wc -c <"$tmpd/manifest.new" | tr -d ' ')" -le 2097152 ] || { echo "vdlu-sign: the signed manifest is over the 2 MiB the engine accepts" >&2; exit 1; }
+back=$(vdlu_canon_sha256 "$tmpd/manifest.new") || { echo "vdlu-sign: the signed manifest does not read back, not written" >&2; exit 1; }
+[ "$back" = "$hex $sig" ] || { echo "vdlu-sign: the signed manifest reads back differently, not written" >&2; exit 1; }
 cp "$tmpd/manifest.new" "$manifest"
 
 echo "vdlu-sign: signed $manifest" >&2

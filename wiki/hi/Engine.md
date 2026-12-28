@@ -37,7 +37,7 @@ Engine, VDLU का device पहलू है: वह हिस्सा जो
 
 खासकर, वहाँ कोई `jq` नहीं है। VDLU `manifest.json` को `awk` में लिखे एक छोटे gron-शैली के flattener से parse करता है: यह JSON को एक-एक अक्षर करके walk करता है और हर leaf के लिए एक `path<TAB>value` line निकालता है (उदाहरण के लिए `files/0/sha256<TAB>ab..` या `version<TAB>6`)। फिर shell उन lines को `grep` और `cut` से पढ़ती है। यह compact और pretty-printed दोनों JSON पर काम करता है, और यह कभी ऐसे JSON tool को shell-out नहीं करता जो वहाँ है ही नहीं।
 
-Engine सिर्फ उसी पर निर्भर है जो toybox पहले से भेजता है (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`), embedded `ed25519-mini` verifier, और, `https://` feeds के लिए, एक छोटा static `curl` जो एक बार fetch और verify किया जाता है। एक `file://` feed को किसी `curl` की ज़रूरत ही नहीं।
+Engine सिर्फ उसी पर निर्भर है जो toybox पहले से भेजता है (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`, `awk`, `sed`, `grep -o`, `find`, `head -c`, `tail -c`, `wc -c`), embedded `ed25519-mini` verifier, और, `https://` feeds के लिए, एक छोटा static `curl` जो एक बार fetch और verify किया जाता है। एक `file://` feed को किसी `curl` की ज़रूरत ही नहीं।
 
 ## छह commands
 
@@ -66,7 +66,7 @@ Exit code `0` का मतलब success। कोई भी दूसरा co
 हर `run` एक तय state machine से गुज़रता है, जो `journal.json` में दर्ज होती है ताकि WebUI (और आप) उसे देख सकें:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 **DIFF.** Engine `manifest.json` fetch करता है, हर field validate करता है (नीचे और [[Security and Trust Model]] देखें), और signed target tree को `current.json` के विरुद्ध diff करता है, जो पहले से इंस्टॉल version का manifest है। परिणाम एक per-file plan है जो `plan.tsv` में लिखा जाता है: हर file के लिए एक row, जो उसकी class, target hash, mode, और progress state ढोती है। पहले से target hash पर मौजूद files skip के लिए चिह्नित की जाती हैं।
@@ -91,6 +91,7 @@ fetch को network policy द्वारा gate किया जाता �
 - **कुछ भी खोया नहीं जाता।** हर file overwrite होने से पहले `rollback/<version>/` में backup की जाती है, और पिछली तीन versions रखी जाती हैं। अगर एक apply विफल होता है, तो live files को backup से वापस लाया जाता है, और module को कभी आधा-लागू करके उसके बारे में झूठ बोलते हुए नहीं छोड़ा जाता। `apply_live` सीधे abort हो जाता है अगर backup step विफल होता है, बजाय इसके कि बिना वापसी के रास्ते के overwrite करे।
 - **सब कुछ atomic है।** नया content target के ऊपर `rename`/`mv` के ज़रिए उतरता है, तो एक reader हमेशा या तो पुरानी file देखता है या नई, कभी एक truncated write नहीं।
 - **एक crash या kill के बाद Resumable.** एक crash, एक खोया network, या बीच में एक reboot एक valid journal छोड़ता है, और `resume` (या `boot`) दर्ज किए गए phase से जारी रखता है। design यह मानकर चलता है कि इसे बाधित किया जाएगा।
+- **रीबूट से पहले जो होता है उसका सम्मान किया जाता है।** यदि कोई फ़ाइल लागू होने के बाद बदलती है, क्योंकि आपने उसे संपादित किया या मॉड्यूल ने अपनी `module.prop` फिर से लिखी, तो उसे रखा जाता है और अपडेट फिर भी पूरा होता है। खोई हुई या शून्य हो चुकी फ़ाइल वापस लाई जाती है। पिन किए गए मैनिफ़ेस्ट की एक प्रति `target.bak` होती है, और यदि दोनों क्षतिग्रस्त हों तो वही संस्करण हस्ताक्षरित फ़ीड से फिर लाकर पूरा किया जाता है, न कि अप-टू-डेट बताया जाता है।
 - **साफ-सुथरे degrade होता है।** एक गायब binary, एक down network, या एक full disk stderr पर एक स्पष्ट error और journal में `state:ERROR` पैदा करता है, बिना module को corrupt किए।
 - **trust anchor बाहर रखा गया है (`ENGINE_VERSION` 5)।** engine एक fetch किए गए plan में हर `vdlu/` path को अनदेखा करता है (इसका अपना `update.sh`, `vdlu-verify`, `verify/` binaries, keyring और config), तो एक feed कभी verifier या signing key को wire पर swap नहीं कर सकता। anchor सिर्फ एक पूर्ण signed re-flash से बदलता है। देखें [[Security and Trust Model]]।
 - **module के busy रहने के दौरान एक update स्थगित हो जाता है।** opt-in `apply_busy_file` को एक ऐसे absolute path पर सेट करने पर जिसे host module अपने खुद के operations के दौरान touch करता है (उदाहरण के लिए एक चल रहा backup), जब तक वह path मौजूद है तब तक APPLY इंतज़ार करता है, तो files कभी किसी operation के बीच में swap नहीं होतीं। blobs पहले से fetch किए जा चुके होते हैं, तो अगला trigger बिना re-download के apply करता है।
@@ -128,15 +129,15 @@ engine का सारा state `$VDLU_DIR` में रहता है (modu
 | Path | भूमिका |
 |---|---|
 | `config` | key=value settings (source, profile, channel, network policy, boot retry) |
-| `current.json` | active version का manifest; यही diff base है। अनुपस्थित का मतलब कभी update नहीं हुआ |
-| `target.json` | in-flight transaction का pinned manifest. इसकी मौजूदगी एक active transaction को चिह्नित करती है; यह `DONE` पर `current.json` बन जाता है |
+| `current.json` | active version का manifest, यही diff base है। अनुपस्थित का मतलब कभी update नहीं हुआ |
+| `target.json` | in-flight transaction का pinned manifest. इसकी मौजूदगी एक active transaction को चिह्नित करती है, यह `DONE` पर `current.json` बन जाता है |
 | `plan.tsv` / `plan.del` | per-file plan और progress, और हटाने के paths की सूची |
 | `journal.json` | WebUI के लिए progress, हर state change पर दोबारा लिखा जाता है |
-| `blobs/<sha256>` | verified, decompressed मूल content का cache |
-| `rollback/<version>/<path>` | overwrite की गई files के backups; पिछली तीन versions रखी जाती हैं |
+| `blobs/<sha256>` | verified, decompressed मूल content का cache, ट्रांज़ैक्शन पूरा होने पर खाली कर दिया जाता है |
+| `rollback/<version>/<path>` | overwrite की गई files के backups, पिछली तीन versions रखी जाती हैं |
 | `staged/<path>.vdlu-new` | boot swap का इंतज़ार कर रही एक reboot-class file |
 | `lock.d/` | mkdir lock |
-| `tools/<abi>/curl` | fetch किया गया, verified static curl; updates के पार बना रहता है |
+| `tools/<abi>/curl` | fetch किया गया, verified static curl, updates के पार बना रहता है |
 | `cancel` | एक cancel अनुरोध |
 
 ## यह भी देखें

@@ -86,10 +86,10 @@ producer/vdlu-keygen <id> ./keys
 
 Việc này phát ra ba tệp:
 
-- `<id>.pem` - khóa riêng. Giữ nó khỏi mọi thiết bị và khỏi bất kỳ lần push repo
+- `<id>.pem`: khóa riêng. Giữ nó khỏi mọi thiết bị và khỏi bất kỳ lần push repo
   hay secret CI nào.
-- `<id>.pub` - khóa công khai PEM. Chỉ phía PC (dùng bởi `vdlu-sign`).
-- `<id>.pub.raw` - khóa công khai THÔ 32 byte, cho keyring thiết bị.
+- `<id>.pub`: khóa công khai PEM. Chỉ phía PC (dùng bởi `vdlu-sign`).
+- `<id>.pub.raw`: khóa công khai THÔ 32 byte, cho keyring thiết bị.
 
 Xem [[Security and Trust Model]] để biết tại sao sự phân tách lại quan trọng.
 
@@ -135,7 +135,20 @@ một `sepolicy.rule`) hoán đổi vào mà không cần một lần khởi đ�
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
-sh "$MODDIR/vdlu/update.sh" boot
+export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
+[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+# auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
+# always swapped in, or they would wait forever. A failed update waits for the user.
+pending=0
+grep '"reboot_pending":true' "$VDLU_DIR/journal.json" 2>/dev/null | grep -qv '"state":"ERROR"' && pending=1
+if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
+	sh "$MODDIR/vdlu/update.sh" boot &
+	engine=$!
+	# Staged files must land before zygote and need no network: wait for them, but never more than 6 s, because every
+	# module shares the time the manager allows here. Any other boot may wait for the network, so it is not waited for.
+	n=0
+	while [ "$pending" = 1 ] && kill -0 "$engine" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.1; n=$((n + 1)); done
+fi
 ```
 
 **Khi mở WebUI** (`auto_on_webui_open`): nối bảng Updates chèn-vào trong
@@ -190,6 +203,25 @@ cp ./seed/manifest.json <module>/vdlu/baseline.json
 
 Nó không gây tử vong nếu vắng mặt: thiết bị đơn giản bắt đầu từ phiên bản `0` ở lần
 cập nhật đầu tiên.
+
+## 8. Dọn dẹp khi gỡ cài đặt
+
+Thư mục trạng thái nằm ngoài mô-đun, nên trình quản lý không xóa nó cùng với mô-đun. Nếu không dọn dẹp, các bản sao rollback, bộ nhớ đệm tải xuống và journal sẽ ở lại trên thiết bị, và lần cài đặt sau sẽ coi journal đó là của mình. Thêm đoạn này vào `uninstall.sh`:
+
+```sh
+VDLU_DIR=/data/adb/<module>/vdlu
+case "${VDLU_DIR:-}" in
+  /data/adb/?*/vdlu)
+    if [ -d "$VDLU_DIR" ] && [ ! -L "$VDLU_DIR" ]; then
+      for _v in "$VDLU_DIR"/* "$VDLU_DIR"/.[!.]* "$VDLU_DIR"/..?*; do
+        [ -e "$_v" ] || [ -L "$_v" ] || continue
+        [ "${_v##*/}" = config ] || rm -rf "$_v"
+      done
+    fi ;;
+esac
+```
+
+`config` lưu các lựa chọn của người dùng, nên đó là thứ duy nhất được giữ lại.
 
 ---
 

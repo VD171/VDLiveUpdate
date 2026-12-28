@@ -51,8 +51,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 Nó ghi hai thứ vào `<out_dir>`:
 
-- `manifest.json` - mô tả đầy đủ của cây đích (mỗi tệp với `sha256`, `size`, `mode`, encoding và lớp reboot của nó), vẫn **chưa ký** (các trường `key_id` và `sig` là các chỗ giữ chỗ rỗng).
-- `blobs/<sha256>` (hoặc `blobs/<sha256>.gz`) - một blob cho mỗi nội dung tệp khác biệt.
+- `manifest.json`: mô tả đầy đủ của cây đích (mỗi tệp với `sha256`, `size`, `mode`, encoding và lớp reboot của nó), vẫn **chưa ký** (các trường `key_id` và `sig` là các chỗ giữ chỗ rỗng).
+- `blobs/<sha256>` (hoặc `blobs/<sha256>.gz`): một blob cho mỗi nội dung tệp khác biệt.
 
 ### Định địa chỉ theo nội dung và khử trùng lặp
 

@@ -73,12 +73,12 @@ Il manifest è la descrizione completa di una release: ogni file nell'albero tar
 |---|---|
 | `schema` | Versione di formato del manifest stesso (attualmente `1`). |
 | `module` | L'id del modulo. Il dispositivo rifiuta il manifest se non corrisponde al proprio id di modulo, così un feed validamente firmato per un modulo diverso non può essere servito al suo posto. |
-| `version` | Versione intera. L'engine aggiorna solo in avanti; un feed più vecchio del dispositivo è un benigno stato "ahead", non un errore. |
+| `version` | Versione intera. L'engine aggiorna solo in avanti, un feed più vecchio del dispositivo è un benigno stato "ahead", non un errore. |
 | `version_name` | Stringa di versione leggibile dall'uomo (per esempio `v106`). |
 | `built` | Timestamp di build ISO 8601. Rispetta `SOURCE_DATE_EPOCH` per la riproducibilità. |
 | `engine_min` | La versione minima dell'engine richiesta per applicare questo manifest. |
 | `channel` | Canale di release (per esempio `stable`). |
-| `key_id` | Quale chiave nel keyring del dispositivo ha firmato questo manifest. Seleziona la chiave pubblica per la verifica, e deve essere nell'allowlist di aggiornamento modulo dell'engine (vedi [[Security and Trust Model]]); una chiave meramente presente nel keyring ma non in allowlist viene rifiutata prima che la sua pubkey venga caricata. |
+| `key_id` | Quale chiave nel keyring del dispositivo ha firmato questo manifest. Seleziona la chiave pubblica per la verifica, e deve essere nell'allowlist di aggiornamento modulo dell'engine (vedi [[Security and Trust Model]]), una chiave meramente presente nel keyring ma non in allowlist viene rifiutata prima che la sua pubkey venga caricata. |
 | `files[]` | L'albero target **completo** (non un diff). Ogni voce: `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`). |
 | `delete[]` | Path presenti nella release precedente ma ora spariti, da rimuovere per il dispositivo. |
 | `sig` | La firma ed25519, base64. Vedi la canonicalizzazione più sotto. |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 La rimozione è una manciata di parameter expansion POSIX, identiche nel signer e nel verificatore, senza `sed` e senza `jq`:
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Passo 3: firma l'hash di quello.** Il messaggio firmato/verificato è lo **sha256 esadecimale** (64 caratteri ASCII, nessun newline) della forma canonica. ed25519 firma quell'esadecimale.
@@ -156,12 +158,12 @@ Il feed porta **solo il contenuto proprio del modulo**. Un insieme fisso di path
 | Escluso | Perché |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (il trust root: chiavi pubbliche raw + il binario verificatore) | **Questa è la ragione di sicurezza centrale.** L'ancora di fiducia è **flash-only**. Se il keyring o il verificatore fossero consegnabili dal feed, un manifest potrebbe sovrascrivere proprio la cosa che lo valida. Tenerli fuori dal filo significa che un manifest non può mai riscrivere l'ancora di fiducia sul dispositivo. Come secondo guard indipendente (`ENGINE_VERSION` 5), l'engine **ignora** anche ogni path `vdlu/` in un piano recuperato, così nemmeno un feed che li porta può toccare l'ancora. |
-| `vdlu/baseline.json` | È una copia del manifest firmato (il seme di installazione); impacchettarlo sarebbe un loop di auto-riferimento. |
+| `vdlu/baseline.json` | È una copia del manifest firmato (il seme di installazione), impacchettarlo sarebbe un loop di auto-riferimento. |
 | `.vd/` infrastruttura di flash | Impalcatura del flash-gate che viene spedita nello zip, mai applicata dal vivo. |
 | `update.json`, `update-mmrl.json` | La loro size/sha vengono riempite dalla CI *dopo* che gli zip sono costruiti, quindi la copia spedita differisce da qualsiasi copia del feed. Darli in pasto causerebbe un fetch fantasma di un singolo file al primo self-update di ogni installazione, e sono comunque vestigiali sul dispositivo (il manager legge il JSON di aggiornamento raw remoto). |
-| `META-INF/`, `customize.sh` (impalcatura dell'installer) | Consumati dal manager in fase di **flash** e non mantenuti nel modulo installato. Non sono contenuto VDLU; servirli spreca blob e, se uno dovesse mai cambiare fra versioni, verrebbe scritto come file di installer nella directory live del modulo. |
+| `META-INF/`, `customize.sh` (impalcatura dell'installer) | Consumati dal manager in fase di **flash** e non mantenuti nel modulo installato. Non sono contenuto VDLU, servirli spreca blob e, se uno dovesse mai cambiare fra versioni, verrebbe scritto come file di installer nella directory live del modulo. |
 | Companion `.sha256` per file | Appartengono solo allo zip flashabile, diventano stale dopo un aggiornamento incrementale, e raddoppierebbero il manifest. |
-| File di dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Mai spediti al dispositivo; servirli spreca blob e fa churn del manifest firmato a ogni modifica di doc. |
+| File di dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Mai spediti al dispositivo, servirli spreca blob e fa churn del manifest firmato a ogni modifica di doc. |
 
 Il ragionamento dietro l'esclusione del trust-root è ampliato in [[Security and Trust Model]].
 

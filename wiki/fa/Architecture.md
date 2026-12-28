@@ -87,7 +87,7 @@ feed بر اساس محتوا آدرس‌دهی می‌شود: مانیفست د
 هر تراکنش در برابر خرابی امن است چون پیشرفت آن در یک ژورنال (`journal.json`) زندگی می‌کند، و هدف پین‌شده تراکنش در‌جریان در `target.json` زندگی می‌کند. ماشین حالت در یک ترتیب ثابت اجرا می‌شود:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 

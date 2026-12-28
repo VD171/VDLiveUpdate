@@ -110,6 +110,8 @@ Staging chỉ là một nửa của cảm giác không-cần-khởi-động-lạ
 
 Nói cách khác, một `.so` đã staged không tốn của người dùng gì ngoài một lần khởi động lại mà dù sao họ cũng sẽ làm. Họ không phải chạm vào bất cứ thứ gì lần thứ hai.
 
+Với `auto_on_reboot=0`, mô-đun không tìm bản cập nhật khi khởi động, nhưng một lần hoán đổi đã được chuẩn bị vẫn được hoàn tất: người dùng đã yêu cầu bản cập nhật đó, nếu không các tệp sẽ chờ mãi mãi.
+
 ## Offline lúc boot, mà không làm cạn pin
 
 Đôi khi `boot` muốn kiểm tra feed nhưng thiết bị chưa có mạng. VDLU có thể chờ nó, một cách kiên nhẫn và rẻ, được điều khiển bởi `boot_retry_minutes` (0 tắt nó đi). Việc chờ được cố ý làm an toàn pin:

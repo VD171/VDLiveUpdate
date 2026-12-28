@@ -33,7 +33,7 @@
 signaturerna, filnamnen och JSON-nycklarna nedan är **oföränderliga** (en ändring innebär att man först samordnar här).
 
 Principer ärvda från repona: **ren POSIX sh** på enheten (inga bashismer, körs med toybox/busybox +
-toybox's `sha256sum`/`gzip`/`base64` + den hämtade `curl` + den inbäddade `ed25519-mini`, slimmad, inget binär-
+toybox's `sha256sum`/`gzip`/`base64`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c` + den hämtade `curl` + den inbäddade `ed25519-mini`, slimmad, inget binär-
 paket), **noll onödiga kommentarer**, **alltid release**, **rigor vid fel** (återupptagbar transaktion, inget felaktigt
 "klart", inget förlorat), **inget uppluckrat**.
 
@@ -47,12 +47,13 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   current.json         # manifest of the ACTIVE version (diff base); absent = never updated
   journal.json         # transaction in progress (§4); absent = idle
   cancel               # presence = cancel request (WebUI creates it; engine deletes it on stop)
-  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID)
-  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed)
+  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID + its start time)
+  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed); emptied when the transaction is DONE
   rollback/<version>/<path>   # backup of overwritten files
   staged/<path>.vdlu-new      # REBOOT-hard awaiting swap at boot
   target.json          # PINNED manifest of the in-flight transaction (presence = active transaction; becomes current.json on DONE)
   plan.tsv  plan.del   # engine's internal plan (progress); the WebUI IGNORES it (reads only journal/config/current)
+  target.bak  plan.settled  repair   # target copy, 'live files verified' mark, version to finish after both copies are lost
 ```
 `cancelled:true` i journalen = motorn stoppade på en avbrytning (ett icke-terminalt, återupptagbart tillstånd, `error`
 förblir null).
@@ -66,8 +67,8 @@ Motorn vendorad i modulen: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$MOD
 
 | cmd | gör |
 |---|---|
-| `check` | DIFF: laddar ner manifestet, jämför; skriver ut en 1-rads JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`; ändrar ingenting. Enhet FÖRE flödet (nedgradering blockerad, hardened) = ett GODARTAT tillstånd: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (aldrig "check failed"). do_diff rc: 2 fetch/parse, 3 verify/meta, 4 ahead |
-| `run` | full cykel: DIFF→FETCH→APPLY→COMMIT; respekterar `cancel`; skriver förlopp till `journal.json`; tillämpar LIVE, scenlägger REBOOT-hard |
+| `check` | DIFF: laddar ner manifestet, jämför, skriver ut en 1-rads JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, ändrar ingenting. Enhet FÖRE flödet (nedgradering blockerad) = ett GODARTAT tillstånd: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (aldrig "check failed"). do_diff rc: 2 fetch/parse, 3 verify/meta, 4 ahead |
+| `run` | full cykel: DIFF→FETCH→APPLY→COMMIT, respekterar `cancel`, skriver förlopp till `journal.json`, tillämpar LIVE, förbereder REBOOT-hard |
 | `resume` | återupptar `journal.json`-transaktionen från den aktuella fasen (idempotent) |
 | `boot` | pre-zygote-läge: `resume` + gör SWAP av `staged/*.vdlu-new` (tillämpar `.so`), stänger `PENDING_REBOOT`→`DONE` |
 | `status` | skriver ut `journal.json` (eller `{"state":"idle"}`) |
@@ -90,27 +91,31 @@ Blob-/manifestkälla: `source` från config. `<source>` + `/manifest.json`, `/bl
   Standard efter sökväg, nedgraderar aldrig `reboot`→`live`.
 - `enc`: `gz` (gzip `-9 -n`, deterministisk, toybox gunzip på enheten) endast när det komprimerar väl OCH
   storleken är betydande, `sha256` är ALLTID av originalinnehållet.
-- `sig`: signatur av det kanoniska manifestet UTAN `sig`-fältet (§4 i verify).
+- `sig`: signatur av det kanoniska manifestet UTAN `sig`-fältet (§6).
 - **Exkludering av tillitsankaret (engine-sidig, VDLU#2):** engine SLÄPPER från planen varje
   `files[]`/`delete[]`-sökväg under `vdlu/` (dess egen `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config),
   aldrig hämtad, tillämpad eller raderad, även om ett signerat flöde bär dem. Tillitsankaret på enheten
   ändras bara genom en fullständig signerad om-flash, inte över nätet, `vdlu-pack` exkluderar också `vdlu/`
   på producent-sidan, så detta är en andra, engine-sidig vakt mot en läckt signeringsnyckel.
+- **Planreducering per ABI (engine-sidig, VDLU#3):** flödet packas från den universella fullständiga zip-filen (alla 4 ABI:er `arm64-v8a`/`armeabi-v7a`/`x86`/`x86_64`), men `customize.sh` beskär varje installation till den ENDA ABI som enheten använder. Engine upptäcker denna enda ABI på enheten (den vars `bin/<abi>`, `vdlu/verify/<abi>`, `verify/<abi>`, `lib/<abi>` eller `zygisk/<abi>.so` finns under `MODULE_DIR`, annars `getprop ro.product.cpu.abi`) och SLÄPPER från planen varje sökväg med ett känt ABI-segment som INTE är enhetens, så att en beskuren installation för en enda ABI inte drivs tillbaka mot det universella fullständiga trädet (~255 MiB). ⛔ **HARD: detta är enbart en REDUCERING av planen (lägger aldrig till eller ändrar en sökväg) och körs EFTER `validate_plan`, så säkerhetskontrollerna ser alltid HELA manifestet**. Den kan inte dölja en skadlig uppdatering av filer för enhetens egen ABI eller av filer utan ABI. **Fail-SAFE:** om ABI:n inte kan upptäckas släpps ingenting (beteendet är som tidigare). Flödet packas fortfarande universellt och fullständigt (ingen ändring i `vdlu-pack`).
+  En andra ABI som enheten också kör (`ro.product.cpu.abilist`) stannar i planen endast under `zygisk/`, varifrån systemet läser in biblioteket i varje app, så även ett 32-bitars Zygisk-bibliotek bredvid 64-bitarsversionen uppdateras.
 
 ## 4. journal.json (ENGINE skriver, WEBUI läser, förloppskontraktet)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
-  "phase":"diff|fetch|apply|commit", "state":"PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
+  "phase":"diff|fetch|apply|commit", "state":"DIFFING|PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
   "total":<int>, "done":<int>, "current":"<path>", "bytes":<int>, "reboot_pending":bool,
   "cancelled":bool, "error":"<str|null>", "updated":"<ISO8601>",
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-Tillståndsmaskin (fast ordning): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
+Tillståndsmaskin (fast ordning): `DIFFING→PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE` endast när en om-hashning av ALLT stämmer. En scenlagd REBOOT-hard ⇒ `PENDING_REBOOT` (inte `DONE`). Utgångar
 från `fetch`-fasen: `ERROR` (hårt fel) eller `DEFERRED` (net_policy blockerade nedladdningen, godartat/återupptagbart,
 inte ett fel).
+
+Varje `run`/`resume` slutar i ett sluttillstånd, även när den stannar vid diffen: `ERROR` (`error` är `offline` eller orsaken), eller `DONE` med `phase:"diff"` när det inte fanns något att tillämpa. En upptagen modul (`apply_busy_file`) slutar i `DEFERRED`.
 
 ## 5. config (key=value, en per rad, redigerbar i WEBUI)
 
@@ -122,6 +127,9 @@ channel=stable
 profile=trusted        # trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed, 9a9a824)
 net_policy=any         # any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
 allow_metered=0        # ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
+silent_update=0        # WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
+                       # the update still applies in the background. The bar's per-version "x" dismissal is
+                       # persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
 pubkey_dir=keyring     # relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
 key_id=                # ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
                        # UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
@@ -144,19 +152,21 @@ och tömmer inte batteriet**:
 - **Noll wakelock:** mellan försök är det `sleep`, som fryser i deep-sleep → enheten sover normalt
   (~noll batteri), omförsöket pausar och återupptas när enheten redan är vaken.
 - **Noll hållet lås:** `acquire_lock_try`+release MELLAN försök (håller inte låset medan den väntar) →
-  `run`/manuell check blockerar aldrig, om ett manuellt run scenlägger ett TARGET under tiden skjuter booten upp.
+  `run`/manuell check blockerar aldrig, om ett manuellt run förbereder ett TARGET under tiden skjuter booten upp.
 - **Väcker inte radion i onödan:** en `net_allowed`-sondering (via `net_type`/`ip route get`, en kernel-route-
   uppslagning som respekterar Androids policy-routing, inget paket) grindar varje försök, så den spenderar en hämtning
   först när nätverket har dykt upp.
 - Försöker ALDRIG igen vid ett deterministiskt fel (manifest/sig/nedgradering). `--connect-timeout 15` på hämtningen
-  (hänger inte på en captive portal). `service.sh` lägger den i bakgrunden (booten hänger aldrig).
+  (hänger inte på en captive portal). Själva `boot` är synkron i post-fs-data (bytet av `.so` kräver det), så med
+  `boot_retry_minutes>0`, en http-källa och inget nätverk VÄNTAR booten upp till det taket. Behåll 0 om den väntan
+  inte är acceptabel.
 - ⛔ **HARD: att slå på `boot_retry_minutes>0` kräver den TÅLMODIGA motorn** (den med
   `net_allowed`+`acquire_lock_try`, kanonisk `da7115f4`+). Den TIDIGARE boot-retryn (håller låset hela fönstret +
   försöker blind curl offline igen) **TÖMMER batteriet/väcker radion**. Att slå på omförsöket i en gammal motor
   är att skjuta sig själv i foten. När du aktiverar det, vendora den aktuella motorn.
 
 **`net_policy` (any|wifi|mobile):** grindar **NEDLADDNINGEN** efter nätverkstyp. `net_type()` klassificerar utgången
-av `ip route get` (mobilgränssnitt `rmnet/ccmni/v4-*/clat` = mobile, allt annat = wifi, kernel-uppslagning, inget
+av `ip route get` (mobilgränssnitt `rmnet`/`ccmni` = mobile, allt annat = wifi, och en `v4-<iface>`-clat räknas som sitt basgränssnitt, kernel-uppslagning, inget
 paket). `net_allowed()` jämför mot `net_policy` och grindar `do_fetch` (blobbar) + den tålmodiga boot-retry-
 sonderingen. **Manifestkontrollen förblir fri** (liten → gränssnittet rapporterar en uppdatering på vilket nätverk
 som helst), endast nedladdningen väntar på det tillåtna nätverket. En nedladdning på ett ej tillåtet nätverk =
@@ -197,18 +207,20 @@ ok hash = hoppar över nedladdningen.
 
 - Avfyrar: `ksu.exec("sh $MODULE_DIR/vdlu/update.sh run")` (bakgrund).
 - Förlopp: en lätt poll `ksu.exec("cat $VDLU_DIR/journal.json")` var ~1 s, renderar `{phase,state,total,done,current,bytes}`.
-- Livskraft: journal frånvarande i 8 ticks ⇒ "inget svar". Journal FRUSEN (samma värden) i 20 ticks ⇒ kontrollerar `lock.d`: levande = fortsätter (långsam hämtning av 1 blob), död = fel + Resume. Utan detta skulle ett run som dog mitt i hämtningen frysa toasten vid "uppdaterar".
-- Avbryt: `ksu.exec("touch $VDLU_DIR/cancel")`.
-- Config: läser/skriver `$VDLU_DIR/config` (key=value) i en "Updates"-flik.
+- Livskraft: journal frånvarande i 8 ticks ⇒ "inget svar". Journal FRUSEN (samma värden) i 20 ticks (5 ticks under `DIFFING`) ⇒ kontrollerar `lock.d` och dess pid: levande = fortsätter (långsam hämtning av 1 blob), död = fel + Resume. Utan detta skulle ett run som dog mitt i hämtningen frysa toasten vid "uppdaterar". En journal som lämnats av en TIDIGARE körning är inget svar på en ny: startkommandot returnerar den, och pollen ignorerar den tills den ändras eller motorn är borta.
+- Avbryt: `ksu.exec("touch $VDLU_DIR/cancel")`. Startkommandot tar först bort en kvarlämnad begäran, och motorn rensar den när transaktionen avslutas.
+- Config: läser/skriver `$VDLU_DIR/config` (key=value) i en "Updates"-flik. En skrivning i taget, var och en utifrån en ny läsning och på plats via rename, och aldrig när läsningen misslyckades. Kommentarer och okända nycklar bevaras.
 - Toast: stapel + `phase done/total · current`, vid avslut med `reboot_pending` ⇒ en beständig banner "starta om för att aktivera .so-filen".
+- Uppdateringsfält (omstartsbanner): kan stängas med "x", och stängningen sparas på WebUI-sidan (localStorage, per modul, knuten till målversionen) så att den överlever en omstart av WebUI. En SENARE version visar fältet igen. Config-reglaget `silent_update` (panelen Updates) döljer fältet helt, men uppdateringen tillämpas ändå.
 - Auto-open (`auto_on_webui_open=1`): gör först en TYST `check()` (ingen förloppstoast), avfyrar `run`+beständig toast endast om `update && fetch>0`. Aktuell/före/inget nytt = ett inline-resultat i panelen, noll kvarvarande toast. Icke-påträngande som den manuella knappen (toasten visas bara när det finns en riktig nedladdning). curl-bootstrappen är en engångsföreteelse.
 
-## 10. Integration i demon (INTEGRATION-komponenten): SNIPPETS, redigera inte de levande filerna
+## 10. Införande i en värdmodul (ADOPTION): kopplingarna som den som inför VDLU gör
 
-Producerar, i `integration/demo/`, snippets + en `INTEGRATION.md` som säger var var och en hör hemma (utan att tillämpa):
+Att vendora VDLU i en modul är en uppsättning snippets att kopiera och klistra in, inte en körande komponent.
+[`docs/QUICKSTART.md`](QUICKSTART.md) är checklistan steg för steg, och den täcker:
 - `auto_on_reboot`-kroken i `post-fs-data`/`service.sh` (pre-zygote → `update.sh boot`) och `auto_on_webui_open`.
-- `config`-standardvärdena + den inbäddade keyringen + vendoringen (`modules/<mod>/vdlu/`).
-- PARTIAL-varianten (sammanfoga i den monterade katalogen).
+- `config`-standardvärdena + den inbäddade keyringen + vendoringen (`<module>/vdlu/`).
+- kopplingen av WebUI-panelen och stegen på release-sidan: `vdlu-pack` + `vdlu-sign` + `baseline.json`.
 
 ## 11. Hämtad verktygskedja + baseline (SLIM, Approach B)
 
@@ -221,9 +233,9 @@ verify/<abi>/ed25519-mini, baseline.json}`. **INGEN** `bin/` (openssl/curl/zstd)
 
 **tools-feed** (endast public/https-profil): serveras vid `<tools_source>` (standard härledd: byter ut sista segmentet
 av `source` mot `vdlu-tools`, t.ex. `https://<user>.github.io/<repo>/vdlu-tools`). Innehåller:
-- `tools-manifest.json` - ett SIGNERAT `vdlu-pack`-manifest över `<abi>/curl`-trädet, som fäster `sha256` för
+- `tools-manifest.json`: ett SIGNERAT `vdlu-pack`-manifest över `<abi>/curl`-trädet, som fäster `sha256` för
   varje curl (samma `release-2026`-nyckel).
-- `<abi>/curl` - den RÅA **statiska** curl (fristående, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS bär INTE
+- `<abi>/curl`: den RÅA **statiska** curl (fristående, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS bär INTE
   med sig ett CA-paket: `fetch_url` skickar `--capath` (autodetektering av Androids trust store: `/system/etc/security/cacerts`
   → APEX conscrypt, `ca_path` åsidosätter). Ingen capath = fel 60. Integriteten är ed25519, certifikatkontrollen är djupförsvar.
 

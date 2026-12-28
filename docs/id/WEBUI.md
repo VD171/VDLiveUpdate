@@ -38,9 +38,9 @@ Konvergensi: `INTERFACES.md` §9 (WEBUI↔ENGINE), §4 (journal.json), §5 (conf
 
 | File | Apa |
 |---|---|
-| `vdlu.js` | komponen - mengekspos `window.VDLU` |
+| `vdlu.js` | komponen yang mengekspos `window.VDLU` |
 | `vdlu.css` | toast progres, banner reboot, tab "Updates" (tema gelap, mewarisi variabel host) |
-| `demo.html` | halaman standalone dengan `ksu.exec` yang di-mock - terbuka di browser, tanpa perangkat |
+| `demo.html` | halaman standalone dengan `ksu.exec` yang di-mock, terbuka di browser, tanpa perangkat |
 
 ## Integrasi ke dalam `index.html` host
 
@@ -94,9 +94,9 @@ WebUI.
 | Fungsi | Melakukan |
 |---|---|
 | `init(opts)` | mengonfigurasi (lihat di atas). Mengembalikan `window.VDLU`. |
-| `onWebUIOpen()` | panggil saat load: menampilkan banner jika `reboot_pending`; menawarkan **Resume** jika ada transaksi non-terminal; dengan `auto_on_webui_open=1` ia menjalankan **auto-update SENYAP** (sebuah `check()` senyap terlebih dahulu; hanya memicu `run`+toast persisten jika `update && fetch>0` - terkini/ahead = hasil inline di panel, nol toast). |
-| `mountUpdatesPanel(el)` | merender tab "Updates" di dalam `el` (id string atau elemen): **Check for update**, **Update now**, toggle `auto_on_webui_open`/`auto_on_reboot`, field boot-retry, select **Network** (`net_policy`: Wi-Fi+mobile / Wi-Fi-saja / mobile-saja) dan field `source`/`channel`/`profile`. |
-| `check()` | menjalankan `update.sh check`; `Promise<{update,from,to,fetch,reboot}>`. |
+| `onWebUIOpen()` | panggil saat load: menampilkan banner jika `reboot_pending`, menawarkan **Resume** jika ada transaksi non-terminal, dengan `auto_on_webui_open=1` ia menjalankan **auto-update SENYAP** (sebuah `check()` senyap terlebih dahulu, hanya memicu `run`+toast persisten jika `update && fetch>0`, selain itu terkini/ahead = hasil inline di panel, nol toast). |
+| `mountUpdatesPanel(el)` | merender tab "Updates" di dalam `el` (id string atau elemen): **Check for update**, **Update now**, toggle `auto_on_webui_open`/`auto_on_reboot`/`silent_update`, field boot-retry, select **Network** (`net_policy`: Wi-Fi+mobile / Wi-Fi-saja / mobile-saja) dan field `source`/`channel`/`profile`. |
+| `check()` | menjalankan `update.sh check`, `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | memicu `run` di background + sebuah toast progres dengan **Cancel**. |
 | `cancel()` | membuat `$VDLU_DIR/cancel` (engine berhenti pada titik aman). |
 | `resume()` | `update.sh resume` + toast (melanjutkan fase saat ini). |
@@ -108,13 +108,13 @@ Toast (overlay sudut, non-blocking) dan banner (atas, persisten) disuntikkan ole
 
 ### Alur state yang direfleksikan toast (journal.json, §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` kapan saja. Toast
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` kapan saja. Toast
 menampilkan **sebuah bar + `phase done/total · current · bytes`**. Terminal:
-- **`DONE`** → toast hijau "v&lt;target&gt; diterapkan".
-- **`PENDING_REBOOT`** (atau `reboot_pending=true`) → toast hijau + **banner persisten** "⚠️ Reboot untuk
-  mengaktifkan `.so` baru (vX)".
+- **`DONE`** → toast hijau "v&lt;target&gt; diterapkan · semua terverifikasi".
+- **`PENDING_REBOOT`** → toast hijau + **banner persisten** "⚠️ Reboot untuk
+  mengaktifkan `.so` baru (vX)". Tombol "x" menutupnya untuk versi itu, dan `silent_update=1` tidak pernah menampilkannya.
 - **`ERROR`** → toast merah dengan alasan (`journal.error`/stderr). Tidak pernah memalsukan keberhasilan.
-- **Cancelled** → "cancelled - N/M, dapat dilanjutkan" + sebuah tombol **Resume**.
+- **Cancelled** → "Dibatalkan · N/M diterapkan · dapat dilanjutkan" + sebuah tombol **Resume**.
 
 ## Menjalankan demo
 
@@ -146,12 +146,12 @@ miliknya sendiri in place. Sebuah fitur widget baru lahir di sini dan mengalir k
 senyap (telah terjadi dalam praktik: sebuah salinan yang di-vendor tertinggal dan kehilangan `net_policy`, toast
 `DEFERRED`, dan field `boot_retry`).
 
-Penjaga: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) menemukan setiap salinan di pohon sumber dan menandai
+Penjaga: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) menemukan setiap salinan di pohon sumber dan menandai
 yang menyimpang dari yang kanonik (hanya `vdlu.js`/`vdlu.css`, keyring adalah "verifikasi, bukan salin").
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 Keyring (`keyring/<id>.pub` RAW 32B) dan engine (`vdlu/update.sh`) memiliki kadens re-vendor-nya sendiri,

@@ -34,7 +34,7 @@ Aşağıdaki CLI imzaları, dosya adları ve JSON anahtarları **değişmezdir**
 gelir).
 
 Repolardan devralınan ilkeler: cihazda **saf POSIX sh** (bashism yok, toybox/busybox + toybox'ın
-`sha256sum`/`gzip`/`base64` + getirilen `curl` + gömülü `ed25519-mini` ile çalışır, ince, bin paketi yok),
+`sha256sum`/`gzip`/`base64`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c` + getirilen `curl` + gömülü `ed25519-mini` ile çalışır, ince, bin paketi yok),
 **sıfır gereksiz yorum**, **her zaman release**, **başarısızlıkta titizlik** (devam ettirilebilir işlem, hiçbir şey
 sahte şekilde "tamamlandı" değil, hiçbir şey kaybolmaz), **hiçbir şey gevşetilmez**.
 
@@ -48,12 +48,13 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   current.json         # manifest of the ACTIVE version (diff base); absent = never updated
   journal.json         # transaction in progress (§4); absent = idle
   cancel               # presence = cancel request (WebUI creates it; engine deletes it on stop)
-  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID)
-  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed)
+  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID + its start time)
+  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed); emptied when the transaction is DONE
   rollback/<version>/<path>   # backup of overwritten files
   staged/<path>.vdlu-new      # REBOOT-hard awaiting swap at boot
   target.json          # PINNED manifest of the in-flight transaction (presence = active transaction; becomes current.json on DONE)
   plan.tsv  plan.del   # engine's internal plan (progress); the WebUI IGNORES it (reads only journal/config/current)
+  target.bak  plan.settled  repair   # target copy, 'live files verified' mark, version to finish after both copies are lost
 ```
 Günlükteki `cancelled:true` = motor bir iptalde durdu (terminal olmayan, devam ettirilebilir bir durum, `error`
 null kalır).
@@ -67,8 +68,8 @@ Modülde vendor edilen motor: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$
 
 | cmd | yapar |
 |---|---|
-| `check` | DIFF: manifesti indirir, karşılaştırır; 1 satırlık bir JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}` yazdırır; hiçbir şeyi değiştirmez. Cihaz beslemenin İLERİSİNDE (indirgeme engellendi, hardened) = İYİ HUYLU bir durum: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (asla "check failed" değil). do_diff rc: 2 fetch/parse, 3 verify/meta, 4 ahead |
-| `run` | tam döngü: DIFF→FETCH→APPLY→COMMIT; `cancel`'ı dikkate alır; ilerlemeyi `journal.json`'a yazar; LIVE uygular, REBOOT-hard'ı hazırlar |
+| `check` | DIFF: manifesti indirir, karşılaştırır, 1 satırlık bir JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}` yazdırır, hiçbir şeyi değiştirmez. Cihaz beslemenin İLERİSİNDE (indirgeme engellendi) = İYİ HUYLU bir durum: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (asla "check failed" değil). do_diff rc: 2 fetch/parse, 3 verify/meta, 4 ahead |
+| `run` | tam döngü: DIFF→FETCH→APPLY→COMMIT; `cancel`'ı dikkate alır, ilerlemeyi `journal.json`'a yazar, LIVE uygular, REBOOT-hard'ı hazırlar |
 | `resume` | `journal.json` işlemini mevcut aşamadan devam ettirir (idempotent) |
 | `boot` | pre-zygote modu: `resume` + `staged/*.vdlu-new`'in TAKASINI yapar (`.so`'yu uygular), `PENDING_REBOOT`→`DONE` kapatır |
 | `status` | `journal.json` yazdırır (veya `{"state":"idle"}`) |
@@ -91,27 +92,31 @@ Blob/manifest kaynağı: yapılandırmadan `source`. `<source>` + `/manifest.jso
   Yola göre varsayılan, asla `reboot`→`live` indirmez.
 - `enc`: `gz` (gzip `-9 -n`, deterministik, cihazda toybox gunzip) yalnızca iyi sıkıştırdığında VE
   boyut önemli olduğunda, `sha256` HER ZAMAN orijinal içeriğindir.
-- `sig`: `sig` alanı OLMADAN kanonik manifestin imzası (verify'nin §4'ü).
+- `sig`: `sig` alanı OLMADAN kanonik manifestin imzası (§6).
 - **Güven çıpası hariç tutma (engine tarafı, VDLU#2):** engine, `vdlu/` altındaki her `files[]`/`delete[]`
   yolunu (kendi `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config'i) plandan DÜŞÜRÜR, asla getirilmez,
   uygulanmaz veya silinmez, imzalı bir besleme onları taşısa bile. Cihazdaki güven çıpası yalnızca tam imzalı
   bir yeniden-flaş ile değişir, ağ üzerinden değil, `vdlu-pack` ayrıca `vdlu/`'yu üretici tarafında hariç
   tutar, bu yüzden bu, sızmış bir imzalama anahtarına karşı ikinci, engine tarafı bir korumadır.
+- **ABI başına plan küçültme (engine tarafı, VDLU#3):** besleme, evrensel tam zip'ten paketlenir (4 ABI'nin tümü: `arm64-v8a`/`armeabi-v7a`/`x86`/`x86_64`), ancak `customize.sh` her kurulumu cihazın kullandığı TEK ABI'ye indirger. Engine, cihazdaki bu tek ABI'yi algılar (`MODULE_DIR` altında `bin/<abi>`, `vdlu/verify/<abi>`, `verify/<abi>`, `lib/<abi>` veya `zygisk/<abi>.so` olarak bulunan, yoksa `getprop ro.product.cpu.abi`) ve bilinen bir ABI bölümü taşıyan ama cihaza ait OLMAYAN her yolu plandan DÜŞÜRÜR, böylece tek ABI'ye budanmış bir kurulum yeniden evrensel tam ağaca (~255 MiB) doğru itilmez. ⛔ **SERT: bu yalnızca bir plan KÜÇÜLTMESİDİR (asla yol eklemez veya değiştirmez) ve `validate_plan`'dan SONRA çalışır, bu yüzden güvenlik kontrolleri her zaman TAM manifesti görür**. Cihazın kendi ABI'sine ait veya ABI'den bağımsız dosyaların kötü niyetli bir güncellemesini gizleyemez. **Fail-SAFE:** ABI algılanamazsa hiçbir şey düşürülmez (önceki gibi davranır). Besleme evrensel ve tam olarak paketlenmeye devam eder (`vdlu-pack` değişmez).
+  Cihazın ayrıca çalıştırdığı ikinci bir ABI (`ro.product.cpu.abilist`), yalnızca sistemin kitaplığı her uygulamaya yüklediği `zygisk/` altında planda kalır, böylece 64 bit sürümün yanındaki 32 bit Zygisk kitaplığı da güncellenir.
 
 ## 4. journal.json (ENGINE yazar, WEBUI okur, ilerleme sözleşmesi)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
-  "phase":"diff|fetch|apply|commit", "state":"PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
+  "phase":"diff|fetch|apply|commit", "state":"DIFFING|PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
   "total":<int>, "done":<int>, "current":"<path>", "bytes":<int>, "reboot_pending":bool,
   "cancelled":bool, "error":"<str|null>", "updated":"<ISO8601>",
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-Durum makinesi (sabit sıra): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
+Durum makinesi (sabit sıra): `DIFFING→PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE` yalnızca HER ŞEYİN yeniden hash'i eşleştiğinde. Hazırlanmış bir REBOOT-hard ⇒ `PENDING_REBOOT` (`DONE`
 değil). `fetch` aşamasından çıkışlar: `ERROR` (sert başarısızlık) veya `DEFERRED` (net_policy indirmeyi engelledi,
 iyi huylu/devam ettirilebilir, bir hata değil).
+
+Her `run`/`resume`, diff aşamasında dursa bile bir bitiş durumunda sona erer: `ERROR` (`error` değeri `offline` veya nedendir) ya da uygulanacak bir şey yoksa `phase:"diff"` ile `DONE`. Meşgul modül (`apply_busy_file`) `DEFERRED` durumunda sona erer.
 
 ## 5. config (key=value, satır başına bir tane, WEBUI'de düzenlenebilir)
 
@@ -123,6 +128,9 @@ channel=stable
 profile=trusted        # trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed, 9a9a824)
 net_policy=any         # any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
 allow_metered=0        # ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
+silent_update=0        # WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
+                       # the update still applies in the background. The bar's per-version "x" dismissal is
+                       # persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
 pubkey_dir=keyring     # relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
 key_id=                # ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
                        # UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
@@ -150,14 +158,16 @@ tüketmeyen** bir tasarım:
   politika-yönlendirmesine saygı duyan bir çekirdek rota araması, paket yok) geçitler, böylece yalnızca ağ ortaya çıktığında
   bir getirme harcar.
 - Deterministik bir başarısızlığı (manifest/sig/indirgeme) ASLA yeniden denemez. Getirmede `--connect-timeout 15`
-  (bir captive portal'da takılmaz). `service.sh` onu arka plana alır (boot asla takılmaz).
+  (bir captive portal'da takılmaz). `boot`'un kendisi post-fs-data'da senkrondur (`.so` değişimi bunu gerektirir), bu yüzden
+  `boot_retry_minutes>0`, http kaynak ve ağ yokken önyükleme bu tavana kadar BEKLER. Bu bekleme kabul edilebilir
+  değilse 0'da bırakın.
 - ⛔ **SERT: `boot_retry_minutes>0` açmak SABIRLI motoru gerektirir** (`net_allowed`+`acquire_lock_try` olan,
   kanonik `da7115f4`+). ÖNCEKİ boot-yeniden-deneme (tüm pencere boyunca kilidi tutar + çevrimdışı kör curl'u yeniden
   dener) **pili TÜKETİR/radyoyu uyandırır**. Yeniden denemeyi eski bir motorda açmak bir ayak kurşunudur.
   Etkinleştirirken mevcut motoru vendor et.
 
 **`net_policy` (any|wifi|mobile):** **İNDİRMEYİ** ağ türüne göre geçitler. `net_type()` `ip route get`'in çıkışını
-sınıflandırır (hücresel arayüz `rmnet/ccmni/v4-*/clat` = mobile, diğer her şey = wifi, çekirdek araması, paket yok).
+sınıflandırır (hücresel arayüz `rmnet`/`ccmni` = mobile, diğer her şey = wifi, bir `v4-<iface>` clat ise temel arayüzü olarak sayılır, çekirdek araması, paket yok).
 `net_allowed()` `net_policy`'ye karşı karşılaştırır ve `do_fetch`'i (bloblar) + sabırlı boot-yeniden-deneme sondasını
 geçitler. **Manifest kontrolü ücretsiz kalır** (küçük → arayüz herhangi bir ağda bir güncelleme bildirir), yalnızca
 indirme izin verilen ağı bekler. İzin verilmeyen bir ağda bir indirme = günlükteki **`DEFERRED`** durumu (ERROR
@@ -198,18 +208,20 @@ bulunan bir blob = indirmeyi atlar.
 
 - Ateşler: `ksu.exec("sh $MODULE_DIR/vdlu/update.sh run")` (arka plan).
 - İlerleme: her ~1s'de hafif bir yoklama `ksu.exec("cat $VDLU_DIR/journal.json")`, `{phase,state,total,done,current,bytes}` oluşturur.
-- Canlılık: günlük 8 tik boyunca yok ⇒ "no response". Günlük 20 tik boyunca DONMUŞ (aynı değerler) ⇒ `lock.d`'yi kontrol eder: canlı = devam eder (1 blob'un yavaş getirilmesi), ölü = hata + Resume. Bu olmadan, getirmenin ortasında ölen bir run toast'ı "updating"de dondururdu.
-- İptal: `ksu.exec("touch $VDLU_DIR/cancel")`.
-- Config: bir "Updates" sekmesinde `$VDLU_DIR/config`'i (key=value) okur/yazar.
+- Canlılık: günlük 8 tik boyunca yok ⇒ "no response". Günlük 20 tik boyunca DONMUŞ (aynı değerler, `DIFFING` sırasında 5 tik) ⇒ `lock.d`'yi ve pid'ini kontrol eder: canlı = devam eder (1 blob'un yavaş getirilmesi), ölü = hata + Resume. Bu olmadan, getirmenin ortasında ölen bir run toast'ı "updating"de dondururdu. ÖNCEKİ bir çalıştırmadan kalan günlük, yenisine verilmiş bir yanıt değildir: başlatma komutu onu döndürür ve yoklama, günlük değişene veya engine sonlanana kadar onu yok sayar.
+- İptal: `ksu.exec("touch $VDLU_DIR/cancel")`. Başlatma komutu önce eskiden kalanı siler, engine de işlem bittiğinde onu temizler.
+- Config: bir "Updates" sekmesinde `$VDLU_DIR/config`'i (key=value) okur/yazar. Aynı anda tek bir yazma yapılır, her biri taze bir okumaya dayanır ve rename ile yerine konur, okuma başarısız olduysa asla yazılmaz. Yorumlar ve bilinmeyen anahtarlar korunur.
 - Toast: çubuk + `phase done/total · current`, `reboot_pending` ile bitişte ⇒ kalıcı bir afiş "reboot to activate the .so".
+- Güncelleme çubuğu (yeniden başlatma afişi): "x" ile kapatılabilir ve kapatma WebUI tarafında saklanır (localStorage, modül başına, hedef sürüme bağlı), böylece WebUI'nin yeniden başlatılmasından etkilenmez. DAHA SONRAKİ bir sürüm çubuğu yeniden gösterir. Config'teki `silent_update` anahtarı (Updates paneli) çubuğu tamamen gizler, ancak güncelleme yine de uygulanır.
 - Auto-open (`auto_on_webui_open=1`): önce SESSİZ bir `check()` yapar (ilerleme toast'ı yok), yalnızca `update && fetch>0` ise `run`+kalıcı toast'ı ateşler. Güncel/ileri/yeni-bir-şey-yok = panelde satır içi bir sonuç, sıfır artık toast. Manuel düğme gibi müdahaleci değil (toast yalnızca gerçek bir indirme olduğunda görünür). curl bootstrap tek seferliktir.
 
-## 10. Demoya entegrasyon (INTEGRATION bileşeni): PARÇACIKLAR, canlı dosyaları düzenlemeyin
+## 10. Host modüle benimseme (ADOPTION): benimseyenin yaptığı bağlantılar
 
-`integration/demo/` içinde, parçacıklar + her birinin nereye gittiğini söyleyen bir `INTEGRATION.md` üretir (uygulamadan):
+VDLU'yu bir modüle vendor etmek, çalışan bir bileşen değil, kopyalanıp yapıştırılacak bir parçacık kümesidir.
+[`docs/QUICKSTART.md`](QUICKSTART.md) adım adım kontrol listesidir ve şunları kapsar:
 - `post-fs-data`/`service.sh`'teki `auto_on_reboot` kancası (pre-zygote → `update.sh boot`) ve `auto_on_webui_open`.
-- `config` varsayılanları + gömülü keyring + vendor etme (`modules/<mod>/vdlu/`).
-- KISMİ varyant (monte edilmiş dizine birleştir).
+- `config` varsayılanları + gömülü keyring + vendor etme (`<module>/vdlu/`).
+- WebUI panelinin bağlanması ve sürüm tarafındaki `vdlu-pack` + `vdlu-sign` + `baseline.json` adımları.
 
 ## 11. Getirilen araç zinciri + baseline (SLIM, Approach B)
 
@@ -222,9 +234,9 @@ ABI'sine kadar budayabilir (`vdlu-verify` mini'yi `<dir>/ed25519-mini` VEYA `<di
 
 **tools-feed** (yalnızca public/https profili): `<tools_source>`'ta sunulur (varsayılan türetilir: `source`'un son
 segmentini `vdlu-tools` ile değiştirir, ör. `https://<user>.github.io/<repo>/vdlu-tools`). İçerir:
-- `tools-manifest.json` - `<abi>/curl` ağacı üzerinde İMZALI bir `vdlu-pack` manifesti, her curl'un `sha256`'sını
+- `tools-manifest.json`: `<abi>/curl` ağacı üzerinde İMZALI bir `vdlu-pack` manifesti, her curl'un `sha256`'sını
   sabitler (aynı `release-2026` anahtarı).
-- `<abi>/curl` - HAM **statik** curl (kendi kendine yeten, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS bir CA paketi
+- `<abi>/curl`: HAM **statik** curl (kendi kendine yeten, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS bir CA paketi
   TAŞIMAZ: `fetch_url` `--capath` geçirir (Android güven deposunun otomatik algılanması: `/system/etc/security/cacerts`
   → APEX conscrypt, `ca_path` geçersiz kılar). capath yok = hata 60. Bütünlük ed25519'dur, sertifika kontrolü derinlemesine savunmadır.
 

@@ -86,10 +86,10 @@ producer/vdlu-keygen <id> ./keys
 
 Dit zendt drie bestanden uit:
 
-- `<id>.pem` - de private sleutel. Houd hem van elk apparaat en buiten elke repo-push
+- `<id>.pem`: de private sleutel. Houd hem van elk apparaat en buiten elke repo-push
   of CI-secret.
-- `<id>.pub` - de PEM publieke sleutel. Alleen pc-zijdig (gebruikt door `vdlu-sign`).
-- `<id>.pub.raw` - de RAUWE publieke sleutel van 32 bytes, voor de keyring van het apparaat.
+- `<id>.pub`: de PEM publieke sleutel. Alleen pc-zijdig (gebruikt door `vdlu-sign`).
+- `<id>.pub.raw`: de RAUWE publieke sleutel van 32 bytes, voor de keyring van het apparaat.
 
 Zie [[Security and Trust Model]] voor waarom de splitsing ertoe doet.
 
@@ -135,7 +135,20 @@ een `sepolicy.rule`) inwisselen zonder extra herstart:
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
-sh "$MODDIR/vdlu/update.sh" boot
+export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
+[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+# auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
+# always swapped in, or they would wait forever. A failed update waits for the user.
+pending=0
+grep '"reboot_pending":true' "$VDLU_DIR/journal.json" 2>/dev/null | grep -qv '"state":"ERROR"' && pending=1
+if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
+	sh "$MODDIR/vdlu/update.sh" boot &
+	engine=$!
+	# Staged files must land before zygote and need no network: wait for them, but never more than 6 s, because every
+	# module shares the time the manager allows here. Any other boot may wait for the network, so it is not waited for.
+	n=0
+	while [ "$pending" = 1 ] && kill -0 "$engine" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.1; n=$((n + 1)); done
+fi
 ```
 
 **Bij WebUI-open** (`auto_on_webui_open`): bedraad het drop-in Updates-paneel in je
@@ -190,6 +203,25 @@ cp ./seed/manifest.json <module>/vdlu/baseline.json
 
 Het is niet-fataal indien afwezig: het apparaat start simpelweg vanaf versie `0` bij de
 eerste update.
+
+## 8. Ruim op bij het verwijderen
+
+De statusmap staat buiten de module, dus de manager verwijdert die niet samen met de module. Zonder opruiming blijven de rollback-kopieën, de downloadcache en het journal op het apparaat staan, en een latere installatie zou dat journal voor het zijne aanzien. Voeg dit toe aan `uninstall.sh`:
+
+```sh
+VDLU_DIR=/data/adb/<module>/vdlu
+case "${VDLU_DIR:-}" in
+  /data/adb/?*/vdlu)
+    if [ -d "$VDLU_DIR" ] && [ ! -L "$VDLU_DIR" ]; then
+      for _v in "$VDLU_DIR"/* "$VDLU_DIR"/.[!.]* "$VDLU_DIR"/..?*; do
+        [ -e "$_v" ] || [ -L "$_v" ] || continue
+        [ "${_v##*/}" = config ] || rm -rf "$_v"
+      done
+    fi ;;
+esac
+```
+
+`config` bevat de keuzes van de gebruiker en is daarom het enige dat blijft.
 
 ---
 

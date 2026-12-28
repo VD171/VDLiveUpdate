@@ -52,13 +52,13 @@ Během vývoje leží stejný skript v `engine/update.sh` v tomto repozitáři, 
 | Sloveso | Dělá | Tiskne |
 |------|------|--------|
 | `check` | DIFF jen pro čtení proti kanálu, nic nemění | `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, nebo `{"update":false,"ahead":true,"from":N,"to":M}` když je zařízení napřed před kanálem (downgrade blokován, neškodné, rc 0) |
-| `run` | plný cyklus LIVE DIFF -> FETCH -> APPLY -> COMMIT, aplikuje soubory LIVE a inscenuje REBOOT-hard, respektuje `cancel` | postup v `journal.json` |
+| `run` | plný cyklus LIVE DIFF -> FETCH -> APPLY -> COMMIT, aplikuje soubory LIVE a připravuje REBOOT-hard, respektuje `cancel` | postup v `journal.json` |
 | `resume` | obnovuje čekající transakci z její aktuální fáze, idempotentní, nikdy nevyměňuje `.so` | aktualizovaný `journal.json` |
-| `boot` | režim pre-zygote, `resume` plus výměna inscenovaného `.so`, uzavírá `PENDING_REBOOT` do `DONE` | aktualizovaný `journal.json` |
+| `boot` | režim pre-zygote, `resume` plus výměna připraveného `.so`, uzavírá `PENDING_REBOOT` do `DONE` | aktualizovaný `journal.json` |
 | `status` | snímek jen pro čtení, nic nemění | `journal.json`, nebo `{"state":"idle"}` když není aktivní žádná transakce |
 | `cancel` | žádá o zastavení, probíhající `run` se zastaví v příštím bezpečném bodě | vytváří `$VDLU_DIR/cancel` |
 
-Bezhlavá aktualizace je `check`, aby se zjistilo, zda něco čeká, `run`, aby se aplikovalo vše, co může jít naživo, pak `boot` při příštím startu, aby se vyměnil jakýkoli inscenovaný `.so` (nebo `resume`, aby se zopakoval odložený fetch). Každé sloveso je bezpečné volat znovu, pád nebo výpadek sítě uprostřed cyklu zanechá obnovitelný žurnál, nikdy napůl aplikovaný modul.
+Bezhlavá aktualizace je `check`, aby se zjistilo, zda něco čeká, `run`, aby se aplikovalo vše, co může jít naživo, pak `boot` při příštím startu, aby se vyměnil jakýkoli připravený `.so` (nebo `resume`, aby se zopakoval odložený fetch). Každé sloveso je bezpečné volat znovu, pád nebo výpadek sítě uprostřed cyklu zanechá obnovitelný žurnál, nikdy napůl aplikovaný modul.
 
 ## JSON stavu
 
@@ -74,8 +74,8 @@ Bezhlavá aktualizace je `check`, aby se zjistilo, zda něco čeká, `run`, aby 
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` se pohybuje v pevném pořadí: `PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
-- `DONE` se dosáhne až poté, co re-hash všeho souhlasí. Inscenovaný soubor REBOOT-hard dává `PENDING_REBOOT`, nikdy falešné `DONE`, spusť `boot`, abys ho dokončil.
+- `state` se pohybuje v pevném pořadí: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- `DONE` se dosáhne až poté, co re-hash všeho souhlasí. Připravený soubor REBOOT-hard dává `PENDING_REBOOT`, nikdy falešné `DONE`, spusť `boot`, abys ho dokončil.
 - `DEFERRED` znamená, že `net_policy` zablokovala stahování, neškodný a obnovitelný stav a nikoli chyba, plán přetrvává a příští `check`/`boot` pokračuje.
 - `ERROR` nese důvod v `error`, aplikované soubory LIVE se vracejí z `rollback/`, modul nikdy nezůstane napůl aplikovaný.
 - `cancelled:true` s `error:null` je čisté zastavení, žurnál zůstává obnovitelný.

@@ -44,14 +44,17 @@ chỗ.
 
 | ENGINE_VERSION | trạng thái |
 |---|---|
-| 10 (hiện tại) | được hỗ trợ - `clear_stale_journal` giờ cũng chạy ở đầu run/resume (không chỉ khi boot), nên một module được reflash lên `versionCode` cao hơn không tiếp tục một plan downgrade cũ trước khi reboot (đóng cửa sổ hoàn nguyên đi trước feed trước khi reboot) |
-| 9 | đã bị thay thế - lệnh `check` luôn trả về JSON phân tích được (`busy`/`offline`/`check_failed`, không bao giờ là phản hồi rỗng) và giới hạn thời gian fetch manifest, nên WebUI vẫn phản hồi trong một check đồng thời |
-| 8 | đã bị thay thế - giảm plan theo ABI (loại bỏ paths của ABI khác để một install đã tỉa theo ABI ngừng tải lại cây universal-full, một sự giảm thuần túy sau `validate_plan`, fail-safe khi ABI của thiết bị không phát hiện được) |
-| 7 | đã bị thay thế - không bao giờ hoàn nguyên một module đi trước feed (`versionCode` được cài đặt trực tiếp làm sàn cho phiên bản "from"), tự phục hồi khi boot cho một plan downgrade cũ |
-| 6 | đã bị thay thế - tự phục hồi khi boot cho journal cũ với `target <= 0` (baseline 0 do một stub đã bị gỡ để lại không còn điều khiển bất kỳ UI hay hành động boot nào) |
-| 5 | đã bị thay thế - loại trừ neo tin cậy phía engine (thư mục `vdlu/` bị bỏ qua ngay cả khi một feed mang nó), giới hạn 128 MiB mỗi tệp / 2 MiB cho manifest |
-| 4 | đã bị thay thế - allowlist `key_id`, từ chối path có dot-segment/trailing-slash, giới hạn kích thước, check-time lock |
-| <= 3 | không hỗ trợ - re-vendor engine hiện tại |
+| 13 (hiện tại) | được hỗ trợ: mọi `run`/`resume` đều kết thúc ở một trạng thái cuối của nhật ký (`ERROR` kèm lý do, `DONE` hoặc `DEFERRED`), yêu cầu hủy hết hiệu lực cùng với giao dịch của chính nó, và các lớp bảo vệ chống cùng phiên bản và hạ cấp vẫn hoạt động khi không có `current.json` |
+| 12 | đã bị thay thế: một `run` hoặc `boot` không có gì để áp dụng không còn để nhật ký kẹt ở `DIFFING`, và một khóa mà tiến trình khác đang chiếm lấy không bao giờ bị nhầm là khóa cũ |
+| 11 | đã bị thay thế: một feed có `version` bằng `versionCode` đã cài đặt không bao giờ được áp dụng lại lên cây đang chạy (`validate_meta` trả về "đã cập nhật" cho cả profile trusted và hardened), nên một feed cùng phiên bản không thể băm lại và ghi đè một thay đổi trên thiết bị, các bản phát hành là bất biến và luôn tăng `versionCode`, nên một feed cùng phiên bản không bao giờ là một bản cập nhật tiến tới hợp lệ |
+| 10 | đã bị thay thế: `clear_stale_journal` giờ cũng chạy ở đầu run/resume (không chỉ khi boot), nên một module được reflash lên `versionCode` cao hơn không tiếp tục một plan downgrade cũ trước khi reboot (đóng cửa sổ hoàn nguyên đi trước feed trước khi reboot) |
+| 9 | đã bị thay thế: lệnh `check` luôn trả về JSON phân tích được (`busy`/`offline`/`check_failed`, không bao giờ là phản hồi rỗng) và giới hạn thời gian fetch manifest, nên WebUI vẫn phản hồi trong một check đồng thời |
+| 8 | đã bị thay thế: giảm plan theo ABI (loại bỏ paths của ABI khác để một install đã tỉa theo ABI ngừng tải lại cây universal-full, một sự giảm thuần túy sau `validate_plan`, fail-safe khi ABI của thiết bị không phát hiện được) |
+| 7 | đã bị thay thế: không bao giờ hoàn nguyên một module đi trước feed (`versionCode` được cài đặt trực tiếp làm sàn cho phiên bản "from"), tự phục hồi khi boot cho một plan downgrade cũ |
+| 6 | đã bị thay thế: tự phục hồi khi boot cho journal cũ với `target <= 0` (baseline 0 do một stub đã bị gỡ để lại không còn điều khiển bất kỳ UI hay hành động boot nào) |
+| 5 | đã bị thay thế: loại trừ neo tin cậy phía engine (thư mục `vdlu/` bị bỏ qua ngay cả khi một feed mang nó), giới hạn 128 MiB mỗi tệp / 2 MiB cho manifest |
+| 4 | đã bị thay thế: allowlist `key_id`, từ chối path có dot-segment/trailing-slash, giới hạn kích thước, check-time lock |
+| <= 3 | không hỗ trợ: re-vendor engine hiện tại |
 
 Bất kỳ thay đổi nào ở verify của engine hoặc logic apply đều tăng `ENGINE_VERSION`.
 
@@ -65,13 +68,13 @@ Một manifest chỉ được chấp nhận nếu **tất cả** những điều
 
 | Trường | Quy tắc | Tại sao |
 |---|---|---|
-| `path` | không tuyệt đối, không có thành phần `..`, không có thành phần `.`, không có `./` ở đầu, không có `/./` nhúng bên trong, không có dấu gạch chéo ở cuối, không có ký tự điều khiển (tab / newline) | một đường dẫn phải ở lại bên trong `MODULE_DIR`; một đường dẫn tuyệt đối hoặc `..` là ghi-bất-cứ-đâu |
-| `sha256` | khớp chính xác `^[0-9a-f]{64}$` | một sha không phải hex nếu không sẽ bị nội suy vào một đường dẫn shell; nó là địa chỉ nội dung, nên nó phải là một hex digest thuần và không gì khác |
+| `path` | không tuyệt đối, không có thành phần `..`, không có thành phần `.`, không có `./` ở đầu, không có `/./` nhúng bên trong, không có dấu gạch chéo ở cuối, không có ký tự điều khiển (tab / newline) | một đường dẫn phải ở lại bên trong `MODULE_DIR`, một đường dẫn tuyệt đối hoặc `..` là ghi-bất-cứ-đâu |
+| `sha256` | khớp chính xác `^[0-9a-f]{64}$` | một sha không phải hex nếu không sẽ bị nội suy vào một đường dẫn shell, nó là địa chỉ nội dung, nên nó phải là một hex digest thuần và không gì khác |
 | `mode` | chỉ bát phân (`[0-7]`) | một chuỗi mode trở thành một đối số `chmod` |
 | `size` | chỉ chữ số, và `<=` trần kích thước của engine | giới hạn lần tải và lần giải nén |
 | `class` | chính xác `live`, `soft` hoặc `reboot` | lớp quyết định một tệp áp dụng live hay được staged để reboot |
 | `enc` | chính xác `raw` hoặc `gz` | encoding quyết định blob có được gunzip hay không |
-| các mục `delete[]` | cùng các quy tắc đường dẫn như trên | một mục `delete[]` điều khiển một lần gỡ bỏ; một `..` không được kiểm tra sẽ là `rm` bên ngoài cây |
+| các mục `delete[]` | cùng các quy tắc đường dẫn như trên | một mục `delete[]` điều khiển một lần gỡ bỏ, một `..` không được kiểm tra sẽ là `rm` bên ngoài cây |
 
 Vì việc này chạy đầu tiên, một manifest bị đầu độc không bao giờ có thể ghi ra ngoài module, không bao giờ xóa ra ngoài module, và không bao giờ chèn một token không phải hex vào một dòng lệnh.
 
@@ -198,7 +201,7 @@ Ngay cả khi sở hữu feed, hoặc ngồi trên đường truyền như một
 - **Ship mã chưa ký tới một bản cài công khai.** `hardened` khiến chữ ký là bắt buộc, và profile fail-closed bằng cách đảo ngược, nên không lỗi gõ hay giá trị băm nát nào hạ cấp điều đó.
 - **Ký một cập nhật module bằng một khóa có độ tin cậy thấp hơn.** `key_id` cập nhật module được ghim vào một danh sách cho phép fail-closed, được kiểm tra trước khi pubkey được chọn, nên một khóa feed fingerprint bị rò rỉ dùng chung keyring không thể ký một bản cập nhật root đầy đủ.
 - **Phục vụ feed đã ký của một module khác ở đây.** Trường `module` đã ký phải bằng `MODID` này.
-- **Cuốn bạn lùi lại.** Hạ cấp bị chặn trong `hardened`.
+- **Cuốn bạn lùi lại.** Hạ cấp bị chặn trong mọi profile.
 - **Làm hỏng một blob mà không bị phát hiện.** Mọi blob đã tải đều được băm lại so với `sha256` của manifest ở cả hai profile. Một lần không khớp sau ba lần thử sẽ hủy pha này mà không áp dụng gì.
 - **Tráo vào một bộ fetch root giả.** `curl` được bootstrap được kiểm tra chữ ký và hash trước khi nó được cài hoặc chạy, ở mọi profile.
 - **Áp dụng dở dang một bản cập nhật hỏng.** Giao dịch chỉ đạt `DONE` khi một lần băm lại mọi thứ đều khớp. Một lần apply thất bại sẽ rollback thay vì ghi đè mà không có bản sao lưu.

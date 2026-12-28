@@ -58,7 +58,7 @@ De sha256 van elke blob wordt na download geverifieerd ongeacht het profiel. Zie
 ## Wat heeft het op het apparaat nodig (afhankelijkheden)?
 
 Heel weinig. Puur POSIX sh (mksh / busybox / toybox) plus toybox' `sha256sum`,
-`gzip`, `base64` en `date`; de ingebedde `ed25519-mini`-verifier; en, alleen voor
+`gzip`, `base64` en `date`, de ingebedde `ed25519-mini`-verifier en, alleen voor
 een `https`-bron, een statische `curl` die eenmaal wordt opgehaald en gecachet in Tier-2.
 Een `file://`-bron heeft helemaal geen curl nodig. Er is **geen afhankelijkheid van `jq`**: de
 engine parst JSON met een gron-achtige flattener geschreven in `awk`. Zie [[Engine]].

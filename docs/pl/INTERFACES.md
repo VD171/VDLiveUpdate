@@ -34,7 +34,7 @@ pasować**. Sygnatury CLI, nazwy plików i klucze JSON poniżej są **niezmienne
 uzgodnienie tutaj).
 
 Zasady odziedziczone z repozytoriów: **czysty POSIX sh** na urządzeniu (bez bashizmów, działa z
-toybox/busybox + `sha256sum`/`gzip`/`base64` z toybox + pobranym `curl` + wbudowanym `ed25519-mini`,
+toybox/busybox + `sha256sum`/`gzip`/`base64`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c` z toybox + pobranym `curl` + wbudowanym `ed25519-mini`,
 oszczędnie, bez pakietu binariów), **zero zbędnych komentarzy**, **zawsze release**, **rygor przy awarii**
 (wznawialna transakcja, nic fałszywie "ukończone", nic nie stracone), **nic nie poluzowane**.
 
@@ -48,12 +48,13 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   current.json         # manifest of the ACTIVE version (diff base); absent = never updated
   journal.json         # transaction in progress (§4); absent = idle
   cancel               # presence = cancel request (WebUI creates it; engine deletes it on stop)
-  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID)
-  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed)
+  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID + its start time)
+  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed); emptied when the transaction is DONE
   rollback/<version>/<path>   # backup of overwritten files
   staged/<path>.vdlu-new      # REBOOT-hard awaiting swap at boot
   target.json          # PINNED manifest of the in-flight transaction (presence = active transaction; becomes current.json on DONE)
   plan.tsv  plan.del   # engine's internal plan (progress); the WebUI IGNORES it (reads only journal/config/current)
+  target.bak  plan.settled  repair   # target copy, 'live files verified' mark, version to finish after both copies are lost
 ```
 `cancelled:true` w journal = engine zatrzymał się na anulowaniu (stan nieterminalny, wznawialny, `error`
 pozostaje null).
@@ -67,8 +68,8 @@ Engine wendorowany w module: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$M
 
 | cmd | robi |
 |---|---|
-| `check` | DIFF: pobiera manifest, porównuje; wypisuje jednowierszowy JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`; nic nie zmienia. Urządzenie PRZED feedem (downgrade zablokowany, utwardzone) = stan ŁAGODNY: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (nigdy "check failed"). rc do_diff: 2 fetch/parse, 3 verify/meta, 4 ahead |
-| `run` | pełny cykl: DIFF→FETCH→APPLY→COMMIT; honoruje `cancel`; zapisuje postęp do `journal.json`; stosuje LIVE, inscenizuje REBOOT-hard |
+| `check` | DIFF: pobiera manifest, porównuje, wypisuje jednowierszowy JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, nic nie zmienia. Urządzenie PRZED feedem (downgrade zablokowany) = stan ŁAGODNY: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (nigdy "check failed"). rc do_diff: 2 fetch/parse, 3 verify/meta, 4 ahead |
+| `run` | pełny cykl: DIFF→FETCH→APPLY→COMMIT, honoruje `cancel`, zapisuje postęp do `journal.json`, stosuje LIVE, przygotowuje REBOOT-hard |
 | `resume` | wznawia transakcję `journal.json` od bieżącej fazy (idempotentnie) |
 | `boot` | tryb pre-zygote: `resume` + wykonuje SWAP plików `staged/*.vdlu-new` (stosuje `.so`), zamyka `PENDING_REBOOT`→`DONE` |
 | `status` | wypisuje `journal.json` (lub `{"state":"idle"}`) |
@@ -91,23 +92,27 @@ Engine wendorowany w module: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$M
   Domyślnie wg path, nigdy nie obniża `reboot`→`live`.
 - `enc`: `gz` (gzip `-9 -n`, deterministyczny, gunzip z toybox na urządzeniu) tylko gdy dobrze się kompresuje ORAZ
   rozmiar jest znaczący, `sha256` jest ZAWSZE z treści oryginalnej.
-- `sig`: podpis manifestu kanonicznego BEZ pola `sig` (§4 verify).
+- `sig`: podpis manifestu kanonicznego BEZ pola `sig` (§6).
 - **Wykluczenie kotwicy zaufania (po stronie engine, VDLU#2):** engine ODRZUCA z planu każdą ścieżkę `files[]`/`delete[]` pod `vdlu/` (własne `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config), nigdy nie pobieraną, stosowaną ani usuwaną, nawet jeśli podpisany feed je niesie. Kotwica zaufania na urządzeniu zmienia się tylko przez pełny podpisany re-flash, nie po kablu, `vdlu-pack` wyklucza `vdlu/` także po stronie producera, więc to druga, po stronie engine, straż przeciw wyciekłemu kluczowi podpisującemu.
+- **Redukcja planu według ABI (po stronie engine, VDLU#3):** feed jest pakowany z zipa universal-full (wszystkie 4 ABI, `arm64-v8a`/`armeabi-v7a`/`x86`/`x86_64`), ale `customize.sh` przycina każdą instalację do JEDYNEGO ABI używanego przez urządzenie. Engine wykrywa to jedno ABI na urządzeniu (to, którego `bin/<abi>`, `vdlu/verify/<abi>`, `verify/<abi>`, `lib/<abi>` lub `zygisk/<abi>.so` istnieje w `MODULE_DIR`, a w przeciwnym razie `getprop ro.product.cpu.abi`) i ODRZUCA z planu każdą ścieżkę z segmentem znanego ABI, które NIE jest ABI urządzenia, dzięki czemu instalacja przycięta do jednego ABI nie jest spychana z powrotem do drzewa universal-full (~255 MiB). ⛔ **HARD: to wyłącznie REDUKCJA planu (nigdy nie dodaje ani nie zmienia ścieżki) i działa PO `validate_plan`, więc kontrole bezpieczeństwa zawsze widzą PEŁNY manifest**. Nie może ukryć złośliwej aktualizacji plików dla ABI urządzenia ani plików niezależnych od ABI. **Fail-SAFE:** jeśli ABI nie da się wykryć, nic nie jest odrzucane (zachowanie jak wcześniej). Feed nadal jest pakowany jako universal-full (bez zmian w `vdlu-pack`).
+  Druga ABI, którą urządzenie także uruchamia (`ro.product.cpu.abilist`), pozostaje w planie tylko w `zygisk/`, skąd system ładuje bibliotekę do każdej aplikacji, więc 32-bitowa biblioteka Zygisk obok 64-bitowej również jest aktualizowana.
 
 ## 4. journal.json (ENGINE zapisuje, WEBUI czyta, kontrakt postępu)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
-  "phase":"diff|fetch|apply|commit", "state":"PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
+  "phase":"diff|fetch|apply|commit", "state":"DIFFING|PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
   "total":<int>, "done":<int>, "current":"<path>", "bytes":<int>, "reboot_pending":bool,
   "cancelled":bool, "error":"<str|null>", "updated":"<ISO8601>",
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-Maszyna stanów (stała kolejność): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
-`DONE` dopiero gdy ponowny hash WSZYSTKIEGO się zgadza. Zainscenizowany REBOOT-hard ⇒ `PENDING_REBOOT` (nie
+Maszyna stanów (stała kolejność): `DIFFING→PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
+`DONE` dopiero gdy ponowny hash WSZYSTKIEGO się zgadza. Zaprzygotowany REBOOT-hard ⇒ `PENDING_REBOOT` (nie
 `DONE`). Wyjścia z fazy `fetch`: `ERROR` (twarda awaria) lub `DEFERRED` (net_policy zablokował pobieranie,
 łagodne/wznawialne, nie błąd).
+
+Każdy `run`/`resume` kończy się stanem końcowym, nawet jeśli zatrzyma się już na etapie diff: `ERROR` (`error` to `offline` albo powód) lub `DONE` z `phase:"diff"`, gdy nie było nic do zastosowania. Zajęty moduł (`apply_busy_file`) kończy w `DEFERRED`.
 
 ## 5. config (key=value, jeden na wiersz, edytowalny w WEBUI)
 
@@ -119,6 +124,9 @@ channel=stable
 profile=trusted        # trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed, 9a9a824)
 net_policy=any         # any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
 allow_metered=0        # ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
+silent_update=0        # WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
+                       # the update still applies in the background. The bar's per-version "x" dismissal is
+                       # persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
 pubkey_dir=keyring     # relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
 key_id=                # ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
                        # UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
@@ -141,18 +149,20 @@ rozładowuje**:
 - **Zero wakelock:** między próbami to `sleep`, który zamarza w deep-sleep → urządzenie śpi normalnie
   (~zero baterii), retry pauzuje i wznawia się, gdy urządzenie już nie śpi.
 - **Zero trzymanego locka:** `acquire_lock_try`+release MIĘDZY próbami (nie trzyma locka podczas oczekiwania) →
-  `run`/ręczny check nigdy nie blokują, jeśli ręczny run zainscenizuje TARGET w międzyczasie, boot się odracza.
+  `run`/ręczny check nigdy nie blokują, jeśli ręczny run zaprzygotowuje TARGET w międzyczasie, boot się odracza.
 - **Nie budzi radia na darmo:** sonda `net_allowed` (przez `net_type`/`ip route get`, kernelowe wyszukiwanie
   trasy respektujące policy-routing Androida, bez pakietu) bramkuje każdą próbę, więc wydaje fetch dopiero gdy sieć się pojawi.
 - NIGDY nie ponawia awarii deterministycznej (manifest/sig/downgrade). `--connect-timeout 15` na fetch (nie
-  zawiesza się na captive portal). `service.sh` przenosi go w tło (boot nigdy się nie zawiesza).
+  zawiesza się na captive portal). Sam `boot` działa synchronicznie w post-fs-data (wymaga tego swap `.so`), więc przy
+  `boot_retry_minutes>0`, źródle http i braku sieci rozruch CZEKA aż do tego limitu. Pozostaw 0, chyba że
+  takie oczekiwanie jest akceptowalne.
 - ⛔ **TWARDE: włączenie `boot_retry_minutes>0` wymaga CIERPLIWEGO engine** (tego z
   `net_allowed`+`acquire_lock_try`, kanoniczny `da7115f4`+). POPRZEDNI boot-retry (trzyma lock przez całe okno +
   ponawia ślepy curl offline) **ROZŁADOWUJE baterię/budzi radio**. Włączenie retry w starym engine to samobój.
   Przy włączaniu wendoruj bieżący engine.
 
 **`net_policy` (any|wifi|mobile):** bramkuje **POBIERANIE** wg typu sieci. `net_type()` klasyfikuje egress
-`ip route get` (interfejs komórkowy `rmnet/ccmni/v4-*/clat` = mobile, wszystko inne = wifi, wyszukiwanie w jądrze,
+`ip route get` (interfejs komórkowy `rmnet`/`ccmni` = mobile, wszystko inne = wifi, a clat `v4-<iface>` liczy się jako jego interfejs bazowy, wyszukiwanie w jądrze,
 bez pakietu). `net_allowed()` porównuje z `net_policy` i bramkuje `do_fetch` (bloby) + sondę cierpliwego
 boot-retry. **Sprawdzenie manifestu pozostaje darmowe** (malutkie → UI zgłasza aktualizację w każdej sieci);
 tylko pobieranie czeka na dozwoloną sieć. Pobieranie w niedozwolonej sieci = stan **`DEFERRED`** w journal (NIE
@@ -193,18 +203,20 @@ pomija pobieranie.
 
 - Wyzwala: `ksu.exec("sh $MODULE_DIR/vdlu/update.sh run")` (background).
 - Postęp: lekki poll `ksu.exec("cat $VDLU_DIR/journal.json")` co ~1s, renderuje `{phase,state,total,done,current,bytes}`.
-- Żywotność: journal nieobecny przez 8 ticków ⇒ "brak odpowiedzi". Journal ZAMROŻONY (te same wartości) przez 20 ticków ⇒ sprawdza `lock.d`: żywy = kontynuuje (wolny fetch 1 bloba), martwy = błąd + Resume. Bez tego run, który zginął w środku fetcha, zamroziłby toast na "aktualizowanie".
-- Cancel: `ksu.exec("touch $VDLU_DIR/cancel")`.
-- Config: czyta/zapisuje `$VDLU_DIR/config` (key=value) w zakładce "Updates".
+- Żywotność: journal nieobecny przez 8 ticków ⇒ "brak odpowiedzi". Journal ZAMROŻONY (te same wartości) przez 20 ticków (5 ticków w stanie `DIFFING`) ⇒ sprawdza `lock.d` i jego pid: żywy = kontynuuje (wolny fetch 1 bloba), martwy = błąd + Resume. Bez tego run, który zginął w środku fetcha, zamroziłby toast na "aktualizowanie". Journal pozostawiony przez POPRZEDNI run nie jest odpowiedzią na nowy: polecenie uruchamiające go zwraca, a poll ignoruje go, dopóki się nie zmieni albo dopóki engine nie przestanie działać.
+- Cancel: `ksu.exec("touch $VDLU_DIR/cancel")`. Polecenie uruchamiające najpierw usuwa pozostałe wcześniejsze żądanie, a engine czyści je po zakończeniu transakcji.
+- Config: czyta/zapisuje `$VDLU_DIR/config` (key=value) w zakładce "Updates". Jeden zapis naraz, każdy na podstawie świeżego odczytu i zatwierdzany przez rename, a nigdy wtedy, gdy ten odczyt się nie powiódł. Komentarze i nieznane klucze zostają zachowane.
 - Toast: pasek + `phase done/total · current`, przy zakończeniu z `reboot_pending` ⇒ trwały baner "zrestartuj, aby aktywować .so".
+- Pasek aktualizacji (baner restartu): można go zamknąć przyciskiem "x", a zamknięcie jest zapamiętywane po stronie WebUI (localStorage, osobno dla modułu, z wersją docelową jako kluczem), więc przetrwa ponowne uruchomienie WebUI. PÓŹNIEJSZA wersja pokazuje pasek ponownie. Przełącznik konfiguracji `silent_update` (panel Updates) całkowicie ukrywa pasek, ale aktualizacja i tak jest stosowana.
 - Auto-open (`auto_on_webui_open=1`): najpierw robi CICHY `check()` (bez toasta postępu), wyzwala `run`+trwały toast tylko jeśli `update && fetch>0`. Aktualne/przed/nic-nowego = wynik inline w panelu, zero resztkowego toasta. Nienachalne jak ręczny przycisk (toast pojawia się tylko przy realnym pobieraniu). Bootstrap curl jest jednorazowy.
 
-## 10. Integracja z demo (komponent INTEGRATION): SNIPPETY, nie edytuj żywych plików
+## 10. Wdrożenie w module hosta (ADOPTION): podłączenia po stronie wdrażającego
 
-Produkuje, w `integration/demo/`, snippety + `INTEGRATION.md` mówiący, gdzie każdy idzie (bez stosowania):
+Wendorowanie VDLU do modułu to zestaw snippetów do skopiowania i wklejenia, a nie działający komponent.
+[`docs/QUICKSTART.md`](QUICKSTART.md) to lista kontrolna krok po kroku, która obejmuje:
 - hook `auto_on_reboot` w `post-fs-data`/`service.sh` (pre-zygote → `update.sh boot`) i `auto_on_webui_open`.
-- domyślne `config` + wbudowany keyring + wendoring (`modules/<mod>/vdlu/`).
-- wariant CZĘŚCIOWY (scalanie do zamontowanego katalogu).
+- domyślne `config` + wbudowany keyring + wendoring (`<module>/vdlu/`).
+- podłączenie panelu WebUI oraz kroki po stronie wydania: `vdlu-pack` + `vdlu-sign` + `baseline.json`.
 
 ## 11. Pobrany toolchain + baseline (SLIM, Podejście B)
 
@@ -217,9 +229,9 @@ verify/<abi>/ed25519-mini, baseline.json}`. **BRAK** `bin/` (openssl/curl/zstd).
 
 **tools-feed** (tylko profil public/https): serwowany pod `<tools_source>` (domyślnie wywiedziony: zamienia
 ostatni segment `source` na `vdlu-tools`, np. `https://<user>.github.io/<repo>/vdlu-tools`). Zawiera:
-- `tools-manifest.json` - PODPISANY manifest `vdlu-pack` nad drzewem `<abi>/curl`, przypinający `sha256`
+- `tools-manifest.json`: PODPISANY manifest `vdlu-pack` nad drzewem `<abi>/curl`, przypinający `sha256`
   każdego curl (ten sam klucz `release-2026`).
-- `<abi>/curl` - SUROWY **statyczny** curl (samodzielny, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS NIE
+- `<abi>/curl`: SUROWY **statyczny** curl (samodzielny, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS NIE
   niesie bundla CA: `fetch_url` przekazuje `--capath` (autowykrywanie trust store Androida: `/system/etc/security/cacerts`
   → APEX conscrypt, `ca_path` nadpisuje). Bez capath = błąd 60. Integralność to ed25519, sprawdzanie certyfikatu to obrona w głąb.
 

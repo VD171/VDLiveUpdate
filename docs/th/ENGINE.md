@@ -33,7 +33,7 @@
 `DIFF -> FETCH -> APPLY -> COMMIT` ในรูปของทรานแซกชันที่กลับมาทำต่อได้ สอดคล้องกับ `INTERFACES.md` (กฎ
 แห่งการบรรจบ)
 
-Pure POSIX sh (mksh/busybox/toybox) **SLIM:** มันพึ่งพาเฉพาะ toybox (`sha256sum`/`gzip`/`base64`/`date`) +
+Pure POSIX sh (mksh/busybox/toybox) **SLIM:** มันพึ่งพาเฉพาะ toybox (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) +
 `ed25519-mini` ที่ฝังไว้ (ed25519 verify, **ไม่มี openssl บนอุปกรณ์**) + `curl` แบบ static ที่ **ดึงมา** ในการอัปเดต
 https ครั้งแรก (WebUI ทำ `fetch()`, คงมันไว้ใน Tier-2, และ `install-tool` ตรวจสอบ
 ลายเซ็น+hash ของมันก่อนใช้งาน) `file://` ไม่ต้องใช้ curl ไม่พึ่งพา `jq` เลย
@@ -50,22 +50,22 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 
 | cmd | ทำอะไร |
 |---|---|
-| `check` | DIFF แบบ read-only; พิมพ์ `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`; ไม่เปลี่ยนแปลงอะไร |
-| `run` | รอบ LIVE เต็ม + stage REBOOT-hard; เคารพ `cancel`; ความคืบหน้าใน `journal.json` |
-| `resume` | ทำทรานแซกชันที่ค้างอยู่ (`target.json`) ต่อจากเฟสปัจจุบัน; idempotent; **ไม่** swap `.so` |
+| `check` | DIFF แบบ read-only, พิมพ์ `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, ไม่เปลี่ยนแปลงอะไร |
+| `run` | รอบ LIVE เต็ม + stage REBOOT-hard, เคารพ `cancel`, ความคืบหน้าใน `journal.json` |
+| `resume` | ทำทรานแซกชันที่ค้างอยู่ (`target.json`) ต่อจากเฟสปัจจุบัน, idempotent, **ไม่** swap `.so` |
 | `boot` | โหมด pre-zygote: resume **+** swap `staged/*.vdlu-new` -> ปิด `PENDING_REBOOT`->`DONE` หากไม่มีทรานแซกชันค้างอยู่ มันจะรันรอบใหม่และ apply ทุกอย่าง (รวมถึง `.so`) ในการ boot ครั้งเดียว |
 | `status` | พิมพ์ `journal.json` (หรือ `{"state":"idle"}`) |
-| `cancel` | สร้าง `$VDLU_DIR/cancel`; `run` ที่กำลังทำงานจะหยุดที่จุดปลอดภัยถัดไป |
+| `cancel` | สร้าง `$VDLU_DIR/cancel`, `run` ที่กำลังทำงานจะหยุดที่จุดปลอดภัยถัดไป |
 
 ## เครื่องจักรสถานะ (journal.json)
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 `DONE` เกิดขึ้นเมื่อ re-hash ของ ทุกอย่าง ตรงกันเท่านั้น หาก REBOOT-hard ใดถูก stage => `PENDING_REBOOT` (ไม่เคย
 เป็น `DONE` ปลอม) `ERROR` เมื่อล้มเหลวใด ๆ, โดยไม่ทำให้โมดูลเสียหาย (ไฟล์ LIVE ที่ apply ไปแล้วจะถูกย้อนกลับ
-จาก `rollback/<v>/`, ไม่มี "ที่ apply ไปครึ่งเดียวแล้วโกหกว่าเสร็จ") ทางออกที่ไม่เป็นอันตรายของเฟส `fetch`: **`DEFERRED`** -
+จาก `rollback/<v>/`, ไม่มี "ที่ apply ไปครึ่งเดียวแล้วโกหกว่าเสร็จ") ทางออกที่ไม่เป็นอันตรายของเฟส `fetch` คือ **`DEFERRED`**:
 การดาวน์โหลดถูกเลื่อนโดย `net_policy` (เครือข่ายไม่อนุญาต), plan/target ยังคงอยู่และกลับมาทำต่อในการ
 check/boot ครั้งถัดไป (WebUI แสดง toast info สีน้ำเงิน "waiting for X network", ไม่ใช่ error)
 
@@ -91,8 +91,12 @@ check/boot ครั้งถัดไป (WebUI แสดง toast info สี�
 - **mkdir-lock `$VDLU_DIR/lock.d`** ทำให้ทำงานแบบ serial (flock ใช้ไม่ได้บน toybox, stale-recovery ด้วย PID) boot-retry
   แบบ PATIENT ไม่ยึด lock ขณะรอ (`acquire_lock_try`+release ระหว่างรอบ) และไม่ยึด
   wakelock จึงประหยัดแบตเตอรี่ crash/network/reboot กลางทาง -> `resume`/`boot` ทำต่อ
+- `boot` ทำงานแบบ **synchronous** ใน post-fs-data (pre-zygote ซึ่งจำเป็นเพื่อให้การ swap `.so` เสร็จก่อนที่โปรเซสใด ๆ
+  จะ map มัน) boot-retry แบบอดทนจะทำงานก็ต่อเมื่อ source ไม่ใช่ file (เป็น http) และ
+  `boot_retry_minutes>0` เท่านั้น โอกาสแฝงที่ boot จะหน่วงมีอยู่เฉพาะในการตั้งค่านั้น
 - **profile=hardened** => `vdlu-verify` จำเป็นบน manifest ก่อนใช้งาน, ล้มเหลว = abort, downgrade ถูกบล็อก
   (version แบบ monotonic) **trusted** => verify เป็น best-effort, แต่ hash ของทุก blob ถูกตรวจสอบ เสมอ
+  การลดเวอร์ชันถูกบล็อกที่นี่เช่นกัน หากต้องการย้อนกลับ ให้ติดตั้งไฟล์ `.zip` เก่า
 - **allowlist ของคีย์ module-update (ทั้งสอง profiles):** `verify_manifest` ปฏิเสธแบบ fail-closed ต่อ manifest ใด ๆ ที่ `key_id` ไม่อยู่ใน allowlist `key_id` ที่กำหนดไว้ (ดู INTERFACES §5/§6) ก่อนที่จะเลือก pubkey ดังนั้นคีย์ที่ความเชื่อถือต่ำกว่าซึ่งเพียงแค่อยู่ใน keyring (เช่น คีย์ fingerprint-feed) จึงไม่มีทางเซ็นการอัปเดต flashless root ได้ ปลอดภัยโดยปริยายเมื่อไม่ได้ตั้งค่า: keyring คีย์เดียว = เฉพาะคีย์เดียวนั้น, keyring หลายคีย์ = ปฏิเสธจนกว่าจะปักหมุด `key_id`
 - **การกัน trust anchor (VDLU#2):** engine เพิกเฉยทุก path `vdlu/` ใน plan ที่ fetch มา (`update.sh`,
   `vdlu-verify`, `verify/*`, `keyring/*`, config) โดยไม่เคย fetch, apply, หรือลบ แม้ว่าฟีดที่เซ็นแล้วจะพกมันมา
@@ -119,16 +123,16 @@ Flattener สไตล์ gron ใน `awk` (pure POSIX: `substr`/`index`/`gsub`
 
 | ไฟล์ | บทบาท |
 |---|---|
-| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/...; ดู INTERFACES §5) |
-| `current.json` | manifest ของเวอร์ชัน ACTIVE (diff base); absent = ไม่เคยอัปเดต |
-| `target.json` | manifest ที่ปักไว้ของทรานแซกชันที่กำลังดำเนินอยู่ (presence = active transaction); กลายเป็น `current.json` เมื่อ `DONE` |
+| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/..., ดู INTERFACES §5) |
+| `current.json` | manifest ของเวอร์ชัน ACTIVE (diff base), absent = ไม่เคยอัปเดต |
+| `target.json` | manifest ที่ปักไว้ของทรานแซกชันที่กำลังดำเนินอยู่ (presence = active transaction), กลายเป็น `current.json` เมื่อ `DONE` |
 | `plan.tsv` / `plan.del` | plan + ความคืบหน้าต่อไฟล์ (st) / path ที่จะลบ |
 | `journal.json` | ความคืบหน้าสำหรับ WebUI (สร้างใหม่ในทุกการเปลี่ยนสถานะ) |
 | `blobs/<sha256>` | cache ของเนื้อหาต้นฉบับที่ verified แล้ว |
-| `rollback/<version>/<path>` | backup ของไฟล์ที่ถูกเขียนทับ (undo; เก็บ 3 ตัวสุดท้าย) |
+| `rollback/<version>/<path>` | backup ของไฟล์ที่ถูกเขียนทับ (undo, เก็บ 3 ตัวสุดท้าย) |
 | `staged/<path>.vdlu-new` | REBOOT-hard ที่รอ swap ตอน boot |
-| `lock.d/` | mkdir-lock (flock ใช้ไม่ได้บน toybox; stale-recovery ด้วย PID) |
-| `tools/<abi>/curl` | curl แบบ static ที่ดึงมา (slim bootstrap); คงอยู่ข้ามการอัปเดต |
+| `lock.d/` | mkdir-lock (flock ใช้ไม่ได้บน toybox, stale-recovery ด้วย PID) |
+| `tools/<abi>/curl` | curl แบบ static ที่ดึงมา (slim bootstrap), คงอยู่ข้ามการอัปเดต |
 | `cancel` | คำขอยกเลิก |
 
 <!-- doc-footer -->

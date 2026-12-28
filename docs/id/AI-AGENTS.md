@@ -74,7 +74,7 @@ Pembaruan headless adalah `check` untuk melihat apakah ada yang tertunda, `run` 
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` bergerak dalam urutan tetap: `PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- `state` bergerak dalam urutan tetap: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
 - `DONE` tercapai hanya setelah hash ulang atas segalanya cocok. Berkas REBOOT-hard yang dipanggungkan menghasilkan `PENDING_REBOOT`, tidak pernah `DONE` palsu, jalankan `boot` untuk menyelesaikannya.
 - `DEFERRED` berarti `net_policy` memblokir unduhan, keadaan jinak dan dapat dilanjutkan dan bukan error, rencana tetap ada dan `check`/`boot` berikutnya melanjutkan.
 - `ERROR` membawa alasan di `error`, berkas LIVE yang diterapkan dikembalikan dari `rollback/`, modul tidak pernah dibiarkan separuh diterapkan.

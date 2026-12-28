@@ -33,7 +33,7 @@
 `DIFF -> FETCH -> APPLY -> COMMIT` 周期实现为一个可恢复的事务。遵从 `INTERFACES.md`（收敛
 法则）。
 
-纯 POSIX sh（mksh/busybox/toybox）。**SLIM：** 它仅依赖 toybox（`sha256sum`/`gzip`/`base64`/`date`）+
+纯 POSIX sh（mksh/busybox/toybox）。**SLIM：** 它仅依赖 toybox（`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`）+
 内嵌的 `ed25519-mini`（ed25519 verify，**设备上无 openssl**）+ 在首次 https 更新时**抓取**的一个
 静态 `curl`（WebUI 执行 `fetch()`，将其持久化到 Tier-2，而 `install-tool` 在使用前验证其
 签名+哈希）。`file://` 不需要 curl。对 `jq` 零依赖。
@@ -60,12 +60,12 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 ## 状态机（journal.json）
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 `DONE` 仅当对所有内容的重新哈希匹配时。若任何 REBOOT-hard 被暂存 ⇒ `PENDING_REBOOT`（绝不是虚假的
 `DONE`）。任何失败时 `ERROR`，而不损坏模块（已应用的 LIVE 文件从 `rollback/<v>/` 回滚，
-没有任何“半应用却对此撒谎”的东西）。`fetch` 阶段的良性退出：**`DEFERRED`** -
+没有任何“半应用却对此撒谎”的东西）。`fetch` 阶段的良性退出是 **`DEFERRED`**：
 下载被 `net_policy` 延迟（网络不被允许），plan/target 持久化且它在下一次
 check/boot 时恢复（WebUI 显示一个蓝色 info toast“等待 X 网络”，而非错误）。
 
@@ -90,8 +90,12 @@ check/boot 时恢复（WebUI 显示一个蓝色 info toast“等待 X 网络”�
 - **mkdir-lock `$VDLU_DIR/lock.d`** 进行串行化（flock 在 toybox 上不可行，按 PID 恢复过期锁）。
   耐心 boot-retry 在等待期间既不持有锁（各次尝试之间 `acquire_lock_try`+release）也不持有
   wakelock，因此省电。中途崩溃/网络/重启 → `resume`/`boot` 继续。
+- `boot` 在 post-fs-data 中**同步**运行（pre-zygote，必须如此，才能让 `.so` 的交换在任何进程映射它之前完成）。
+  耐心 boot-retry 仅在使用非 file（http）源**且** `boot_retry_minutes>0` 时才会启用。
+  只有在这种配置下，才存在潜在的启动停顿。
 - **profile=hardened** ⇒ 使用前在清单上强制 `vdlu-verify`，失败 = abort，降级被阻止
   （单调版本）。**trusted** ⇒ verify 尽力而为，但每个 blob 的哈希始终被检查。
+  这里同样阻止降级: 要回退，请安装旧版 `.zip`。
 - **module-update 密钥 allowlist（两个 profiles）：** `verify_manifest` 在 pubkey 选取之前，fail-closed 地拒绝任何 `key_id` 不在已配置 `key_id` allowlist（见 INTERFACES §5/§6）中的清单，因此仅仅待在 keyring 中的较低信任密钥（例如一个 fingerprint-feed 密钥）绝不能签署 flashless root 更新。未设置时默认安全：单密钥 keyring = 仅那一个密钥，多密钥 keyring = 在 `key_id` 被固定前拒绝。
 - **信任锚排除（VDLU#2）：** engine 会忽略一个被抓取计划中的每一个 `vdlu/` path（`update.sh`、`vdlu-verify`、`verify/*`、`keyring/*`、config）。它们从不被抓取、应用或删除，即使一个已签名的 feed 携带它们。一个 feed 绝不能交换设备上的 verifier 或签名密钥，信任锚只通过一次完整的已签名 re-flash 才改变，因此一个泄露的签名密钥无法通过网络持久化 root。
 - **忙时延迟（opt-in `apply_busy_file`）：** 当 `apply_busy_file` 被设置（一个宿主模块在其自身操作期间触碰的绝对 path，例如一个正在运行的 backup），只要该 path 存在，APPLY 就被延迟，因此更新绝不会在操作中途交换模块文件。blob 已被抓取，因此下一次触发时应用而无需重新下载。

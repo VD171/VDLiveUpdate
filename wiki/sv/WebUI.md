@@ -31,7 +31,7 @@ Den är **ren JavaScript**: inget ramverk, inget byggsteg, ingen CDN. Tre filer:
 
 | Fil | Vad det är |
 |---|---|
-| `vdlu.js` | widgeten; exponerar `window.VDLU` |
+| `vdlu.js` | widgeten, exponerar `window.VDLU` |
 | `vdlu.css` | stilarna för toasten, bannern och panelen (mörkt tema, ärver värdens CSS-variabler) |
 | `demo.html` | en fristående sida som härmar enhetsbryggan så att hela gränssnittet körs i en vanlig webbläsare |
 
@@ -59,7 +59,7 @@ Några konkreta anrop:
 - **Starta en uppdatering:** `update.sh run` startas i **bakgrunden** (`(... &)`) så att gränssnittet aldrig blockeras av en lång nedladdning.
 - **Läs förlopp:** en lätt pollning (ungefär en gång per sekund) av `cat $VDLU_DIR/journal.json`.
 - **Avbryt:** `touch $VDLU_DIR/cancel` (motorn stannar vid nästa säkra punkt).
-- **Konfiguration:** läs och skriv `$VDLU_DIR/config` (key=value), bevara ordning och okända nycklar och vidrör bara de nycklar användaren ändrade.
+- **Konfiguration:** läs och skriv `$VDLU_DIR/config` (key=value), bevara ordning, kommentarer och okända nycklar och vidrör bara de nycklar användaren ändrade. Varje skrivning utgår från en ny läsning, och inget skrivs när den läsningen misslyckades.
 
 Om värden skickar sina egna `exec`-, `toast`- och `confirm`-hjälpfunktioner till `init()`, dirigerar widgeten genom värdens egen serialiserade kommandokö och visuella element, så att den ser ut och beter sig som resten av det WebUI:t. Om de utelämnas faller widgeten tillbaka på att anropa `ksu.exec` direkt och injicerar sin egen mini-toast.
 
@@ -70,24 +70,24 @@ Om värden skickar sina egna `exec`-, `toast`- och `confirm`-hjälpfunktioner ti
 När en uppdatering väl körs visar widgeten en icke-blockerande hörntoast och pollar `journal.json`. Toasten speglar motorns tillståndsmaskin:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-Den renderar en förloppsindikator plus en rad med `phase done/total - current file - bytes`, och bär en **Cancel**-knapp hela vägen. Sluttillstånden får vart och ett sin egen behandling:
+Den renderar en förloppsindikator plus en rad med `phase done/total · current file · bytes`, och bär en **Cancel**-knapp hela vägen. Sluttillstånden får vart och ett sin egen behandling:
 
-- **DONE** -> en grön toast, "vX applied - all verified".
+- **DONE** -> en grön toast, "vX tillämpad · allt verifierat".
 - **PENDING_REBOOT** -> en grön toast plus en bestående omstartsbanner (nedan).
 - **ERROR** -> en röd toast med orsaken från `journal.error` eller stderr, som erbjuder Retry. Den fejkar aldrig framgång.
-- **Cancelled** -> en gul toast, "cancelled - N/M applied, resumable", som erbjuder **Resume**.
-- **DEFERRED** -> en mjuk blå info-toast, "download deferred, waiting for the allowed network". Detta är en ofarlig väntan på grund av nätverkspolicyn, inte ett fel. Det återupptas vid nästa kontroll eller boot på rätt nätverk.
+- **Cancelled** -> en gul toast, "Avbruten · N/M tillämpade · kan återupptas", som erbjuder **Resume**.
+- **DEFERRED** -> en mjuk blå info-toast, "Nedladdning uppskjuten · väntar på tillåtet nätverk, återupptas vid nästa kontroll". Detta är en ofarlig väntan på grund av nätverkspolicyn, inte ett fel. Det återupptas vid nästa kontroll eller boot på rätt nätverk.
 
-Pollningen är defensiv. En halvskriven journal (motorn skriver samtidigt) ignoreras för den tickningen i stället för att feltolkas. Om journalen försvinner efter att förlopp setts betyder det att committen rensade den: widgeten rapporterar DONE. Om journalen är frånvarande från start i 8 tickningar rapporterar den "no response". Och om journalen fryser på samma värden i 20 tickningar kontrollerar widgeten motorns `lock.d`: om låset lever är det bara en långsam hämtning av en enda blob och toasten fortsätter vänta. Om låset är dött dog körningen mitt i, så widgeten lyfter fram ett fel med en Resume-knapp i stället för att snurra på "updating" för alltid.
+Pollningen är defensiv. En halvskriven journal (motorn skriver samtidigt) ignoreras för den tickningen i stället för att feltolkas. En slutförd uppdatering lämnar alltid en DONE-journal, så en journal som försvinner efter att förlopp setts betyder att motorn släppte transaktionen: widgeten kör `check` och rapporterar vad som gäller nu, aldrig en framgång den inte kan bevisa. Om journalen är frånvarande från start i 8 tickningar rapporterar den "no response", såvida inte motorn fortfarande håller sitt lås. Och om journalen fryser på samma värden i 20 tickningar kontrollerar widgeten motorns `lock.d` och dess pid: om motorn lever är det bara en långsam hämtning av en enda blob och toasten fortsätter vänta. Om den är död dog körningen mitt i, så widgeten lyfter fram ett fel med en Resume-knapp i stället för att snurra på "updating" för alltid.
 
 ---
 
 ## Omstartsbannern
 
-Vissa filer kan inte bytas ut på ett aktivt system: en `.so`, ett `/system`-överlägg, en `sepolicy.rule`. Motorn förbereder dessa och markerar transaktionen `PENDING_REBOOT`. Widgeten visar sedan en **bestående toppbanner**: "Reboot to activate the new `.so` (vX)". Den stannar tills de förberedda filerna byts in vid nästa boot. Vid WebUI-öppning omvärderas bannern från journalen, så att en användare som stänger och öppnar gränssnittet igen fortfarande ser den. Se [[Reboot Handling]] för vad som händer vid boot.
+Vissa filer kan inte bytas ut på ett aktivt system: en `.so`, ett `/system`-överlägg, en `sepolicy.rule`. Motorn förbereder dessa och markerar transaktionen `PENDING_REBOOT`. Widgeten visar sedan en **bestående toppbanner**: "Reboot to activate the new `.so` (vX)". Den stannar tills de förberedda filerna byts in vid nästa boot, om inte användaren stänger den med "x" (det sparas för den versionen) eller slår på **Silent update**. Vid WebUI-öppning omvärderas bannern från journalen, så att en användare som stänger och öppnar gränssnittet igen fortfarande ser den. Se [[Reboot Handling]] för vad som händer vid boot.
 
 Notera att bannern utgår från sluttillståndet `PENDING_REBOOT`, inte från `reboot_pending`-flaggan (som blir sann så fort någon `.so` kommer in i planen). Det håller bannern från att dyka upp mitt i körningen innan något faktiskt är förberett.
 
@@ -104,6 +104,7 @@ Notera att bannern utgår från sluttillståndet `PENDING_REBOOT`, inte från `r
 **Automatisering** (oberoende växlingar, var och en skriven till `config` i det ögonblick den vänds)
 - **On WebUI open** (`auto_on_webui_open`) -> kör en tyst uppdatering när gränssnittet öppnas.
 - **On reboot** (`auto_on_reboot`) -> tillämpa före zygote vid boot.
+- **Silent update** (`silent_update`) -> tillämpa i bakgrunden utan att visa omstartsfältet.
 - **Boot retry every (s)** och **Boot retry up to (min)** -> numeriska fält för att försöka hämta ett manifest igen när enheten bootar offline.
 
 **Källa**
@@ -182,10 +183,10 @@ Värden behöver bara tillhandahålla Tier-2-sökvägarna och allokera en tom `<
 
 | Funktion | Gör |
 |---|---|
-| `init(opts)` | konfigurera widgeten; returnerar `window.VDLU` |
+| `init(opts)` | konfigurera widgeten, returnerar `window.VDLU` |
 | `onWebUIOpen()` | anropa vid laddning: banner, Resume-erbjudande och tyst automatisk uppdatering |
 | `mountUpdatesPanel(el)` | rendera Updates-panelen in i `el` (id-sträng eller element) |
-| `check()` | kör `update.sh check`; `Promise<{update, from, to, fetch, reboot}>` |
+| `check()` | kör `update.sh check`, `Promise<{update, from, to, fetch, reboot}>` |
 | `startUpdate()` | avfyra `run` i bakgrunden plus förloppstoasten med Cancel |
 | `cancel()` | skapa `$VDLU_DIR/cancel` (motorn stannar vid en säker punkt) |
 | `resume()` | återuppta den aktuella transaktionen plus en toast |

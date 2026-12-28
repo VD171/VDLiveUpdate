@@ -37,7 +37,7 @@
 
 特别是，这里没有 `jq`。VDLU 用一个小巧的、gron 风格、用 `awk` 写成的扁平化器来解析 `manifest.json`：它逐字符遍历 JSON，为每个叶子发出一行 `path<TAB>value`（例如 `files/0/sha256<TAB>ab..` 或 `version<TAB>6`）。shell 随后用 `grep` 和 `cut` 读取这些行。这在紧凑的和美化打印的 JSON 上都有效，而且它从不去调用一个根本不存在的 JSON 工具。
 
-引擎只依赖 toybox 已经自带的东西（`sha256sum`、`gzip`/`gunzip`、`base64`、`date`）、内嵌的 `ed25519-mini` 校验器，以及对于 `https://` feed，一个被拉取并校验一次的小型静态 `curl`。一个 `file://` feed 则完全不需要 `curl`。
+引擎只依赖 toybox 已经自带的东西（`sha256sum`、`gzip`/`gunzip`、`base64`、`date`、`awk`、`sed`、`grep -o`、`find`、`head -c`、`tail -c`、`wc -c`）、内嵌的 `ed25519-mini` 校验器，以及对于 `https://` feed，一个被拉取并校验一次的小型静态 `curl`。一个 `file://` feed 则完全不需要 `curl`。
 
 ## 六个命令
 
@@ -66,7 +66,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 每个 `run` 都会经过一个固定的状态机，记录在 `journal.json` 中，以便 WebUI（和你）可以观察它：
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 **DIFF。**引擎下载 `manifest.json`，校验每个字段（见下文及 [[Security and Trust Model]]），并把已签名的目标目录树与 `current.json`（已安装版本的清单）做 diff。结果是一个写入 `plan.tsv` 的按文件计划：每个文件一行，承载其 class、目标哈希、mode 和进度状态。已处于目标哈希的文件会被标记为跳过。
@@ -91,6 +91,7 @@ fetch 受网络策略控制：一个 feed 可以被限制为仅 Wi-Fi、仅移�
 - **没有东西会丢失。**每个文件在被覆盖之前都会备份到 `rollback/<version>/`，并保留最近三个版本。如果一次应用失败，live 文件会从备份恢复，模块绝不会在半应用的同时对此撒谎。如果备份步骤失败，`apply_live` 会直接中止，而不是在没有退路的情况下覆盖。
 - **一切都是原子的。**新内容经由 `rename`/`mv` 覆盖到目标上落地，因此读者看到的要么是旧文件、要么是新文件，绝不会是一次被截断的写入。
 - **崩溃或被杀后可续传。**一次崩溃、一次掉线或中途重启会留下一个有效的日志，`resume`（或 `boot`）会从记录的阶段续接。该设计假定它会被中断。
+- **重启前发生的事会被尊重。** 如果文件在应用之后发生变化，因为你编辑了它，或模块重写了自己的 `module.prop`，该文件会被保留，更新仍会完成。丢失或被清零的文件会被恢复。固定的清单有一份副本 `target.bak`，如果两份都损坏，会从已签名的 feed 重新获取同一版本并完成，而不是报告为已是最新。
 - **干净地降级。**缺失的二进制、掉线的网络或满了的磁盘，会在 stderr 上产生一个清晰的错误，并在日志中产生 `state:ERROR`，而不会损坏模块。
 - **信任锚被排除（`ENGINE_VERSION` 5）。**引擎会忽略一个被抓取计划中的每一个 `vdlu/` path（它自己的 `update.sh`、`vdlu-verify`、`verify/` 二进制、keyring 和 config），因此一个 feed 绝不能通过网络交换校验器或签名密钥。信任锚只通过一次完整的已签名 re-flash 才改变。参见 [[Security and Trust Model]]。
 - **当模块繁忙时更新会延迟。**当可选的 `apply_busy_file` 被设置为一个宿主模块在其自身操作期间触碰的绝对 path（例如一个正在运行的 backup），只要该 path 存在，APPLY 就会等待，因此文件绝不会在操作中途被交换。blob 已被抓取，因此下一次触发时应用而无需重新下载。
@@ -132,7 +133,7 @@ vdlu-verify <manifest.json> <keyring_dir>
 | `target.json` | 进行中事务的固定清单。它的存在标志着一笔活动事务；在 `DONE` 时它成为 `current.json` |
 | `plan.tsv` / `plan.del` | 按文件的计划与进度，以及要删除的路径列表 |
 | `journal.json` | 给 WebUI 的进度，在每次状态变化时重写 |
-| `blobs/<sha256>` | 已验证、已解压的原始内容缓存 |
+| `blobs/<sha256>` | 已验证、已解压的原始内容缓存，事务完成后清空 |
 | `rollback/<version>/<path>` | 被覆盖文件的备份；保留最近三个版本 |
 | `staged/<path>.vdlu-new` | 等待启动时交换的 reboot 类文件 |
 | `lock.d/` | mkdir 锁 |

@@ -137,7 +137,7 @@ VDLiveUpdate est un projet indépendant et non officiel, non affilié ni approuv
 « Android » est une marque de Google LLC, « KernelSU », « Magisk » et « APatch » sont les marques de leurs
 auteurs respectifs. VDLU s'exécute entièrement sur votre appareil et sur votre propre hôte de release.
 
-## Tags
+## Étiquettes
 
 `VDLU` `flashless-update` `incremental-update` `KernelSU` `Magisk` `APatch` `module-update` `ed25519` `content-addressed` `OTA` `self-update` `Android` `VDLiveUpdate`
 

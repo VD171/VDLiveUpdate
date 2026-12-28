@@ -84,10 +84,10 @@ producer/vdlu-keygen <id> ./keys
 
 これは三つのファイルを出力します:
 
-- `<id>.pem` - 秘密鍵。すべての端末から遠ざけ、あらゆるリポジトリの push や CI シークレットから
+- `<id>.pem`: 秘密鍵。すべての端末から遠ざけ、あらゆるリポジトリの push や CI シークレットから
   外しておいてください。
-- `<id>.pub` - PEM 公開鍵。PC 側のみ(`vdlu-sign` が使用)。
-- `<id>.pub.raw` - 生の 32 バイト公開鍵。端末キーリング用。
+- `<id>.pub`: PEM 公開鍵。PC 側のみ(`vdlu-sign` が使用)。
+- `<id>.pub.raw`: 生の 32 バイト公開鍵。端末キーリング用。
 
 なぜ分離が重要かは [[Security and Trust Model]] を参照してください。
 
@@ -133,7 +133,20 @@ verify はベストエフォートですが、すべての blob の sha256 は�
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
-sh "$MODDIR/vdlu/update.sh" boot
+export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
+[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+# auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
+# always swapped in, or they would wait forever. A failed update waits for the user.
+pending=0
+grep '"reboot_pending":true' "$VDLU_DIR/journal.json" 2>/dev/null | grep -qv '"state":"ERROR"' && pending=1
+if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
+	sh "$MODDIR/vdlu/update.sh" boot &
+	engine=$!
+	# Staged files must land before zygote and need no network: wait for them, but never more than 6 s, because every
+	# module shares the time the manager allows here. Any other boot may wait for the network, so it is not waited for.
+	n=0
+	while [ "$pending" = 1 ] && kill -0 "$engine" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.1; n=$((n + 1)); done
+fi
 ```
 
 **On WebUI open**(`auto_on_webui_open`): `webroot/index.html` でドロップイン型の Updates パネルを
@@ -186,6 +199,25 @@ cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 これはなくても致命的ではありません。端末は単に初回更新時にバージョン `0` から始めます。
+
+## 8. アンインストール時にクリーンアップする
+
+状態ディレクトリはモジュールの外にあるため、マネージャーはモジュールと一緒に削除しません。クリーンアップしないと、rollback のコピー、ダウンロードキャッシュ、journal がデバイスに残り、後のインストールがその journal を自分のものとして扱ってしまいます。次を `uninstall.sh` に追加してください。
+
+```sh
+VDLU_DIR=/data/adb/<module>/vdlu
+case "${VDLU_DIR:-}" in
+  /data/adb/?*/vdlu)
+    if [ -d "$VDLU_DIR" ] && [ ! -L "$VDLU_DIR" ]; then
+      for _v in "$VDLU_DIR"/* "$VDLU_DIR"/.[!.]* "$VDLU_DIR"/..?*; do
+        [ -e "$_v" ] || [ -L "$_v" ] || continue
+        [ "${_v##*/}" = config ] || rm -rf "$_v"
+      done
+    fi ;;
+esac
+```
+
+`config` にはユーザーの選択が入っているため、これだけが残ります。
 
 ---
 

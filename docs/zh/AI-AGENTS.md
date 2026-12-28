@@ -74,7 +74,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` 按固定顺序移动：`PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`。
+- `state` 按固定顺序移动：`DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`。
 - `DONE` 只有在对一切重新哈希都匹配后才达到。一个已编排的 REBOOT-hard 文件产生 `PENDING_REBOOT`，绝不是假的 `DONE`，运行 `boot` 来完成它。
 - `DEFERRED` 表示 `net_policy` 阻止了下载，是一个良性且可恢复的状态而非错误，计划持续存在，下一次 `check`/`boot` 继续。
 - `ERROR` 在 `error` 中携带原因，已应用的 LIVE 文件从 `rollback/` 回退，模块绝不会被留在半应用状态。

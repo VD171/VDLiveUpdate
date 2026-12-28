@@ -43,7 +43,7 @@ Každému souboru ve feedu je přiřazena třída. Producer ji může nastavit e
 
 **LIVE** je běžný případ: aktiva web UI, binární soubory, skripty čtené na vyžádání, konfigurační soubory, `module.prop` a cokoli jiného nezachyceného pravidly níže. Živý soubor se zálohuje a pak atomicky přejmenuje přes cíl, zatímco systém běží. Žádný restart a změna je v platnosti ve chvíli, kdy rename přistane.
 
-**SOFT** jsou vlastní skripty životního cyklu modulu: `service.sh`, `post-fs-data.sh` a `boot-completed.sh`. Ty se aplikují naostro přesně jako soubory LIVE, takže nová kopie je už na disku. Důvod, proč dostávají vlastní třídu, je, že běžící systém již starou kopii tento boot provedl. Nová prostě běží příští boot, bez inscenace a bez banneru. Není co odkládat, jen přirozené předání.
+**SOFT** jsou vlastní skripty životního cyklu modulu: `service.sh`, `post-fs-data.sh` a `boot-completed.sh`. Ty se aplikují naostro přesně jako soubory LIVE, takže nová kopie je už na disku. Důvod, proč dostávají vlastní třídu, je, že běžící systém již starou kopii tento boot provedl. Nová prostě běží příští boot, bez příprava a bez banneru. Není co odkládat, jen přirozené předání.
 
 **REBOOT-hard** je malá sada, která se nemůže změnit pod běžícím systémem:
 
@@ -51,7 +51,7 @@ Každému souboru ve feedu je přiřazena třída. Producer ji může nastavit e
 - soubory overlaye `/system`, protože overlay se mountuje při bootu;
 - soubory `sepolicy.rule`, protože SELinux politika se načítá brzy.
 
-Soubor REBOOT-hard se nikdy nezapíše přes svůj živý inode, zatímco systém běží. Přepsání `.so`, které zygote již namapoval, je způsob, jak získat pády a nekonzistentní stav. Místo toho se nový obsah **inscenuje** vedle adresáře stavu a vymění při příštím bootu, dříve než ho cokoli může namapovat.
+Soubor REBOOT-hard se nikdy nezapíše přes svůj živý inode, zatímco systém běží. Přepsání `.so`, které zygote již namapoval, je způsob, jak získat pády a nekonzistentní stav. Místo toho se nový obsah **připravuje** vedle adresáře stavu a vymění při příštím bootu, dříve než ho cokoli může namapovat.
 
 ## Cesta k třídě, na první pohled
 
@@ -59,9 +59,9 @@ Engine odvozuje třídu z cesty takto:
 
 | Vzor cesty | Třída | Aplikováno |
 |---|---|---|
-| `zygisk/**`, `**/zygisk/**` (soubory `.so`) | REBOOT-hard | inscenováno, vyměněno pre-zygote při bootu |
-| `system/**` (overlay) | REBOOT-hard | inscenováno, vyměněno při bootu |
-| `*.rule` (sepolicy) | REBOOT-hard | inscenováno, vyměněno při bootu |
+| `zygisk/**`, `**/zygisk/**` (soubory `.so`) | REBOOT-hard | připraveno, vyměněno pre-zygote při bootu |
+| `system/**` (overlay) | REBOOT-hard | připraveno, vyměněno při bootu |
+| `*.rule` (sepolicy) | REBOOT-hard | připraveno, vyměněno při bootu |
 | `service.sh`, `post-fs-data.sh`, `boot-completed.sh` | SOFT | zapsáno naostro, běží příští boot |
 | `webroot/**`, `bin/**`, `lib/**`, konfigy, `module.prop`, vše ostatní | LIVE | zapsáno naostro, účinné okamžitě |
 
@@ -82,33 +82,35 @@ run:
        +-- something staged --> PENDING_REBOOT  (reboot banner in the WebUI)
 ```
 
-Takže po běhu, který se dotkl `.so`, už jste na nové verzi pro každý živý soubor a čeká jen inscenované části. Žurnál hlásí `reboot_pending` a WebUI zobrazuje trvalý banner zvoucí k restartu pro aktivaci inscenovaných souborů. Není žádné falešné "done": běh s inscenovanými soubory skončí v `PENDING_REBOOT`, ne `DONE`.
+Takže po běhu, který se dotkl `.so`, už jste na nové verzi pro každý živý soubor a čeká jen připravené části. Žurnál hlásí `reboot_pending` a WebUI zobrazuje trvalý banner zvoucí k restartu pro aktivaci připravených souborů. Není žádné falešné "done": běh s připravenými soubory skončí v `PENDING_REBOOT`, ne `DONE`.
 
 ## Výměna při bootu
 
-Inscenované soubory aplikuje příkaz `boot`, který hostitelský modul zapojuje do `post-fs-data.sh`, takže běží synchronně a **pre-zygote**, dříve než jakýkoli proces může namapovat nové `.so`.
+Připravené soubory aplikuje příkaz `boot`, který hostitelský modul zapojuje do `post-fs-data.sh`, takže běží synchronně a **pre-zygote**, dříve než jakýkoli proces může namapovat nové `.so`.
 
-`boot` provede `resume` (pro dokončení jakékoli přerušené fáze) a pak výměnu. Pro každý inscenovaný soubor REBOOT-hard:
+`boot` provede `resume` (pro dokončení jakékoli přerušené fáze) a pak výměnu. Pro každý připravený soubor REBOOT-hard:
 
-1. potvrdí, že inscenovaná cesta zůstává uvnitř adresáře modulu (kontrola zadržení);
+1. potvrdí, že připravená cesta zůstává uvnitř adresáře modulu (kontrola zadržení);
 2. znovu zahashuje `staged/<path>.vdlu-new` proti hashi z manifestu;
 3. zálohuje aktuální živý soubor;
-4. `mv -f` inscenovaný soubor přes živý a `chmod`-ne ho;
+4. `mv -f` připravený soubor přes živý a `chmod`-ne ho;
 5. znovu zahashuje soubor nyní na místě, pro potvrzení, že výměna přistala správně;
 6. označí ho jako aplikovaný.
 
-Až jakmile je každý inscenovaný soubor vyměněn a znovu ověřen, transakce se uzavře z `PENDING_REBOOT` na `DONE`. Pokud jakýkoli krok selže, žurnál zaznamená chybu a modul si ponechá své předchozí soubory. Nic nezůstane napůl vyměněno.
+Až jakmile je každý připravený soubor vyměněn a znovu ověřen, transakce se uzavře z `PENDING_REBOOT` na `DONE`. Pokud jakýkoli krok selže, žurnál zaznamená chybu a modul si ponechá své předchozí soubory. Nic nezůstane napůl vyměněno.
 
-Protože výměna je sekvence opětovných zahashování a atomických přejmenování, spuštění `boot` je bezpečné, i když bylo minule přerušeno. Prostě znovu zvedne inscenované soubory.
+Protože výměna je sekvence opětovných zahashování a atomických přejmenování, spuštění `boot` je bezpečné, i když bylo minule přerušeno. Prostě znovu zvedne připravené soubory.
 
 ## auto_on_reboot
 
-Inscenace je jen polovina pocitu bez restartu. Druhá polovina je, že by si uživatel nikdy neměl pamatovat spustit výměnu. S `auto_on_reboot=1` v konfiguraci `post-fs-data.sh` hostitelského modulu volá `update.sh boot` při každém bootu. To znamená:
+Příprava je jen polovina pocitu bez restartu. Druhá polovina je, že by si uživatel nikdy neměl pamatovat spustit výměnu. S `auto_on_reboot=1` v konfiguraci `post-fs-data.sh` hostitelského modulu volá `update.sh boot` při každém bootu. To znamená:
 
-- pokud transakce čeká na restart, inscenované soubory se automaticky vymění dříve, než zygote nastartuje, a uživatel se prostě ocitne plně na nové verzi;
+- pokud transakce čeká na restart, připravené soubory se automaticky vymění dříve, než zygote nastartuje, a uživatel se prostě ocitne plně na nové verzi;
 - pokud nic nečeká, `boot` může spustit čerstvý cyklus a aplikovat vše, včetně `.so`, v tomto jediném bootu, protože už běží pre-zygote.
 
-Jinými slovy, inscenované `.so` nestojí uživatele nic nad rámec restartu, který stejně chystal udělat. Nemusí podruhé na nic klepat.
+Jinými slovy, připravené `.so` nestojí uživatele nic nad rámec restartu, který stejně chystal udělat. Nemusí podruhé na nic klepat.
+
+S `auto_on_reboot=0` modul při startu nehledá aktualizace, ale už připravená výměna se přesto dokončí: o tuto aktualizaci uživatel požádal a soubory by jinak čekaly navždy.
 
 ## Offline při bootu, bez vybíjení baterie
 

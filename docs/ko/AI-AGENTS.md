@@ -74,7 +74,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state`는 고정된 순서로 이동합니다: `PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- `state`는 고정된 순서로 이동합니다: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
 - `DONE`은 모든 것의 재해시가 일치한 후에만 도달합니다. 스테이징된 REBOOT-hard 파일은 `PENDING_REBOOT`을 내며, 결코 가짜 `DONE`이 아닙니다. 마치려면 `boot`을 실행하세요.
 - `DEFERRED`는 `net_policy`가 다운로드를 차단했다는 뜻으로, 무해하고 재개 가능한 상태이지 오류가 아닙니다. 계획은 지속되고 다음 `check`/`boot`이 이어갑니다.
 - `ERROR`는 이유를 `error`에 담고, 적용된 LIVE 파일은 `rollback/`에서 되돌려지며, 모듈은 결코 절반만 적용된 채 남지 않습니다.

@@ -87,7 +87,7 @@ Tata letak field demi field yang lengkap ada di [[Feed Format]].
 Setiap transaksi aman terhadap crash karena progresnya hidup dalam sebuah journal (`journal.json`), dan target yang di-pin dari transaksi yang sedang berjalan hidup dalam `target.json`. State machine berjalan dalam urutan tetap:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
@@ -98,8 +98,8 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `APPLYING` / `APPLIED_LIVE` | Menulis file / semua file live tertulis |
 | `PENDING_REBOOT` | Sebuah file kelas reboot di-stage, menunggu swap saat boot |
 | `DONE` | Re-hash atas segalanya cocok; `current.json` dipromosikan |
-| `ERROR` | Kegagalan keras; modul dibiarkan tidak rusak, file live di-revert dari `rollback/` |
-| `DEFERRED` | Download ditahan oleh kebijakan jaringan; plan bertahan, dilanjutkan nanti |
+| `ERROR` | Kegagalan keras, modul dibiarkan tidak rusak, file live di-revert dari `rollback/` |
+| `DEFERRED` | Download ditahan oleh kebijakan jaringan, plan bertahan, dilanjutkan nanti |
 
 `DONE` dicapai **hanya** setelah re-hash atas segalanya cocok, jadi journal tidak pernah mengklaim bahwa update yang setengah diterapkan telah selesai. Sebuah crash, jaringan putus, atau reboot di tengah jalan meninggalkan journal yang resumable, dan `update.sh resume` (atau `boot`) melanjutkan dari fase saat ini. Lihat [[Engine]] untuk kumpulan perintah dan file state di perangkat.
 

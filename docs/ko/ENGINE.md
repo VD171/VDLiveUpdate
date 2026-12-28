@@ -32,7 +32,7 @@
 KSU/Magisk 모듈을 위한 flashless, 증분 업데이트 클라이언트. `DIFF -> FETCH -> APPLY -> COMMIT`
 사이클을 재개 가능한 트랜잭션으로 구현한다. `INTERFACES.md` (수렴의 법칙)를 따른다.
 
-순수 POSIX sh (mksh/busybox/toybox). **SLIM:** toybox (`sha256sum`/`gzip`/`base64`/`date`) +
+순수 POSIX sh (mksh/busybox/toybox). **SLIM:** toybox (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) +
 내장 `ed25519-mini` (ed25519 검증. **기기에 openssl 없음**) + 첫 https 업데이트 때 **가져오는** 정적
 `curl` (WebUI가 `fetch()`를 수행하고, Tier-2에 지속시키며, `install-tool`이 사용 **전에** 그 서명+해시를
 검증함) 에만 의존한다. `file://`은 curl이 필요 없다. `jq`에 대한 의존 제로.
@@ -59,12 +59,12 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 ## 상태 기계 (journal.json)
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 `DONE`은 **모든 것**의 재해시가 일치할 때만. REBOOT-hard가 스테이징되었으면 ⇒ `PENDING_REBOOT` (결코 거짓
 `DONE`이 아님). 어떤 실패에서도 `ERROR`. 단 모듈은 손상시키지 않는다 (적용된 LIVE 파일은 `rollback/<v>/`에서
-되돌려진다. "반쯤 적용해놓고 거짓말하는" 것 없음). `fetch` 단계의 양성 출구: **`DEFERRED`** -
+되돌려진다. "반쯤 적용해놓고 거짓말하는" 것 없음). `fetch` 단계에는 양성 출구 **`DEFERRED`**도 있다.
 `net_policy`가 다운로드를 연기함 (네트워크 비허용). plan/target은 유지되며 다음 check/boot에서 재개한다
 (WebUI는 에러가 아니라 파란 정보 토스트 "waiting for X network"를 표시함).
 
@@ -89,8 +89,12 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 - **mkdir-lock `$VDLU_DIR/lock.d`**가 직렬화한다 (flock은 toybox에서 동작 불가. stale 복구는 PID로). 
   인내심 있는 boot-retry는 대기 중에 락을 보유하지 않고 (`acquire_lock_try`+release를 시도 사이에 함) wakelock도
   없어 배터리 안전하다. 중간의 크래시/네트워크/reboot → `resume`/`boot`이 계속한다.
+- `boot`은 post-fs-data에서 **동기적으로** 실행된다 (pre-zygote. 어떤 프로세스든 `.so`를 매핑하기 전에 swap이 끝나야 하므로 필수).
+  인내심 있는 boot-retry는 file이 아닌 (http) 소스이면서 **동시에** `boot_retry_minutes>0`일 때만 작동한다.
+  boot이 지연될 잠재적 가능성은 그 설정에만 존재한다.
 - **profile=hardened** ⇒ 사용 **전에** manifest에 대한 `vdlu-verify` 필수. 실패 = 중단. 다운그레이드 차단
   (단조 버전). **trusted** ⇒ 검증은 best-effort이지만, 모든 blob의 해시는 **항상** 검사된다.
+  여기서도 다운그레이드는 차단됩니다. 되돌리려면 이전 `.zip`을 설치하세요.
 - **module-update 키 allowlist (두 profiles 모두):** `verify_manifest`는 `key_id`가 구성된 `key_id` allowlist (INTERFACES §5/§6 참조)에 없는 manifest를 pubkey가 선택되기 전에 fail-closed로 거부한다. 따라서 단지 keyring에 들어 있을 뿐인 신뢰도가 낮은 키 (예: fingerprint-feed 키)는 결코 flashless root 업데이트에 서명할 수 없다. 미설정 시 기본 안전: 단일 키 keyring = 그 하나의 키만, 다중 키 keyring = `key_id`가 고정될 때까지 거부.
 - **신뢰 앵커 제외 (VDLU#2):** 엔진은 가져온 plan 안의 모든 `vdlu/` 경로 (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config)를 **무시한다**. 서명된 피드가 그것들을 담고 있어도 결코 가져오거나, 적용하거나, 삭제하지 않는다. 피드는 결코 기기 상의 verifier나 서명 키를 교체할 수 없으며, 신뢰 앵커는 완전한 서명된 재플래시로만 바뀌므로, 유출된 단일 서명 키가 유선으로 root를 지속시킬 수 없다.
 - **비지 지연 (옵트인 `apply_busy_file`):** `apply_busy_file`이 설정되면 (호스트 모듈이 자신의 작업 중에 touch하는 절대 경로, 예: 실행 중인 백업), 그 경로가 존재하는 동안 APPLY가 지연된다. 업데이트가 작업 도중에 모듈 파일을 교체하는 일은 결코 없다. blob은 이미 가져와 있으므로, 다음 트리거는 재다운로드 없이 적용한다.

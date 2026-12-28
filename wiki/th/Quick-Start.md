@@ -86,10 +86,10 @@ producer/vdlu-keygen <id> ./keys
 
 สิ่งนี้ปล่อยสามไฟล์:
 
-- `<id>.pem` - คีย์ส่วนตัว เก็บมันให้พ้นจากทุกอุปกรณ์และพ้นจากการ push repo ใด ๆ
+- `<id>.pem`: คีย์ส่วนตัว เก็บมันให้พ้นจากทุกอุปกรณ์และพ้นจากการ push repo ใด ๆ
   หรือ CI secret
-- `<id>.pub` - คีย์สาธารณะ PEM ฝั่ง PC เท่านั้น (ใช้โดย `vdlu-sign`)
-- `<id>.pub.raw` - คีย์สาธารณะดิบ 32 ไบต์ สำหรับ keyring ของอุปกรณ์
+- `<id>.pub`: คีย์สาธารณะ PEM ฝั่ง PC เท่านั้น (ใช้โดย `vdlu-sign`)
+- `<id>.pub.raw`: คีย์สาธารณะดิบ 32 ไบต์ สำหรับ keyring ของอุปกรณ์
 
 ดู [[Security and Trust Model]] สำหรับเหตุผลที่การแบ่งนี้สำคัญ
 
@@ -135,7 +135,20 @@ pubkey_dir=keyring
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
-sh "$MODDIR/vdlu/update.sh" boot
+export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
+[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+# auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
+# always swapped in, or they would wait forever. A failed update waits for the user.
+pending=0
+grep '"reboot_pending":true' "$VDLU_DIR/journal.json" 2>/dev/null | grep -qv '"state":"ERROR"' && pending=1
+if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
+	sh "$MODDIR/vdlu/update.sh" boot &
+	engine=$!
+	# Staged files must land before zygote and need no network: wait for them, but never more than 6 s, because every
+	# module shares the time the manager allows here. Any other boot may wait for the network, so it is not waited for.
+	n=0
+	while [ "$pending" = 1 ] && kill -0 "$engine" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.1; n=$((n + 1)); done
+fi
 ```
 
 **เมื่อเปิด WebUI** (`auto_on_webui_open`): ต่อเชื่อมแผง Updates แบบ drop-in ใน
@@ -190,6 +203,25 @@ cp ./seed/manifest.json <module>/vdlu/baseline.json
 
 มันไม่ร้ายแรงหากขาดหาย: อุปกรณ์เพียงเริ่มจากเวอร์ชัน `0` ในการ
 อัปเดตครั้งแรก
+
+## 8. ล้างข้อมูลเมื่อถอนการติดตั้ง
+
+ไดเรกทอรีสถานะอยู่นอกโมดูล ตัวจัดการจึงไม่ลบไปพร้อมกับโมดูล หากไม่ล้าง สำเนา rollback แคชการดาวน์โหลด และ journal จะค้างอยู่ในอุปกรณ์ และการติดตั้งครั้งถัดไปจะถือว่า journal นั้นเป็นของตัวเอง เพิ่มส่วนนี้ลงใน `uninstall.sh`:
+
+```sh
+VDLU_DIR=/data/adb/<module>/vdlu
+case "${VDLU_DIR:-}" in
+  /data/adb/?*/vdlu)
+    if [ -d "$VDLU_DIR" ] && [ ! -L "$VDLU_DIR" ]; then
+      for _v in "$VDLU_DIR"/* "$VDLU_DIR"/.[!.]* "$VDLU_DIR"/..?*; do
+        [ -e "$_v" ] || [ -L "$_v" ] || continue
+        [ "${_v##*/}" = config ] || rm -rf "$_v"
+      done
+    fi ;;
+esac
+```
+
+`config` เก็บตัวเลือกของผู้ใช้ จึงเป็นสิ่งเดียวที่คงอยู่
 
 ---
 

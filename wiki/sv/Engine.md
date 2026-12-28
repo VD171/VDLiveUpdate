@@ -37,7 +37,7 @@ Vill du ha helhetsbilden först, se [[Architecture]]. För hur uppdateringar und
 
 I synnerhet finns inget `jq`. VDLU tolkar `manifest.json` med en liten gron-liknande utplattare skriven i `awk`: den går igenom JSON ett tecken i taget och skickar ut en `path<TAB>value`-rad per löv (till exempel `files/0/sha256<TAB>ab..` eller `version<TAB>6`). Skalet läser sedan de raderna med `grep` och `cut`. Detta fungerar på både kompakt och snyggformaterad JSON, och det anropar aldrig ett JSON-verktyg som inte finns där.
 
-Motorn är bara beroende av det som toybox redan levererar (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`), den inbäddade `ed25519-mini`-verifieraren, och, för `https://`-flöden, en liten statisk `curl` som hämtas och verifieras en gång. Ett `file://`-flöde behöver ingen `curl` alls.
+Motorn är bara beroende av det som toybox redan levererar (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`, `awk`, `sed`, `grep -o`, `find`, `head -c`, `tail -c`, `wc -c`), den inbäddade `ed25519-mini`-verifieraren, och, för `https://`-flöden, en liten statisk `curl` som hämtas och verifieras en gång. Ett `file://`-flöde behöver ingen `curl` alls.
 
 ## De sex kommandona
 
@@ -66,7 +66,7 @@ Kommandot `check` är avsiktligt billigt, så att gränssnittet kan tala om för
 Varje `run` rör sig genom en fast tillståndsmaskin, nedtecknad i `journal.json` så att WebUI (och du) kan följa den:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 **DIFF.** Motorn hämtar `manifest.json`, validerar varje fält (se nedan och [[Security and Trust Model]]), och jämför det signerade målträdet mot `current.json`, manifestet för den redan installerade versionen. Resultatet är en plan per fil skriven till `plan.tsv`: en rad per fil, som bär dess klass, målhash, läge och förloppstillstånd. Filer som redan har målets hash markeras att hoppas över.
@@ -91,6 +91,7 @@ De garantier som gör detta säkert att köra utan övervakning:
 - **Inget går förlorat.** Varje fil säkerhetskopieras till `rollback/<version>/` innan den skrivs över, och de senaste tre versionerna behålls. Om en tillämpning misslyckas återställs de aktiva filerna från säkerhetskopian, och modulen lämnas aldrig halvtillämpad medan den ljuger om det. `apply_live` avbryter direkt om säkerhetskopieringssteget misslyckas, i stället för att skriva över utan väg tillbaka.
 - **Allt är atomärt.** Nytt innehåll landar via `rename`/`mv` över målet, så en läsare ser antingen den gamla filen eller den nya, aldrig en avhuggen skrivning.
 - **Återupptagbar efter krasch eller dödande.** En krasch, ett tappat nätverk eller en omstart mitt i lämnar en giltig journal, och `resume` (eller `boot`) fortsätter från den nedtecknade fasen. Designen utgår från att den kommer att avbrytas.
+- **Det som händer före omstarten respekteras.** Om en fil ändras efter att den tillämpats, för att du redigerade den eller för att modulen skrev om sin egen `module.prop`, behålls den och uppdateringen slutförs ändå. En förlorad eller nollställd fil återställs. Det fästa manifestet har en kopia, `target.bak`, och om båda är skadade hämtas samma version igen från det signerade flödet och slutförs, i stället för att rapporteras som aktuell.
 - **Degraderar rent.** En saknad binär, ett nedkopplat nätverk eller en full disk ger ett tydligt fel på stderr och `state:ERROR` i journalen, utan att korrumpera modulen.
 - **Förtroendeankaret är exkluderat (`ENGINE_VERSION` 5).** Engine ignorerar varje `vdlu/`-sökväg i en hämtad plan (dess egen `update.sh`, `vdlu-verify`, `verify/`-binärerna, nyckelringen och konfigurationen), så att ett flöde aldrig kan byta ut verifieraren eller signeringsnyckeln över nätet. Ankaret ändras bara genom en fullständig signerad om-flash. Se [[Security and Trust Model]].
 - **En uppdatering skjuts upp medan modulen är upptagen.** Med opt-in `apply_busy_file` satt till en absolut sökväg som värdmodulen rör vid under sina egna operationer (till exempel en pågående backup) väntar APPLY så länge den sökvägen finns, så filer byts aldrig mitt i en operation. Blobbarna är redan hämtade, så nästa trigger tillämpar utan någon om-nedladdning.
@@ -128,15 +129,15 @@ Allt motorns tillstånd lever i `$VDLU_DIR` (utanför modulkatalogen), så modul
 | Sökväg | Roll |
 |---|---|
 | `config` | inställningar som key=value (source, profile, channel, nätverkspolicy, boot-återförsök) |
-| `current.json` | manifest för den aktiva versionen; detta är diff-basen. Frånvaro betyder aldrig uppdaterad |
-| `target.json` | det fastställda manifestet för den pågående transaktionen. Dess närvaro markerar en aktiv transaktion; det blir `current.json` vid `DONE` |
+| `current.json` | manifest för den aktiva versionen, detta är diff-basen. Frånvaro betyder aldrig uppdaterad |
+| `target.json` | det fastställda manifestet för den pågående transaktionen. Dess närvaro markerar en aktiv transaktion, det blir `current.json` vid `DONE` |
 | `plan.tsv` / `plan.del` | planen och förloppet per fil, och listan över sökvägar att ta bort |
 | `journal.json` | förlopp för WebUI, omskriven vid varje tillståndsändring |
-| `blobs/<sha256>` | cache av verifierat, dekomprimerat originalinnehåll |
-| `rollback/<version>/<path>` | säkerhetskopior av överskrivna filer; de senaste tre versionerna behålls |
+| `blobs/<sha256>` | cache av verifierat, dekomprimerat originalinnehåll, töms när transaktionen är klar |
+| `rollback/<version>/<path>` | säkerhetskopior av överskrivna filer, de senaste tre versionerna behålls |
 | `staged/<path>.vdlu-new` | en omstartsklass-fil som väntar på bootbytet |
 | `lock.d/` | mkdir-låset |
-| `tools/<abi>/curl` | den hämtade, verifierade statiska curl; består mellan uppdateringar |
+| `tools/<abi>/curl` | den hämtade, verifierade statiska curl, består mellan uppdateringar |
 | `cancel` | en avbrottsbegäran |
 
 ## Se även

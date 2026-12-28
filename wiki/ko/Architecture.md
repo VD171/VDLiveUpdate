@@ -87,7 +87,7 @@ VDLU는 가운데의 한 가지로 이어진 두 측면을 가집니다. PC에�
 모든 트랜잭션은 그 진행 상황이 저널(`journal.json`)에 담겨 있고 진행 중인 트랜잭션의 고정된 대상이 `target.json`에 있기 때문에 크래시에 안전합니다. 상태 기계는 고정된 순서로 실행됩니다:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 

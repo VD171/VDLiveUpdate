@@ -33,7 +33,7 @@
 CLI, názvy souborů a JSON klíče níže jsou **neměnné** (změna znamená nejprve zarovnat zde).
 
 Principy zděděné z repozitáře: **čisté POSIX sh** na zařízení (žádné bashismy, běží s toybox/busybox +
-toyboxovým `sha256sum`/`gzip`/`base64` + staženým `curl` + vestavěným `ed25519-mini`, štíhle, žádný bin
+toyboxovým `sha256sum`/`gzip`/`base64`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c` + staženým `curl` + vestavěným `ed25519-mini`, štíhle, žádný bin
 bundle), **žádné nadbytečné komentáře**, **vždy release**, **přísnost při selhání** (obnovitelná transakce, nic
 falešně "hotové", nic ztraceného), **nic nerozvolněno**.
 
@@ -47,12 +47,13 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   current.json         # manifest of the ACTIVE version (diff base); absent = never updated
   journal.json         # transaction in progress (§4); absent = idle
   cancel               # presence = cancel request (WebUI creates it; engine deletes it on stop)
-  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID)
-  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed)
+  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID + its start time)
+  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed); emptied when the transaction is DONE
   rollback/<version>/<path>   # backup of overwritten files
   staged/<path>.vdlu-new      # REBOOT-hard awaiting swap at boot
   target.json          # PINNED manifest of the in-flight transaction (presence = active transaction; becomes current.json on DONE)
   plan.tsv  plan.del   # engine's internal plan (progress); the WebUI IGNORES it (reads only journal/config/current)
+  target.bak  plan.settled  repair   # target copy, 'live files verified' mark, version to finish after both copies are lost
 ```
 `cancelled:true` v journalu = engine se zastavil při zrušení (nefinální, obnovitelný stav, `error`
 zůstává null).
@@ -66,8 +67,8 @@ Engine vložený v modulu: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$MOD
 
 | cmd | dělá |
 |---|---|
-| `check` | DIFF: stáhne manifest, porovná; vypíše jednořádkový JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`; nic nemění. Zařízení PŘED feedem (downgrade zablokován, zpevněno) = NEŠKODNÝ stav: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (nikdy "check failed"). do_diff rc: 2 fetch/parse, 3 verify/meta, 4 ahead |
-| `run` | plný cyklus: DIFF->FETCH->APPLY->COMMIT; respektuje `cancel`; zapisuje průběh do `journal.json`; aplikuje LIVE, stageuje REBOOT-hard |
+| `check` | DIFF: stáhne manifest, porovná, vypíše jednořádkový JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, nic nemění. Zařízení PŘED feedem (downgrade zablokován) = NEŠKODNÝ stav: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (nikdy "check failed"). do_diff rc: 2 fetch/parse, 3 verify/meta, 4 ahead |
+| `run` | plný cyklus: DIFF->FETCH->APPLY->COMMIT, respektuje `cancel`, zapisuje průběh do `journal.json`, aplikuje LIVE, stageuje REBOOT-hard |
 | `resume` | obnoví transakci `journal.json` od aktuální fáze (idempotentní) |
 | `boot` | režim pre-zygote: `resume` + provede SWAP `staged/*.vdlu-new` (aplikuje `.so`), uzavře `PENDING_REBOOT`->`DONE` |
 | `status` | vypíše `journal.json` (nebo `{"state":"idle"}`) |
@@ -90,28 +91,32 @@ Zdroj blobů/manifestu: `source` z configu. `<source>` + `/manifest.json`, `/blo
   Výchozí podle cesty, nikdy nesnižuje `reboot`->`live`.
 - `enc`: `gz` (gzip `-9 -n`, deterministické, toybox gunzip na zařízení) jen když se dobře komprimuje A
   velikost je významná, `sha256` je VŽDY z původního obsahu.
-- `sig`: podpis kanonického manifestu BEZ pole `sig` (§4 verify).
+- `sig`: podpis kanonického manifestu BEZ pole `sig` (§6).
 - **Vyloučení kotvy důvěry (na straně enginu, VDLU#2):** engine ZAHAZUJE z plánu jakoukoli
   cestu `files[]`/`delete[]` pod `vdlu/` (jeho vlastní `update.sh`/`vdlu-verify`/`verify/*`/
   `keyring/*`/config), nikdy nestažena, neaplikována ani nesmazána, i když je podepsaný feed
   nese. Kotva důvěry na zařízení se mění jen úplným podepsaným re-flashem, ne po síti,
   `vdlu-pack` vylučuje `vdlu/` také na straně produceru, takže je to druhá, na straně enginu,
   pojistka proti uniklému podepisovacímu klíči.
+- **Redukce plánu podle ABI (na straně enginu, VDLU#3):** feed se balí z univerzálního úplného zipu (všechny 4 ABI `arm64-v8a`/`armeabi-v7a`/`x86`/`x86_64`), ale `customize.sh` ořízne každou instalaci na JEDINÉ ABI, které zařízení používá. Engine toto jediné ABI na zařízení zjistí (to, jehož `bin/<abi>`, `vdlu/verify/<abi>`, `verify/<abi>`, `lib/<abi>` nebo `zygisk/<abi>.so` existuje pod `MODULE_DIR`, jinak `getprop ro.product.cpu.abi`) a ZAHODÍ z plánu každou cestu se segmentem známého ABI, které NENÍ ABI zařízení. Oříznutá instalace pro jedno ABI tak není tlačena zpět k univerzálnímu úplnému stromu (~255 MiB). ⛔ **TVRDĚ: jde POUZE o redukci plánu (nikdy nepřidá ani nezmění cestu) a běží AŽ PO `validate_plan`, takže bezpečnostní kontroly vždy vidí ÚPLNÝ manifest.** Nemůže skrýt škodlivou aktualizaci souborů vlastního ABI zařízení ani souborů na ABI nezávislých. **Bezpečné při selhání:** pokud ABI nelze zjistit, nezahodí nic (chová se jako dřív). Feed zůstává zabalený jako univerzální a úplný (beze změny ve `vdlu-pack`).
+  Druhá ABI, kterou zařízení také používá (`ro.product.cpu.abilist`), zůstává v plánu jen v `zygisk/`, odkud systém načítá knihovnu do každé aplikace, takže se aktualizuje i 32bitová knihovna Zygisk vedle 64bitové.
 
 ## 4. journal.json (ENGINE zapisuje, WEBUI čte, kontrakt průběhu)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
-  "phase":"diff|fetch|apply|commit", "state":"PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
+  "phase":"diff|fetch|apply|commit", "state":"DIFFING|PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
   "total":<int>, "done":<int>, "current":"<path>", "bytes":<int>, "reboot_pending":bool,
   "cancelled":bool, "error":"<str|null>", "updated":"<ISO8601>",
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-Stavový automat (pevné pořadí): `PLANNED->FETCHING->FETCHED->APPLYING->APPLIED_LIVE->(PENDING_REBOOT|DONE)`.
+Stavový automat (pevné pořadí): `DIFFING->PLANNED->FETCHING->FETCHED->APPLYING->APPLIED_LIVE->(PENDING_REBOOT|DONE)`.
 `DONE` až když přehašování VŠEHO souhlasí. Stageovaný REBOOT-hard => `PENDING_REBOOT` (ne `DONE`). Výstupy
 z fáze `fetch`: `ERROR` (tvrdé selhání) nebo `DEFERRED` (net_policy zablokovala stahování, neškodné/obnovitelné,
 není to chyba).
+
+Každý `run`/`resume` končí v koncovém stavu, i když se zastaví už u diffu: `ERROR` (`error` je `offline` nebo důvod), nebo `DONE` s `phase:"diff"`, když nebylo co použít. Zaneprázdněný modul (`apply_busy_file`) končí v `DEFERRED`.
 
 ## 5. config (key=value, jedno na řádek, editovatelné ve WEBUI)
 
@@ -123,6 +128,9 @@ channel=stable
 profile=trusted        # trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed, 9a9a824)
 net_policy=any         # any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
 allow_metered=0        # ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
+silent_update=0        # WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
+                       # the update still applies in the background. The bar's per-version "x" dismissal is
+                       # persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
 pubkey_dir=keyring     # relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
 key_id=                # ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
                        # UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
@@ -149,14 +157,14 @@ manifestu selže kvůli SÍTI (`fetch_offline` klasifikuje podle návratového k
   směrování, který respektuje Androidí policy-routing, žádný paket) hlídá každý pokus, takže fetch utratí až když se
   síť objeví.
 - NIKDY neopakuje deterministické selhání (manifest/sig/downgrade). `--connect-timeout 15` při fetchi (nezasekne se
-  na captive portalu). `service.sh` ho dá na pozadí (boot se nikdy nezasekne).
+  na captive portalu). Samotný `boot` je v post-fs-data synchronní (vyžaduje to výměna `.so`), takže s `boot_retry_minutes>0`, http zdrojem a bez sítě boot ČEKÁ až do tohoto stropu. Nechte ho na 0, pokud takové čekání není přijatelné.
 - ⛔ **TVRDĚ: zapnutí `boot_retry_minutes>0` vyžaduje TRPĚLIVÝ engine** (ten s
   `net_allowed`+`acquire_lock_try`, kanonický `da7115f4`+). PŘEDCHOZÍ boot-retry (drží zámek celé
   okno + opakuje slepě curl offline) **VYČERPÁVÁ baterii/budí radio**. Zapnout retry ve starém
   enginu je footgun. Při zapnutí vložte aktuální engine.
 
 **`net_policy` (any|wifi|mobile):** hlídá **STAHOVÁNÍ** podle typu sítě. `net_type()` klasifikuje egress
-`ip route get` (celulární iface `rmnet/ccmni/v4-*/clat` = mobile, vše ostatní = wifi, kernelový lookup, žádný
+`ip route get` (celulární iface `rmnet`/`ccmni` = mobile, vše ostatní = wifi, přičemž clat rozhraní `v4-<iface>` se počítá jako své základní iface, kernelový lookup, žádný
 paket). `net_allowed()` porovnává s `net_policy` a hlídá `do_fetch` (bloby) + sondu trpělivého boot-retry.
 **Kontrola manifestu zůstává volná** (drobná -> UI hlásí update na jakékoli síti), jen stahování čeká na povolenou
 síť. Stahování na nepovolené síti = stav **`DEFERRED`** v journalu (NE ERROR, jemný modrý INFO toast
@@ -196,18 +204,20 @@ přeskočí stahování.
 
 - Spouští: `ksu.exec("sh $MODULE_DIR/vdlu/update.sh run")` (pozadí).
 - Průběh: lehký poll `ksu.exec("cat $VDLU_DIR/journal.json")` každou ~1s, renderuje `{phase,state,total,done,current,bytes}`.
-- Živost: journal chybějící 8 ticků => "no response". Journal ZMRZLÝ (stejné hodnoty) 20 ticků => kontroluje `lock.d`: živý = pokračuje (pomalé fetchování 1 blobu), mrtvý = chyba + Resume. Bez toho by run, který umřel uprostřed fetche, zmrazil toast na "updating".
-- Cancel: `ksu.exec("touch $VDLU_DIR/cancel")`.
-- Config: čte/zapisuje `$VDLU_DIR/config` (key=value) v záložce "Updates".
+- Živost: journal chybějící 8 ticků => "no response". Journal ZMRZLÝ (stejné hodnoty) 20 ticků (5 ticků během `DIFFING`) => kontroluje `lock.d` a jeho pid: živý = pokračuje (pomalé fetchování 1 blobu), mrtvý = chyba + Resume. Bez toho by run, který umřel uprostřed fetche, zmrazil toast na "updating". Journal, který zůstal po PŘEDCHOZÍM runu, není odpovědí na nový run: spouštěcí příkaz ho vrátí a poll ho ignoruje, dokud se nezmění nebo dokud engine nezmizí.
+- Cancel: `ksu.exec("touch $VDLU_DIR/cancel")`. Spouštěcí příkaz nejprve odstraní případný pozůstalý požadavek a engine ho smaže, když transakce skončí.
+- Config: čte/zapisuje `$VDLU_DIR/config` (key=value) v záložce "Updates". Vždy jen jeden zápis najednou, každý nad čerstvě načteným souborem a dokončený přejmenováním, a nikdy, když toto čtení selhalo. Komentáře a neznámé klíče zůstávají zachovány.
 - Toast: lišta + `phase done/total · current`, při dokončení s `reboot_pending` => trvalý banner "reboot to activate the .so".
+- Lišta aktualizace (banner restartu): lze ji zavřít přes "x" a zavření se ukládá na straně WebUI (localStorage, pro každý modul, klíčem je cílová verze), takže přežije restart WebUI. POZDĚJŠÍ verze lištu znovu zobrazí. Přepínač `silent_update` v configu (panel Updates) lištu zcela potlačí, ale aktualizace se přesto aplikuje.
 - Auto-open (`auto_on_webui_open=1`): nejprve provede TICHÝ `check()` (žádný progress toast), `run`+trvalý toast spustí jen pokud `update && fetch>0`. Aktuální/napřed/nic nového = inline výsledek v panelu, žádný zbylý toast. Nevtíravý jako manuální tlačítko (toast se objeví jen když je skutečné stahování). Curl bootstrap je jednorázový.
 
-## 10. Integrace do demo (komponenta INTEGRATION): SNIPPETY, needitujte živé soubory
+## 10. Adopce do hostitelského modulu (ADOPTION): zapojení, které provede adoptující
 
-Vyrábí, v `integration/demo/`, snippety + `INTEGRATION.md` říkající kam každý patří (bez aplikace):
+Vendoring VDLU do modulu je sada snippetů ke zkopírování, ne běžící komponenta.
+[`docs/QUICKSTART.md`](QUICKSTART.md) je kontrolní seznam krok za krokem a pokrývá:
 - hook `auto_on_reboot` v `post-fs-data`/`service.sh` (pre-zygote -> `update.sh boot`) a `auto_on_webui_open`.
-- výchozí hodnoty `config` + vložený keyring + vendoring (`modules/<mod>/vdlu/`).
-- PARTIAL varianta (merge do mountovaného adresáře).
+- výchozí hodnoty `config` + vložený keyring + vendoring (`<module>/vdlu/`).
+- zapojení panelu WebUI a kroky na straně vydání: `vdlu-pack` + `vdlu-sign` + `baseline.json`.
 
 ## 11. Stažený toolchain + baseline (ŠTÍHLE, přístup B)
 
@@ -220,9 +230,9 @@ verify/<abi>/ed25519-mini, baseline.json}`. **ŽÁDNÝ** `bin/` (openssl/curl/zs
 
 **tools-feed** (jen public/https profil): servírováno na `<tools_source>` (výchozí odvozeno: vymění poslední segment
 `source` za `vdlu-tools`, např. `https://<user>.github.io/<repo>/vdlu-tools`). Obsahuje:
-- `tools-manifest.json` - PODEPSANÝ `vdlu-pack` manifest nad stromem `<abi>/curl`, připínající `sha256` každého
+- `tools-manifest.json`: PODEPSANÝ `vdlu-pack` manifest nad stromem `<abi>/curl`, připínající `sha256` každého
   curl (stejný klíč `release-2026`).
-- `<abi>/curl` - HOLÉ **statické** curl (soběstačné, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS NENESE
+- `<abi>/curl`: HOLÉ **statické** curl (soběstačné, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS NENESE
   CA bundle: `fetch_url` předává `--capath` (auto-detekce Androidího trust store: `/system/etc/security/cacerts`
   -> APEX conscrypt, `ca_path` přepisuje). Žádný capath = chyba 60. Integrita je ed25519, cert-check je defense-in-depth.
 

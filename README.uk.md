@@ -113,7 +113,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 - **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: набір даних відбитків `build.prop` пристроїв Pixel (форк [@T3SL4](https://github.com/0x11DFE)).
 - **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: використовуйте Telegram як сховище об'єктів із крихітного Go CLI.
 
-## Contacts
+## Контакти
 
 - https://vd171.ru
 - https://vd.priv8.ru
@@ -137,7 +137,7 @@ VDLiveUpdate є незалежним, неофіційним проєктом, �
 "Android" є торговою маркою Google LLC, "KernelSU", "Magisk" та "APatch" є марками їхніх
 відповідних авторів. VDLU працює цілком на вашому пристрої та на вашому власному хості релізів.
 
-## Tags
+## Теги
 
 `VDLU` `flashless-update` `incremental-update` `KernelSU` `Magisk` `APatch` `module-update` `ed25519` `content-addressed` `OTA` `self-update` `Android` `VDLiveUpdate`
 

@@ -58,7 +58,7 @@ El sha256 de cada blob se verifica tras la descarga sin importar el perfil. Ver
 ## ¿Qué necesita en el dispositivo (dependencias)?
 
 Muy poco. `sh` POSIX puro (mksh / busybox / toybox) más el `sha256sum`,
-`gzip`, `base64` y `date` de toybox; el verificador `ed25519-mini` embebido; y, solo para
+`gzip`, `base64` y `date` de toybox, el verificador `ed25519-mini` embebido, y, solo para
 una fuente `https`, un `curl` estático que se descarga una vez y se cachea en Tier-2.
 Una fuente `file://` no necesita curl en absoluto. **No hay dependencia de `jq`**: el
 motor analiza JSON con un aplanador estilo gron escrito en `awk`. Ver [[Engine]].

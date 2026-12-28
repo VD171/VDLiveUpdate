@@ -76,7 +76,7 @@ Incorpora (vendor) `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mi
 - `hardened` è fail-closed per inversione: qualsiasi cosa diversa dal letterale `trusted` è trattata come `hardened`, così un valore di profilo corrotto non può mai accettare silenziosamente un manifest non firmato.
 - I file di classe-riavvio (`.so`, overlay di `/system`, `sepolicy.rule`) sono **messi in staging, mai scritti sopra un inode live**, tutto il resto si applica live. Un apply fallito aborta anziché sovrascrivere senza un backup.
 
-## Build / test
+## Compilazione / test
 
 Sono script, niente da compilare. End-to-end (producer + engine insieme):
 
@@ -137,7 +137,7 @@ VDLiveUpdate è un progetto indipendente e non ufficiale, non affiliato né appr
 "Android" è un marchio di Google LLC, "KernelSU", "Magisk" e "APatch" sono marchi dei loro
 rispettivi autori. VDLU gira interamente sul tuo dispositivo e sul tuo host di rilascio.
 
-## Tags
+## Etichette
 
 `VDLU` `flashless-update` `incremental-update` `KernelSU` `Magisk` `APatch` `module-update` `ed25519` `content-addressed` `OTA` `self-update` `Android` `VDLiveUpdate`
 

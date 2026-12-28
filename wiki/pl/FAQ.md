@@ -58,7 +58,7 @@ więc ważnie podpisany kanał dla innego modułu nie może być podany w jego m
 ## Czego potrzebuje na urządzeniu (zależności)?
 
 Bardzo niewiele. Czysty POSIX sh (mksh / busybox / toybox) plus `sha256sum` z toybox,
-`gzip`, `base64` i `date`; wbudowany weryfikator `ed25519-mini`; oraz, tylko dla
+`gzip`, `base64` i `date`, wbudowany weryfikator `ed25519-mini` oraz, tylko dla
 źródła `https`, statyczny `curl`, który jest pobierany raz i buforowany w Tier-2.
 Źródło `file://` nie potrzebuje curla w ogóle. Nie ma **zależności od `jq`**:
 silnik parsuje JSON za pomocą spłaszczacza w stylu gron napisanego w `awk`. Zobacz [[Engine]].

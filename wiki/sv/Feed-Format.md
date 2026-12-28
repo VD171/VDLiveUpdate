@@ -73,12 +73,12 @@ Manifestet är den fullständiga beskrivningen av en release: varje fil i måltr
 |---|---|
 | `schema` | Formatversion av själva manifestet (för närvarande `1`). |
 | `module` | Modulens id. Enheten förkastar manifestet om det inte matchar dess eget modul-id, så ett giltigt signerat flöde för en annan modul kan inte serveras i dess ställe. |
-| `version` | Heltalsversion. Motorn uppdaterar bara framåt; ett flöde äldre än enheten är ett ofarligt "ahead"-tillstånd, inte ett fel. |
+| `version` | Heltalsversion. Motorn uppdaterar bara framåt, ett flöde äldre än enheten är ett ofarligt "ahead"-tillstånd, inte ett fel. |
 | `version_name` | Människoläsbar versionssträng (till exempel `v106`). |
 | `built` | ISO 8601-byggtidsstämpel. Respekterar `SOURCE_DATE_EPOCH` för reproducerbarhet. |
 | `engine_min` | Den minsta motorversion som krävs för att tillämpa detta manifest. |
 | `channel` | Releasekanal (till exempel `stable`). |
-| `key_id` | Vilken nyckel i enhetens nyckelring som signerade detta manifest. Väljer den publika nyckeln för verifiering, och måste finnas i motorns moduluppdateringstillåtlista (se [[Security and Trust Model]]); en nyckel som bara finns i nyckelringen men inte är tillåtlistad förkastas innan dess pubnyckel laddas. |
+| `key_id` | Vilken nyckel i enhetens nyckelring som signerade detta manifest. Väljer den publika nyckeln för verifiering, och måste finnas i motorns moduluppdateringstillåtlista (se [[Security and Trust Model]]), en nyckel som bara finns i nyckelringen men inte är tillåtlistad förkastas innan dess pubnyckel laddas. |
 | `files[]` | Det **fullständiga** målträdet (inte en diff). Varje post: `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`). |
 | `delete[]` | Sökvägar som fanns i föregående release men är borta nu, för enheten att ta bort. |
 | `sig` | ed25519-signaturen, base64. Se kanoniseringen nedan. |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 Borttagningen är en handfull POSIX-parameterexpansioner, identiska i signeraren och verifieraren, utan `sed` och utan `jq`:
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Steg 3: signera hashen av det.** Det signerade/verifierade meddelandet är **sha256-hexen** (64 ASCII-tecken, ingen radbrytning) av den kanoniska formen. ed25519 signerar den hexen.
@@ -156,12 +158,12 @@ Flödet bär **bara modulens eget innehåll**. En fast uppsättning sökvägar h
 | Uteslutet | Varför |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (förtroenderoten: råa publika nycklar + verifierarbinären) | **Detta är kärnans säkerhetsskäl.** Förtroendeankaret är **flash-only**. Om nyckelringen eller verifieraren vore flödesleveranserbara skulle ett manifest kunna skriva över just det som validerar det. Att hålla dem borta från tråden betyder att ett manifest aldrig kan skriva om förtroendeankaret på enheten. Som en andra, oberoende vakt (`ENGINE_VERSION` 5) **ignorerar** engine också varje `vdlu/`-sökväg i en hämtad plan, så att inte ens ett flöde som bär dem kan röra ankaret. |
-| `vdlu/baseline.json` | Det är en kopia av det signerade manifestet (installationsseed); att packa det skulle vara en självreferensloop. |
+| `vdlu/baseline.json` | Det är en kopia av det signerade manifestet (installationsseed), att packa det skulle vara en självreferensloop. |
 | `.vd/`-flashinfrastruktur | Flash-gate-ställning som levereras i zippen, aldrig tillämpad i realtid. |
 | `update.json`, `update-mmrl.json` | Deras storlek/sha fylls i av CI *efter* att zippfilerna byggts, så att den levererade kopian skiljer sig från varje flödeskopia. Att mata dem skulle orsaka en fantom-hämtning av en enda fil vid varje installations första självuppdatering, och de är ändå rudimentära på enheten (hanteraren läser den fjärranslutna råa uppdaterings-JSON:en). |
-| `META-INF/`, `customize.sh` (installationsställning) | Konsumeras av hanteraren vid **flash**tid och behålls inte i den installerade modulen. De är inte VDLU-innehåll; att servera dem slösar blobbar och, om en någonsin ändrades mellan versioner, skulle den skrivas som en installationsfil in i den aktiva modulkatalogen. |
+| `META-INF/`, `customize.sh` (installationsställning) | Konsumeras av hanteraren vid **flash**tid och behålls inte i den installerade modulen. De är inte VDLU-innehåll, att servera dem slösar blobbar och, om en någonsin ändrades mellan versioner, skulle den skrivas som en installationsfil in i den aktiva modulkatalogen. |
 | Per-fil-`.sha256`-följeslagare | De hör bara till den flashbara zippen, blir föråldrade efter en inkrementell uppdatering, och skulle fördubbla manifestet. |
-| Dev-/doc-filer (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Levereras aldrig till enheten; att servera dem slösar blobbar och kärnar det signerade manifestet vid varje doc-redigering. |
+| Dev-/doc-filer (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Levereras aldrig till enheten, att servera dem slösar blobbar och kärnar det signerade manifestet vid varje doc-redigering. |
 
 Resonemanget bakom uteslutningen av förtroenderoten utvecklas i [[Security and Trust Model]].
 

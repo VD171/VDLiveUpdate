@@ -38,9 +38,9 @@ Yakınsama: `INTERFACES.md` §9 (WEBUI↔ENGINE), §4 (journal.json), §5 (confi
 
 | Dosya | Ne |
 |---|---|
-| `vdlu.js` | bileşen - `window.VDLU`'yu açığa çıkarır |
+| `vdlu.js` | `window.VDLU`'yu açığa çıkaran bileşen |
 | `vdlu.css` | ilerleme toast'u, reboot afişi, "Updates" sekmesi (koyu tema, ana makinenin değişkenlerini devralır) |
-| `demo.html` | sahte bir `ksu.exec` ile bağımsız sayfa - bir tarayıcıda açılır, cihaz yok |
+| `demo.html` | sahte bir `ksu.exec` ile bağımsız sayfa, bir tarayıcıda açılır, cihaz gerekmez |
 
 ## Ana makinenin `index.html`'ine entegrasyon
 
@@ -94,8 +94,8 @@ konuşmasını sağlar.
 | İşlev | Yaptığı |
 |---|---|
 | `init(opts)` | yapılandırır (yukarıya bakın). `window.VDLU`'yu döndürür. |
-| `onWebUIOpen()` | yüklemede çağırın: `reboot_pending` ise afişi gösterir; sonlandırıcı olmayan bir işlem varsa **Resume** sunar; `auto_on_webui_open=1` ile bir **SESSİZ otomatik güncelleme** çalıştırır (önce sessiz bir `check()`; yalnızca `update && fetch>0` ise `run`+kalıcı toast'u tetikler - güncel/ileride = panelde satır içi sonuç, sıfır toast). |
-| `mountUpdatesPanel(el)` | "Updates" sekmesini `el`'in (string id ya da öğe) içine işler: **Check for update**, **Update now**, `auto_on_webui_open`/`auto_on_reboot` anahtarları, boot-retry alanları, **Network** seçimi (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) ve `source`/`channel`/`profile` alanları. |
+| `onWebUIOpen()` | yüklemede çağırın: `reboot_pending` ise afişi gösterir, sonlandırıcı olmayan bir işlem varsa **Resume** sunar; `auto_on_webui_open=1` ile bir **SESSİZ otomatik güncelleme** çalıştırır (önce sessiz bir `check()`, yalnızca `update && fetch>0` ise `run`+kalıcı toast'u tetikler, aksi halde güncel/ileride = panelde satır içi sonuç, sıfır toast). |
+| `mountUpdatesPanel(el)` | "Updates" sekmesini `el`'in (string id ya da öğe) içine işler: **Check for update**, **Update now**, `auto_on_webui_open`/`auto_on_reboot`/`silent_update` anahtarları, boot-retry alanları, **Network** seçimi (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) ve `source`/`channel`/`profile` alanları. |
 | `check()` | `update.sh check`'i çalıştırır; `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | arka planda `run` + **Cancel** içeren bir ilerleme toast'u tetikler. |
 | `cancel()` | `$VDLU_DIR/cancel` oluşturur (motor güvenli noktada durur). |
@@ -108,13 +108,13 @@ bir `<div>`).
 
 ### Toast'un yansıttığı durum akışı (journal.json, §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, her an `ERROR`. Toast
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, her an `ERROR`. Toast
 **bir çubuk + `phase done/total · current · bytes`** gösterir. Sonlandırıcılar:
-- **`DONE`** → yeşil toast "v&lt;target&gt; uygulandı".
-- **`PENDING_REBOOT`** (ya da `reboot_pending=true`) → yeşil toast + **kalıcı afiş** "⚠️ Yeni `.so`'yu (vX)
-  etkinleştirmek için yeniden başlatın".
+- **`DONE`** → yeşil toast "v&lt;target&gt; uygulandı · tümü doğrulandı".
+- **`PENDING_REBOOT`** → yeşil toast + **kalıcı afiş** "⚠️ Yeni `.so`'yu (vX)
+  etkinleştirmek için yeniden başlatın". "x" onu o sürüm için kapatır, `silent_update=1` ise onu hiç göstermez.
 - **`ERROR`** → nedeni içeren kırmızı toast (`journal.error`/stderr). Asla başarıyı taklit etmez.
-- **Cancelled** → "iptal edildi - N/M, devam ettirilebilir" + bir **Resume** düğmesi.
+- **Cancelled** → `İptal edildi · N/M uygulandı · devam ettirilebilir` + bir **Resume** düğmesi.
 
 ## Demoyu çalıştırma
 
@@ -145,12 +145,12 @@ Bu `vdlu.js`/`vdlu.css`, **kanonik kopyadır**. Widget'ı gömen her modül bu k
 burada doğar ve yeniden-vendor ile aşağı akar, tersi sessiz sapma üretir (pratikte olmuştur: bir vendor edilmiş
 kopya geride kaldı ve `net_policy`, `DEFERRED` toast'u ve `boot_retry` alanları eksikti).
 
-Bekçi: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh), kaynak ağacındaki her kopyayı bulur ve
+Bekçi: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh), kaynak ağacındaki her kopyayı bulur ve
 kanonik olandan sapanları işaretler (yalnızca `vdlu.js`/`vdlu.css`, keyring "kopyalamadan doğrula"dır).
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 Keyring (`keyring/<id>.pub` RAW 32B) ve motorun (`vdlu/update.sh`) kendi yeniden-vendor

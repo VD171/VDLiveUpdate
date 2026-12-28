@@ -51,8 +51,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 Es schreibt zwei Dinge in `<out_dir>`:
 
-- `manifest.json` - die vollständige Beschreibung des Zielbaums (jede Datei mit ihrem `sha256`, `size`, `mode`, ihrer Kodierung und Reboot-Klasse), noch **unsigniert** (die Felder `key_id` und `sig` sind leere Platzhalter).
-- `blobs/<sha256>` (oder `blobs/<sha256>.gz`) - ein Blob pro unterschiedlichem Dateiinhalt.
+- `manifest.json`: die vollständige Beschreibung des Zielbaums (jede Datei mit ihrem `sha256`, `size`, `mode`, ihrer Kodierung und Reboot-Klasse), noch **unsigniert** (die Felder `key_id` und `sig` sind leere Platzhalter).
+- `blobs/<sha256>` (oder `blobs/<sha256>.gz`): ein Blob pro unterschiedlichem Dateiinhalt.
 
 ### Inhaltsadressiert und deduplizierend
 
@@ -76,7 +76,7 @@ Der `sha256` im Manifest ist **immer** vom originalen Inhalt. `enc` benennt nur,
 
 ### Reboot-Klasse und Sicherheit
 
-`vdlu-pack` taggt jede Datei zudem mit einer Reboot-`class` (`live`, `soft`, `reboot`), abgeleitet aus ihrem Pfad, sodass die Engine weiß, was ohne Neustart angewendet werden kann und was inszeniert werden muss. Die Regeln und was das Gerät mit jeder Klasse tut, sind in [[Reboot Handling]] behandelt.
+`vdlu-pack` taggt jede Datei zudem mit einer Reboot-`class` (`live`, `soft`, `reboot`), abgeleitet aus ihrem Pfad, sodass die Engine weiß, was ohne Neustart angewendet werden kann und was bereitgestellt werden muss. Die Regeln und was das Gerät mit jeder Klasse tut, sind in [[Reboot Handling]] behandelt.
 
 Ein paar Dinge, die `vdlu-pack` bewusst **nicht** tut:
 

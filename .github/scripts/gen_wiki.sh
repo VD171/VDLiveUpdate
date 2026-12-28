@@ -18,7 +18,7 @@
 #  E-mail         : vd.priv8@pm.me
 # ======================================================================
 # vendor-parity: standalone - curated VDLiveUpdate wiki model, intentionally NOT the fleet
-# canonical (VD-ModuleKit tooling/gen_wiki.sh); different CLI and layout by design.
+# canonical (the shared tooling gen_wiki.sh); different CLI and layout by design.
 #
 # gen_wiki.sh <wiki-src-dir> <wiki-clone-dir>
 #

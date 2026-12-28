@@ -87,7 +87,7 @@ La disposition champ par champ complète figure dans [[Feed Format]].
 Chaque transaction résiste aux pannes parce que sa progression vit dans un journal (`journal.json`), et la cible épinglée de la transaction en cours vit dans `target.json`. La machine à états s'exécute dans un ordre fixe :
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
@@ -98,8 +98,8 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `APPLYING` / `APPLIED_LIVE` | Écriture des fichiers / tous les fichiers en direct écrits |
 | `PENDING_REBOOT` | Un fichier de classe reboot est échelonné, en attente de l'échange au démarrage |
 | `DONE` | Le re-hachage de tout a correspondu ; `current.json` promu |
-| `ERROR` | Échec dur ; le module reste non corrompu, les fichiers en direct revenus depuis `rollback/` |
-| `DEFERRED` | Téléchargement retenu par la politique réseau ; le plan persiste, reprend plus tard |
+| `ERROR` | Échec dur , le module reste non corrompu, les fichiers en direct revenus depuis `rollback/` |
+| `DEFERRED` | Téléchargement retenu par la politique réseau , le plan persiste, reprend plus tard |
 
 `DONE` n'est atteint **que** lorsqu'un re-hachage de tout correspond, de sorte que le journal ne prétend jamais qu'une mise à jour appliquée à moitié est complète. Une panne, une coupure réseau ou un redémarrage à mi-chemin laisse un journal reprenable, et `update.sh resume` (ou `boot`) reprend à partir de la phase courante. Voir [[Engine]] pour le jeu de commandes et les fichiers d'état sur l'appareil.
 

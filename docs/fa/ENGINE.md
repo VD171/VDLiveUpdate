@@ -32,7 +32,7 @@
 کلاینت به‌روزرسانیِ flashless و تدریجی برای ماژول‌های KSU/Magisk. چرخه‌ی `DIFF -> FETCH -> APPLY -> COMMIT` را به‌صورت یک
 تراکنشِ ازسرگیری‌پذیر پیاده می‌کند. با `INTERFACES.md` (قانون همگرایی) تطبیق دارد.
 
-sh خالصِ POSIX (mksh/busybox/toybox). **SLIM:** تنها به toybox (`sha256sum`/`gzip`/`base64`/`date`) + `ed25519-mini`
+sh خالصِ POSIX (mksh/busybox/toybox). **SLIM:** تنها به toybox (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) + `ed25519-mini`
 تعبیه‌شده (verify ed25519، **بدون openssl روی دستگاه**) + یک `curl` استاتیک که در نخستین به‌روزرسانی https **واکشی می‌شود**
 (WebUI کارِ `fetch()` را انجام می‌دهد، آن را در Tier-2 ماندگار می‌کند، و `install-tool` پیش از استفاده امضا+هش آن را تایید
 می‌کند) وابسته است. `file://` نیازی به curl ندارد. صفر وابستگی به `jq`.
@@ -59,12 +59,12 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 ## ماشین وضعیت (journal.json)
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 `DONE` تنها زمانی که re-hash همه‌چیز مطابقت کند. اگر هر REBOOT-hardی صحنه‌چینی شده باشد ⇒ `PENDING_REBOOT` (هرگز یک `DONE`
 ساختگی). `ERROR` در هر شکست، بدون خراب‌کردن ماژول (فایل‌های LIVEِ اعمال‌شده از `rollback/<v>/` بازگردانده می‌شوند، هیچ‌چیزِ
-«نیمه‌اعمال‌شده که درباره‌اش دروغ بگوید»). خروجیِ خوش‌خیمِ فاز `fetch`: **`DEFERRED`** - دانلود توسط `net_policy` به‌تعویق
+«نیمه‌اعمال‌شده که درباره‌اش دروغ بگوید»). خروجیِ خوش‌خیمِ فاز `fetch` همان **`DEFERRED`** است: دانلود توسط `net_policy` به‌تعویق
 افتاد (شبکه مجاز نبود)، و plan/target باقی می‌مانند و در check/boot بعدی ازسر گرفته می‌شود (WebUI یک toast اطلاعاتیِ آبی
 «در انتظار شبکه‌ی X» نشان می‌دهد، نه یک خطا).
 
@@ -88,8 +88,10 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 - **mkdir-lock `$VDLU_DIR/lock.d`** سریالی می‌کند (flock روی toybox غیرقابل‌استفاده است، بازیابیِ stale با PID). تلاش مجددِ
   boot صبور، نه قفل را حین انتظار نگه می‌دارد (`acquire_lock_try`+release میان تلاش‌ها) و نه wakelock، که برای باتری ایمن است. یک
   crash/شبکه/reboot در میانه‌ی راه → `resume`/`boot` ادامه می‌دهد.
+- `boot` به‌صورتِ **همگام** در post-fs-data اجرا می‌شود (pre-zygote، که لازم است تا جابه‌جاییِ `.so` پیش از آنکه هر فرآیندی آن را نگاشت کند انجام شود). تلاش مجددِ boot صبور تنها با منبعی که فایل نباشد (http) **و** `boot_retry_minutes>0` وارد کار می‌شود. احتمالِ معطل‌ماندنِ boot تنها در همین پیکربندی وجود دارد.
 - **profile=hardened** ⇒ `vdlu-verify` روی مانیفست پیش از استفاده الزامی، شکست = abort، downgrade مسدود (نسخه‌ی یکنوا).
   **trusted** ⇒ verify تا حد امکان است، اما هشِ هر بلاب همیشه بررسی می‌شود.
+  downgrade اینجا هم مسدود است: برای بازگشت، فایل `.zip` قدیمی‌تر را نصب کنید.
 - **فهرست مجازِ کلیدِ module-update (هر دو profiles):** `verify_manifest` هر مانیفستی را که `key_id`ِ آن در فهرستِ مجازِ `key_id`ِ پیکربندی‌شده (نگاه کنید به INTERFACES §5/§6) نباشد، پیش از انتخابِ pubkey به‌صورتِ fail-closed رد می‌کند، پس کلیدی با اعتمادِ پایین‌تر که فقط در keyring نشسته است (مثلاً یک کلیدِ fingerprint-feed) هرگز نمی‌تواند یک به‌روزرسانیِ flashless root را امضا کند. در حالتِ تنظیم‌نشده به‌طورِ پیش‌فرض امن: keyringِ تک‌کلیدی = فقط همان یک کلید، و keyringِ چندکلیدی = تا پین‌شدنِ `key_id` رد می‌شود.
 - **کنارگذاریِ لنگرِ اعتماد (VDLU#2):** موتور هر pathِ `vdlu/` را در یک planِ واکشی‌شده (`update.sh`، `vdlu-verify`، `verify/*`، `keyring/*`، config) **نادیده می‌گیرد**. هرگز واکشی، اعمال، یا حذف نمی‌شود، حتی اگر یک feedِ امضاشده آن‌ها را حمل کند. یک feed هرگز نمی‌تواند تأییدکننده یا کلیدِ امضای روی دستگاه را عوض کند، و لنگرِ اعتماد تنها با یک فلشِ مجددِ کاملِ امضاشده تغییر می‌کند، پس یک کلیدِ امضای نشت‌یافته‌ی تنها نمی‌تواند root را از طریقِ شبکه ماندگار کند.
 - **Busy-defer (`apply_busy_file`، opt-in):** با تنظیمِ `apply_busy_file` (یک مسیرِ مطلق که ماژولِ میزبان در حینِ عملیاتِ خودش لمس می‌کند، مثلاً یک backupِ در جریان)، APPLY تا زمانی که آن مسیر وجود دارد به‌تعویق می‌افتد، و یک به‌روزرسانی هرگز فایل‌های ماژول را وسطِ عملیات عوض نمی‌کند. بلاب‌ها پیشاپیش واکشی شده‌اند، پس triggerِ بعدی بدونِ دانلودِ دوباره اعمال می‌کند.

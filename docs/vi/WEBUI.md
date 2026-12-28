@@ -38,9 +38,9 @@ Hội tụ: `INTERFACES.md` §9 (WEBUI↔ENGINE), §4 (journal.json), §5 (confi
 
 | Tệp | Là gì |
 |---|---|
-| `vdlu.js` | thành phần - phơi bày `window.VDLU` |
+| `vdlu.js` | thành phần phơi bày `window.VDLU` |
 | `vdlu.css` | toast tiến độ, banner reboot, tab "Updates" (chủ đề tối, kế thừa các biến của host) |
-| `demo.html` | trang độc lập với một `ksu.exec` được mock - mở trong trình duyệt, không cần thiết bị |
+| `demo.html` | trang độc lập với một `ksu.exec` được mock, mở trong trình duyệt, không cần thiết bị |
 
 ## Tích hợp vào `index.html` của host
 
@@ -94,9 +94,9 @@ WebUI.
 | Hàm | Làm gì |
 |---|---|
 | `init(opts)` | cấu hình (xem trên). Trả về `window.VDLU`. |
-| `onWebUIOpen()` | gọi nó khi tải: hiện banner nếu `reboot_pending`; đề nghị **Resume** nếu có một giao dịch không kết thúc; với `auto_on_webui_open=1` nó chạy một **auto-update LẶNG LẼ** (một `check()` im lặng trước; chỉ kích hoạt `run`+toast bền nếu `update && fetch>0` - đã cập nhật/đi trước = kết quả inline trong panel, không toast). |
-| `mountUpdatesPanel(el)` | render tab "Updates" bên trong `el` (id dạng chuỗi hoặc element): **Check for update**, **Update now**, các toggle `auto_on_webui_open`/`auto_on_reboot`, các trường boot-retry, select **Network** (`net_policy`: Wi-Fi+mobile / chỉ Wi-Fi / chỉ mobile) và các trường `source`/`channel`/`profile`. |
-| `check()` | chạy `update.sh check`; `Promise<{update,from,to,fetch,reboot}>`. |
+| `onWebUIOpen()` | gọi nó khi tải: hiện banner nếu `reboot_pending`, đề nghị **Resume** nếu có một giao dịch không kết thúc, với `auto_on_webui_open=1` nó chạy một **auto-update LẶNG LẼ** (một `check()` im lặng trước, chỉ kích hoạt `run`+toast bền nếu `update && fetch>0`, nếu không thì đã cập nhật/đi trước = kết quả inline trong panel, không toast). |
+| `mountUpdatesPanel(el)` | render tab "Updates" bên trong `el` (id dạng chuỗi hoặc element): **Check for update**, **Update now**, các toggle `auto_on_webui_open`/`auto_on_reboot`/`silent_update`, các trường boot-retry, select **Network** (`net_policy`: Wi-Fi+mobile / chỉ Wi-Fi / chỉ mobile) và các trường `source`/`channel`/`profile`. |
+| `check()` | chạy `update.sh check`, `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | kích hoạt `run` ở nền + một toast tiến độ với **Cancel**. |
 | `cancel()` | tạo `$VDLU_DIR/cancel` (engine dừng tại điểm an toàn). |
 | `resume()` | `update.sh resume` + toast (tiếp tục pha hiện tại). |
@@ -108,13 +108,13 @@ Toast (lớp phủ góc, không chặn) và banner (trên cùng, bền) được
 
 ### Luồng trạng thái mà toast phản ánh (journal.json, §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` ở bất kỳ lúc nào.
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` ở bất kỳ lúc nào.
 Toast hiện **một thanh + `phase done/total · current · bytes`**. Các trạng thái kết thúc:
-- **`DONE`** → toast xanh lá "v&lt;target&gt; applied".
-- **`PENDING_REBOOT`** (hoặc `reboot_pending=true`) → toast xanh lá + **banner bền** "⚠️ Reboot to
-  activate the new `.so` (vX)".
+- **`DONE`** → toast xanh lá "v&lt;target&gt; đã áp dụng · tất cả đã xác minh".
+- **`PENDING_REBOOT`** → toast xanh lá + **banner bền** "⚠️ Reboot to
+  activate the new `.so` (vX)". Nút "x" đóng nó cho phiên bản đó, và `silent_update=1` không bao giờ hiện nó.
 - **`ERROR`** → toast đỏ với lý do (`journal.error`/stderr). Không bao giờ giả vờ thành công.
-- **Cancelled** → "cancelled - N/M, resumable" + một nút **Resume**.
+- **Cancelled** → `Đã hủy · N/M đã áp dụng · có thể tiếp tục` + một nút **Resume**.
 
 ## Chạy demo
 
@@ -146,12 +146,12 @@ bản của chính nó tại chỗ. Một tính năng mới của widget sinh ra
 drift âm thầm (nó đã xảy ra trong thực tế: một bản sao đã vendor tụt lại và thiếu `net_policy`, toast `DEFERRED`
 và các trường `boot_retry`).
 
-Người gác: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) tìm mọi bản sao trong cây nguồn và đánh dấu
+Người gác: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) tìm mọi bản sao trong cây nguồn và đánh dấu
 những cái lệch khỏi bản chuẩn (chỉ `vdlu.js`/`vdlu.css`, keyring là "verify, not copy").
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 Keyring (`keyring/<id>.pub` RAW 32B) và engine (`vdlu/update.sh`) có nhịp re-vendor của riêng chúng,

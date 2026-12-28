@@ -31,7 +31,7 @@ Ia **vanilla JavaScript**: tanpa framework, tanpa build step, tanpa CDN. Tiga fi
 
 | File | Apa itu |
 |---|---|
-| `vdlu.js` | widget; mengekspos `window.VDLU` |
+| `vdlu.js` | widget, mengekspos `window.VDLU` |
 | `vdlu.css` | style untuk toast, banner dan panel (tema gelap, mewarisi variabel CSS host) |
 | `demo.html` | halaman mandiri yang memock bridge perangkat sehingga seluruh UI berjalan di browser biasa |
 
@@ -59,7 +59,7 @@ Beberapa panggilan konkret:
 - **Memulai update:** `update.sh run` diluncurkan di **background** (`(... &)`) sehingga UI tidak pernah terblokir oleh download yang panjang.
 - **Membaca progres:** poll ringan (sekitar sekali per detik) dari `cat $VDLU_DIR/journal.json`.
 - **Cancel:** `touch $VDLU_DIR/cancel` (engine berhenti di titik aman berikutnya).
-- **Config:** membaca dan menulis `$VDLU_DIR/config` (key=value), mempertahankan urutan dan key tak dikenal dan hanya menyentuh key yang diubah pengguna.
+- **Config:** membaca dan menulis `$VDLU_DIR/config` (key=value), mempertahankan urutan, komentar, dan key tak dikenal, serta hanya menyentuh key yang diubah pengguna. Setiap penulisan berawal dari pembacaan baru, dan tidak ada yang ditulis jika pembacaan itu gagal.
 
 Jika host meneruskan helper `exec`, `toast` dan `confirm`-nya sendiri ke `init()`, widget merutekan melalui antrean perintah yang terserialisasi dan visual milik host sendiri, jadi ia terlihat dan berperilaku seperti sisanya dari WebUI itu. Jika keduanya dihilangkan, widget jatuh ke memanggil `ksu.exec` secara langsung dan menyuntikkan mini-toast-nya sendiri.
 
@@ -70,24 +70,24 @@ Jika host meneruskan helper `exec`, `toast` dan `confirm`-nya sendiri ke `init()
 Begitu sebuah update berjalan, widget menampilkan toast sudut non-blocking dan mem-poll `journal.json`. Toast mencerminkan state machine engine:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-Ia merender progress bar ditambah satu baris `phase done/total - current file - bytes`, dan membawa tombol **Cancel** sepanjang waktu. Setiap state terminal mendapat perlakuannya sendiri:
+Ia merender progress bar ditambah satu baris `phase done/total · current file · bytes`, dan membawa tombol **Cancel** sepanjang waktu. Setiap state terminal mendapat perlakuannya sendiri:
 
-- **DONE** -> toast hijau, "vX applied - all verified".
+- **DONE** -> toast hijau, "vX diterapkan · semua terverifikasi".
 - **PENDING_REBOOT** -> toast hijau ditambah banner reboot yang persisten (di bawah).
 - **ERROR** -> toast merah dengan alasan dari `journal.error` atau stderr, menawarkan Retry. Ia tidak pernah memalsukan sukses.
-- **Cancelled** -> toast amber, "cancelled - N/M applied, resumable", menawarkan **Resume**.
-- **DEFERRED** -> toast info biru yang lembut, "download deferred, waiting for the allowed network". Ini adalah tunggu kebijakan jaringan yang benign, bukan error. Ia dilanjutkan pada check atau boot berikutnya di jaringan yang tepat.
+- **Cancelled** -> toast amber, "Dibatalkan · N/M diterapkan · dapat dilanjutkan", menawarkan **Resume**.
+- **DEFERRED** -> toast info biru yang lembut, "Unduhan ditunda · menunggu jaringan yang diizinkan, dilanjutkan pada pemeriksaan berikutnya". Ini adalah tunggu kebijakan jaringan yang benign, bukan error. Ia dilanjutkan pada check atau boot berikutnya di jaringan yang tepat.
 
-Poll bersifat defensif. Journal yang tertulis setengah (engine menulis secara bersamaan) diabaikan untuk tick itu alih-alih salah di-parse. Jika journal menjadi absen setelah progres terlihat, itu berarti commit menghapusnya: widget melaporkan DONE. Jika journal absen dari awal selama 8 tick, ia melaporkan "no response". Dan jika journal membeku pada nilai yang sama selama 20 tick, widget memeriksa `lock.d` engine: jika lock hidup itu hanyalah fetch single-blob yang lambat dan toast terus menunggu. Jika lock mati, run mati di tengah jalan, jadi widget memunculkan error dengan tombol Resume alih-alih berputar pada "updating" selamanya.
+Poll bersifat defensif. Journal yang tertulis setengah (engine menulis secara bersamaan) diabaikan untuk tick itu alih-alih salah di-parse. Update yang selesai selalu meninggalkan journal DONE, jadi journal yang lenyap setelah progres terlihat berarti engine membatalkan transaksi: widget menjalankan `check` dan melaporkan keadaan sebenarnya saat ini, tidak pernah melaporkan sukses yang tidak dapat dibuktikannya. Jika journal absen dari awal selama 8 tick, ia melaporkan "no response", kecuali engine masih memegang lock-nya. Dan jika journal membeku pada nilai yang sama selama 20 tick, widget memeriksa `lock.d` engine dan pid-nya: jika engine hidup, itu hanyalah fetch single-blob yang lambat dan toast terus menunggu. Jika engine mati, run mati di tengah jalan, jadi widget memunculkan error dengan tombol Resume alih-alih berputar pada "updating" selamanya.
 
 ---
 
 ## Banner reboot
 
-Beberapa file tidak dapat di-swap pada sistem live: sebuah `.so`, sebuah overlay `/system`, sebuah `sepolicy.rule`. Engine men-stage itu dan menandai transaksi `PENDING_REBOOT`. Widget lalu menampilkan **banner atas yang persisten**: "Reboot to activate the new `.so` (vX)". Ia tetap sampai file yang di-stage di-swap pada boot berikutnya. Saat WebUI dibuka banner dievaluasi ulang dari journal, jadi pengguna yang menutup dan membuka kembali UI tetap melihatnya. Lihat [[Reboot Handling]] untuk apa yang terjadi saat boot.
+Beberapa file tidak dapat di-swap pada sistem live: sebuah `.so`, sebuah overlay `/system`, sebuah `sepolicy.rule`. Engine men-stage itu dan menandai transaksi `PENDING_REBOOT`. Widget lalu menampilkan **banner atas yang persisten**: "Reboot to activate the new `.so` (vX)". Ia tetap sampai file yang di-stage di-swap pada boot berikutnya, kecuali pengguna menutupnya dengan "x" (diingat untuk versi itu) atau mengaktifkan **Silent update**. Saat WebUI dibuka banner dievaluasi ulang dari journal, jadi pengguna yang menutup dan membuka kembali UI tetap melihatnya. Lihat [[Reboot Handling]] untuk apa yang terjadi saat boot.
 
 Perhatikan banner bertumpu pada state terminal `PENDING_REBOOT`, bukan pada flag `reboot_pending` (yang menjadi true segera setelah `.so` mana pun memasuki plan). Itu menjaga banner agar tidak muncul di tengah run sebelum apa pun benar-benar di-stage.
 
@@ -104,6 +104,7 @@ Perhatikan banner bertumpu pada state terminal `PENDING_REBOOT`, bukan pada flag
 **Automation** (toggle independen, masing-masing ditulis ke `config` saat ia dibalik)
 - **On WebUI open** (`auto_on_webui_open`) -> menjalankan update senyap ketika UI dibuka.
 - **On reboot** (`auto_on_reboot`) -> menerapkan di pre-zygote saat boot.
+- **Silent update** (`silent_update`) -> menerapkan di latar belakang tanpa menampilkan bilah reboot.
 - **Boot retry every (s)** dan **Boot retry up to (min)** -> field numerik untuk mencoba ulang fetch manifest ketika perangkat boot offline.
 
 **Source**
@@ -182,10 +183,10 @@ Host hanya perlu menyediakan path Tier-2 dan mengalokasikan satu `<div>` kosong 
 
 | Fungsi | Melakukan |
 |---|---|
-| `init(opts)` | mengkonfigurasi widget; mengembalikan `window.VDLU` |
+| `init(opts)` | mengkonfigurasi widget, mengembalikan `window.VDLU` |
 | `onWebUIOpen()` | panggil saat load: banner, tawaran Resume, dan auto-update senyap |
 | `mountUpdatesPanel(el)` | merender panel Updates ke dalam `el` (string id atau elemen) |
-| `check()` | menjalankan `update.sh check`; `Promise<{update, from, to, fetch, reboot}>` |
+| `check()` | menjalankan `update.sh check`, `Promise<{update, from, to, fetch, reboot}>` |
 | `startUpdate()` | memicu `run` di background ditambah toast progres dengan Cancel |
 | `cancel()` | membuat `$VDLU_DIR/cancel` (engine berhenti di titik aman) |
 | `resume()` | melanjutkan transaksi saat ini ditambah sebuah toast |

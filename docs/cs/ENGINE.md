@@ -33,7 +33,7 @@ Flashless, inkrementální update klient pro moduly KSU/Magisk. Implementuje cyk
 `DIFF -> FETCH -> APPLY -> COMMIT` jako obnovitelnou transakci. Řídí se `INTERFACES.md` (zákonem
 konvergence).
 
-Čisté POSIX sh (mksh/busybox/toybox). **ŠTÍHLÉ:** závisí jen na toyboxu (`sha256sum`/`gzip`/`base64`/`date`) +
+Čisté POSIX sh (mksh/busybox/toybox). **ŠTÍHLÉ:** závisí jen na toyboxu (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) +
 vestavěném `ed25519-mini` (ed25519 verify, **žádný openssl na zařízení**) + statickém `curl`, který se **stáhne** při
 prvním https updatu (WebUI provede `fetch()`, persistuje ho v Tier-2 a `install-tool` ověří jeho
 podpis+hash PŘED použitím). `file://` curl nepotřebuje. Nulová závislost na `jq`.
@@ -50,23 +50,23 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 
 | cmd | dela |
 |---|---|
-| `check` | read-only DIFF; vypíše `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`; nic nemění |
-| `run` | plný LIVE cyklus + stageuje REBOOT-hard; respektuje `cancel`; průběh v `journal.json` |
-| `resume` | obnoví čekající transakci (`target.json`) od aktuální fáze; idempotentní; **ne**swapuje `.so` |
+| `check` | read-only DIFF, vypíše `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, nic nemění |
+| `run` | plný LIVE cyklus + stageuje REBOOT-hard, respektuje `cancel`, průběh v `journal.json` |
+| `resume` | obnoví čekající transakci (`target.json`) od aktuální fáze, idempotentní, **ne**swapuje `.so` |
 | `boot` | režim pre-zygote: resume **+** swapuje `staged/*.vdlu-new` -> uzavře `PENDING_REBOOT`->`DONE`. Bez čekající transakce spustí čerstvý cyklus a aplikuje vše (včetně `.so`) v jednom bootu |
 | `status` | vypíše `journal.json` (nebo `{"state":"idle"}`) |
-| `cancel` | vytvoří `$VDLU_DIR/cancel`; probíhající `run` se zastaví v následujícím bezpečném bodě |
+| `cancel` | vytvoří `$VDLU_DIR/cancel`, probíhající `run` se zastaví v následujícím bezpečném bodě |
 
 ## Stavový automat (journal.json)
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 `DONE` až když přehašování VŠEHO souhlasí. Pokud byl stageován jakýkoli REBOOT-hard => `PENDING_REBOOT` (nikdy
 falešné `DONE`). `ERROR` při jakémkoli selhání, bez poškození modulu (aplikované LIVE soubory se vrátí
-z `rollback/<v>/`, nic "napůl aplikovaného, co o tom lze"). Neškodný výstup fáze `fetch`: **`DEFERRED`** -
-stahování bylo odloženo `net_policy` (síť nepovolena), plan/target zůstávají a obnoví se při dalším
+z `rollback/<v>/`, nic "napůl aplikovaného, co o tom lze"). Neškodným výstupem fáze `fetch` je **`DEFERRED`**,
+kdy stahování bylo odloženo `net_policy` (síť nepovolena), plan/target zůstávají a obnoví se při dalším
 checku/bootu (WebUI zobrazí modrý info toast "waiting for X network", ne chybu).
 
 ## Záruky přísnosti
@@ -91,8 +91,10 @@ checku/bootu (WebUI zobrazí modrý info toast "waiting for X network", ne chybu
 - **mkdir-lock `$VDLU_DIR/lock.d`** serializuje (flock je na toyboxu nepoužitelný, stale-recovery podle PID).
   TRPĚLIVÝ boot-retry nedrží zámek během čekání (`acquire_lock_try`+release mezi pokusy) ani
   wakelock, takže je šetrný k baterii. Pád/síť/reboot uprostřed -> `resume`/`boot` pokračuje.
+- `boot` běží **synchronně** v post-fs-data (pre-zygote, což je nutné, aby výměna `.so` proběhla dřív, než ho jakýkoli proces namapuje). Trpělivý boot-retry se zapojí jen se zdrojem, který není soubor (http), A ZÁROVEŇ při `boot_retry_minutes>0`. Riziko zdržení bootu existuje jen v této konfiguraci.
 - **profile=hardened** => `vdlu-verify` povinné na manifestu PŘED použitím, selhání = abort, downgrade zablokován
   (monotónní verze). **trusted** => verify je best-effort, ale hash každého blobu se VŽDY kontroluje.
+  Downgrade je zablokován i zde: pro návrat nainstalujte starší `.zip`.
 - **Allowlist klíče pro module-update (oba profiles):** `verify_manifest` odmítá, fail-closed, jakýkoli manifest, jehož `key_id` není v nakonfigurované `key_id` allowlistu (viz INTERFACES §5/§6), NEŽ se vybere pubkey, takže klíč nižší důvěry, který jen leží v keyringu (např. klíč fingerprint-feedu), nikdy nemůže podepsat flashless root aktualizaci. Bezpečné ve výchozím stavu, když nenastaveno: keyring s jedním klíčem = jen ten jeden klíč, víceklíčový keyring = odmítnuto, dokud není `key_id` připnuto.
 - **Vyloučení kotvy důvěry (VDLU#2):** engine IGNORUJE každou cestu `vdlu/` ve staženém plánu (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Ty se nikdy nestahují, neaplikují ani nemažou, i když je podepsaný feed nese. Feed nikdy nemůže vyměnit verifier ani podepisovací klíč na zařízení, kotva důvěry se mění jen úplným podepsaným re-flashem, takže jediný uniklý podepisovací klíč nemůže přetrvat root po síti.
 - **Odklad kvůli zaneprázdnění (opt-in `apply_busy_file`):** s nastaveným `apply_busy_file` (absolutní cesta, které se hostitelský modul dotýká během svých vlastních operací, např. běžící záloha) je APPLY odložen, dokud ta cesta existuje, takže update nikdy nevymění soubory modulu uprostřed operace. Bloby jsou již stažené, takže další spoušť aplikuje bez opětovného stahování.
@@ -112,16 +114,16 @@ JSON. `sh` ho konzumuje přes `grep`/`cut`, plán po souborech se znovu sestaví
 
 | soubor | role |
 |---|---|
-| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…; viz INTERFACES §5) |
-| `current.json` | manifest AKTIVNÍ verze (diff base); chybí = nikdy neaktualizováno |
-| `target.json` | připnutý manifest rozpracované transakce (přítomnost = aktivní transakce); stane se `current.json` při `DONE` |
+| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…, viz INTERFACES §5) |
+| `current.json` | manifest AKTIVNÍ verze (diff base), chybí = nikdy neaktualizováno |
+| `target.json` | připnutý manifest rozpracované transakce (přítomnost = aktivní transakce), stane se `current.json` při `DONE` |
 | `plan.tsv` / `plan.del` | plán + průběh po souborech (st) / cesty ke smazání |
 | `journal.json` | průběh pro WebUI (regenerováno při každém přechodu) |
 | `blobs/<sha256>` | cache ověřeného původního obsahu |
-| `rollback/<version>/<path>` | záloha přepsaných souborů (undo; drží posledních 3) |
+| `rollback/<version>/<path>` | záloha přepsaných souborů (undo, drží posledních 3) |
 | `staged/<path>.vdlu-new` | REBOOT-hard čekající na swap při bootu |
-| `lock.d/` | mkdir-lock (flock na toyboxu nepoužitelný; stale-recovery podle PID) |
-| `tools/<abi>/curl` | stažené statické curl (štíhlý bootstrap); persistuje napříč updaty |
+| `lock.d/` | mkdir-lock (flock na toyboxu nepoužitelný, stale-recovery podle PID) |
+| `tools/<abi>/curl` | stažené statické curl (štíhlý bootstrap), persistuje napříč updaty |
 | `cancel` | požadavek na zrušení |
 
 <!-- doc-footer -->

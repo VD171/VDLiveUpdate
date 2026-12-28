@@ -47,14 +47,17 @@ diharapkan untuk **re-vendor** guna mengambil sebuah perbaikan, bukan di-back-pa
 
 | ENGINE_VERSION | status |
 |---|---|
-| 10 (saat ini) | didukung - `clear_stale_journal` kini juga berjalan di awal run/resume (bukan hanya saat boot), sehingga modul yang di-reflash ke `versionCode` lebih tinggi tidak melanjutkan plan downgrade usang sebelum reboot (menutup jendela revert mendahului feed sebelum reboot) |
-| 9 | digantikan - verba `check` selalu mengembalikan JSON yang dapat diparse (`busy`/`offline`/`check_failed`, tidak pernah respons kosong) dan membatasi waktu fetch manifest, sehingga WebUI tetap responsif selama check bersamaan |
-| 8 | digantikan - reduksi plan sadar-ABI (membuang paths ABI lain sehingga install yang dipangkas per-ABI berhenti mengunduh ulang pohon universal-full, reduksi murni setelah `validate_plan`, fail-safe ketika ABI perangkat tidak terdeteksi) |
-| 7 | digantikan - jangan pernah merevert modul yang lebih maju dari feed (`versionCode` terpasang live menjadi lantai versi "from"), self-heal saat boot untuk plan downgrade usang |
-| 6 | digantikan - self-heal saat boot untuk journal usang dengan `target <= 0` (baseline 0 dari stub yang dihapus tidak lagi memicu UI atau aksi boot apa pun) |
-| 5 | digantikan - pengecualian jangkar-kepercayaan sisi-engine (dir `vdlu/` diabaikan bahkan jika sebuah feed membawanya), batas 128 MiB per-file / 2 MiB manifest |
-| 4 | digantikan - allowlist `key_id`, penolakan path dot-segment/trailing-slash, batas ukuran, lock saat check |
-| <= 3 | tidak didukung - re-vendor engine saat ini |
+| 13 (saat ini) | didukung: setiap `run`/`resume` berakhir pada status akhir jurnal (`ERROR` beserta alasannya, `DONE`, atau `DEFERRED`), permintaan pembatalan kedaluwarsa bersama transaksinya sendiri, dan perlindungan versi sama serta downgrade tetap berlaku tanpa `current.json` |
+| 12 | digantikan: `run` atau `boot` yang tidak punya apa pun untuk diterapkan tidak lagi meninggalkan jurnal di `DIFFING`, dan lock yang sedang diambil proses lain tidak pernah dianggap usang |
+| 11 | digantikan: sebuah feed yang `version`-nya sama dengan `versionCode` yang terpasang tidak pernah diterapkan ulang di atas pohon live (`validate_meta` mengembalikan terkini, untuk kedua profile trusted dan hardened), sehingga feed berversi sama tidak dapat me-rehash dan menimpa perubahan di perangkat, rilis bersifat tidak dapat diubah dan selalu menaikkan versionCode, sehingga feed berversi sama tidak pernah merupakan pembaruan maju yang sah |
+| 10 | digantikan: `clear_stale_journal` kini juga berjalan di awal run/resume (bukan hanya saat boot), sehingga modul yang di-reflash ke `versionCode` lebih tinggi tidak melanjutkan plan downgrade usang sebelum reboot (menutup jendela revert mendahului feed sebelum reboot) |
+| 9 | digantikan: verba `check` selalu mengembalikan JSON yang dapat diparse (`busy`/`offline`/`check_failed`, tidak pernah respons kosong) dan membatasi waktu fetch manifest, sehingga WebUI tetap responsif selama check bersamaan |
+| 8 | digantikan: reduksi plan sadar-ABI (membuang paths ABI lain sehingga install yang dipangkas per-ABI berhenti mengunduh ulang pohon universal-full, reduksi murni setelah `validate_plan`, fail-safe ketika ABI perangkat tidak terdeteksi) |
+| 7 | digantikan: jangan pernah merevert modul yang lebih maju dari feed (`versionCode` terpasang live menjadi lantai versi "from"), self-heal saat boot untuk plan downgrade usang |
+| 6 | digantikan: self-heal saat boot untuk journal usang dengan `target <= 0` (baseline 0 dari stub yang dihapus tidak lagi memicu UI atau aksi boot apa pun) |
+| 5 | digantikan: pengecualian jangkar-kepercayaan sisi-engine (dir `vdlu/` diabaikan bahkan jika sebuah feed membawanya), batas 128 MiB per-file / 2 MiB manifest |
+| 4 | digantikan: allowlist `key_id`, penolakan path dot-segment/trailing-slash, batas ukuran, lock saat check |
+| <= 3 | tidak didukung: re-vendor engine saat ini |
 
 Setiap perubahan pada logika verifikasi atau apply engine menaikkan `ENGINE_VERSION`.
 
@@ -147,9 +150,9 @@ mereproduksi masalah tersebut. Perbaikan dikirim sebagai `ENGINE_VERSION` baru d
 
 ## Lihat juga
 
-- [`INTERFACES.md`](INTERFACES.md) - kontrak jahitan yang tidak dapat diubah (§5 config, §6 tanda tangan, §11 toolchain).
-- [`ENGINE.md`](ENGINE.md) - engine sisi-perangkat dan mesin state-nya.
-- [`PRODUCER.md`](PRODUCER.md) - packing, penandatanganan, kanonikalisasi, dan rotasi kunci.
+- [`INTERFACES.md`](INTERFACES.md): kontrak jahitan yang tidak dapat diubah (§5 config, §6 tanda tangan, §11 toolchain).
+- [`ENGINE.md`](ENGINE.md): engine sisi-perangkat dan mesin state-nya.
+- [`PRODUCER.md`](PRODUCER.md): packing, penandatanganan, kanonikalisasi, dan rotasi kunci.
 - Wiki: **Security-and-Trust-Model**.
 
 <!-- doc-footer -->

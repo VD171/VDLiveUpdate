@@ -33,7 +33,7 @@ Flashless, інкрементальний клієнт оновлення для
 `DIFF -> FETCH -> APPLY -> COMMIT` як поновлювану транзакцію. Узгоджується з `INTERFACES.md` (закон
 конвергенції).
 
-Чистий POSIX sh (mksh/busybox/toybox). **SLIM:** залежить лише від toybox (`sha256sum`/`gzip`/`base64`/`date`) +
+Чистий POSIX sh (mksh/busybox/toybox). **SLIM:** залежить лише від toybox (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) +
 вбудований `ed25519-mini` (ed25519 verify, **без openssl на пристрої**) + статичний `curl`, **завантажений** під час
 першого https-оновлення (WebUI робить `fetch()`, зберігає його в Tier-2, а `install-tool` перевіряє його
 підпис+геш ПЕРЕД використанням). `file://` не потребує curl. Нуль залежності від `jq`.
@@ -50,22 +50,22 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 
 | cmd | що робить |
 |---|---|
-| `check` | read-only DIFF; друкує `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`; нічого не змінює |
-| `run` | повний LIVE-цикл + стейджить REBOOT-hard; шанує `cancel`; прогрес у `journal.json` |
-| `resume` | поновлює незавершену транзакцію (`target.json`) з поточної фази; ідемпотентно; **не** обмінює `.so` |
+| `check` | read-only DIFF, друкує `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, нічого не змінює |
+| `run` | повний LIVE-цикл + стейджить REBOOT-hard, шанує `cancel`, прогрес у `journal.json` |
+| `resume` | поновлює незавершену транзакцію (`target.json`) з поточної фази, ідемпотентно, **не** обмінює `.so` |
 | `boot` | режим pre-zygote: resume **+** обмінює `staged/*.vdlu-new` → закриває `PENDING_REBOOT`→`DONE`. Без незавершеної транзакції виконує свіжий цикл і застосовує все (включно з `.so`) за одне завантаження |
 | `status` | друкує `journal.json` (або `{"state":"idle"}`) |
-| `cancel` | створює `$VDLU_DIR/cancel`; `run` у процесі зупиняється на наступній безпечній точці |
+| `cancel` | створює `$VDLU_DIR/cancel`, `run` у процесі зупиняється на наступній безпечній точці |
 
 ## Машина станів (journal.json)
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 `DONE` лише коли повторне гешування УСЬОГО збігається. Якщо застейджено будь-який REBOOT-hard ⇒ `PENDING_REBOOT` (ніколи
 фальшивий `DONE`). `ERROR` на будь-якому збої, без пошкодження модуля (застосовані LIVE-файли відкочуються
-з `rollback/<v>/`, нічого "напівзастосованого, що про це бреше"). Доброякісний вихід фази `fetch`: **`DEFERRED`** -
+з `rollback/<v>/`, нічого "напівзастосованого, що про це бреше"). Доброякісним виходом фази `fetch` є **`DEFERRED`**:
 завантаження було відкладене `net_policy` (мережа не дозволена), plan/target зберігаються і воно поновлюється на наступній
 перевірці/boot (WebUI показує синій інфо-тост "очікування мережі X", не помилку).
 
@@ -91,8 +91,12 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 - **mkdir-lock `$VDLU_DIR/lock.d`** серіалізує (flock непрацездатний на toybox, відновлення застарілого за PID).
   ТЕРПЛЯЧИЙ boot-retry не утримує замок під час очікування (`acquire_lock_try`+release між спробами) ні
   wakelock, тож безпечно для батареї. Крах/мережа/перезавантаження посередині → `resume`/`boot` продовжує.
+- `boot` виконується **синхронно** в post-fs-data (pre-zygote, це потрібно, щоб swap `.so` відбувся до того, як
+  будь-який процес відобразить його в пам'ять). Терплячий boot-retry вмикається лише з джерелом не file (http) І
+  за `boot_retry_minutes>0`. Прихована можливість затримати завантаження існує тільки в цій конфігурації.
 - **profile=hardened** ⇒ `vdlu-verify` обов'язковий на маніфесті ПЕРЕД використанням, збій = abort, downgrade заблоковано
   (монотонна версія). **trusted** ⇒ verify є best-effort, але геш кожного блоба ЗАВЖДИ перевіряється.
+  Даунґрейд заблоковано й тут: щоб повернутися, встановіть старіший `.zip`.
 - **Allowlist ключа module-update (обидва profiles):** `verify_manifest` відхиляє, fail-closed, будь-який маніфест, чий `key_id` не входить до налаштованої allowlist `key_id` (див. INTERFACES §5/§6), ПЕРЕД вибором pubkey, тож ключ нижчої довіри, що лише лежить у keyring (напр., ключ fingerprint-feed), ніколи не може підписати flashless root-оновлення. Безпечно за замовчуванням, коли невстановлено: keyring з одним ключем = лише той один ключ, багатоключовий keyring = відхилено, доки `key_id` не закріплено.
 - **Виключення якоря довіри (VDLU#2):** engine ІГНОРУЄ кожен path `vdlu/` у завантаженому плані (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Вони ніколи не завантажуються, не застосовуються й не видаляються, навіть якщо підписана стрічка їх несе. Стрічка ніколи не може обміняти verifier чи ключ підпису на пристрої, якір довіри змінюється лише через повну підписану повторну прошивку, тож один витеклий ключ підпису не може зберегти root по мережі.
 - **Відкладення під час зайнятості (opt-in `apply_busy_file`):** коли `apply_busy_file` встановлено (абсолютний path, який хост-модуль торкається під час власних операцій, напр. активна резервна копія), APPLY відкладається, доки цей path існує, тож оновлення ніколи не обмінює файли модуля посеред операції. Блоби вже завантажені, тож наступний тригер застосовує без повторного завантаження.
@@ -112,16 +116,16 @@ JSON. `sh` споживає його через `grep`/`cut`, пофайлови
 
 | файл | роль |
 |---|---|
-| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…; див. INTERFACES §5) |
-| `current.json` | маніфест АКТИВНОЇ версії (база diff); відсутній = ніколи не оновлювався |
-| `target.json` | зафіксований маніфест транзакції в польоті (наявність = активна транзакція); стає `current.json` на `DONE` |
+| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…, див. INTERFACES §5) |
+| `current.json` | маніфест АКТИВНОЇ версії (база diff), відсутній = ніколи не оновлювався |
+| `target.json` | зафіксований маніфест транзакції в польоті (наявність = активна транзакція), стає `current.json` на `DONE` |
 | `plan.tsv` / `plan.del` | план + пофайловий прогрес (st) / шляхи для видалення |
 | `journal.json` | прогрес для WebUI (регенерується на кожному переході) |
 | `blobs/<sha256>` | кеш перевіреного оригінального вмісту |
-| `rollback/<version>/<path>` | резервна копія перезаписаних файлів (undo; зберігає останні 3) |
+| `rollback/<version>/<path>` | резервна копія перезаписаних файлів (undo, зберігає останні 3) |
 | `staged/<path>.vdlu-new` | REBOOT-hard, що очікує обміну під час завантаження |
-| `lock.d/` | mkdir-lock (flock непрацездатний на toybox; відновлення застарілого за PID) |
-| `tools/<abi>/curl` | завантажений статичний curl (slim bootstrap); зберігається між оновленнями |
+| `lock.d/` | mkdir-lock (flock непрацездатний на toybox, відновлення застарілого за PID) |
+| `tools/<abi>/curl` | завантажений статичний curl (slim bootstrap), зберігається між оновленнями |
 | `cancel` | запит на скасування |
 
 <!-- doc-footer -->

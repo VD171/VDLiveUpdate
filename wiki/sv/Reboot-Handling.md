@@ -110,6 +110,8 @@ Förberedelse är bara halva en omstartsfri känsla. Den andra halvan är att an
 
 Med andra ord kostar en förberedd `.so` användaren inget utöver en omstart de ändå tänkte göra. De behöver inte trycka på något den andra gången.
 
+Med `auto_on_reboot=0` söker modulen inte efter uppdateringar vid uppstart, men ett redan förberett byte slutförs ändå: användaren bad om den uppdateringen, och annars skulle filerna vänta för alltid.
+
 ## Offline vid boot, utan att dränera batteriet
 
 Ibland vill `boot` kontrollera flödet men enheten har inget nätverk ännu. VDLU kan vänta på det, tålmodigt och billigt, styrt av `boot_retry_minutes` (0 stänger av det). Väntandet är avsiktligt batterisäkert:

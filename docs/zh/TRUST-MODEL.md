@@ -43,14 +43,17 @@ seam 契约见 [`INTERFACES.md`](INTERFACES.md)，engine/producer 内部见 [`EN
 
 | ENGINE_VERSION | 状态 |
 |---|---|
-| 10 （当前） | 受支持 - `clear_stale_journal` 现在也在 run/resume 开始时运行（不仅在启动时），因此重新刷入更高 `versionCode` 的模块不会在重启前恢复陈旧的 downgrade 计划（关闭重启前领先于 feed 回退的窗口） |
-| 9 | 已被取代 - `check` 动词始终返回可解析的 JSON（`busy`/`offline`/`check_failed`，绝不返回空响应）并限制 manifest 获取时间，因此在并发 check 期间 WebUI 保持响应 |
-| 8 | 已被取代 - ABI 感知的计划缩减（丢弃其他 ABI 的 paths，使按 ABI 修剪的安装不再重新获取 universal-full 树，在 `validate_plan` 之后运行的纯缩减，当设备 ABI 无法检测时 fail-safe） |
-| 7 | 已被取代 - 绝不回退领先于 feed 的模块（实时安装的 `versionCode` 作为 "from" 版本的下限），启动时自愈陈旧的 downgrade 计划 |
-| 6 | 已被取代 - 启动时自愈陈旧的 `target <= 0` journal（被移除的 stub 残留的 baseline 0 不再驱动任何 UI 或启动动作） |
-| 5 | 已被取代 - engine 侧信任锚排除（即使一个 feed 携带 `vdlu/` 目录也会被忽略）、每文件 128 MiB / 清单 2 MiB 上限 |
-| 4 | 已被取代 - `key_id` allowlist、dot-segment/trailing-slash path 拒绝、size cap、check-time lock |
-| <= 3 | 不受支持 - 重新 vendor 当前 engine |
+| 13 （当前） | 受支持: 每次 `run`/`resume` 都以日志的终止状态结束（带原因的 `ERROR`、`DONE` 或 `DEFERRED`），取消请求随其所属事务一同失效，即使没有 `current.json`，同版本与降级保护依然有效 |
+| 12 | 已被取代: 没有内容可应用的 `run` 或 `boot` 不再让日志停留在 `DIFFING`，其他进程刚刚开始获取的锁也不会被误认为陈旧的锁 |
+| 11 | 已被取代: `version` 等于已安装 `versionCode` 的 feed 绝不会在实时树上重新应用（`validate_meta` 对 trusted 和 hardened 两种 profile 都返回“已是最新”），因此同版本的 feed 无法重新哈希并覆盖设备上的更改，发布是不可变的且始终提升 `versionCode`，因此同版本的 feed 绝不是合法的向前更新 |
+| 10 | 已被取代: `clear_stale_journal` 现在也在 run/resume 开始时运行（不仅在启动时），因此重新刷入更高 `versionCode` 的模块不会在重启前恢复陈旧的 downgrade 计划（关闭重启前领先于 feed 回退的窗口） |
+| 9 | 已被取代: `check` 动词始终返回可解析的 JSON（`busy`/`offline`/`check_failed`，绝不返回空响应）并限制 manifest 获取时间，因此在并发 check 期间 WebUI 保持响应 |
+| 8 | 已被取代: ABI 感知的计划缩减（丢弃其他 ABI 的 paths，使按 ABI 修剪的安装不再重新获取 universal-full 树，在 `validate_plan` 之后运行的纯缩减，当设备 ABI 无法检测时 fail-safe） |
+| 7 | 已被取代: 绝不回退领先于 feed 的模块（实时安装的 `versionCode` 作为 "from" 版本的下限），启动时自愈陈旧的 downgrade 计划 |
+| 6 | 已被取代: 启动时自愈陈旧的 `target <= 0` journal（被移除的 stub 残留的 baseline 0 不再驱动任何 UI 或启动动作） |
+| 5 | 已被取代: engine 侧信任锚排除（即使一个 feed 携带 `vdlu/` 目录也会被忽略）、每文件 128 MiB / 清单 2 MiB 上限 |
+| 4 | 已被取代: `key_id` allowlist、dot-segment/trailing-slash path 拒绝、size cap、check-time lock |
+| <= 3 | 不受支持: 重新 vendor 当前 engine |
 
 对 engine 验证或 apply 逻辑的任何更改都会提升 `ENGINE_VERSION`。
 
@@ -124,9 +127,9 @@ seam 契约见 [`INTERFACES.md`](INTERFACES.md)，engine/producer 内部见 [`EN
 
 ## 另见
 
-- [`INTERFACES.md`](INTERFACES.md) - 不可变的 seam 契约（§5 config、§6 signature、§11 toolchain）。
-- [`ENGINE.md`](ENGINE.md) - 设备侧 engine 及其状态机。
-- [`PRODUCER.md`](PRODUCER.md) - 打包、签名、规范化，以及密钥轮换。
+- [`INTERFACES.md`](INTERFACES.md): 不可变的 seam 契约（§5 config、§6 signature、§11 toolchain）。
+- [`ENGINE.md`](ENGINE.md): 设备侧 engine 及其状态机。
+- [`PRODUCER.md`](PRODUCER.md): 打包、签名、规范化，以及密钥轮换。
 - Wiki：**Security-and-Trust-Model**。
 
 <!-- doc-footer -->

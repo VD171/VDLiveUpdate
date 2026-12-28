@@ -33,7 +33,7 @@
 CLI हस्ताक्षर, फ़ाइल नाम और JSON कुंजियाँ **अपरिवर्तनीय** हैं (बदलाव का अर्थ है पहले यहाँ संरेखण करना)।
 
 रिपॉज़ से विरासत में मिले सिद्धांत: डिवाइस पर **शुद्ध POSIX sh** (कोई bashism नहीं, toybox/busybox +
-toybox के `sha256sum`/`gzip`/`base64` + fetch किया गया `curl` + अंतर्निहित `ed25519-mini` के साथ चलता है, दुबला, कोई बाइनरी
+toybox के `sha256sum`/`gzip`/`base64`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c` + fetch किया गया `curl` + अंतर्निहित `ed25519-mini` के साथ चलता है, दुबला, कोई बाइनरी
 बंडल नहीं), **शून्य व्यर्थ टिप्पणियाँ**, **हमेशा release**, **विफलता पर कठोरता** (पुनः आरंभ करने योग्य ट्रांज़ैक्शन, कुछ भी
 झूठा "पूर्ण" नहीं, कुछ भी खोया नहीं), **कुछ भी ढीला नहीं**।
 
@@ -47,12 +47,13 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   current.json         # manifest of the ACTIVE version (diff base); absent = never updated
   journal.json         # transaction in progress (§4); absent = idle
   cancel               # presence = cancel request (WebUI creates it; engine deletes it on stop)
-  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID)
-  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed)
+  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID + its start time)
+  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed); emptied when the transaction is DONE
   rollback/<version>/<path>   # backup of overwritten files
   staged/<path>.vdlu-new      # REBOOT-hard awaiting swap at boot
   target.json          # PINNED manifest of the in-flight transaction (presence = active transaction; becomes current.json on DONE)
   plan.tsv  plan.del   # engine's internal plan (progress); the WebUI IGNORES it (reads only journal/config/current)
+  target.bak  plan.settled  repair   # target copy, 'live files verified' mark, version to finish after both copies are lost
 ```
 journal में `cancelled:true` = engine एक cancel पर रुका (एक गैर-टर्मिनल, पुनः आरंभ करने योग्य state, `error`
 null ही रहता है)।
@@ -66,8 +67,8 @@ null ही रहता है)।
 
 | cmd | करता है |
 |---|---|
-| `check` | DIFF: manifest डाउनलोड करता है, तुलना करता है; एक 1-पंक्ति JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}` प्रिंट करता है; कुछ नहीं बदलता। डिवाइस feed से आगे (downgrade अवरुद्ध, hardened) = एक सौम्य state: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (कभी "check failed" नहीं)। do_diff rc: 2 fetch/parse, 3 verify/meta, 4 ahead |
-| `run` | पूर्ण चक्र: DIFF->FETCH->APPLY->COMMIT; `cancel` का सम्मान करता है; प्रगति `journal.json` में लिखता है; LIVE लागू करता है, REBOOT-hard को stage करता है |
+| `check` | DIFF: manifest डाउनलोड करता है, तुलना करता है, एक 1-पंक्ति JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}` प्रिंट करता है, कुछ नहीं बदलता। डिवाइस feed से आगे (downgrade अवरुद्ध) = एक सौम्य state: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (कभी "check failed" नहीं)। do_diff rc: 2 fetch/parse, 3 verify/meta, 4 ahead |
+| `run` | पूर्ण चक्र: DIFF->FETCH->APPLY->COMMIT; `cancel` का सम्मान करता है, प्रगति `journal.json` में लिखता है, LIVE लागू करता है, REBOOT-hard को stage करता है |
 | `resume` | `journal.json` ट्रांज़ैक्शन को वर्तमान चरण से पुनः आरंभ करता है (idempotent) |
 | `boot` | pre-zygote मोड: `resume` + `staged/*.vdlu-new` का SWAP करता है (`.so` लागू करता है), `PENDING_REBOOT`->`DONE` बंद करता है |
 | `status` | `journal.json` प्रिंट करता है (या `{"state":"idle"}`) |
@@ -90,23 +91,27 @@ Blob/manifest स्रोत: config से `source`। `<source>` + `/manifest
   path द्वारा डिफ़ॉल्ट, कभी `reboot`->`live` डाउनग्रेड नहीं करता।
 - `enc`: `gz` (gzip `-9 -n`, नियतात्मक, डिवाइस पर toybox gunzip) केवल तब जब यह अच्छी तरह संपीड़ित होता है और
   आकार महत्वपूर्ण होता है, `sha256` हमेशा मूल सामग्री का होता है।
-- `sig`: `sig` फ़ील्ड के बिना कैनोनिकल manifest का हस्ताक्षर (verify का §4)।
+- `sig`: `sig` फ़ील्ड के बिना कैनोनिकल manifest का हस्ताक्षर (§6)।
 - **Trust-anchor exclusion (engine-side, VDLU#2):** engine plan से `vdlu/` के नीचे किसी भी `files[]`/`delete[]` path (इसके अपने `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config) को गिरा देता है, कभी fetch, apply, या delete नहीं, भले ही एक signed feed उन्हें ढोए। on-device trust anchor सिर्फ एक पूर्ण signed re-flash से बदलता है, wire पर नहीं, `vdlu-pack` भी `vdlu/` को producer-side बाहर करता है, तो यह एक leak हुई signing key के विरुद्ध एक दूसरा, engine-side guard है।
+- **Per-ABI plan reduction (engine-side, VDLU#3):** feed universal-full zip से पैक होता है (चारों ABI `arm64-v8a`/`armeabi-v7a`/`x86`/`x86_64`), लेकिन `customize.sh` हर install को डिवाइस के एकमात्र उपयोग में आने वाले ABI तक छाँट देता है। engine डिवाइस पर मौजूद उस एकमात्र ABI का पता लगाता है (वह जिसका `bin/<abi>`, `vdlu/verify/<abi>`, `verify/<abi>`, `lib/<abi>` या `zygisk/<abi>.so` `MODULE_DIR` के नीचे मौजूद हो, वरना `getprop ro.product.cpu.abi`) और plan से हर वह path गिरा देता है जिसमें किसी ऐसे ज्ञात ABI का segment हो जो डिवाइस का नहीं है, ताकि एक ABI तक छाँटा गया install वापस universal-full tree (~255 MiB) की ओर न धकेला जाए। ⛔ **HARD: यह केवल plan की कटौती है (कभी कोई path न जोड़ती है, न बदलती है) और `validate_plan` के बाद चलती है, इसलिए सुरक्षा जाँचें हमेशा पूरा manifest देखती हैं।** यह डिवाइस के अपने ABI की या ABI से स्वतंत्र फ़ाइलों का कोई दुर्भावनापूर्ण अपडेट नहीं छिपा सकती। **Fail-safe:** यदि ABI का पता न चले तो यह कुछ नहीं गिराती (पहले जैसा ही व्यवहार)। feed universal-full ही पैक होता रहता है (`vdlu-pack` में कोई बदलाव नहीं)।
+  दूसरी ABI, जिसे डिवाइस भी चलाता है (`ro.product.cpu.abilist`), केवल `zygisk/` के अंतर्गत प्लान में बनी रहती है, जहाँ से सिस्टम हर ऐप में लाइब्रेरी लोड करता है, इसलिए 64-bit के साथ मौजूद 32-bit Zygisk लाइब्रेरी भी अपडेट होती है।
 
 ## 4. journal.json (ENGINE लिखता है, WEBUI पढ़ता है, प्रगति अनुबंध)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
-  "phase":"diff|fetch|apply|commit", "state":"PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
+  "phase":"diff|fetch|apply|commit", "state":"DIFFING|PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
   "total":<int>, "done":<int>, "current":"<path>", "bytes":<int>, "reboot_pending":bool,
   "cancelled":bool, "error":"<str|null>", "updated":"<ISO8601>",
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-State मशीन (निश्चित क्रम): `PLANNED->FETCHING->FETCHED->APPLYING->APPLIED_LIVE->(PENDING_REBOOT|DONE)`।
+State मशीन (निश्चित क्रम): `DIFFING->PLANNED->FETCHING->FETCHED->APPLYING->APPLIED_LIVE->(PENDING_REBOOT|DONE)`।
 `DONE` केवल तब जब सब कुछ का पुनः-हैश मेल खाता है। एक stage किया गया REBOOT-hard ⇒ `PENDING_REBOOT` (`DONE` नहीं)। `fetch`
 चरण से निकास: `ERROR` (कठोर विफलता) या `DEFERRED` (net_policy ने डाउनलोड अवरुद्ध किया, सौम्य/पुनः आरंभ करने योग्य,
 कोई त्रुटि नहीं)।
+
+हर `run`/`resume` एक अंतिम स्थिति में समाप्त होता है, भले ही वह diff पर ही रुक जाए: `ERROR` (`error` में `offline` या कारण होता है), या लागू करने को कुछ न होने पर `phase:"diff"` के साथ `DONE`। व्यस्त मॉड्यूल (`apply_busy_file`) `DEFERRED` में समाप्त होता है।
 
 ## 5. config (key=value, प्रति पंक्ति एक, WEBUI में संपादन योग्य)
 
@@ -118,6 +123,9 @@ channel=stable
 profile=trusted        # trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed, 9a9a824)
 net_policy=any         # any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
 allow_metered=0        # ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
+silent_update=0        # WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
+                       # the update still applies in the background. The bar's per-version "x" dismissal is
+                       # persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
 pubkey_dir=keyring     # relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
 key_id=                # ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
                        # UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
@@ -144,14 +152,14 @@ fetch नेटवर्क के कारण विफल होता है
   lookup जो Android की policy-routing का सम्मान करता है, कोई packet नहीं) हर प्रयास को नियंत्रित करता है, यह केवल तब एक fetch खर्च करता है जब
   नेटवर्क प्रकट हो गया हो।
 - एक नियतात्मक विफलता (manifest/sig/downgrade) को कभी पुनः प्रयास नहीं करता। fetch पर `--connect-timeout 15` (captive portal पर
-  अटकता नहीं)। `service.sh` इसे background में डालता है (boot कभी अटकता नहीं)।
+  अटकता नहीं)। `boot` स्वयं post-fs-data में synchronous है (`.so` swap को इसकी ज़रूरत है), इसलिए `boot_retry_minutes>0`, http source और बिना नेटवर्क के boot उस सीमा तक **प्रतीक्षा करता है**। जब तक यह प्रतीक्षा स्वीकार्य न हो, इसे 0 पर रखें।
 - ⛔ **HARD: `boot_retry_minutes>0` चालू करने के लिए धैर्यवान engine आवश्यक है** (वह जिसमें
   `net_allowed`+`acquire_lock_try` है, कैनोनिकल `da7115f4`+)। पिछला boot-retry (पूरी विंडो के दौरान lock पकड़े रहता है +
   अंधाधुंध curl offline पुनः प्रयास करता है) **बैटरी खींचता है/radio जगाता है**। पुराने engine में retry चालू करना
   एक आत्मघाती कदम है। इसे सक्षम करते समय, वर्तमान engine को vendor करें।
 
 **`net_policy` (any|wifi|mobile):** नेटवर्क प्रकार द्वारा **डाउनलोड** को नियंत्रित करता है। `net_type()` `ip route get`
-के egress को वर्गीकृत करता है (सेल्युलर iface `rmnet/ccmni/v4-*/clat` = mobile, बाकी सब = wifi, kernel lookup, कोई
+के egress को वर्गीकृत करता है (सेल्युलर iface `rmnet`/`ccmni` = mobile, बाकी सब = wifi, और `v4-<iface>` clat अपने base iface के रूप में गिना जाता है, kernel lookup, कोई
 packet नहीं)। `net_allowed()` `net_policy` से तुलना करता है और `do_fetch` (blobs) + धैर्यवान boot-retry probe
 को नियंत्रित करता है। **manifest check मुक्त रहता है** (छोटा -> UI किसी भी नेटवर्क पर अपडेट की रिपोर्ट करता है), केवल डाउनलोड
 अनुमत नेटवर्क की प्रतीक्षा करता है। एक गैर-अनुमत नेटवर्क पर डाउनलोड = journal में **`DEFERRED`** state
@@ -192,18 +200,20 @@ Engine `97baf887`+ (`file://` को कभी नियंत्रित न�
 
 - चलाता है: `ksu.exec("sh $MODULE_DIR/vdlu/update.sh run")` (background)।
 - प्रगति: एक हल्का poll `ksu.exec("cat $VDLU_DIR/journal.json")` हर ~1s, `{phase,state,total,done,current,bytes}` रेंडर करता है।
-- Liveness: journal 8 ticks के लिए अनुपस्थित ⇒ "कोई प्रतिक्रिया नहीं"। Journal 20 ticks के लिए जमा हुआ (समान मान) ⇒ `lock.d` जाँचता है: जीवित = जारी रखता है (1 blob का धीमा fetch), मृत = त्रुटि + Resume। इसके बिना, fetch के बीच मरा एक run toast को "updating" पर जमा देगा।
-- Cancel: `ksu.exec("touch $VDLU_DIR/cancel")`।
-- Config: एक "Updates" tab में `$VDLU_DIR/config` (key=value) पढ़ता/लिखता है।
+- Liveness: journal 8 ticks के लिए अनुपस्थित ⇒ "कोई प्रतिक्रिया नहीं"। Journal 20 ticks के लिए जमा हुआ (समान मान, `DIFFING` के दौरान 5 ticks) ⇒ `lock.d` और उसका pid जाँचता है: जीवित = जारी रखता है (1 blob का धीमा fetch), मृत = त्रुटि + Resume। इसके बिना, fetch के बीच मरा एक run toast को "updating" पर जमा देगा। किसी पिछले run का छोड़ा हुआ journal नए run का उत्तर नहीं है: launch उसे लौटाता है, और poll उसे तब तक अनदेखा करता है जब तक वह बदल न जाए या engine जा न चुका हो।
+- Cancel: `ksu.exec("touch $VDLU_DIR/cancel")`। launch कमांड पहले बचे हुए अनुरोध को हटाता है, और transaction समाप्त होने पर engine उसे मिटा देता है।
+- Config: एक "Updates" tab में `$VDLU_DIR/config` (key=value) पढ़ता/लिखता है। एक समय में एक ही write, हर write एक ताज़ा read पर आधारित और rename से पूरा होता है, और वह read विफल हो तो कभी नहीं। टिप्पणियाँ और अज्ञात keys बनी रहती हैं।
 - Toast: बार + `phase done/total · current`, `reboot_pending` के साथ समाप्ति पर ⇒ एक स्थायी banner "reboot to activate the .so"।
+- अपडेट बार (reboot banner): "x" से बंद की जा सकती है, और यह बंद करना WebUI की ओर सहेजा जाता है (localStorage, प्रति मॉड्यूल, target संस्करण को key मानकर), इसलिए WebUI दोबारा खोलने पर भी बना रहता है। बाद का कोई संस्करण बार को फिर से दिखाता है। config का `silent_update` toggle (Updates panel) बार को पूरी तरह दबा देता है, लेकिन अपडेट फिर भी लागू होता है।
 - Auto-open (`auto_on_webui_open=1`): पहले एक QUIET `check()` करता है (कोई प्रगति toast नहीं), `run`+स्थायी toast केवल तब चलाता है जब `update && fetch>0`। अप-टू-डेट/ahead/कुछ-नया-नहीं = panel में एक inline परिणाम, शून्य बचा हुआ toast। मैन्युअल बटन की तरह गैर-घुसपैठी (toast केवल तब दिखता है जब एक वास्तविक डाउनलोड हो)। curl bootstrap एक-बार का है।
 
-## 10. डेमो में एकीकरण (INTEGRATION घटक): SNIPPETS, live फ़ाइलों को संपादित न करें
+## 10. एक host मॉड्यूल में अपनाना (ADOPTION): वह wiring जो अपनाने वाला लागू करता है
 
-`integration/demo/` में उत्पादित करता है, snippets + एक `INTEGRATION.md` जो बताता है कि प्रत्येक कहाँ जाता है (लागू किए बिना):
+VDLU को किसी मॉड्यूल में vendor करना copy-paste snippets का एक समूह है, कोई चलता हुआ घटक नहीं।
+[`docs/QUICKSTART.md`](QUICKSTART.md) चरण-दर-चरण checklist है, और इसमें ये शामिल हैं:
 - `post-fs-data`/`service.sh` में `auto_on_reboot` hook (pre-zygote -> `update.sh boot`) और `auto_on_webui_open`।
-- `config` डिफ़ॉल्ट + अंतर्निहित keyring + vendoring (`modules/<mod>/vdlu/`)।
-- PARTIAL variant (mounted डायरेक्टरी में merge)।
+- `config` डिफ़ॉल्ट + अंतर्निहित keyring + vendoring (`<module>/vdlu/`)।
+- WebUI panel की wiring और release की ओर के `vdlu-pack` + `vdlu-sign` + `baseline.json` चरण।
 
 ## 11. Fetch की गई toolchain + baseline (SLIM, दृष्टिकोण B)
 
@@ -216,9 +226,9 @@ verify/<abi>/ed25519-mini, baseline.json}`। **कोई** `bin/` **नही�
 
 **tools-feed** (केवल सार्वजनिक/https प्रोफ़ाइल): `<tools_source>` पर परोसा गया (डिफ़ॉल्ट व्युत्पन्न: `source` के अंतिम खंड को
 `vdlu-tools` से बदलता है, उदा. `https://<user>.github.io/<repo>/vdlu-tools`)। इसमें शामिल है:
-- `tools-manifest.json` - `<abi>/curl` वृक्ष पर एक हस्ताक्षरित `vdlu-pack` manifest, प्रत्येक curl के `sha256` को
+- `tools-manifest.json`: `<abi>/curl` वृक्ष पर एक हस्ताक्षरित `vdlu-pack` manifest, प्रत्येक curl के `sha256` को
   पिन करता है (वही `release-2026` कुंजी)।
-- `<abi>/curl` - RAW **static** curl (स्वयं-निहित, ~1MB, curl 8.11.1 + mbedTLS)। 🪤 mbedTLS एक CA bundle
+- `<abi>/curl`: RAW **static** curl (स्वयं-निहित, ~1MB, curl 8.11.1 + mbedTLS)। 🪤 mbedTLS एक CA bundle
   **नहीं** रखता: `fetch_url` `--capath` पास करता है (Android trust store का auto-detect: `/system/etc/security/cacerts`
   -> APEX conscrypt, `ca_path` अधिक्रमित करता है)। कोई capath नहीं = त्रुटि 60। अखंडता ed25519 है, cert-check गहराई-में-रक्षा है।
 

@@ -37,7 +37,7 @@
 | `producer/vdlu-pack` | ПК / CI | python3 | обход финального дерева модуля -> `manifest.json` + `blobs/` |
 | `producer/vdlu-keygen` | ПК | sh + openssl | пара ключей ed25519 (`<id>.pem` priv, `<id>.pub` PEM, `<id>.pub.raw` RAW 32B для компактного keyring) |
 | `producer/vdlu-sign` | ПК | sh + openssl | внедрить `key_id` + `sig` в манифест, in place |
-| `engine/vdlu-verify` | **устройство** | sh + ed25519-mini | проверить `sig` через встроенный ed25519-mini; keyring = pubkey RAW 32B (БЕЗ openssl на устройстве) |
+| `engine/vdlu-verify` | **устройство** | sh + ed25519-mini | проверить `sig` через встроенный ed25519-mini, keyring = pubkey RAW 32B (БЕЗ openssl на устройстве) |
 
 ## Конвейер
 
@@ -76,7 +76,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 
 | class | сопоставляется | применяется |
 |---|---|---|
-| `reboot` | `system/**`, `zygisk/**/*.so`, `*.rule` | инсценирован `.vdlu-new`, swap при загрузке |
+| `reboot` | `system/**`, `zygisk/**/*.so`, `*.rule` | подготовлен `.vdlu-new`, swap при загрузке |
 | `soft` | корневые `service.sh` / `post-fs-data.sh` / `boot-completed.sh` | записан live, запускается при следующей загрузке |
 | `live` | всё остальное (webroot, bin, lib, confs, module.prop, ...) | записан live, атомарно |
 
@@ -117,11 +117,13 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 Удаление в POSIX sh (идентичная функция в обоих инструментах, без `sed`/`jq`):
 
 ```sh
-# $1 = full manifest text (trailing newline already stripped by $(cat ...))
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 `key_id` является частью канонической формы (удаляется только `sig`), `vdlu-sign` устанавливает `key_id` **до**

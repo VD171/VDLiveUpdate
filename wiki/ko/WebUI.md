@@ -59,7 +59,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=... sh $MODULE_DIR/vdlu/update.sh <cmd>
 - **업데이트 시작:** `update.sh run`이 **백그라운드**(`(... &)`)로 실행되어, 긴 다운로드가 UI를 절대 막지 않습니다.
 - **진행 상황 읽기:** `cat $VDLU_DIR/journal.json`의 가벼운 폴링(약 초당 한 번).
 - **취소:** `touch $VDLU_DIR/cancel`(엔진이 다음 안전 지점에서 멈춤).
-- **설정:** `$VDLU_DIR/config`(key=value) 읽기/쓰기, 순서와 알 수 없는 키를 보존하며 사용자가 바꾼 키만 건드림.
+- **설정:** `$VDLU_DIR/config`(key=value) 읽기/쓰기, 순서, 주석, 알 수 없는 키를 보존하며 사용자가 바꾼 키만 건드림. 쓰기는 매번 새로 읽은 내용에서 시작하며, 그 읽기가 실패하면 아무것도 쓰지 않음.
 
 호스트가 자신의 `exec`, `toast`, `confirm` 헬퍼를 `init()`에 전달하면, 위젯은 호스트 자신의 직렬화된 명령 큐와 비주얼을 거치므로, 그 WebUI의 나머지처럼 보이고 동작합니다. 생략되면 위젯은 `ksu.exec`를 직접 호출하는 것으로 폴백하고 자체 미니 토스트를 주입합니다.
 
@@ -70,24 +70,24 @@ VDLU_DIR=... MODULE_DIR=... MODID=... sh $MODULE_DIR/vdlu/update.sh <cmd>
 업데이트가 실행되면 위젯은 비차단 코너 토스트를 보여 주고 `journal.json`을 폴링합니다. 토스트는 엔진의 상태 기계를 반영합니다:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-진행 막대와 `phase done/total - current file - bytes` 한 줄을 렌더링하고, 내내 **Cancel** 버튼을 달고 있습니다. 종단 상태는 각각 고유한 처리를 받습니다:
+진행 막대와 `phase done/total · current file · bytes` 한 줄을 렌더링하고, 내내 **Cancel** 버튼을 달고 있습니다. 종단 상태는 각각 고유한 처리를 받습니다:
 
-- **DONE** -> 녹색 토스트, "vX applied - all verified".
+- **DONE** -> 녹색 토스트, "vX 적용됨 · 모두 검증됨".
 - **PENDING_REBOOT** -> 녹색 토스트에 더해 지속적인 재부팅 배너(아래).
 - **ERROR** -> `journal.error`나 stderr의 이유와 함께 빨간 토스트, Retry 제공. 절대 성공을 꾸며 내지 않음.
-- **Cancelled** -> 호박색 토스트, "cancelled - N/M applied, resumable", **Resume** 제공.
-- **DEFERRED** -> 부드러운 파란 정보 토스트, "download deferred, waiting for the allowed network". 이것은 오류가 아니라 무해한 네트워크 정책 대기이며, 올바른 네트워크에서 다음 check나 boot에 재개됨.
+- **Cancelled** -> 호박색 토스트, "취소됨 · N/M 적용됨 · 재개 가능", **Resume** 제공.
+- **DEFERRED** -> 부드러운 파란 정보 토스트, "다운로드 연기됨 · 허용된 네트워크 대기 중, 다음 확인 시 재개됩니다". 이것은 오류가 아니라 무해한 네트워크 정책 대기이며, 올바른 네트워크에서 다음 check나 boot에 재개됨.
 
-폴링은 방어적입니다. 절반만 쓰인 저널(엔진이 동시에 씀)은 잘못 파싱되는 대신 그 틱에서 무시됩니다. 진행 상황이 관찰된 뒤 저널이 사라지면 커밋이 그것을 치웠다는 뜻이므로, 위젯은 DONE을 보고합니다. 저널이 처음부터 8틱 동안 없으면 "no response"를 보고합니다. 그리고 저널이 20틱 동안 같은 값에 얼어붙으면, 위젯은 엔진의 `lock.d`를 확인합니다: 잠금이 살아 있으면 느린 단일 블롭 fetch일 뿐이므로 토스트는 계속 기다리고, 잠금이 죽어 있으면 실행이 도중에 죽은 것이므로, 위젯은 "updating"에서 영원히 돌아가는 대신 Resume 버튼과 함께 오류를 드러냅니다.
+폴링은 방어적입니다. 절반만 쓰인 저널(엔진이 동시에 씀)은 잘못 파싱되는 대신 그 틱에서 무시됩니다. 완료된 업데이트는 항상 DONE 저널을 남기므로, 진행 상황이 관찰된 뒤 저널이 사라졌다면 엔진이 트랜잭션을 폐기했다는 뜻입니다. 이때 위젯은 `check`를 실행하여 현재의 실제 상태를 보고하며, 증명할 수 없는 성공은 절대 보고하지 않습니다. 저널이 처음부터 8틱 동안 없으면, 엔진이 아직 잠금을 쥐고 있는 경우가 아닌 한 "no response"를 보고합니다. 그리고 저널이 20틱 동안 같은 값에 얼어붙으면, 위젯은 엔진의 `lock.d`와 그 pid를 확인합니다: 엔진이 살아 있으면 느린 단일 블롭 fetch일 뿐이므로 토스트는 계속 기다리고, 엔진이 죽었으면 실행이 도중에 죽은 것이므로, 위젯은 "updating"에서 영원히 돌아가는 대신 Resume 버튼과 함께 오류를 드러냅니다.
 
 ---
 
 ## 재부팅 배너
 
-어떤 파일은 라이브 시스템에서 교체할 수 없습니다: `.so`, `/system` 오버레이, `sepolicy.rule`. 엔진은 그것들을 스테이징하고 트랜잭션을 `PENDING_REBOOT`로 표시합니다. 그러면 위젯은 **지속적인 상단 배너**를 보여 줍니다: "Reboot to activate the new `.so` (vX)". 스테이징된 파일이 다음 부팅에서 교체될 때까지 남아 있습니다. WebUI를 열 때 배너는 저널에서 다시 평가되므로, UI를 닫았다 다시 연 사용자도 여전히 그것을 봅니다. 부팅에서 무슨 일이 일어나는지는 [[Reboot Handling]]을 참조하세요.
+어떤 파일은 라이브 시스템에서 교체할 수 없습니다: `.so`, `/system` 오버레이, `sepolicy.rule`. 엔진은 그것들을 스테이징하고 트랜잭션을 `PENDING_REBOOT`로 표시합니다. 그러면 위젯은 **지속적인 상단 배너**를 보여 줍니다: "Reboot to activate the new `.so` (vX)". 스테이징된 파일이 다음 부팅에서 교체될 때까지 남아 있습니다. 단, 사용자가 "x"로 닫거나(해당 버전에 대해 기억됨) **Silent update**를 켜면 표시되지 않습니다. WebUI를 열 때 배너는 저널에서 다시 평가되므로, UI를 닫았다 다시 연 사용자도 여전히 그것을 봅니다. 부팅에서 무슨 일이 일어나는지는 [[Reboot Handling]]을 참조하세요.
 
 배너는 (어떤 `.so`가 계획에 들어오는 즉시 true가 되는) `reboot_pending` 플래그가 아니라 종단 상태 `PENDING_REBOOT`에 맞춰 동작함에 유의하세요. 이것이 아무것도 실제로 스테이징되기 전에 실행 도중 배너가 나타나는 것을 막습니다.
 
@@ -104,6 +104,7 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 **Automation**(독립 토글, 각각 뒤집히는 순간 `config`에 쓰임)
 - **On WebUI open**(`auto_on_webui_open`) -> UI가 열릴 때 조용한 업데이트를 실행.
 - **On reboot**(`auto_on_reboot`) -> 부팅 시 pre-zygote에서 적용.
+- **Silent update**(`silent_update`) -> 재부팅 바를 표시하지 않고 백그라운드에서 적용.
 - **Boot retry every (s)**와 **Boot retry up to (min)** -> 기기가 오프라인으로 부팅할 때 매니페스트 fetch를 재시도하기 위한 숫자 필드.
 
 **Source**

@@ -37,7 +37,7 @@
 | `producer/vdlu-pack` | ПК / CI | python3 | обхід фінального дерева модуля -> `manifest.json` + `blobs/` |
 | `producer/vdlu-keygen` | ПК | sh + openssl | ключова пара ed25519 (`<id>.pem` priv, `<id>.pub` PEM, `<id>.pub.raw` RAW 32B для компактного keyring) |
 | `producer/vdlu-sign` | ПК | sh + openssl | впорскує `key_id` + `sig` у маніфест, на місці |
-| `engine/vdlu-verify` | **пристрій** | sh + ed25519-mini | перевіряє `sig` через вбудований ed25519-mini; keyring = RAW 32B публічний ключ (БЕЗ openssl на пристрої) |
+| `engine/vdlu-verify` | **пристрій** | sh + ed25519-mini | перевіряє `sig` через вбудований ed25519-mini, keyring = RAW 32B публічний ключ (БЕЗ openssl на пристрої) |
 
 ## Конвеєр
 
@@ -117,11 +117,13 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 Видалення у POSIX sh (ідентична функція в обох інструментах, без `sed`/`jq`):
 
 ```sh
-# $1 = full manifest text (trailing newline already stripped by $(cat ...))
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 `key_id` є частиною канонічної форми (лише `sig` вирізається), `vdlu-sign` встановлює `key_id` **перед**

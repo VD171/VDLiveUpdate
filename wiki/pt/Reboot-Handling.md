@@ -110,6 +110,8 @@ O staging é apenas metade de uma sensação sem reinício. A outra metade é qu
 
 Em outras palavras, um `.so` estagiado não custa nada ao usuário além de um reinício que ele ia fazer de qualquer jeito. Ele não precisa tocar em nada na segunda vez.
 
+Com `auto_on_reboot=0` o módulo não procura atualizações no boot, mas uma troca já preparada é concluída mesmo assim: o usuário pediu aquela atualização e, do contrário, os arquivos esperariam para sempre.
+
 ## Offline no boot, sem drenar a bateria
 
 Às vezes o `boot` quer conferir o feed mas o dispositivo ainda não tem rede. O VDLU pode esperar por ela, paciente e barato, controlado por `boot_retry_minutes` (0 o desliga). A espera é deliberadamente segura para a bateria:

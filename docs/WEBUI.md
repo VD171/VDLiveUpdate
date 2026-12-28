@@ -94,9 +94,9 @@ WebUI.
 | Function | Does |
 |---|---|
 | `init(opts)` | configures (see above). Returns `window.VDLU`. |
-| `onWebUIOpen()` | call it on load: shows the banner if `reboot_pending`; offers **Resume** if there is a non-terminal transaction; with `auto_on_webui_open=1` it runs a **QUIET auto-update** (a silent `check()` first; only fires `run`+persistent toast if `update && fetch>0`, otherwise up-to-date/ahead = an inline result in the panel, with zero toast). |
-| `mountUpdatesPanel(el)` | renders the "Updates" tab inside `el` (string id or element): **Check for update**, **Update now**, the `auto_on_webui_open`/`auto_on_reboot` toggles, the boot-retry fields, the **Network** select (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) and the `source`/`channel`/`profile` fields. |
-| `check()` | runs `update.sh check`; `Promise<{update,from,to,fetch,reboot}>`. |
+| `onWebUIOpen()` | call it on load: shows the banner if `reboot_pending`, offers **Resume** if there is a non-terminal transaction, with `auto_on_webui_open=1` it runs a **QUIET auto-update** (a silent `check()` first, only fires `run`+persistent toast if `update && fetch>0`, otherwise up-to-date/ahead = an inline result in the panel, with zero toast). |
+| `mountUpdatesPanel(el)` | renders the "Updates" tab inside `el` (string id or element): **Check for update**, **Update now**, the `auto_on_webui_open`/`auto_on_reboot`/`silent_update` toggles, the boot-retry fields, the **Network** select (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) and the `source`/`channel`/`profile` fields. |
+| `check()` | runs `update.sh check`, `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | fires `run` in the background + a progress toast with **Cancel**. |
 | `cancel()` | creates `$VDLU_DIR/cancel` (the engine stops at the safe point). |
 | `resume()` | `update.sh resume` + toast (resumes the current phase). |
@@ -108,13 +108,13 @@ empty `<div>`).
 
 ### The state flow the toast reflects (journal.json, §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` at any moment. The
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` at any moment. The
 toast shows **a bar + `phase done/total · current · bytes`**. Terminals:
-- **`DONE`** → green toast "v&lt;target&gt; applied".
-- **`PENDING_REBOOT`** (or `reboot_pending=true`) → green toast + **persistent banner** "⚠️ Reboot to
-  activate the new `.so` (vX)".
+- **`DONE`** → green toast "v&lt;target&gt; applied · all verified".
+- **`PENDING_REBOOT`** → green toast + **persistent banner** "⚠️ Reboot to
+  activate the new `.so` (vX)". The "x" dismisses it for that version, and `silent_update=1` never shows it.
 - **`ERROR`** → red toast with the reason (`journal.error`/stderr). Never fakes success.
-- **Cancelled** → "cancelled - N/M, resumable" + a **Resume** button.
+- **Cancelled** → "Cancelled · N/M applied · resumable" + a **Resume** button.
 
 ## Running the demo
 
@@ -146,12 +146,12 @@ its own in place. A new widget feature is born here and flows down by re-vendor,
 drift (it has happened in practice: a vendored copy fell behind and was missing `net_policy`, the `DEFERRED`
 toast and the `boot_retry` fields).
 
-Guardian: [`../tools/webui-parity.sh`](../tools/webui-parity.sh) finds every copy in the source tree and flags
+Guardian: [`../tools/widget-parity.sh`](../tools/widget-parity.sh) finds every copy in the source tree and flags
 those that diverge from the canonical one (only `vdlu.js`/`vdlu.css`, the keyring is "verify, not copy").
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 The keyring (`keyring/<id>.pub` RAW 32B) and the engine (`vdlu/update.sh`) have their own re-vendor

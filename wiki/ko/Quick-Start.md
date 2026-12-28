@@ -85,10 +85,10 @@ producer/vdlu-keygen <id> ./keys
 
 이것은 세 파일을 내보냅니다:
 
-- `<id>.pem` - 개인 키. 모든 기기에서 떨어뜨려 두고 어떤 저장소
+- `<id>.pem`: 개인 키. 모든 기기에서 떨어뜨려 두고 어떤 저장소
   푸시나 CI 시크릿에도 넣지 마세요.
-- `<id>.pub` - PEM 공개 키. PC 측 전용(`vdlu-sign`이 사용).
-- `<id>.pub.raw` - 원시 32바이트 공개 키, 기기 keyring용.
+- `<id>.pub`: PEM 공개 키. PC 측 전용(`vdlu-sign`이 사용).
+- `<id>.pub.raw`: 원시 32바이트 공개 키, 기기 keyring용.
 
 이 분리가 왜 중요한지는 [[Security and Trust Model]]을 참조하세요.
 
@@ -134,7 +134,20 @@ best-effort이지만, 모든 블롭의 sha256은 여전히 확인됩니다). 글
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
-sh "$MODDIR/vdlu/update.sh" boot
+export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
+[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+# auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
+# always swapped in, or they would wait forever. A failed update waits for the user.
+pending=0
+grep '"reboot_pending":true' "$VDLU_DIR/journal.json" 2>/dev/null | grep -qv '"state":"ERROR"' && pending=1
+if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
+	sh "$MODDIR/vdlu/update.sh" boot &
+	engine=$!
+	# Staged files must land before zygote and need no network: wait for them, but never more than 6 s, because every
+	# module shares the time the manager allows here. Any other boot may wait for the network, so it is not waited for.
+	n=0
+	while [ "$pending" = 1 ] && kill -0 "$engine" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.1; n=$((n + 1)); done
+fi
 ```
 
 **WebUI 열기 시**(`auto_on_webui_open`): drop-in Updates 패널을 여러분의
@@ -189,6 +202,25 @@ cp ./seed/manifest.json <module>/vdlu/baseline.json
 
 없어도 치명적이지 않습니다: 기기는 그저 첫 업데이트에서 버전 `0`에서
 시작합니다.
+
+## 8. 제거 시 정리하기
+
+상태 디렉터리는 모듈 밖에 있으므로 매니저가 모듈과 함께 삭제하지 않습니다. 정리하지 않으면 rollback 사본, 다운로드 캐시, journal이 기기에 남고, 이후 설치가 그 journal을 자기 것으로 받아들입니다. 다음을 `uninstall.sh`에 추가하세요:
+
+```sh
+VDLU_DIR=/data/adb/<module>/vdlu
+case "${VDLU_DIR:-}" in
+  /data/adb/?*/vdlu)
+    if [ -d "$VDLU_DIR" ] && [ ! -L "$VDLU_DIR" ]; then
+      for _v in "$VDLU_DIR"/* "$VDLU_DIR"/.[!.]* "$VDLU_DIR"/..?*; do
+        [ -e "$_v" ] || [ -L "$_v" ] || continue
+        [ "${_v##*/}" = config ] || rm -rf "$_v"
+      done
+    fi ;;
+esac
+```
+
+`config`에는 사용자의 선택이 들어 있으므로 이것만 남습니다.
 
 ---
 

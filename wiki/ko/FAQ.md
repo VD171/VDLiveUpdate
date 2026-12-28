@@ -58,7 +58,7 @@ activate" 배너를 보여 줍니다. [[Reboot Handling]]을 참조하세요.
 ## 기기에 무엇이 필요한가요(의존성)?
 
 아주 적습니다. 순수 POSIX sh(mksh / busybox / toybox)에 더해 toybox의 `sha256sum`,
-`gzip`, `base64`, `date`; 내장된 `ed25519-mini` 검증기; 그리고 `https` 소스에만
+`gzip`, `base64`, `date`, 내장된 `ed25519-mini` 검증기, 그리고 `https` 소스에만
 한 번 가져와 Tier-2에 캐시되는 정적 `curl`.
 `file://` 소스는 curl이 전혀 필요 없습니다. **`jq`에 대한 의존성은 없습니다**:
 엔진은 `awk`로 작성된 gron 스타일 평탄화기로 JSON을 파싱합니다. [[Engine]]을 참조하세요.

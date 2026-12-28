@@ -73,12 +73,12 @@ Le manifeste est la description complète d'une release : chaque fichier de l'ar
 |---|---|
 | `schema` | Version de format du manifeste lui-même (actuellement `1`). |
 | `module` | L'id du module. L'appareil rejette le manifeste s'il ne correspond pas à son propre id de module, de sorte qu'un feed valablement signé pour un module différent ne puisse être servi à sa place. |
-| `version` | Version entière. Le moteur met à jour uniquement vers l'avant ; un feed plus ancien que l'appareil est un état bénin "ahead", pas une erreur. |
+| `version` | Version entière. Le moteur met à jour uniquement vers l'avant , un feed plus ancien que l'appareil est un état bénin "ahead", pas une erreur. |
 | `version_name` | Chaîne de version lisible par l'humain (par exemple `v106`). |
 | `built` | Horodatage de build ISO 8601. Respecte `SOURCE_DATE_EPOCH` pour la reproductibilité. |
 | `engine_min` | La version minimale du moteur requise pour appliquer ce manifeste. |
 | `channel` | Canal de release (par exemple `stable`). |
-| `key_id` | Quelle clé du keyring de l'appareil a signé ce manifeste. Sélectionne la clé publique pour la vérification, et doit figurer dans la liste d'autorisation de mise à jour de module du moteur (voir [[Security and Trust Model]]) ; une clé simplement présente dans le keyring mais non autorisée est rejetée avant que sa clé publique ne soit chargée. |
+| `key_id` | Quelle clé du keyring de l'appareil a signé ce manifeste. Sélectionne la clé publique pour la vérification, et doit figurer dans la liste d'autorisation de mise à jour de module du moteur (voir [[Security and Trust Model]]) , une clé simplement présente dans le keyring mais non autorisée est rejetée avant que sa clé publique ne soit chargée. |
 | `files[]` | L'arborescence cible **complète** (pas un diff). Chaque entrée : `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`). |
 | `delete[]` | Chemins présents dans la release précédente mais disparus maintenant, pour que l'appareil les supprime. |
 | `sig` | La signature ed25519, base64. Voir la canonicalisation ci-dessous. |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 Le retrait est une poignée d'expansions de paramètres POSIX, identiques dans le signataire et le vérificateur, sans `sed` et sans `jq` :
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Étape 3 : signer le hachage de cela.** Le message signé/vérifié est le **sha256 hex** (64 caractères ASCII, sans newline) de la forme canonique. ed25519 signe ce hex.
@@ -156,12 +158,12 @@ Le feed porte **uniquement le contenu propre du module**. Un ensemble fixe de ch
 | Exclu | Pourquoi |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (la racine de confiance : clés publiques brutes + le binaire vérificateur) | **C'est la raison de sécurité centrale.** L'ancre de confiance est **flash-only**. Si le keyring ou le vérificateur étaient livrables par le feed, un manifeste pourrait écraser la chose même qui le valide. Les tenir hors du fil signifie qu'un manifeste ne peut jamais réécrire l'ancre de confiance sur l'appareil. En seconde garde indépendante (`ENGINE_VERSION` 5), le moteur **ignore** aussi chaque chemin `vdlu/` dans un plan récupéré, de sorte que même un feed qui les porte ne peut pas toucher à l'ancre. |
-| `vdlu/baseline.json` | C'est une copie du manifeste signé (la semence d'installation) ; la packer serait une boucle d'auto-référence. |
+| `vdlu/baseline.json` | C'est une copie du manifeste signé (la semence d'installation) , la packer serait une boucle d'auto-référence. |
 | `.vd/` infrastructure de flashage | Échafaudage de porte de flashage livré dans le zip, jamais appliqué en direct. |
 | `update.json`, `update-mmrl.json` | Leur size/sha sont remplis par la CI *après* la construction des zips, de sorte que la copie livrée diffère de toute copie du feed. Les alimenter causerait un fetch fantôme d'un seul fichier à la première mise à jour automatique de chaque installation, et ils sont de toute façon vestigiaux sur l'appareil (le gestionnaire lit le JSON de mise à jour brut distant). |
-| `META-INF/`, `customize.sh` (échafaudage d'installeur) | Consommés par le gestionnaire au moment du **flashage** et non conservés dans le module installé. Ce n'est pas du contenu VDLU ; les servir gaspille des blobs et, si l'un changeait entre versions, il serait écrit comme un fichier d'installeur dans le répertoire du module en direct. |
+| `META-INF/`, `customize.sh` (échafaudage d'installeur) | Consommés par le gestionnaire au moment du **flashage** et non conservés dans le module installé. Ce n'est pas du contenu VDLU , les servir gaspille des blobs et, si l'un changeait entre versions, il serait écrit comme un fichier d'installeur dans le répertoire du module en direct. |
 | Compagnons `.sha256` par fichier | Ils appartiennent au seul zip flashable, deviennent périmés après une mise à jour incrémentale, et doubleraient le manifeste. |
-| Fichiers dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Jamais livrés à l'appareil ; les servir gaspille des blobs et brasse le manifeste signé à chaque édition de doc. |
+| Fichiers dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Jamais livrés à l'appareil , les servir gaspille des blobs et brasse le manifeste signé à chaque édition de doc. |
 
 Le raisonnement derrière l'exclusion de la racine de confiance est développé dans [[Security and Trust Model]].
 

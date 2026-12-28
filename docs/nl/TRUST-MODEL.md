@@ -48,14 +48,17 @@ worden teruggepatcht.
 
 | ENGINE_VERSION | status |
 |---|---|
-| 10 (huidig) | ondersteund - `clear_stale_journal` draait nu ook aan het begin van run/resume (niet alleen bij boot), zodat een naar een hogere `versionCode` geherflashte module vóór een herstart geen verouderd downgrade-plan hervat (sluit het venster van terugdraaien vóór de feed vóór de herstart) |
-| 9 | vervangen - het werkwoord `check` geeft altijd parsebare JSON terug (`busy`/`offline`/`check_failed`, nooit een leeg antwoord) en begrenst de manifest-fetch-tijd, zodat de WebUI responsief blijft tijdens een gelijktijdige check |
-| 8 | vervangen - ABI-bewuste plan-reductie (verwijdert paths van andere ABI's zodat een per-ABI gesnoeide install de universal-full-boom niet opnieuw ophaalt, een pure reductie na `validate_plan`, fail-safe wanneer de ABI van het apparaat niet detecteerbaar is) |
-| 7 | vervangen - een module die voorloopt op de feed nooit terugdraaien (de live geïnstalleerde `versionCode` vormt de ondergrens van de "from"-versie), boot-self-heal van een verouderd downgrade-plan |
-| 6 | vervangen - boot-self-heal van een verouderd journal met `target <= 0` (de baseline 0 van een verwijderde stub stuurt geen UI- of boot-actie meer aan) |
-| 5 | vervangen - engine-zijdige uitsluiting van het vertrouwensanker (de `vdlu/`-dir wordt genegeerd zelfs als een feed hem meedraagt), plafonds van 128 MiB per bestand / 2 MiB manifest |
-| 4 | vervangen - `key_id`-allowlist, afwijzing van pad met dot-segment/afsluitende-slash, groottelimieten, lock bij check-tijd |
-| <= 3 | niet ondersteund - vendor de huidige engine opnieuw |
+| 13 (huidig) | ondersteund: elke `run`/`resume` eindigt in een eindtoestand van het journal (`ERROR` met de reden, `DONE` of `DEFERRED`), een annuleringsverzoek vervalt samen met zijn eigen transactie, en de bescherming tegen dezelfde versie en downgrades geldt ook zonder `current.json` |
+| 12 | vervangen: een `run` of `boot` zonder iets om toe te passen laat het journal niet meer in `DIFFING` staan, en een lock die een ander proces net aan het nemen is wordt nooit voor een verouderde aangezien |
+| 11 | vervangen: een feed waarvan de `version` gelijk is aan de geïnstalleerde `versionCode` wordt nooit opnieuw toegepast over de live boom (`validate_meta` geeft bijgewerkt terug, voor zowel het trusted- als het hardened-profile), zodat een feed met dezelfde versie een wijziging op het toestel niet opnieuw kan hashen en overschrijven, releases zijn onveranderlijk en verhogen altijd de versionCode, zodat een feed met dezelfde versie nooit een legitieme voorwaartse update is |
+| 10 | vervangen: `clear_stale_journal` draait nu ook aan het begin van run/resume (niet alleen bij boot), zodat een naar een hogere `versionCode` geherflashte module vóór een herstart geen verouderd downgrade-plan hervat (sluit het venster van terugdraaien vóór de feed vóór de herstart) |
+| 9 | vervangen: het werkwoord `check` geeft altijd parsebare JSON terug (`busy`/`offline`/`check_failed`, nooit een leeg antwoord) en begrenst de manifest-fetch-tijd, zodat de WebUI responsief blijft tijdens een gelijktijdige check |
+| 8 | vervangen: ABI-bewuste plan-reductie (verwijdert paths van andere ABI's zodat een per-ABI gesnoeide install de universal-full-boom niet opnieuw ophaalt, een pure reductie na `validate_plan`, fail-safe wanneer de ABI van het apparaat niet detecteerbaar is) |
+| 7 | vervangen: een module die voorloopt op de feed nooit terugdraaien (de live geïnstalleerde `versionCode` vormt de ondergrens van de "from"-versie), boot-self-heal van een verouderd downgrade-plan |
+| 6 | vervangen: boot-self-heal van een verouderd journal met `target <= 0` (de baseline 0 van een verwijderde stub stuurt geen UI- of boot-actie meer aan) |
+| 5 | vervangen: engine-zijdige uitsluiting van het vertrouwensanker (de `vdlu/`-dir wordt genegeerd zelfs als een feed hem meedraagt), plafonds van 128 MiB per bestand / 2 MiB manifest |
+| 4 | vervangen: `key_id`-allowlist, afwijzing van pad met dot-segment/afsluitende-slash, groottelimieten, lock bij check-tijd |
+| <= 3 | niet ondersteund: vendor de huidige engine opnieuw |
 
 Elke wijziging aan de engine-verificatie of apply-logica verhoogt de `ENGINE_VERSION`.
 
@@ -150,9 +153,9 @@ die het probleem reproduceert. Fixes worden geleverd als een nieuwe `ENGINE_VERS
 
 ## Zie ook
 
-- [`INTERFACES.md`](INTERFACES.md) - het onveranderlijke naadcontract (§5 config, §6 handtekening, §11 toolchain).
-- [`ENGINE.md`](ENGINE.md) - de toestelzijdige engine en zijn toestandsmachine.
-- [`PRODUCER.md`](PRODUCER.md) - packing, signeren, canonicalisatie, en sleutelrotatie.
+- [`INTERFACES.md`](INTERFACES.md): het onveranderlijke naadcontract (§5 config, §6 handtekening, §11 toolchain).
+- [`ENGINE.md`](ENGINE.md): de toestelzijdige engine en zijn toestandsmachine.
+- [`PRODUCER.md`](PRODUCER.md): packing, signeren, canonicalisatie, en sleutelrotatie.
 - Wiki: **Security-and-Trust-Model**.
 
 <!-- doc-footer -->

@@ -87,7 +87,7 @@ feed content-addressed है: manifest **पूरे** target tree को स�
 हर transaction crash-safe है क्योंकि उसकी progress एक journal (`journal.json`) में रहती है, और in-flight transaction का pinned target `target.json` में रहता है। state machine एक तय क्रम में चलती है:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
@@ -98,8 +98,8 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `APPLYING` / `APPLIED_LIVE` | files लिखी जा रहीं / सारी live files लिख गईं |
 | `PENDING_REBOOT` | एक reboot-class file staged है, boot swap का इंतज़ार कर रही है |
 | `DONE` | हर चीज़ का re-hash मेल खा गया; `current.json` promote हुआ |
-| `ERROR` | Hard failure; module uncorrupted छोड़ा गया, live files `rollback/` से वापस लाई गईं |
-| `DEFERRED` | network policy द्वारा download रोका गया; plan बना रहता है, बाद में resume होता है |
+| `ERROR` | Hard failure, module uncorrupted छोड़ा गया, live files `rollback/` से वापस लाई गईं |
+| `DEFERRED` | network policy द्वारा download रोका गया, plan बना रहता है, बाद में resume होता है |
 
 `DONE` **सिर्फ** तभी पहुँचा जाता है जब हर चीज़ का re-hash मेल खाता है, तो journal कभी यह दावा नहीं करता कि एक आधा-लागू किया गया update पूरा है। एक crash, एक टूटा network, या बीच में एक reboot एक resumable journal छोड़ता है, और `update.sh resume` (या `boot`) मौजूदा phase से उठा लेता है। command set और on-device state files के लिए देखें [[Engine]]।
 

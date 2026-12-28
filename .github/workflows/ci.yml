@@ -42,18 +42,23 @@ jobs:
       - name: Validate JSON
         run: |
           for f in $(git ls-files '*.json' | grep -i 'PROVENANCE'); do
-            python3 -c "import json,sys; json.load(open('$f'))" && echo "ok $f"
+            python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$f" || { echo "invalid JSON: $f"; exit 1; }
           done
 
       - name: Repo guards (provenance + doc/engine + i18n parity)
         run: |
-          # Self-contained guards (check only this repo) - gate HERE. webui-parity and engine-parity
+          # Self-contained guards (check only this repo) - gate HERE. widget-parity and engine-parity
           # scan the sibling fleet source tree (not fetched in CI), so they are enforced in the local
           # pre-push ritual (no CI checkout of the siblings, by design).
           sh .github/scripts/provenance-check.sh .
           sh tools/doc-version-check.sh
           sh tools/i18n-parity.sh
-          echo "webui-parity + engine-parity: enforced in the local pre-push ritual"
+          sh tools/engine-flow-test.sh
+          bash tools/signature-test.sh
+          sh tools/producer-test.sh
+          sh tools/widget-parity.sh --self-test
+          node tools/webui-flow-test.js
+          echo "widget-parity + engine-parity: enforced in the local pre-push ritual"
 
       - name: i18n accent-fold guard (docs translations)
         run: |

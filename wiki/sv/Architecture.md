@@ -87,7 +87,7 @@ Fullständig fält-för-fält-layout finns i [[Feed Format]].
 Varje transaktion är kraschsäker eftersom dess förlopp lever i en journal (`journal.json`), och det fastställda målet för den pågående transaktionen lever i `target.json`. Tillståndsmaskinen körs i en fast ordning:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
@@ -98,8 +98,8 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `APPLYING` / `APPLIED_LIVE` | Skriver filer / alla aktiva filer skrivna |
 | `PENDING_REBOOT` | En omstartsklass-fil är förberedd och väntar på bootbytet |
 | `DONE` | Omhashning av allt stämde; `current.json` befordrad |
-| `ERROR` | Hårt fel; modulen lämnad okorrumperad, aktiva filer återställda från `rollback/` |
-| `DEFERRED` | Nedladdning hålls tillbaka av nätverkspolicyn; planen består, återupptas senare |
+| `ERROR` | Hårt fel, modulen lämnad okorrumperad, aktiva filer återställda från `rollback/` |
+| `DEFERRED` | Nedladdning hålls tillbaka av nätverkspolicyn, planen består, återupptas senare |
 
 `DONE` nås **bara** när en omhashning av allt stämmer, så journalen påstår aldrig att en halvtillämpad uppdatering är klar. En krasch, ett tappat nätverk eller en omstart mitt i lämnar en återupptagbar journal, och `update.sh resume` (eller `boot`) tar vid från den aktuella fasen. Se [[Engine]] för kommandouppsättningen och tillståndsfilerna på enheten.
 

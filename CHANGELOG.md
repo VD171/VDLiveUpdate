@@ -28,10 +28,122 @@
 Notable changes to the VDLU engine. Entries track ENGINE_VERSION, the on-device compatibility gate a
 signed manifest declares via `engine_min`.
 
+## ENGINE_VERSION 13 (2026-12-24)
+- Engine (every run answers): a `run` that ended at the diff left the journal in DIFFING or removed it, so the
+  WebUI had nothing to show. It now ends in `ERROR` with the reason (`offline`, download failed, manifest
+  rejected) or in `DONE` with `phase:"diff"` when there is nothing to apply. A `resume` with nothing left to
+  resume does the same, and a busy module (`apply_busy_file`) reports `DEFERRED`.
+- Engine (cancel stays in its transaction): a cancel request that arrived late was never cleared and aborted the
+  NEXT update or boot. It is now removed when the lock is released and at the start of `boot`.
+- Engine (never regress, without a baseline): the same-version and downgrade guards needed a `current.json`, so an
+  install without one could be rewritten by a feed at the same or an older version. The live `versionCode` is enough,
+  and a module reinstalled at an older version is offered the update again.
+- Boot hook (`docs/QUICKSTART.md`): the hook to copy ignored `auto_on_reboot`, and one that skips the engine when it is 0
+  leaves a staged update waiting forever. It now looks for updates only when the option is on, and always finishes a staged
+  one, also after a power loss in the middle of the swap. It works with engine 12 too.
+- Engine (`auto_on_reboot=0` in the engine too): when the staged update turned out to be stale at boot, for example after a
+  newer `.zip` was installed, `boot` went on to fetch from the feed. With the option off it now stops there.
+- Engine (changes before the reboot): a file that changed after it was applied, edited by hand or a `module.prop` the module
+  rewrites, made the boot undo the whole update. It is now kept and the update finishes. A lost or zeroed file is put back,
+  an older `.zip` installed meanwhile drops the pending update, and a file that changed during a run no longer blocks the next ones.
+- Engine (damaged transaction): with `target.json` lost to a power cut, the library was never swapped and the module reported
+  itself up to date. The manifest now has a copy, and with both lost that one version is fetched again and finished.
+- Engine (blob cache): the downloaded blobs were kept forever, so the state directory grew by the size of every update
+  applied (356 MB on one device). The cache now lives as long as its transaction and is emptied when it is done.
+- Engine (`status`): a journal left at DIFFING by a run that died before it had a plan was reported forever on a device
+  with both automatic triggers off, since only `run`, `resume` and `boot` cleared it. `status` now answers idle for it
+  when no engine holds the lock. It still only reads: no lock taken, no file changed.
+- Engine (lock): several callers that found the same stale lock could all take it, and one could release the lock of a
+  run that was working. A stale lock is now taken by rename, by one caller, and released only by its owner.
+- Engine (interrupted update): when the plan of a pending update could not be rebuilt (no space left), the pending
+  update was dropped, the staged files stayed behind and the module read as up to date. It is now kept for the next try.
+- Engine (TLS bundle): the CA bundle is written whole and renamed into place, so a concurrent download never reads half.
+- Docs (adoption): a new step 8, clean up on uninstall. The state directory lives outside the module and stayed on the
+  device after the module was removed, and the guide now gives the block that removes everything but `config`.
+- Engine and widget (lock): the lock named its holder by pid alone. When a killed engine's pid was handed to another
+  process, every run answered "busy" and the WebUI showed an update in progress until the next reboot. The engine now
+  writes the holder's start time beside the pid, and both sides take the pid as the holder only while it matches.
+- WebUI (widget): the automatic check on open no longer hides the verdict of an update the user ran meanwhile, and two
+  quick taps on a switch no longer flash the first one back.
+- WebUI (widget): changing the source or the channel while a check was running showed the answer of the old source as if it
+  were from the new one. The new source is now asked. A check whose bridge died gave up only after hours; it now stops after
+  four reads with no answer. And an update on hold says why (network, or a busy module) in the user's language.
+- Producer (`vdlu-gc`): it pruned with whatever manifests it could read, so a damaged current manifest left the live
+  release unprotected, and a release with nothing to prune was never archived, so the next one removed its blobs.
+  It now refuses to prune when the current manifest, an archived one or a `--keep` file cannot be read, and archives
+  the current manifest on every `--apply`. `vdlu-pack` refuses a version name the verifier would reject.
+- Engine (boot log): `boot.log`, which the boot hook appends to on every boot, grew without limit. Past 64 KiB the engine
+  keeps the recent half.
+- Engine (hand-written manifests): a file entry with no `class` was skipped in silence instead of taking the class its path
+  implies, and one with no `sha256` or no `path` was skipped instead of rejecting the manifest.
+- Verifier (large manifests): the signature field was cut out of the whole manifest with shell patterns, whose cost grows
+  with the square of the size (a second at 47 KiB on a phone, over a minute at 190 KiB), and where `printf` is a program
+  (Android) a manifest over 128 KiB could not be hashed at all. `vdlu-verify` and `vdlu-sign` now cut it by byte offset
+  from the last 4 KiB of the file: the same signed bytes, so every published signature stays valid, in 0.4 s at 190 KiB.
+  It uses only what busybox has (`grep -o`, `head -c`, `tail -c`, `wc -c`): module scripts run under it at boot.
+  `vdlu-sign` reads its own output back and refuses a manifest the device would not accept.
+- WebUI (widget): a config write on a full disk no longer replaces the config with half of it, a bridge that stops
+  answering ends with a verdict, the one-time download toast no longer outlives a check, and a switch always shows what
+  was saved.
+- Engine (SELinux label): a file swapped in at boot kept the label of the staging directory. It now takes the label of the
+  file it replaces, or of its directory when it is new.
+- Engine (never regress, in any profile): the `trusted` profile accepted a feed older than the installed version. It is now
+  refused there too and reported as "ahead of the feed", and so is any feed when `module.prop` gives no readable version. To
+  go back, install the older `.zip`.
+- Engine (permissions): root managers run module scripts with umask 0, so the engine's files and directories were
+  world-writable. It now creates them closed and takes the extra write bits from what older versions left.
+- Engine (two ABIs): on a 64-bit device that also runs 32-bit apps, the 32-bit library of a module was never updated over
+  the feed. A second ABI the device runs is now kept under `zygisk/`, where the system loads it. Programs in `bin/` run
+  with the main ABI only, so a second copy is still left out.
+- Engine (one reboot): a newer version published while an update waits for the reboot replaces it, once fully downloaded.
+- Engine (lock across a reboot): the lock records its boot, so a pid reused by another process after a reboot no
+  longer keeps every run busy.
+- Verifier (signed form): the only bytes left out of the signed hash are the base64 characters of the signature. A
+  malformed or misplaced `sig` field, a NUL byte or anything that is not strict JSON is rejected. Every published manifest keeps verifying. The verifier is part of
+  the trust anchor, so it changes by a re-flash, never over the feed.
+- Verifier (temporary files): the data under test is kept private, beside the manifest instead of in the shared
+  /data/local/tmp, so nothing else can replace it while it is checked.
+- Engine (interrupted transactions): the plan is persisted whole before the target that activates it, one that is
+  missing or cut short is rebuilt, and a commit with files not applied is refused. A download that failed before
+  anything was applied plans again from the live feed, a corrupt staged file is fetched again, and the swap at boot needs no
+  network.
+- Widget: Retry and Resume no longer show the previous verdict while the new run works, one lost bridge callback no
+  longer freezes the progress, two quick toggles both persist, and a failed config read never leads to a write that
+  drops `source` and `profile`. Reopening the WebUI follows a run in progress, and a language switch reaches every
+  string, English included. The switches have accessible names, and Cancel keeps responding while progress repaints.
+- Tests: `tools/engine-flow-test.sh`, `tools/signature-test.sh` and `tools/webui-flow-test.js` cover these flows and gate in CI.
+- Backward-compatible: `engine_min` unchanged. The new widget also works with older engines.
+
+## ENGINE_VERSION 12 (2026-12-22)
+- Engine (no more stuck "diffing"): `do_diff` clears the liveness journal on ANY non-success
+  `validate_meta` result (ahead, up-to-date or fail), so an up-to-date run or boot never leaves
+  `cmd_status` reporting DIFFING forever. This was the WebUI "diffing" hang, a regression of the
+  ENGINE 11 rc 5 up-to-date path, which returned before the terminal journal write and left a stale
+  DIFFING state.
+- Engine (lock TOCTOU): `acquire_lock_try` no longer treats an empty pid as a stale lock. A concurrent
+  acquirer caught mid-mkdir, before it writes its pid, is left alone and the retry backs off, instead of
+  having its lock stolen. Only a present-but-dead pid, or an aged empty lock, is recovered.
+- Backward-compatible: `engine_min` unchanged. The bump keeps `ENGINE_VERSION` honest per the "any check
+  or apply logic change bumps this" rule.
+
+## ENGINE_VERSION 11 (2026-12-21)
+- Engine (never regress on the SAME version): a feed whose `version` EQUALS the installed `versionCode` no
+  longer re-applies over the live tree. `validate_meta` returns a distinct "up to date" (rc 5) for
+  `ver == FROMVER` BEFORE building a plan, for BOTH profiles (trusted and hardened). `check` reports
+  `{"update":false}` and run/boot do nothing. Before, same-version proceeded to `build_plan`, which
+  re-hashed the on-disk tree against the manifest and fetched every divergent file, overwriting a dev
+  hot-sync = a revert. Releases are immutable and always bump the versionCode, so a same-version feed is
+  never a legitimate forward update. This lets dev debug auto-update day to day without disabling it. rc 5
+  is distinct from rc 4 (ahead / downgrade-blocked, non-trusted only).
+- Trade-off: same-version REPAIR of on-disk corruption via the auto path (check/run/boot) is gone. A full
+  re-flash or an explicit opt-in repair covers that rare case. Owner priority: never-regress in dev.
+- Backward-compatible: `engine_min` unchanged (no manifest needs the new engine). The bump keeps
+  `ENGINE_VERSION` honest per the "any check or apply logic change bumps this" rule.
+
 ## ENGINE_VERSION 10 (2026-12-15)
-- Engine (revert-ahead self-heal in run/resume): `clear_stale_journal` ran only in `cmd_boot`; `cmd_run`
+- Engine (revert-ahead self-heal in run/resume): `clear_stale_journal` ran only in `cmd_boot`. `cmd_run`
   and `cmd_resume` resumed a persisted target without it. A module reflashed to a higher `versionCode`
-  leaves a stale downgrade plan (`target < installed`); triggering run or resume BEFORE a reboot applied
+  leaves a stale downgrade plan (`target < installed`). Triggering run or resume BEFORE a reboot applied
   that plan, reverting the module ahead of the feed. Both `run` and `resume` now call `clear_stale_journal`
   right after `acquire_lock`, mirroring `cmd_boot`, which closes the pre-reboot window.
 - Backward-compatible: `engine_min` is unchanged (no manifest needs the new engine). The bump keeps
@@ -67,7 +179,7 @@ signed manifest declares via `engine_min`.
 - WebUI widget (`vdlu.js`): the update bar (reboot banner) gains a persistent "x" dismissal (localStorage,
   per-module, keyed by target version, so a later version re-shows it) and a `silent_update` config toggle in the
   Updates panel that suppresses the bar entirely (the update still applies in the background). Prose: the
-  `deferredSub` string now uses a comma clause separator instead of " - ".
+  `deferredSub` string now uses a comma clause separator instead of `" - "`.
 
 ## ENGINE_VERSION 7 (2026-11-25)
 - Fix (never revert a module ahead of the feed): the engine derived the "from" version ONLY from

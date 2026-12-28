@@ -47,14 +47,17 @@ qui demande plus que ce qu'il implémente. Les engines vendorisés plus anciens 
 
 | ENGINE_VERSION | statut |
 |---|---|
-| 10 (actuel) | supporté - `clear_stale_journal` s'exécute désormais aussi au début de run/resume (pas seulement au boot), donc un module reflashé vers un `versionCode` supérieur ne reprend pas un plan de downgrade obsolète avant un redémarrage (ferme la fenêtre de retour en arrière devant le feed avant le redémarrage) |
-| 9 | dépassé - le verbe `check` renvoie toujours un JSON analysable (`busy`/`offline`/`check_failed`, jamais une réponse vide) et borne le temps de fetch du manifeste, donc la WebUI reste réactive pendant un check concurrent |
-| 8 | dépassé - réduction de plan tenant compte de l'ABI (retire les paths des autres ABI pour qu'un install élagué par ABI cesse de re-télécharger l'arbre universal-full, une réduction pure après `validate_plan`, fail-safe quand l'ABI de l'appareil est indétectable) |
-| 7 | dépassé - ne jamais revenir sur un module en avance sur le feed (le `versionCode` installé en direct sert de plancher à la version "from"), auto-réparation au boot d'un plan de downgrade obsolète |
-| 6 | dépassé - auto-réparation au boot d'un journal obsolète avec `target <= 0` (le baseline 0 laissé par un stub supprimé ne déclenche plus aucune UI ni action de boot) |
-| 5 | dépassé - exclusion de l'ancre de confiance côté engine (le répertoire `vdlu/` est ignoré même si un feed le porte), plafonds de 128 MiB par fichier / 2 MiB de manifeste |
-| 4 | dépassé - allowlist `key_id`, rejet des paths dot-segment/trailing-slash, plafonds de taille, lock au check-time |
-| <= 3 | non supporté - re-vendorer l'engine actuel |
+| 13 (actuel) | supporté: chaque `run`/`resume` se termine par un état final du journal (`ERROR` avec la raison, `DONE` ou `DEFERRED`), une demande d'annulation expire avec sa propre transaction, et les protections contre la même version et le downgrade tiennent même sans `current.json` |
+| 12 | dépassé: un `run` ou un `boot` sans rien à appliquer ne laisse plus le journal en `DIFFING`, et un verrou qu'un autre processus est en train de prendre n'est jamais pris pour un verrou périmé |
+| 11 | dépassé: un feed dont la `version` est égale au `versionCode` installé n'est jamais réappliqué sur l'arbre en direct (`validate_meta` renvoie à jour, pour les deux profils trusted et hardened), donc un feed de même version ne peut pas re-hacher ni écraser une modification sur l'appareil, les releases sont immuables et incrémentent toujours le versionCode, donc un feed de même version n'est jamais une mise à jour en avant légitime |
+| 10 | dépassé: `clear_stale_journal` s'exécute désormais aussi au début de run/resume (pas seulement au boot), donc un module reflashé vers un `versionCode` supérieur ne reprend pas un plan de downgrade obsolète avant un redémarrage (ferme la fenêtre de retour en arrière devant le feed avant le redémarrage) |
+| 9 | dépassé: le verbe `check` renvoie toujours un JSON analysable (`busy`/`offline`/`check_failed`, jamais une réponse vide) et borne le temps de fetch du manifeste, donc la WebUI reste réactive pendant un check concurrent |
+| 8 | dépassé: réduction de plan tenant compte de l'ABI (retire les paths des autres ABI pour qu'un install élagué par ABI cesse de re-télécharger l'arbre universal-full, une réduction pure après `validate_plan`, fail-safe quand l'ABI de l'appareil est indétectable) |
+| 7 | dépassé: ne jamais revenir sur un module en avance sur le feed (le `versionCode` installé en direct sert de plancher à la version "from"), auto-réparation au boot d'un plan de downgrade obsolète |
+| 6 | dépassé: auto-réparation au boot d'un journal obsolète avec `target <= 0` (le baseline 0 laissé par un stub supprimé ne déclenche plus aucune UI ni action de boot) |
+| 5 | dépassé: exclusion de l'ancre de confiance côté engine (le répertoire `vdlu/` est ignoré même si un feed le porte), plafonds de 128 MiB par fichier / 2 MiB de manifeste |
+| 4 | dépassé: allowlist `key_id`, rejet des paths dot-segment/trailing-slash, plafonds de taille, lock au check-time |
+| <= 3 | non supporté: re-vendorer l'engine actuel |
 
 Tout changement dans la vérification de l'engine ou la logique d'apply incrémente `ENGINE_VERSION`.
 
@@ -148,9 +151,9 @@ reproduit le problème. Les correctifs sont publiés comme un nouveau `ENGINE_VE
 
 ## Voir aussi
 
-- [`INTERFACES.md`](INTERFACES.md) - le contrat d'interface immuable (§5 config, §6 signature, §11 toolchain).
-- [`ENGINE.md`](ENGINE.md) - l'engine côté appareil et sa machine à états.
-- [`PRODUCER.md`](PRODUCER.md) - packing, signature, canonicalisation, et rotation de clés.
+- [`INTERFACES.md`](INTERFACES.md): le contrat d'interface immuable (§5 config, §6 signature, §11 toolchain).
+- [`ENGINE.md`](ENGINE.md): l'engine côté appareil et sa machine à états.
+- [`PRODUCER.md`](PRODUCER.md): packing, signature, canonicalisation, et rotation de clés.
 - Wiki : **Security-and-Trust-Model**.
 
 <!-- doc-footer -->

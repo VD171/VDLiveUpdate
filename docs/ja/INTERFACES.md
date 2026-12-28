@@ -33,7 +33,7 @@
 CLI シグネチャ、ファイル名、JSON キーは**不変**である (変更するならまずここで整合させること)。
 
 リポジトリから継承した原則: デバイス上では**純粋な POSIX sh** (bashism なし。toybox/busybox +
-toybox の `sha256sum`/`gzip`/`base64` + 取得した `curl` + 組み込みの `ed25519-mini` で動作する。スリムで、バイナリ
+toybox の `sha256sum`/`gzip`/`base64`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c` + 取得した `curl` + 組み込みの `ed25519-mini` で動作する。スリムで、バイナリ
 バンドルなし)、**無駄なコメントはゼロ**、**常にリリース**、**失敗時には厳格に** (再開可能なトランザクション、何も
 偽って「完了」とせず、何も失わない)、**何も緩めない**。
 
@@ -47,12 +47,13 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   current.json         # manifest of the ACTIVE version (diff base); absent = never updated
   journal.json         # transaction in progress (§4); absent = idle
   cancel               # presence = cancel request (WebUI creates it; engine deletes it on stop)
-  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID)
-  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed)
+  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID + its start time)
+  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed); emptied when the transaction is DONE
   rollback/<version>/<path>   # backup of overwritten files
   staged/<path>.vdlu-new      # REBOOT-hard awaiting swap at boot
   target.json          # PINNED manifest of the in-flight transaction (presence = active transaction; becomes current.json on DONE)
   plan.tsv  plan.del   # engine's internal plan (progress); the WebUI IGNORES it (reads only journal/config/current)
+  target.bak  plan.settled  repair   # target copy, 'live files verified' mark, version to finish after both copies are lost
 ```
 journal 内の `cancelled:true` = エンジンがキャンセルで停止した状態 (非終端で再開可能な状態。`error`
 は null のまま)。
@@ -66,7 +67,7 @@ journal 内の `cancelled:true` = エンジンがキャンセルで停止した�
 
 | cmd | 動作 |
 |---|---|
-| `check` | DIFF: manifest をダウンロードして比較する。1 行の JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}` を出力する。何も変更しない。デバイスがフィードより AHEAD (ダウングレードはブロック、堅牢化済み) = **良性**の状態: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (決して「check failed」としない)。do_diff の rc: 2 fetch/parse、3 verify/meta、4 ahead |
+| `check` | DIFF: manifest をダウンロードして比較する。1 行の JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}` を出力する。何も変更しない。デバイスがフィードより AHEAD (ダウングレードはブロック) = **良性**の状態: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (決して「check failed」としない)。do_diff の rc: 2 fetch/parse、3 verify/meta、4 ahead |
 | `run` | フルサイクル: DIFF→FETCH→APPLY→COMMIT。`cancel` を尊重する。進捗を `journal.json` に書く。LIVE を適用し、REBOOT-hard をステージする |
 | `resume` | `journal.json` のトランザクションを現在のフェーズから再開する (冪等) |
 | `boot` | pre-zygote モード: `resume` + `staged/*.vdlu-new` の SWAP を行う (`.so` を適用)、`PENDING_REBOOT`→`DONE` を閉じる |
@@ -90,23 +91,27 @@ Blob/manifest のソース: config の `source`。`<source>` + `/manifest.json`�
   パスによるデフォルト。`reboot`→`live` へのダウングレードは決してしない。
 - `enc`: `gz` (gzip `-9 -n`、決定論的。デバイス上では toybox gunzip) は圧縮がよく効き、**かつ**
   サイズが大きい場合のみ。`sha256` は**常に**オリジナルの内容に対するもの。
-- `sig`: `sig` フィールドを除いた正規 manifest の署名 (verify の §4)。
+- `sig`: `sig` フィールドを除いた正規 manifest の署名 (§6)。
 - **信頼アンカー除外 (エンジン側、VDLU#2):** エンジンは plan から `vdlu/` 配下のあらゆる `files[]`/`delete[]` パス (自身の `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config) を**捨てる**。署名されたフィードがそれらを運んでも、決して取得・適用・削除しない。デバイス上の信頼アンカーはワイヤ越しではなく、フルの署名付き再フラッシュによってのみ変わる。`vdlu-pack` はプロデューサ側でも `vdlu/` を除外するため、これは漏洩した署名鍵に対する 2 つめの、エンジン側のガードである。
+- **ABI ごとの plan 削減 (エンジン側、VDLU#3):** フィードは universal-full の zip (4 つの ABI すべて、`arm64-v8a`/`armeabi-v7a`/`x86`/`x86_64`) からパックされるが、`customize.sh` はどのインストールも、デバイスが実際に使う**単一の** ABI だけに絞り込む。エンジンはデバイス上のその単一の ABI (`MODULE_DIR` 配下に `bin/<abi>`、`vdlu/verify/<abi>`、`verify/<abi>`、`lib/<abi>`、`zygisk/<abi>.so` のいずれかが存在するもの。なければ `getprop ro.product.cpu.abi`) を検出し、デバイスのものでは**ない**既知の ABI セグメントを含むパスをすべて plan から**捨てる**。これにより、ABI ごとに絞り込まれたインストールが universal-full のツリー (約 255 MiB) へ押し戻されることはない。⛔ **HARD: これは plan の「削減」のみであり (パスの追加や変更は決してしない)、`validate_plan` の「後」に実行される。そのため、セキュリティチェックは常に「完全な」manifest を見る**。デバイス自身の ABI のファイルや ABI に依存しないファイルへの悪意ある更新を隠すことはできない。**Fail-SAFE:** ABI を検出できない場合は何も捨てない (従来どおりに動作する)。フィードは universal-full でパックされたままである (`vdlu-pack` に変更はない)。
+  端末が同時に動かす 2 つ目の ABI（`ro.product.cpu.abilist`）は、システムが各アプリにライブラリを読み込む `zygisk/` の下でのみ計画に残るため、64 ビット版と並ぶ 32 ビットの Zygisk ライブラリも更新されます。
 
 ## 4. journal.json (ENGINE が書き、WEBUI が読む、進捗契約)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
-  "phase":"diff|fetch|apply|commit", "state":"PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
+  "phase":"diff|fetch|apply|commit", "state":"DIFFING|PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
   "total":<int>, "done":<int>, "current":"<path>", "bytes":<int>, "reboot_pending":bool,
   "cancelled":bool, "error":"<str|null>", "updated":"<ISO8601>",
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-状態機械 (固定順): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`。
+状態機械 (固定順): `DIFFING→PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`。
 `DONE` は**すべて**の再ハッシュが一致したときのみ。REBOOT-hard がステージされると ⇒ `PENDING_REBOOT` (`DONE` ではない)。
 `fetch` フェーズからの出口: `ERROR` (ハード失敗) または `DEFERRED` (net_policy がダウンロードをブロック、良性/再開可能で、
 エラーではない)。
+
+すべての `run`/`resume` は、diff の段階で止まった場合でも終端状態で終わります: `ERROR`（`error` は `offline` または理由）、適用するものがなければ `phase:"diff"` の `DONE`。処理中のモジュール（`apply_busy_file`）は `DEFERRED` で終わります。
 
 ## 5. config (key=value、1 行 1 件。WEBUI で編集可能)
 
@@ -118,6 +123,9 @@ channel=stable
 profile=trusted        # trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed, 9a9a824)
 net_policy=any         # any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
 allow_metered=0        # ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
+silent_update=0        # WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
+                       # the update still applies in the background. The bar's per-version "x" dismissal is
+                       # persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
 pubkey_dir=keyring     # relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
 key_id=                # ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
                        # UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
@@ -143,14 +151,16 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
 - **無駄に radio を起こさない:** `net_allowed` プローブ (`net_type`/`ip route get` 経由。Android のポリシールーティングを尊重する
   カーネルのルート検索。パケットなし) が各試行をゲートするため、ネットワークが現れたときだけ fetch を費やす。
 - 決定論的な失敗 (manifest/sig/downgrade) は決して再試行しない。fetch には `--connect-timeout 15` (captive portal で
-  ハングしない)。`service.sh` がそれをバックグラウンド化する (boot は決してハングしない)。
+  ハングしない)。`boot` 自体は post-fs-data で同期的に実行される (`.so` の swap に必要なため)。したがって
+  `boot_retry_minutes>0` で http ソースを使い、ネットワークがない場合、端末の起動はその上限まで**待たされる**。
+  その待ち時間を許容できない限り 0 のままにしておくこと。
 - ⛔ **HARD: `boot_retry_minutes>0` を有効にするには忍耐強いエンジンが必要** (
   `net_allowed`+`acquire_lock_try` を備えたもの、正規 `da7115f4`+)。以前の boot-retry (ウィンドウ全体でロックを保持し
   + オフラインで盲目的に curl を再試行する) は**バッテリーを消耗させ/radio を起こす**。古いエンジンで再試行を
   有効にするのは自爆行為である。有効にするときは現在のエンジンを同梱すること。
 
 **`net_policy` (any|wifi|mobile):** **ダウンロード**をネットワークタイプでゲートする。`net_type()` は
-`ip route get` の egress を分類する (セルラー iface `rmnet/ccmni/v4-*/clat` = mobile。それ以外 = wifi。カーネル検索、
+`ip route get` の egress を分類する (セルラー iface `rmnet`/`ccmni` = mobile。それ以外 = wifi。`v4-<iface>` の clat は元の iface として扱う。カーネル検索、
 パケットなし)。`net_allowed()` は `net_policy` と比較し、`do_fetch` (blobs) + 忍耐強い boot-retry の
 プローブをゲートする。**manifest の check は無料のまま** (小さい → どのネットワークでも UI が更新を報告する)。
 ダウンロードのみが許可されたネットワークを待つ。許可されていないネットワークでのダウンロード = journal 内の **`DEFERRED`**
@@ -191,18 +201,20 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
 
 - 起動: `ksu.exec("sh $MODULE_DIR/vdlu/update.sh run")` (バックグラウンド)。
 - 進捗: 約 1 秒ごとの軽量ポーリング `ksu.exec("cat $VDLU_DIR/journal.json")`。`{phase,state,total,done,current,bytes}` をレンダリングする。
-- Liveness: journal が 8 tick 不在 ⇒「応答なし」。journal が 20 tick FROZEN (同じ値) ⇒ `lock.d` をチェックする: 生きている = 続行 (1 blob の遅い fetch)、死んでいる = エラー + Resume。これがないと、fetch 途中で死んだ run はトーストを「updating」で固めてしまう。
-- Cancel: `ksu.exec("touch $VDLU_DIR/cancel")`。
-- Config: 「Updates」タブで `$VDLU_DIR/config` (key=value) を読み書きする。
+- Liveness: journal が 8 tick 不在 ⇒「応答なし」。journal が 20 tick (`DIFFING` 中は 5 tick) FROZEN (同じ値) ⇒ `lock.d` とその pid をチェックする: 生きている = 続行 (1 blob の遅い fetch)、死んでいる = エラー + Resume。これがないと、fetch 途中で死んだ run はトーストを「updating」で固めてしまう。**以前の** run が残した journal は、新しい run への応答ではない。起動コマンドがその内容を返し、ポーリングは、それが変化するかエンジンがいなくなるまで無視する。
+- Cancel: `ksu.exec("touch $VDLU_DIR/cancel")`。起動コマンドは残っている要求を最初に削除し、エンジンはトランザクションの終了時にそれを消去する。
+- Config: 「Updates」タブで `$VDLU_DIR/config` (key=value) を読み書きする。書き込みは一度に 1 つだけで、毎回読み直した内容をもとに行い、rename で確定する。その読み取りに失敗したときは決して書き込まない。コメントと未知のキーは保持される。
 - Toast: バー + `phase done/total · current`。`reboot_pending` で終了すると ⇒ 永続バナー「reboot to activate the .so」。
+- 更新バー (再起動バナー): 「x」で閉じることができる。閉じた状態は WebUI 側 (localStorage、モジュールごと、ターゲットバージョンがキー) に保存されるため、WebUI を再起動しても維持される。**より新しい**バージョンではバーが再び表示される。config のトグル `silent_update` (Updates パネル) はバーを完全に非表示にするが、更新自体は引き続き適用される。
 - Auto-open (`auto_on_webui_open=1`): まず QUIET な `check()` を行う (進捗トーストなし)。`update && fetch>0` のときだけ `run`+永続トーストを起動する。最新/ahead/新しいものなし = パネル内のインライン結果で、トーストの残りはゼロ。手動ボタンと同様に非侵襲的 (本当のダウンロードがあるときだけトーストが現れる)。curl のブートストラップは 1 回だけ。
 
-## 10. デモへの統合 (INTEGRATION コンポーネント): スニペット、ライブファイルは編集しない
+## 10. ホストモジュールへの導入 (ADOPTION): 導入側が行う組み込み
 
-`integration/demo/` に、スニペット + 各スニペットの配置先を記した `INTEGRATION.md` を (適用せずに) 生成する:
+VDLU をモジュールに同梱する作業は、コピー&ペースト用スニペットの適用であり、動作するコンポーネントではない。
+[`docs/QUICKSTART.md`](QUICKSTART.md) が手順ごとのチェックリストで、次の内容を扱う:
 - `post-fs-data`/`service.sh` 内の `auto_on_reboot` フック (pre-zygote → `update.sh boot`) と `auto_on_webui_open`。
-- `config` のデフォルト + 組み込み keyring + 同梱 (`modules/<mod>/vdlu/`)。
-- PARTIAL バリアント (マウントされたディレクトリへのマージ)。
+- `config` のデフォルト + 組み込み keyring + 同梱 (`<module>/vdlu/`)。
+- WebUI パネルの組み込みと、リリース側の `vdlu-pack` + `vdlu-sign` + `baseline.json` の手順。
 
 ## 11. 取得されるツールチェーン + ベースライン (SLIM、アプローチ B)
 
@@ -215,9 +227,9 @@ verify/<abi>/ed25519-mini, baseline.json}`。`bin/` (openssl/curl/zstd) は**な
 
 **tools-feed** (public/https プロファイルのみ): `<tools_source>` で提供される (デフォルトの導出: `source` の最後の
 セグメントを `vdlu-tools` に置き換える。例 `https://<user>.github.io/<repo>/vdlu-tools`)。内容:
-- `tools-manifest.json` - `<abi>/curl` ツリー上の署名された `vdlu-pack` manifest。各 curl の `sha256` を
+- `tools-manifest.json`: `<abi>/curl` ツリー上の署名された `vdlu-pack` manifest。各 curl の `sha256` を
   ピン留めする (同じ `release-2026` キー)。
-- `<abi>/curl` - 生の**静的** curl (自己完結、約 1MB。curl 8.11.1 + mbedTLS)。🪤 mbedTLS は
+- `<abi>/curl`: 生の**静的** curl (自己完結、約 1MB。curl 8.11.1 + mbedTLS)。🪤 mbedTLS は
   CA バンドルを持たない: `fetch_url` は `--capath` を渡す (Android トラストストアの自動検出: `/system/etc/security/cacerts`
   → APEX conscrypt。`ca_path` で上書き)。capath なし = エラー 60。完全性は ed25519 であり、cert チェックは多層防御。
 

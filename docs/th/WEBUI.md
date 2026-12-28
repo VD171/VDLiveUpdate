@@ -38,9 +38,9 @@ build, ไม่มี CDN Drop-in: `index.html` ของ host โหลดไ�
 
 | ไฟล์ | คืออะไร |
 |---|---|
-| `vdlu.js` | คอมโพเนนต์ - expose `window.VDLU` |
+| `vdlu.js` | คอมโพเนนต์ที่ expose `window.VDLU` |
 | `vdlu.css` | progress toast, reboot banner, แท็บ "Updates" (ธีมมืด, สืบทอดตัวแปรของ host) |
-| `demo.html` | หน้า standalone พร้อม `ksu.exec` ที่ mock ไว้ - เปิดในเบราว์เซอร์, ไม่มีอุปกรณ์ |
+| `demo.html` | หน้า standalone พร้อม `ksu.exec` ที่ mock ไว้ เปิดในเบราว์เซอร์ได้โดยไม่ต้องมีอุปกรณ์ |
 
 ## การ Integrate เข้ากับ `index.html` ของ host
 
@@ -94,9 +94,9 @@ WebUI
 | ฟังก์ชัน | ทำอะไร |
 |---|---|
 | `init(opts)` | configure (ดูด้านบน) คืน `window.VDLU` |
-| `onWebUIOpen()` | เรียกมันตอน load: แสดง banner ถ้า `reboot_pending`; เสนอ **Resume** ถ้ามีทรานแซกชันที่ยังไม่สิ้นสุด; ด้วย `auto_on_webui_open=1` มันรัน **auto-update แบบเงียบ** (`check()` เงียบ ๆ ก่อน; จะยิง `run`+persistent toast ก็ต่อเมื่อ `update && fetch>0` - ทันสมัยแล้ว/ล้ำหน้า = ผลลัพธ์ inline ในแผง, ไม่มี toast) |
-| `mountUpdatesPanel(el)` | เรนเดอร์แท็บ "Updates" ภายใน `el` (string id หรือ element): **Check for update**, **Update now**, toggle `auto_on_webui_open`/`auto_on_reboot`, ฟิลด์ boot-retry, select **Network** (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) และฟิลด์ `source`/`channel`/`profile` |
-| `check()` | รัน `update.sh check`; `Promise<{update,from,to,fetch,reboot}>` |
+| `onWebUIOpen()` | เรียกมันตอน load: แสดง banner ถ้า `reboot_pending`, เสนอ **Resume** ถ้ามีทรานแซกชันที่ยังไม่สิ้นสุด, ด้วย `auto_on_webui_open=1` มันรัน **auto-update แบบเงียบ** (`check()` เงียบ ๆ ก่อน, จะยิง `run`+persistent toast ก็ต่อเมื่อ `update && fetch>0` มิฉะนั้น ทันสมัยแล้ว/ล้ำหน้า = ผลลัพธ์ inline ในแผง, ไม่มี toast) |
+| `mountUpdatesPanel(el)` | เรนเดอร์แท็บ "Updates" ภายใน `el` (string id หรือ element): **Check for update**, **Update now**, toggle `auto_on_webui_open`/`auto_on_reboot`/`silent_update`, ฟิลด์ boot-retry, select **Network** (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) และฟิลด์ `source`/`channel`/`profile` |
+| `check()` | รัน `update.sh check`, `Promise<{update,from,to,fetch,reboot}>` |
 | `startUpdate()` | ยิง `run` ใน background + progress toast พร้อม **Cancel** |
 | `cancel()` | สร้าง `$VDLU_DIR/cancel` (เอนจินหยุดที่จุดปลอดภัย) |
 | `resume()` | `update.sh resume` + toast (ทำเฟสปัจจุบันต่อ) |
@@ -108,13 +108,13 @@ Toast (corner overlay, non-blocking) และ banner (ด้านบน, ถ�
 
 ### การไหลของสถานะที่ toast สะท้อน (journal.json, §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` ได้ทุกเมื่อ
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` ได้ทุกเมื่อ
 Toast แสดง **บาร์ + `phase done/total · current · bytes`** Terminal:
-- **`DONE`** → green toast "v&lt;target&gt; applied"
-- **`PENDING_REBOOT`** (หรือ `reboot_pending=true`) → green toast + **banner ถาวร** "⚠️ Reboot to
-  activate the new `.so` (vX)"
+- **`DONE`** → green toast "v&lt;target&gt; นำไปใช้แล้ว · ตรวจสอบครบแล้ว"
+- **`PENDING_REBOOT`** → green toast + **banner ถาวร** "⚠️ Reboot to
+  activate the new `.so` (vX)" ปุ่ม "x" ปิดมันสำหรับเวอร์ชันนั้น และ `silent_update=1` จะไม่แสดงมันเลย
 - **`ERROR`** → red toast พร้อมเหตุผล (`journal.error`/stderr) ไม่เคยแกล้งทำว่าสำเร็จ
-- **Cancelled** → "cancelled - N/M, resumable" + ปุ่ม **Resume**
+- **Cancelled** → `ยกเลิกแล้ว · N/M นำไปใช้แล้ว · ทำต่อได้` + ปุ่ม **Resume**
 
 ## การรัน demo
 
@@ -146,12 +146,12 @@ String ของ widget ดีฟอลต์เป็น **English** (เป็
 drift เงียบ ๆ (มันเกิดขึ้นจริงมาแล้ว: สำเนาที่ vendor ไว้ตกยุคและขาด `net_policy`, toast
 `DEFERRED` และฟิลด์ `boot_retry`)
 
-Guardian: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) หาทุกสำเนาในต้นไม้ของ source และ flag
+Guardian: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) หาทุกสำเนาในต้นไม้ของ source และ flag
 ตัวที่แตกต่างจากตัว canonical (เฉพาะ `vdlu.js`/`vdlu.css`, keyring เป็น "verify, not copy")
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 keyring (`keyring/<id>.pub` RAW 32B) และเอนจิน (`vdlu/update.sh`) มีจังหวะการ re-vendor ของ

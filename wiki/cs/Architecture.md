@@ -70,7 +70,7 @@ Každá aktualizace je jedna transakce, spuštěná v pevném pořadí:
 - **DIFF** (`update.sh check` je tato fáze, jen pro čtení). Engine stáhne jen manifest, spustí `validate_plan()` nad každým polem **dříve**, než se čehokoli dotkne, a pak porovná feed proti `current.json`, aby sestavil plán po souborech. Na disku nic nemění. Zařízení před feedem je neškodný výsledek "ahead", ne chyba.
 - **FETCH.** Stáhne jen bloby, které plánu chybí, do `<sha>.part`, dekomprimuje `gz`, zkontroluje `sha256sum` proti manifestu a každý ověřený blob atomicky `mv`-ne do cache. Blob již v cache (nebo nasazený z nezměněného lokálního souboru) se přeskočí, takže vrácení nebo sdílený soubor nestojí nic. Tři selhání na jednom blobu fázi přeruší, aniž by se cokoli aplikovalo. Stažení zablokované síťovou politikou skončí jako `DEFERRED` (obnovitelné), ne chyba.
 - **APPLY.** Běžné soubory (`live` / `soft`) se zapisují nyní: záloha do `rollback/<v>/`, zápis `.vdlu-tmp`, `chmod`, ověření, pak atomické `rename` přes cíl. Soubory třídy reboot se materializují do `staged/<path>.vdlu-new` a živý inode zůstává nedotčený. Záznam `delete[]` se zálohuje a pak odstraní. Každý krok je idempotentní: soubor již na cílovém hashi se přeskočí.
-- **COMMIT.** Znovu zahashuje každý živý soubor. Jen pokud vše souhlasí, engine povýší `target.json` na `current.json`. Pokud se něco inscenovalo, transakce skončí v `PENDING_REBOOT`, jinak v `DONE`.
+- **COMMIT.** Znovu zahashuje každý živý soubor. Jen pokud vše souhlasí, engine povýší `target.json` na `current.json`. Pokud se něco připravilo, transakce skončí v `PENDING_REBOOT`, jinak v `DONE`.
 
 ## Obsahově adresovaný manifest a bloby
 
@@ -87,7 +87,7 @@ Feed je obsahově adresovaný: manifest vypisuje **úplný** cílový strom, ka�
 Každá transakce je odolná proti pádu, protože její postup žije v žurnálu (`journal.json`) a připnutý cíl probíhající transakce žije v `target.json`. Stavový automat běží v pevném pořadí:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
@@ -96,10 +96,10 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `PLANNED` | Plán sestaven, zatím nic nestaženo |
 | `FETCHING` / `FETCHED` | Stahují se bloby / všechny bloby přítomny a ověřeny |
 | `APPLYING` / `APPLIED_LIVE` | Zapisují se soubory / všechny živé soubory zapsány |
-| `PENDING_REBOOT` | Soubor třídy reboot je inscenovaný, čeká na výměnu při bootu |
+| `PENDING_REBOOT` | Soubor třídy reboot je připravený, čeká na výměnu při bootu |
 | `DONE` | Opětovné zahashování všeho souhlasilo; `current.json` povýšen |
-| `ERROR` | Tvrdé selhání; modul ponechán neporušený, živé soubory vráceny z `rollback/` |
-| `DEFERRED` | Stažení zadrženo síťovou politikou; plán přetrvává, obnoví se později |
+| `ERROR` | Tvrdé selhání, modul ponechán neporušený, živé soubory vráceny z `rollback/` |
+| `DEFERRED` | Stažení zadrženo síťovou politikou, plán přetrvává, obnoví se později |
 
 `DONE` se dosáhne **až** jakmile opětovné zahashování všeho souhlasí, takže žurnál nikdy netvrdí, že napůl aplikovaná aktualizace je hotova. Pád, výpadek sítě nebo restart v půlce zanechá obnovitelný žurnál a `update.sh resume` (nebo `boot`) naváže od aktuální fáze. Viz [[Engine]] pro sadu příkazů a stavové soubory na zařízení.
 
@@ -113,7 +113,7 @@ Nic se nikdy nepřepisuje na místě a nic se neztrácí:
 
 ## Princip bez restartu
 
-Většinu souborů lze vyměnit, zatímco modul běží naostro, takže VDLU je aplikuje okamžitě. Jen tři třídy potřebují restart, protože je běžící proces již namapoval: `.so` (načítáno Zygiskem), overlay `/system` a `sepolicy.rule`. Ty jsou **inscenovány, nikdy nezapsány přes živý inode** a vyměněny v jediném pre-zygote kroku při příštím bootu. Úplná taxonomie a průběh bootu jsou v [[Reboot Handling]].
+Většinu souborů lze vyměnit, zatímco modul běží naostro, takže VDLU je aplikuje okamžitě. Jen tři třídy potřebují restart, protože je běžící proces již namapoval: `.so` (načítáno Zygiskem), overlay `/system` a `sepolicy.rule`. Ty jsou **připraveny, nikdy nezapsány přes živý inode** a vyměněny v jediném pre-zygote kroku při příštím bootu. Úplná taxonomie a průběh bootu jsou v [[Reboot Handling]].
 
 ## Fail-closed postoj důvěry
 

@@ -59,7 +59,7 @@ Birkaç somut çağrı:
 - **Bir güncelleme başlat:** `update.sh run`, **arka planda** (`(... &)`) başlatılır, böylece arayüz asla uzun bir indirme ile engellenmez.
 - **İlerlemeyi oku:** `cat $VDLU_DIR/journal.json`'un hafif bir yoklaması (saniyede bir kez civarı).
 - **İptal:** `touch $VDLU_DIR/cancel` (motor bir sonraki güvenli noktada durur).
-- **Yapılandırma:** `$VDLU_DIR/config`'i (key=value) oku ve yaz, sırayı ve bilinmeyen anahtarları koruyarak ve yalnızca kullanıcının değiştirdiği anahtarlara dokunarak.
+- **Yapılandırma:** `$VDLU_DIR/config`'i (key=value) oku ve yaz, sırayı, yorumları ve bilinmeyen anahtarları koruyarak ve yalnızca kullanıcının değiştirdiği anahtarlara dokunarak. Her yazma taze bir okumayla başlar ve o okuma başarısız olduysa hiçbir şey yazılmaz.
 
 Ana bilgisayar kendi `exec`, `toast` ve `confirm` yardımcılarını `init()`'e geçerse, widget ana bilgisayarın kendi serileştirilmiş komut kuyruğu ve görsellerinden geçer, böylece o WebUI'nin geri kalanı gibi görünür ve davranır. Atlanırlarsa, widget doğrudan `ksu.exec`'i çağırmaya geri döner ve kendi mini bildirimini enjekte eder.
 
@@ -70,24 +70,24 @@ Ana bilgisayar kendi `exec`, `toast` ve `confirm` yardımcılarını `init()`'e 
 Bir güncelleme çalıştığında, widget engellemeyen bir köşe bildirimi gösterir ve `journal.json`'u yoklar. Bildirim, motorun durum makinesini yansıtır:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-Bir ilerleme çubuğu artı bir `phase done/total - current file - bytes` satırı işler ve boyunca bir **Cancel** düğmesi taşır. Son durumların her biri kendi işlemini alır:
+Bir ilerleme çubuğu artı bir `phase done/total · current file · bytes` satırı işler ve boyunca bir **Cancel** düğmesi taşır. Son durumların her biri kendi işlemini alır:
 
-- **DONE** -> yeşil bir bildirim, "vX applied - all verified".
+- **DONE** -> yeşil bir bildirim, "vX uygulandı · tümü doğrulandı".
 - **PENDING_REBOOT** -> yeşil bir bildirim artı kalıcı bir yeniden başlatma afişi (aşağıda).
 - **ERROR** -> `journal.error` veya stderr'den gelen nedenle kırmızı bir bildirim, Retry sunar. Asla başarıyı taklit etmez.
-- **Cancelled** -> kehribar bir bildirim, "cancelled - N/M applied, resumable", **Resume** sunar.
-- **DEFERRED** -> yumuşak mavi bir bilgi bildirimi, "download deferred, waiting for the allowed network". Bu zararsız bir ağ politikası beklemesidir, bir hata değil. Doğru ağda bir sonraki kontrol veya önyüklemede devam eder.
+- **Cancelled** -> kehribar bir bildirim, "İptal edildi · N/M uygulandı · devam ettirilebilir", **Resume** sunar.
+- **DEFERRED** -> yumuşak mavi bir bilgi bildirimi, "İndirme ertelendi · izin verilen ağ bekleniyor, sonraki denetimde sürdürülecek". Bu zararsız bir ağ politikası beklemesidir, bir hata değil. Doğru ağda bir sonraki kontrol veya önyüklemede devam eder.
 
-Yoklama savunmacıdır. Yarı yazılmış bir günlük (motor eşzamanlı yazar), yanlış ayrıştırılmak yerine o tik için göz ardı edilir. İlerleme görüldükten sonra günlük yok olursa, bu commit'in onu temizlediği anlamına gelir: widget DONE bildirir. Günlük baştan 8 tik boyunca yoksa, "no response" bildirir. Ve günlük 20 tik boyunca aynı değerlerde donarsa, widget motorun `lock.d`'sini kontrol eder: kilit canlıysa bu sadece yavaş bir tek blob alışıdır ve bildirim beklemeye devam eder. Kilit ölüyse çalıştırma ortada ölmüştür, bu yüzden widget "updating"de sonsuza dek dönmek yerine bir Resume düğmesiyle bir hata yüzeye çıkarır.
+Yoklama savunmacıdır. Yarı yazılmış bir günlük (motor eşzamanlı yazar), yanlış ayrıştırılmak yerine o tik için göz ardı edilir. Tamamlanmış bir güncelleme her zaman bir DONE günlüğü bırakır, bu yüzden ilerleme görüldükten sonra yok olan bir günlük, motorun işlemi bıraktığı anlamına gelir: widget `check` çalıştırır ve şu anda doğru olanı bildirir, kanıtlayamadığı bir başarıyı asla bildirmez. Günlük baştan 8 tik boyunca yoksa, motor kilidini hâlâ tutmuyorsa "no response" bildirir. Ve günlük 20 tik boyunca aynı değerlerde donarsa, widget motorun `lock.d`'sini ve pid'ini kontrol eder: motor canlıysa bu sadece yavaş bir tek blob alışıdır ve bildirim beklemeye devam eder. Ölüyse çalıştırma ortada ölmüştür, bu yüzden widget "updating"de sonsuza dek dönmek yerine bir Resume düğmesiyle bir hata yüzeye çıkarır.
 
 ---
 
 ## Yeniden başlatma afişi
 
-Bazı dosyalar canlı bir sistemde değiştirilemez: bir `.so`, bir `/system` katmanı, bir `sepolicy.rule`. Motor bunları aşamalar ve işlemi `PENDING_REBOOT` olarak işaretler. Widget ardından **kalıcı bir üst afiş** gösterir: "Reboot to activate the new `.so` (vX)". Aşamalanmış dosyalar bir sonraki önyüklemede değiştirilene kadar kalır. WebUI açılışında afiş günlükten yeniden değerlendirilir, böylece arayüzü kapatıp yeniden açan bir kullanıcı onu yine de görür. Önyüklemede ne olacağı için bkz. [[Reboot Handling]].
+Bazı dosyalar canlı bir sistemde değiştirilemez: bir `.so`, bir `/system` katmanı, bir `sepolicy.rule`. Motor bunları aşamalar ve işlemi `PENDING_REBOOT` olarak işaretler. Widget ardından **kalıcı bir üst afiş** gösterir: "Reboot to activate the new `.so` (vX)". Kullanıcı onu "x" ile kapatmadıkça (o sürüm için hatırlanır) veya **Silent update** seçeneğini açmadıkça, aşamalanmış dosyalar bir sonraki önyüklemede değiştirilene kadar kalır. WebUI açılışında afiş günlükten yeniden değerlendirilir, böylece arayüzü kapatıp yeniden açan bir kullanıcı onu yine de görür. Önyüklemede ne olacağı için bkz. [[Reboot Handling]].
 
 Afişin, (bir `.so` plana girer girmez doğru olan) `reboot_pending` bayrağından değil, son durum `PENDING_REBOOT`'tan tetiklendiğine dikkat edin. Bu, afişin herhangi bir şey gerçekten aşamalanmadan önce çalıştırma ortasında belirmesini önler.
 
@@ -104,6 +104,7 @@ Afişin, (bir `.so` plana girer girmez doğru olan) `reboot_pending` bayrağınd
 **Otomasyon** (bağımsız anahtarlar, her biri çevrildiği anda `config`'e yazılır)
 - **On WebUI open** (`auto_on_webui_open`) -> arayüz açıldığında sessiz bir güncelleme çalıştır.
 - **On reboot** (`auto_on_reboot`) -> önyüklemede zygote öncesinde uygula.
+- **Silent update** (`silent_update`) -> yeniden başlatma çubuğunu göstermeden arka planda uygula.
 - **Boot retry every (s)** ve **Boot retry up to (min)** -> cihaz çevrimdışı önyüklendiğinde bir manifesto alışını yeniden denemek için sayısal alanlar.
 
 **Kaynak**

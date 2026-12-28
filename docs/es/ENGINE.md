@@ -33,7 +33,7 @@ Cliente de actualización flashless e incremental para módulos KSU/Magisk. Impl
 `DIFF -> FETCH -> APPLY -> COMMIT` como una transacción retomable. Se ajusta a `INTERFACES.md` (la ley
 de convergencia).
 
-sh POSIX puro (mksh/busybox/toybox). **SLIM:** depende solo de toybox (`sha256sum`/`gzip`/`base64`/`date`) +
+sh POSIX puro (mksh/busybox/toybox). **SLIM:** depende solo de toybox (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) +
 el `ed25519-mini` embebido (verify ed25519, **sin openssl en el dispositivo**) + un `curl` estático **obtenido**
 en la primera actualización https (la WebUI hace el `fetch()`, lo persiste en Tier-2, e `install-tool` verifica su
 firma+hash ANTES de usarlo). `file://` no necesita curl. Cero dependencia de `jq`.
@@ -50,23 +50,23 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 
 | cmd | hace |
 |---|---|
-| `check` | DIFF de solo lectura; imprime `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`; no cambia nada |
-| `run` | ciclo LIVE completo + encena REBOOT-hard; respeta `cancel`; progreso en `journal.json` |
-| `resume` | retoma la transacción pendiente (`target.json`) desde la fase actual; idempotente; **no** hace el swap del `.so` |
+| `check` | DIFF de solo lectura, imprime `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, no cambia nada |
+| `run` | ciclo LIVE completo + prepara REBOOT-hard, respeta `cancel`, progreso en `journal.json` |
+| `resume` | retoma la transacción pendiente (`target.json`) desde la fase actual, idempotente, **no** hace el swap del `.so` |
 | `boot` | modo pre-zygote: resume **+** hace el swap de los `staged/*.vdlu-new` → cierra `PENDING_REBOOT`→`DONE`. Sin transacción pendiente, corre un ciclo fresco y aplica todo (incluido el `.so`) en un solo arranque |
 | `status` | imprime `journal.json` (o `{"state":"idle"}`) |
-| `cancel` | crea `$VDLU_DIR/cancel`; un `run` en curso para en el próximo punto seguro |
+| `cancel` | crea `$VDLU_DIR/cancel`, un `run` en curso para en el próximo punto seguro |
 
 ## Máquina de estados (journal.json)
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 `DONE` solo una vez que un re-hash de TODO coincide. Si se encenó algún REBOOT-hard ⇒ `PENDING_REBOOT` (nunca un
 `DONE` falso). `ERROR` ante cualquier fallo, sin corromper el módulo (los archivos LIVE aplicados se revierten
-desde `rollback/<v>/`, nada "aplicado a medias mintiendo al respecto"). Salida benigna de la fase `fetch`:
-**`DEFERRED`** - la descarga fue postergada por `net_policy` (red no permitida), plan/target persisten y se reanuda
+desde `rollback/<v>/`, nada "aplicado a medias mintiendo al respecto"). La salida benigna de la fase `fetch` es
+**`DEFERRED`**: la descarga fue postergada por `net_policy` (red no permitida), plan/target persisten y se reanuda
 en el próximo check/boot (la WebUI muestra un toast info azul "esperando la red X", no un error).
 
 ## Garantías de rigor
@@ -83,7 +83,7 @@ en el próximo check/boot (la WebUI muestra un toast info azul "esperando la red
 - **APPLY** (solo desde `FETCHED`): `live`/`soft` → backup a `rollback/<v>/` → `.vdlu-tmp` → `chmod` → verify →
   `rename` atómico. `reboot` → materializa en `staged/<path>.vdlu-new` (NO toca el inode vivo).
   `delete[]` → backup → remover. Idempotente (un archivo ya en el hash objetivo se salta).
-- **COMMIT:** re-hash de todo `live`/`soft`, solo entonces escribe `current.json`. Con archivos encenados ⇒
+- **COMMIT:** re-hash de todo `live`/`soft`, solo entonces escribe `current.json`. Con archivos preparados ⇒
   `PENDING_REBOOT`. `boot` hace `mv -f staged/....vdlu-new $MODULE_DIR/<path>` (pre-zygote) + re-verifica +
   `DONE`.
 - **cancel:** verificado entre archivos (punto seguro), remueve el `.vdlu-tmp`/`.part` en vuelo, borra `cancel`,
@@ -91,8 +91,10 @@ en el próximo check/boot (la WebUI muestra un toast info azul "esperando la red
 - **mkdir-lock `$VDLU_DIR/lock.d`** serializa (flock es inviable en toybox, recuperación de stale por PID). El
   reintento de boot PACIENTE no retiene el lock mientras espera (`acquire_lock_try`+release entre intentos) ni un
   wakelock, seguro para la batería. Un crash/red/reboot a mitad → `resume`/`boot` continúa.
+- `boot` corre de forma **síncrona** en post-fs-data (pre-zygote, necesario para que el swap del `.so` ocurra antes de que algún proceso lo mapee). El reintento de boot paciente solo entra en juego con una fuente que no sea un archivo (http) Y `boot_retry_minutes>0`. Solo en esa configuración existe el riesgo de que el boot se quede esperando.
 - **profile=hardened** ⇒ `vdlu-verify` obligatorio en el manifiesto ANTES de usarlo, fallo = abortar, downgrade
   bloqueado (versión monotónica). **trusted** ⇒ verify es best-effort, pero el hash de cada blob se verifica SIEMPRE.
+  El downgrade también está bloqueado aquí: para volver atrás, instala el `.zip` anterior.
 - **Allowlist de clave de module-update (ambos profiles):** `verify_manifest` rechaza, fail-closed, cualquier manifiesto cuyo `key_id` no esté en la allowlist `key_id` configurada (ver INTERFACES §5/§6) ANTES de seleccionar la pubkey, así una clave de menor confianza que solo reside en el keyring (p. ej. una clave de fingerprint-feed) nunca puede firmar una actualización root flashless. Seguro por defecto cuando no se define: keyring de una clave = solo esa clave, keyring multiclave = rechazado hasta fijar `key_id`.
 - **Exclusión del ancla de confianza (VDLU#2):** el engine IGNORA cada path `vdlu/` en un plan obtenido (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Nunca se obtienen, aplican ni borran, aunque un feed firmado los lleve. Un feed nunca puede intercambiar el verificador o la clave de firma en el dispositivo, el ancla de confianza cambia solo con un re-flash firmado completo, así que una sola clave de firma filtrada no puede persistir root por la red.
 - **Busy-defer (`apply_busy_file`, opt-in):** con `apply_busy_file` definido (un path absoluto que el módulo anfitrión toca durante sus propias operaciones, p. ej. un backup en curso), APPLY se posterga mientras ese path exista, así que una actualización nunca intercambia archivos del módulo a mitad de una operación. Los blobs ya están obtenidos, así que el próximo trigger aplica sin re-descarga.
@@ -112,16 +114,16 @@ El `sh` lo consume con `grep`/`cut`, el plan por archivo se reensambla en un 2º
 
 | archivo | rol |
 |---|---|
-| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…; ver INTERFACES §5) |
-| `current.json` | manifiesto de la versión ACTIVA (base del diff); ausente = nunca actualizado |
-| `target.json` | manifiesto fijado de la transacción en vuelo (presencia = transacción activa); se vuelve `current.json` en `DONE` |
+| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…, ver INTERFACES §5) |
+| `current.json` | manifiesto de la versión ACTIVA (base del diff), ausente = nunca actualizado |
+| `target.json` | manifiesto fijado de la transacción en vuelo (presencia = transacción activa), se vuelve `current.json` en `DONE` |
 | `plan.tsv` / `plan.del` | plan + progreso por archivo (st) / paths a borrar |
 | `journal.json` | progreso para la WebUI (regenerado en cada transición) |
 | `blobs/<sha256>` | cache del contenido original verificado |
-| `rollback/<version>/<path>` | backup de archivos sobrescritos (undo; conserva los últimos 3) |
+| `rollback/<version>/<path>` | backup de archivos sobrescritos (undo, conserva los últimos 3) |
 | `staged/<path>.vdlu-new` | REBOOT-hard esperando el swap en el arranque |
-| `lock.d/` | mkdir-lock (flock inviable en toybox; recuperación de stale por PID) |
-| `tools/<abi>/curl` | curl estático obtenido (bootstrap slim); persiste entre actualizaciones |
+| `lock.d/` | mkdir-lock (flock inviable en toybox, recuperación de stale por PID) |
+| `tools/<abi>/curl` | curl estático obtenido (bootstrap slim), persiste entre actualizaciones |
 | `cancel` | pedido de cancelación |
 
 <!-- doc-footer -->

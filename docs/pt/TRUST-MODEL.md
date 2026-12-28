@@ -47,14 +47,17 @@ antigos sejam **re-vendorizados** para pegar uma correção, não corrigidos no 
 
 | ENGINE_VERSION | status |
 |---|---|
-| 10 (atual) | suportado - `clear_stale_journal` agora também roda no início de run/resume (não só no boot), então um módulo reflashado para um `versionCode` maior não retoma um plano de downgrade obsoleto antes de um reboot (fecha a janela de reverter à frente do feed antes do reboot) |
-| 9 | substituído - o verbo `check` sempre retorna JSON parseável (`busy`/`offline`/`check_failed`, nunca uma resposta vazia) e limita o tempo de fetch do manifesto, então a WebUI segue responsiva durante um check concorrente |
-| 8 | substituído - redução de plano ciente de ABI (remove paths de outras ABIs para que um install podado por ABI pare de re-baixar a árvore universal-full, uma redução pura depois do `validate_plan`, fail-safe quando a ABI do device é indetectável) |
-| 7 | substituído - nunca reverter um módulo à frente do feed (o `versionCode` instalado ao vivo serve de piso para a versão "from"), auto-reparo no boot de um plano de downgrade obsoleto |
-| 6 | substituído - auto-reparo no boot de um journal obsoleto com `target <= 0` (o baseline 0 deixado por um stub removido não aciona mais nenhuma UI ou ação de boot) |
-| 5 | substituído - exclusão da âncora de confiança no engine (o dir `vdlu/` é ignorado mesmo se um feed o carrega), tetos de 128 MiB por arquivo / 2 MiB de manifesto |
-| 4 | substituído - allowlist de `key_id`, rejeição de path com dot-segment/barra-final, limites de tamanho, trava em tempo de check |
-| <= 3 | não suportado - re-vendorize o engine atual |
+| 13 (atual) | suportado: todo `run`/`resume` termina em um estado final do journal (`ERROR` com o motivo, `DONE` ou `DEFERRED`), um pedido de cancelamento expira junto com a própria transação, e as proteções de mesma versão e de downgrade valem mesmo sem `current.json` |
+| 12 | substituído: um `run` ou `boot` sem nada a aplicar não deixa mais o journal em `DIFFING`, e um lock que outro processo está acabando de pegar nunca é confundido com um obsoleto |
+| 11 | substituído: um feed cujo `version` é igual ao `versionCode` instalado nunca é reaplicado sobre a árvore viva (`validate_meta` retorna atualizado, para ambos os profiles trusted e hardened), então um feed de mesma versão não pode re-hashear e sobrescrever uma mudança on-device, os releases são imutáveis e sempre incrementam o versionCode, então um feed de mesma versão nunca é uma atualização legítima para frente |
+| 10 | substituído: `clear_stale_journal` agora também roda no início de run/resume (não só no boot), então um módulo reflashado para um `versionCode` maior não retoma um plano de downgrade obsoleto antes de um reboot (fecha a janela de reverter à frente do feed antes do reboot) |
+| 9 | substituído: o verbo `check` sempre retorna JSON parseável (`busy`/`offline`/`check_failed`, nunca uma resposta vazia) e limita o tempo de fetch do manifesto, então a WebUI segue responsiva durante um check concorrente |
+| 8 | substituído: redução de plano ciente de ABI (remove paths de outras ABIs para que um install podado por ABI pare de re-baixar a árvore universal-full, uma redução pura depois do `validate_plan`, fail-safe quando a ABI do device é indetectável) |
+| 7 | substituído: nunca reverter um módulo à frente do feed (o `versionCode` instalado ao vivo serve de piso para a versão "from"), auto-reparo no boot de um plano de downgrade obsoleto |
+| 6 | substituído: auto-reparo no boot de um journal obsoleto com `target <= 0` (o baseline 0 deixado por um stub removido não aciona mais nenhuma UI ou ação de boot) |
+| 5 | substituído: exclusão da âncora de confiança no engine (o dir `vdlu/` é ignorado mesmo se um feed o carrega), tetos de 128 MiB por arquivo / 2 MiB de manifesto |
+| 4 | substituído: allowlist de `key_id`, rejeição de path com dot-segment/barra-final, limites de tamanho, trava em tempo de check |
+| <= 3 | não suportado: re-vendorize o engine atual |
 
 Qualquer mudança na verificação do engine ou na lógica de apply incrementa o `ENGINE_VERSION`.
 
@@ -150,9 +153,9 @@ entrada no `CHANGELOG.md`, coordene o timing da divulgação na thread do report
 
 ## Veja também
 
-- [`INTERFACES.md`](INTERFACES.md) - o contrato de interface imutável (§5 config, §6 assinatura, §11 toolchain).
-- [`ENGINE.md`](ENGINE.md) - o engine device-side e sua máquina de estados.
-- [`PRODUCER.md`](PRODUCER.md) - packing, assinatura, canonicalização, e rotação de chave.
+- [`INTERFACES.md`](INTERFACES.md): o contrato de interface imutável (§5 config, §6 assinatura, §11 toolchain).
+- [`ENGINE.md`](ENGINE.md): o engine device-side e sua máquina de estados.
+- [`PRODUCER.md`](PRODUCER.md): packing, assinatura, canonicalização, e rotação de chave.
 - Wiki: **Security-and-Trust-Model**.
 
 <!-- doc-footer -->

@@ -89,7 +89,7 @@ that the WebUI and an agent both read:
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` moves in a fixed order: `PLANNED -> FETCHING -> FETCHED -> APPLYING ->
+- `state` moves in a fixed order: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING ->
   APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
 - `DONE` is reached only after a re-hash of everything matches. A staged
   REBOOT-hard file yields `PENDING_REBOOT`, never a bogus `DONE`, run `boot` to

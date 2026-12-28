@@ -87,7 +87,7 @@ De volledige indeling veld voor veld staat in [[Feed Format]].
 Elke transactie is crashbestendig omdat zijn voortgang in een journal leeft (`journal.json`), en het vastgezette doel van de lopende transactie in `target.json` leeft. De toestandsmachine draait in een vaste volgorde:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
@@ -98,8 +98,8 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `APPLYING` / `APPLIED_LIVE` | Bestanden schrijven / alle live bestanden geschreven |
 | `PENDING_REBOOT` | Een bestand van de herstartklasse is gefaseerd, wacht op de boot-swap |
 | `DONE` | Herhash van alles kwam overeen; `current.json` gepromoveerd |
-| `ERROR` | Harde fout; module onbeschadigd gelaten, live bestanden teruggezet vanuit `rollback/` |
-| `DEFERRED` | Download tegengehouden door het netwerkbeleid; plan blijft bestaan, hervat later |
+| `ERROR` | Harde fout, module onbeschadigd gelaten, live bestanden teruggezet vanuit `rollback/` |
+| `DEFERRED` | Download tegengehouden door het netwerkbeleid, plan blijft bestaan, hervat later |
 
 `DONE` wordt **alleen** bereikt zodra een herhash van alles overeenkomt, dus het journal beweert nooit dat een half toegepaste update compleet is. Een crash, een weggevallen netwerk of een herstart halverwege laat een hervatbaar journal achter, en `update.sh resume` (of `boot`) pakt de draad op vanaf de huidige fase. Zie [[Engine]] voor de commandoset en de toestandsbestanden op het apparaat.
 

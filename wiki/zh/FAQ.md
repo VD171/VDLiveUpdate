@@ -56,7 +56,7 @@ activate" 横幅。参见 [[Reboot Handling]]。
 ## 它在设备上需要什么（依赖）？
 
 非常少。纯 POSIX sh（mksh / busybox / toybox）外加 toybox 的 `sha256sum`、
-`gzip`、`base64` 和 `date`；内嵌的 `ed25519-mini` 校验器；以及，仅对
+`gzip`、`base64` 和 `date`，内嵌的 `ed25519-mini` 校验器，以及仅对
 一个 `https` 源，一个被拉取一次并缓存在 Tier-2 的静态 `curl`。
 一个 `file://` 源则完全不需要 curl。**不依赖 `jq`**：
 引擎用一个 gron 风格、用 `awk` 写成的扁平化器解析 JSON。参见 [[Engine]]。

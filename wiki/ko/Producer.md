@@ -51,8 +51,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 `<out_dir>`에 두 가지를 씁니다:
 
-- `manifest.json` - 대상 트리의 완전한 설명(각 파일의 `sha256`, `size`, `mode`, 인코딩, reboot 클래스), 여전히 **서명되지 않음**(`key_id`와 `sig` 필드는 빈 자리표시자).
-- `blobs/<sha256>`(또는 `blobs/<sha256>.gz`) - 서로 다른 각 파일 콘텐츠마다 블롭 하나.
+- `manifest.json`: 대상 트리의 완전한 설명(각 파일의 `sha256`, `size`, `mode`, 인코딩, reboot 클래스), 여전히 **서명되지 않음**(`key_id`와 `sig` 필드는 빈 자리표시자).
+- `blobs/<sha256>`(또는 `blobs/<sha256>.gz`): 서로 다른 각 파일 콘텐츠마다 블롭 하나.
 
 ### 콘텐츠 주소화와 중복 제거
 

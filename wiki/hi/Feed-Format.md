@@ -73,12 +73,12 @@ manifest एक release का पूरा विवरण है: target tree 
 |---|---|
 | `schema` | manifest का खुद का Format version (वर्तमान में `1`)। |
 | `module` | module id। अगर यह उसके अपने module id से मेल नहीं खाता तो device manifest को अस्वीकार कर देता है, तो एक अलग module के लिए एक वैध रूप से signed feed इसके बदले परोसा नहीं जा सकता। |
-| `version` | Integer version। engine सिर्फ आगे की ओर update करता है; device से पुराना एक feed एक सौम्य "ahead" state है, कोई error नहीं। |
+| `version` | Integer version। engine सिर्फ आगे की ओर update करता है, device से पुराना एक feed एक सौम्य "ahead" state है, कोई error नहीं। |
 | `version_name` | मानव-पठनीय version string (उदाहरण के लिए `v106`)। |
 | `built` | ISO 8601 build timestamp। reproducibility के लिए `SOURCE_DATE_EPOCH` का सम्मान करता है। |
 | `engine_min` | इस manifest को लागू करने के लिए आवश्यक न्यूनतम engine version। |
 | `channel` | Release channel (उदाहरण के लिए `stable`)। |
-| `key_id` | device keyring में कौन सी key ने इस manifest को sign किया। verification के लिए public key चुनता है, और engine की module-update allowlist में होनी चाहिए (देखें [[Security and Trust Model]]); एक key जो keyring में बस मौजूद है पर allowlisted नहीं है, उसकी pubkey load होने से पहले ही अस्वीकार हो जाती है। |
+| `key_id` | device keyring में कौन सी key ने इस manifest को sign किया। verification के लिए public key चुनता है, और engine की module-update allowlist में होनी चाहिए (देखें [[Security and Trust Model]]), एक key जो keyring में बस मौजूद है पर allowlisted नहीं है, उसकी pubkey load होने से पहले ही अस्वीकार हो जाती है। |
 | `files[]` | **पूरा** target tree (एक diff नहीं)। हर entry: `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`)। |
 | `delete[]` | पिछली release में मौजूद paths जो अब चले गए, device के हटाने के लिए। |
 | `sig` | ed25519 signature, base64। नीचे canonicalization देखें। |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 removal चंद POSIX parameter expansions हैं, signer और verifier में समान, बिना किसी `sed` और बिना किसी `jq` के:
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Step 3: उसके hash को sign करो.** signed/verified message canonical form का **sha256 hex** है (64 ASCII characters, कोई newline नहीं)। ed25519 उस hex को sign करता है।
@@ -156,12 +158,12 @@ feed **सिर्फ module का अपना content** ढोता है�
 | Excluded | क्यों |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (trust root: raw public keys + verifier binary) | **यही मूल सुरक्षा कारण है।** trust anchor **flash-only** है। अगर keyring या verifier feed-deliverable होते, तो एक manifest उसी चीज़ को overwrite कर सकता था जो उसे validate करती है। उन्हें wire से बाहर रखने का मतलब है एक manifest कभी on-device trust anchor को दोबारा नहीं लिख सकता। एक दूसरे, स्वतंत्र guard के रूप में (`ENGINE_VERSION` 5), engine एक fetch किए गए plan में हर `vdlu/` path को भी **अनदेखा** करता है, तो एक feed जो उन्हें ढोता है वह भी anchor को छू नहीं सकता। |
-| `vdlu/baseline.json` | यह signed manifest की एक copy है (install seed); इसे pack करना एक self-reference loop होता। |
+| `vdlu/baseline.json` | यह signed manifest की एक copy है (install seed), इसे pack करना एक self-reference loop होता। |
 | `.vd/` flash infrastructure | Flash-gate scaffolding जो zip में भेजी जाती है, कभी live लागू नहीं होती। |
 | `update.json`, `update-mmrl.json` | इनका size/sha CI द्वारा zips बनने के *बाद* भरा जाता है, तो भेजी गई copy किसी भी feed copy से अलग होती है। इन्हें feed करना हर install के पहले self-update पर एक phantom single-file fetch पैदा करता, और वे on-device वैसे भी vestigial हैं (manager remote raw update JSON पढ़ता है)। |
-| `META-INF/`, `customize.sh` (installer scaffolding) | **flash** time पर manager द्वारा consume होती हैं और इंस्टॉल किए हुए module में नहीं रखी जातीं। वे VDLU content नहीं हैं; उन्हें serve करना blobs बर्बाद करता है और, अगर कोई कभी versions के बीच बदल गई, तो वह live module directory में एक installer file के रूप में लिख दी जाती। |
+| `META-INF/`, `customize.sh` (installer scaffolding) | **flash** time पर manager द्वारा consume होती हैं और इंस्टॉल किए हुए module में नहीं रखी जातीं। वे VDLU content नहीं हैं, उन्हें serve करना blobs बर्बाद करता है और, अगर कोई कभी versions के बीच बदल गई, तो वह live module directory में एक installer file के रूप में लिख दी जाती। |
 | Per-file `.sha256` companions | वे सिर्फ flashable zip की हैं, एक incremental update के बाद stale हो जाती हैं, और manifest को दुगना कर देतीं। |
-| Dev/doc files (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | कभी device को नहीं भेजी जातीं; उन्हें serve करना blobs बर्बाद करता है और हर doc edit पर signed manifest को churn करता है। |
+| Dev/doc files (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | कभी device को नहीं भेजी जातीं, उन्हें serve करना blobs बर्बाद करता है और हर doc edit पर signed manifest को churn करता है। |
 
 trust-root exclusion के पीछे का तर्क [[Security and Trust Model]] में विस्तारित है।
 

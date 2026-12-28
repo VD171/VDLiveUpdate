@@ -51,8 +51,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 Det skriver två saker in i `<out_dir>`:
 
-- `manifest.json` - den fullständiga beskrivningen av målträdet (varje fil med sin `sha256`, `size`, `mode`, kodning och omstartsklass), fortfarande **osignerad** (`key_id`- och `sig`-fälten är tomma platshållare).
-- `blobs/<sha256>` (eller `blobs/<sha256>.gz`) - en blob per distinkt filinnehåll.
+- `manifest.json`: den fullständiga beskrivningen av målträdet (varje fil med sin `sha256`, `size`, `mode`, kodning och omstartsklass), fortfarande **osignerad** (`key_id`- och `sig`-fälten är tomma platshållare).
+- `blobs/<sha256>` (eller `blobs/<sha256>.gz`): en blob per distinkt filinnehåll.
 
 ### Innehållsadresserad och deduplicerande
 

@@ -58,7 +58,7 @@ Varje blobs sha256 verifieras efter nedladdning oavsett profil. Se
 ## Vad behöver det på enheten (beroenden)?
 
 Väldigt lite. Ren POSIX sh (mksh / busybox / toybox) plus toybox `sha256sum`,
-`gzip`, `base64` och `date`; den inbäddade `ed25519-mini`-verifieraren; och, endast för
+`gzip`, `base64` och `date`, den inbäddade `ed25519-mini`-verifieraren och, endast för
 en `https`-källa, en statisk `curl` som hämtas en gång och cachas i Tier-2.
 En `file://`-källa behöver ingen curl alls. Det finns **inget beroende av `jq`**: motorn
 tolkar JSON med en gron-liknande utplattare skriven i `awk`. Se [[Engine]].

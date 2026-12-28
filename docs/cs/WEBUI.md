@@ -38,9 +38,9 @@ Konvergence: `INTERFACES.md` §9 (WEBUI<->ENGINE), §4 (journal.json), §5 (conf
 
 | Soubor | Co |
 |---|---|
-| `vdlu.js` | komponenta - exponuje `window.VDLU` |
+| `vdlu.js` | komponenta: exponuje `window.VDLU` |
 | `vdlu.css` | progress toast, reboot banner, záložka "Updates" (tmavý motiv, dědí proměnné hostitele) |
-| `demo.html` | samostatná stránka s mocknutým `ksu.exec` - otevře se v prohlížeči, bez zařízení |
+| `demo.html` | samostatná stránka s mocknutým `ksu.exec`, otevře se v prohlížeči, bez zařízení |
 
 ## Integrace do hostitelského `index.html`
 
@@ -94,9 +94,9 @@ WebUI.
 | Funkce | Dělá |
 |---|---|
 | `init(opts)` | konfiguruje (viz výše). Vrací `window.VDLU`. |
-| `onWebUIOpen()` | volej při načtení: zobrazí banner pokud `reboot_pending`; nabídne **Resume** pokud existuje nefinální transakce; s `auto_on_webui_open=1` spustí **TICHÝ auto-update** (nejprve tichý `check()`; `run`+trvalý toast spustí jen pokud `update && fetch>0` - aktuální/napřed = inline výsledek v panelu, žádný toast). |
-| `mountUpdatesPanel(el)` | renderuje záložku "Updates" uvnitř `el` (string id nebo element): **Check for update**, **Update now**, toggly `auto_on_webui_open`/`auto_on_reboot`, pole boot-retry, select **Network** (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) a pole `source`/`channel`/`profile`. |
-| `check()` | spustí `update.sh check`; `Promise<{update,from,to,fetch,reboot}>`. |
+| `onWebUIOpen()` | volej při načtení: zobrazí banner pokud `reboot_pending`, nabídne **Resume** pokud existuje nefinální transakce, s `auto_on_webui_open=1` spustí **TICHÝ auto-update** (nejprve tichý `check()`; `run`+trvalý toast spustí jen pokud `update && fetch>0`, jinak aktuální/napřed = inline výsledek v panelu, žádný toast). |
+| `mountUpdatesPanel(el)` | renderuje záložku "Updates" uvnitř `el` (string id nebo element): **Check for update**, **Update now**, toggly `auto_on_webui_open`/`auto_on_reboot`/`silent_update`, pole boot-retry, select **Network** (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) a pole `source`/`channel`/`profile`. |
+| `check()` | spustí `update.sh check`, `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | spustí `run` na pozadí + progress toast s **Cancel**. |
 | `cancel()` | vytvoří `$VDLU_DIR/cancel` (engine se zastaví v bezpečném bodě). |
 | `resume()` | `update.sh resume` + toast (obnoví aktuální fázi). |
@@ -108,13 +108,13 @@ Toast (rohový overlay, neblokující) a banner (nahoře, trvalý) vstřikuje wi
 
 ### Tok stavu, který toast odráží (journal.json, §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` kdykoli.
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` kdykoli.
 Toast zobrazuje **lištu + `phase done/total · current · bytes`**. Finály:
-- **`DONE`** → zelený toast "v&lt;target&gt; applied".
-- **`PENDING_REBOOT`** (nebo `reboot_pending=true`) → zelený toast + **trvalý banner** "⚠️ Reboot to
-  activate the new `.so` (vX)".
+- **`DONE`** → zelený toast "v&lt;target&gt; použito · vše ověřeno".
+- **`PENDING_REBOOT`** → zelený toast + **trvalý banner** "⚠️ Reboot to
+  activate the new `.so` (vX)". Tlačítko "x" ho pro danou verzi zavře a se `silent_update=1` se nezobrazí nikdy.
 - **`ERROR`** → červený toast s důvodem (`journal.error`/stderr). Nikdy nepředstírá úspěch.
-- **Cancelled** → "cancelled - N/M, resumable" + tlačítko **Resume**.
+- **Cancelled** → `Zrušeno · N/M použito · lze obnovit` + tlačítko **Resume**.
 
 ## Spuštění demo
 
@@ -146,12 +146,12 @@ svou vlastní na místě. Nová featura widgetu se rodí zde a teče dolů re-ve
 drift (stalo se to v praxi: vložená kopie zaostala a chyběl jí `net_policy`, `DEFERRED`
 toast a pole `boot_retry`).
 
-Strážce: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) najde každou kopii ve zdrojovém stromu a označí
+Strážce: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) najde každou kopii ve zdrojovém stromu a označí
 ty, které se odchylují od kanonické (jen `vdlu.js`/`vdlu.css`, keyring je "ověřit, ne kopírovat").
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 Keyring (`keyring/<id>.pub` RAW 32B) a engine (`vdlu/update.sh`) mají vlastní kadenci

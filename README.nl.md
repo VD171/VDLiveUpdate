@@ -137,7 +137,7 @@ VDLiveUpdate is een onafhankelijk, onofficieel project, niet gelieerd aan of ond
 "Android" is een handelsmerk van Google LLC, "KernelSU", "Magisk" en "APatch" zijn de merken van hun
 respectieve auteurs. VDLU draait volledig op je eigen apparaat en op je eigen releasehost.
 
-## Tags
+## Labels
 
 `VDLU` `flashless-update` `incremental-update` `KernelSU` `Magisk` `APatch` `module-update` `ed25519` `content-addressed` `OTA` `self-update` `Android` `VDLiveUpdate`
 

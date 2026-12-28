@@ -73,12 +73,12 @@ Manifesto, bir yayının tam açıklamasıdır: hedef ağaçtaki her dosya, neyi
 |---|---|
 | `schema` | Manifestonun kendisinin biçim sürümü (şu anda `1`). |
 | `module` | Modül id'si. Cihaz kendi modül id'siyle eşleşmezse manifestoyu reddeder, böylece farklı bir modül için geçerli olarak imzalanmış bir feed onun yerine sunulamaz. |
-| `version` | Tam sayı sürüm. Motor yalnızca ileri günceller; cihazdan daha eski bir feed bir hata değil, zararsız bir "ahead" (ileride) durumudur. |
+| `version` | Tam sayı sürüm. Motor yalnızca ileri günceller, cihazdan daha eski bir feed bir hata değil, zararsız bir "ahead" (ileride) durumudur. |
 | `version_name` | İnsan tarafından okunabilir sürüm dizesi (örneğin `v106`). |
 | `built` | ISO 8601 yapı zaman damgası. Yeniden üretilebilirlik için `SOURCE_DATE_EPOCH`'a uyar. |
 | `engine_min` | Bu manifestoyu uygulamak için gereken minimum motor sürümü. |
 | `channel` | Yayın kanalı (örneğin `stable`). |
-| `key_id` | Cihaz keyring'indeki hangi anahtarın bu manifestoyu imzaladığı. Doğrulama için açık anahtarı seçer ve motorun modül güncelleme izin listesinde olmalıdır (bkz. [[Security and Trust Model]]); yalnızca keyring'de bulunan ama izin listesinde olmayan bir anahtar, pubkey'i yüklenmeden reddedilir. |
+| `key_id` | Cihaz keyring'indeki hangi anahtarın bu manifestoyu imzaladığı. Doğrulama için açık anahtarı seçer ve motorun modül güncelleme izin listesinde olmalıdır (bkz. [[Security and Trust Model]]), yalnızca keyring'de bulunan ama izin listesinde olmayan bir anahtar, pubkey'i yüklenmeden reddedilir. |
 | `files[]` | **Tüm** hedef ağaç (bir fark değil). Her girdi: `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`). |
 | `delete[]` | Önceki yayında bulunan ancak şimdi gitmiş olan yollar, cihazın kaldırması için. |
 | `sig` | ed25519 imzası, base64. Aşağıdaki kanonikleştirmeye bakın. |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 Kaldırma, imzalayıcıda ve doğrulayıcıda aynı olan, `sed` ve `jq` olmadan birkaç POSIX parametre genişletmesidir:
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Adım 3: bunun hash'ini imzala.** İmzalanan/doğrulanan mesaj, kanonik biçimin **sha256 hex**'idir (64 ASCII karakter, yeni satır yok). ed25519 o hex'i imzalar.
@@ -156,12 +158,12 @@ Feed **yalnızca modülün kendi içeriğini** taşır. Sabit bir yol kümesi ka
 | Hariç tutulan | Neden |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (güven kökü: ham açık anahtarlar + doğrulayıcı ikilisi) | **Bu temel güvenlik nedenidir.** Güven çıpası (trust anchor) **yalnızca-flash**'tır. Keyring veya doğrulayıcı feed ile teslim edilebilir olsaydı, bir manifesto onu doğrulayan şeyin ta kendisinin üzerine yazabilirdi. Onları hattan uzak tutmak, bir manifestonun cihaz üstü güven çıpasını asla yeniden yazamayacağı anlamına gelir. İkinci, bağımsız bir koruma olarak (`ENGINE_VERSION` 5), engine ayrıca getirilen bir plandaki her `vdlu/` yolunu **yok sayar**, bu yüzden onları taşıyan bir feed bile çıpaya dokunamaz. |
-| `vdlu/baseline.json` | İmzalı manifestonun bir kopyasıdır (kurulum tohumu); onu paketlemek bir kendine referans döngüsü olurdu. |
+| `vdlu/baseline.json` | İmzalı manifestonun bir kopyasıdır (kurulum tohumu), onu paketlemek bir kendine referans döngüsü olurdu. |
 | `.vd/` flash altyapısı | Zip'te gönderilen, asla canlı uygulanmayan flash-kapısı iskelesi. |
 | `update.json`, `update-mmrl.json` | Boyutları/sha'ları CI tarafından zip'ler oluşturulduktan *sonra* doldurulur, bu yüzden gönderilen kopya herhangi bir feed kopyasından farklıdır. Onları beslemek, her kurulumun ilk kendini güncellemesinde hayalet (phantom) bir tek dosya alışına neden olur ve zaten cihaz üstünde köreltidirler (yönetici uzaktaki ham güncelleme JSON'unu okur). |
-| `META-INF/`, `customize.sh` (kurulum iskelesi) | Yönetici tarafından **flash** zamanında tüketilir ve kurulu modülde tutulmaz. Bunlar VDLU içeriği değildir; onları sunmak blob israf eder ve biri sürümler arasında değişirse, canlı modül dizinine bir kurulum dosyası olarak yazılır. |
+| `META-INF/`, `customize.sh` (kurulum iskelesi) | Yönetici tarafından **flash** zamanında tüketilir ve kurulu modülde tutulmaz. Bunlar VDLU içeriği değildir, onları sunmak blob israf eder ve biri sürümler arasında değişirse, canlı modül dizinine bir kurulum dosyası olarak yazılır. |
 | Dosya başına `.sha256` yoldaşları | Yalnızca flash edilebilir zip'e aittirler, artımlı bir güncellemeden sonra bayatlarlar ve manifestoyu ikiye katlarlar. |
-| Geliştirme/doküman dosyaları (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Asla cihaza gönderilmez; onları sunmak blob israf eder ve her doküman düzenlemesinde imzalı manifestoyu çalkalar. |
+| Geliştirme/doküman dosyaları (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Asla cihaza gönderilmez, onları sunmak blob israf eder ve her doküman düzenlemesinde imzalı manifestoyu çalkalar. |
 
 Güven kökü hariç tutmasının arkasındaki mantık [[Security and Trust Model]]'de genişletilmiştir.
 

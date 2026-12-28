@@ -37,7 +37,7 @@ Conformeert zich aan [`INTERFACES.md`](INTERFACES.md) §3/§6/§7.
 | `producer/vdlu-pack` | PC / CI | python3 | doorloop de uiteindelijke moduleboom -> `manifest.json` + `blobs/` |
 | `producer/vdlu-keygen` | PC | sh + openssl | ed25519-sleutelpaar (`<id>.pem` priv, `<id>.pub` PEM, `<id>.pub.raw` RAW 32B voor de slanke keyring) |
 | `producer/vdlu-sign` | PC | sh + openssl | injecteer `key_id` + `sig` in een manifest, ter plekke |
-| `engine/vdlu-verify` | **toestel** | sh + ed25519-mini | verifieer `sig` via de ingebedde ed25519-mini; keyring = RAW 32B pubkey (GEEN openssl op toestel) |
+| `engine/vdlu-verify` | **toestel** | sh + ed25519-mini | verifieer `sig` via de ingebedde ed25519-mini, keyring = RAW 32B pubkey (GEEN openssl op toestel) |
 
 ## Pipeline
 
@@ -117,11 +117,13 @@ transformatie, geen JSON-herserialisatie, zodat het geen JSON-bibliotheek op het
 De verwijdering in POSIX sh (identieke functie in beide tools, geen `sed`/`jq`):
 
 ```sh
-# $1 = full manifest text (trailing newline already stripped by $(cat ...))
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 `key_id` is onderdeel van de canonieke vorm (alleen `sig` wordt gestript), `vdlu-sign` zet `key_id` **vóór** het

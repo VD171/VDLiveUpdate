@@ -110,6 +110,8 @@ Lo staging è solo metà di un feel reboot-free. L'altra metà è che l'utente n
 
 In altre parole, un `.so` in staging non costa all'utente nulla oltre a un riavvio che avrebbe fatto comunque. Non deve toccare nulla la seconda volta.
 
+Con `auto_on_reboot=0` il modulo non cerca aggiornamenti all'avvio, ma uno scambio già preparato viene comunque completato: l'utente ha richiesto quell'aggiornamento e altrimenti i file aspetterebbero per sempre.
+
 ## Offline al boot, senza scaricare la batteria
 
 A volte `boot` vuole controllare il feed ma il dispositivo non ha ancora rete. VDLU può attendere, pazientemente ed economicamente, controllato da `boot_retry_minutes` (0 lo disattiva). L'attesa è deliberatamente battery-safe:

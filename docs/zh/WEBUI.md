@@ -38,9 +38,9 @@
 
 | 文件 | 是什么 |
 |---|---|
-| `vdlu.js` | 该组件 - 暴露 `window.VDLU` |
+| `vdlu.js` | 暴露 `window.VDLU` 的组件 |
 | `vdlu.css` | 进度 toast、reboot 横幅、“Updates”标签页（暗色主题，继承宿主的变量） |
-| `demo.html` | 带有一个被 mock 的 `ksu.exec` 的独立页面 - 在浏览器中打开，无需设备 |
+| `demo.html` | 带有一个被 mock 的 `ksu.exec` 的独立页面，在浏览器中打开，无需设备 |
 
 ## 集成到宿主 `index.html`
 
@@ -93,8 +93,8 @@
 | 函数 | 作用 |
 |---|---|
 | `init(opts)` | 配置（见上文）。返回 `window.VDLU`。 |
-| `onWebUIOpen()` | 在加载时调用它：若 `reboot_pending` 则显示横幅；若存在一个非终止事务则提供 **Resume**；在 `auto_on_webui_open=1` 时它运行一个**静默的 auto-update**（先一个静默的 `check()`；仅当 `update && fetch>0` 时才触发 `run`+持久 toast - 已是最新/领先 = 面板中的内联结果，零 toast）。 |
-| `mountUpdatesPanel(el)` | 在 `el`（字符串 id 或 element）内渲染“Updates”标签页：**Check for update**、**Update now**、`auto_on_webui_open`/`auto_on_reboot` 开关、boot-retry 字段、**Network** 下拉（`net_policy`：Wi-Fi+mobile / 仅 Wi-Fi / 仅 mobile）以及 `source`/`channel`/`profile` 字段。 |
+| `onWebUIOpen()` | 在加载时调用它：若 `reboot_pending` 则显示横幅；若存在一个非终止事务则提供 **Resume**；在 `auto_on_webui_open=1` 时它运行一个**静默的 auto-update**（先一个静默的 `check()`；仅当 `update && fetch>0` 时才触发 `run`+持久 toast，否则已是最新/领先 = 面板中的内联结果，零 toast）。 |
+| `mountUpdatesPanel(el)` | 在 `el`（字符串 id 或 element）内渲染“Updates”标签页：**Check for update**、**Update now**、`auto_on_webui_open`/`auto_on_reboot`/`silent_update` 开关、boot-retry 字段、**Network** 下拉（`net_policy`：Wi-Fi+mobile / 仅 Wi-Fi / 仅 mobile）以及 `source`/`channel`/`profile` 字段。 |
 | `check()` | 运行 `update.sh check`；`Promise<{update,from,to,fetch,reboot}>`。 |
 | `startUpdate()` | 在后台触发 `run` + 一个带 **Cancel** 的进度 toast。 |
 | `cancel()` | 创建 `$VDLU_DIR/cancel`（engine 在安全点停止）。 |
@@ -107,13 +107,13 @@ Toast（角落浮层，非阻塞）和横幅（顶部，持久）由小部件注
 
 ### toast 反映的状态流（journal.json，§4）
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`，任何时刻的 `ERROR`。
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`，任何时刻的 `ERROR`。
 toast 显示**一个进度条 + `phase done/total · current · bytes`**。终止态：
-- **`DONE`** → 绿色 toast “v&lt;target&gt; applied”。
-- **`PENDING_REBOOT`**（或 `reboot_pending=true`）→ 绿色 toast + **持久横幅** “⚠️ Reboot to
-  activate the new `.so` (vX)”。
+- **`DONE`** → 绿色 toast “v&lt;target&gt; 已应用 · 全部已校验”。
+- **`PENDING_REBOOT`** → 绿色 toast + **持久横幅** “⚠️ Reboot to
+  activate the new `.so` (vX)”。点击“x”会针对该版本关闭它，而 `silent_update=1` 时从不显示。
 - **`ERROR`** → 带原因的红色 toast（`journal.error`/stderr）。绝不伪造成功。
-- **Cancelled** → “cancelled - N/M, resumable” + 一个 **Resume** 按钮。
+- **Cancelled** → `已取消 · N/M 已应用 · 可恢复` + 一个 **Resume** 按钮。
 
 ## 运行 demo
 
@@ -145,12 +145,12 @@ toast 显示**一个进度条 + `phase done/total · current · bytes`**。终�
 drift（这在实践中发生过：一份已 vendor 的副本落后了，缺少 `net_policy`、`DEFERRED`
 toast 和 `boot_retry` 字段）。
 
-守护者：[`../tools/webui-parity.sh`](../../tools/webui-parity.sh) 查找源码树中的每一份副本，并标记
+守护者：[`../tools/widget-parity.sh`](../../tools/widget-parity.sh) 查找源码树中的每一份副本，并标记
 那些与规范副本不一致的（仅 `vdlu.js`/`vdlu.css`，keyring 是“verify, not copy”）。
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 keyring（`keyring/<id>.pub` RAW 32B）和 engine（`vdlu/update.sh`）有它们自己的重新 vendor

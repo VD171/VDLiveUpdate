@@ -40,7 +40,7 @@ volles Zip neu flashst, nur um ein paar geänderte Zeilen auszuliefern. Siehe [[
 Meist nein. Die meisten Dateien (deine WebUI, Binaries, Bibliotheken, Konfigs, `module.prop`)
 sind **live**-Klasse und werden atomar ohne Neustart angewendet. Nur Dateien der Reboot-Klasse
 (eine `.so` unter `zygisk/`, ein `/system/**`-Overlay, eine `*.rule`-sepolicy-Datei) werden
-**inszeniert** und beim nächsten Boot eingetauscht, weil ein laufender Prozess den Live-Inode bereits
+**bereitgestellt** und beim nächsten Boot eingetauscht, weil ein laufender Prozess den Live-Inode bereits
 gemappt hat. Wenn das geschieht, zeigt die WebUI ein persistentes "reboot to
 activate"-Banner. Siehe [[Reboot Handling]].
 
@@ -58,7 +58,7 @@ Der sha256 jedes Blobs wird nach dem Download unabhängig vom Profil verifiziert
 ## Was braucht es auf dem Gerät (Abhängigkeiten)?
 
 Sehr wenig. Reines POSIX sh (mksh / busybox / toybox) plus toybox' `sha256sum`,
-`gzip`, `base64` und `date`; den eingebetteten `ed25519-mini`-Verifizierer; und, nur für
+`gzip`, `base64` und `date`, den eingebetteten `ed25519-mini`-Verifizierer, und, nur für
 eine `https`-Quelle, ein statisches `curl`, das einmal geladen und in Tier-2 gecacht wird.
 Eine `file://`-Quelle braucht überhaupt kein curl. Es gibt **keine Abhängigkeit von `jq`**: die
 Engine parst JSON mit einem gron-artigen Flattener, geschrieben in `awk`. Siehe [[Engine]].
@@ -82,7 +82,7 @@ bedeutet, dass ein rotierter Schlüssel nie ältere Installationen kaputt macht.
 
 Verwende `hardened` für jeden öffentlichen Feed (über `https` serviert, z. B. GitHub Pages).
 Es macht die Signatur zur Pflicht und blockiert Downgrades. Verwende `trusted` nur für eine
-private `file://`- oder SSH-inszenierte Quelle, die du bereits kontrollierst, wo die Signatur
+private `file://`- oder SSH-bereitgestellte Quelle, die du bereits kontrollierst, wo die Signatur
 Best-Effort ist (der Hash jedes Blobs wird dennoch geprüft). Im Zweifel verwende `hardened`:
 es ist der fail-closed-Standard, und jeder nicht-`trusted`-Wert wird als
 `hardened` behandelt. Siehe [[Security and Trust Model]].

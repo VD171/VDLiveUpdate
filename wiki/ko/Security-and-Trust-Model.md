@@ -44,14 +44,17 @@ VDLU는 모듈을 그 자리에서, 네트워크를 통해, 루트로 업데이�
 
 | ENGINE_VERSION | 상태 |
 |---|---|
-| 10 (현재) | 지원됨 - `clear_stale_journal`이 이제 부팅뿐 아니라 run/resume 시작에도 실행되어, 더 높은 `versionCode`로 reflash된 모듈이 재부팅 전에 오래된 downgrade plan을 재개하지 않음 (재부팅 전 피드보다 앞선 되돌림 창을 닫음) |
-| 9 | 대체됨 - `check` 동사는 항상 파싱 가능한 JSON을 반환하고 (`busy`/`offline`/`check_failed`, 빈 응답은 절대 아님) manifest fetch 시간을 제한하므로, 동시 check 중에도 WebUI가 응답성을 유지함 |
-| 8 | 대체됨 - ABI 인식 plan 축소 (다른 ABI의 paths를 버려서 ABI별로 정리된 install이 universal-full 트리를 다시 받지 않게 함, `validate_plan` 이후의 순수한 축소, 기기 ABI를 감지할 수 없을 때 fail-safe) |
-| 7 | 대체됨 - 피드보다 앞선 모듈을 절대 되돌리지 않음 (라이브로 설치된 `versionCode`가 "from" 버전의 하한이 됨), 오래된 downgrade plan의 부팅 시 자가 복구 |
-| 6 | 대체됨 - 부팅 시 자가 복구 - 오래된 `target <= 0` journal (제거된 stub이 남긴 baseline 0은 더 이상 UI나 부팅 동작을 유발하지 않음) |
-| 5 | 대체됨 - 엔진 측 신뢰 앵커 제외 (피드가 담고 있어도 `vdlu/` 디렉터리는 무시됨), 파일당 128 MiB / manifest 2 MiB 상한 |
-| 4 | 대체됨 - `key_id` allowlist, dot-segment/trailing-slash 경로 거부, 크기 상한, check 시점 락 |
-| <= 3 | 미지원 - 현재 엔진으로 재벤더링할 것 |
+| 13 (현재) | 지원됨: 모든 `run`/`resume`은 저널의 최종 상태(이유가 담긴 `ERROR`, `DONE` 또는 `DEFERRED`)로 끝나고, 취소 요청은 해당 트랜잭션과 함께 만료되며, 동일 버전 및 다운그레이드 방지는 `current.json`이 없어도 유지됩니다 |
+| 12 | 대체됨: 적용할 것이 없는 `run`이나 `boot`가 더 이상 저널을 `DIFFING` 상태로 남기지 않으며, 다른 프로세스가 막 획득하는 중인 잠금을 오래된 잠금으로 오인하지 않습니다 |
+| 11 | 대체됨: 설치된 `versionCode`와 `version`이 같은 피드는 라이브 트리에 결코 다시 적용되지 않으며 (`validate_meta`가 trusted와 hardened 두 profiles 모두에서 최신 상태를 반환함), 따라서 같은 버전의 피드는 재해시하여 기기 상의 변경을 덮어쓸 수 없고, 릴리스는 불변이며 항상 versionCode를 올리므로, 같은 버전의 피드는 결코 정당한 전진 업데이트가 아니다 |
+| 10 | 대체됨: `clear_stale_journal`이 이제 부팅뿐 아니라 run/resume 시작에도 실행되어, 더 높은 `versionCode`로 reflash된 모듈이 재부팅 전에 오래된 downgrade plan을 재개하지 않음 (재부팅 전 피드보다 앞선 되돌림 창을 닫음) |
+| 9 | 대체됨: `check` 동사는 항상 파싱 가능한 JSON을 반환하고 (`busy`/`offline`/`check_failed`, 빈 응답은 절대 아님) manifest fetch 시간을 제한하므로, 동시 check 중에도 WebUI가 응답성을 유지함 |
+| 8 | 대체됨: ABI 인식 plan 축소 (다른 ABI의 paths를 버려서 ABI별로 정리된 install이 universal-full 트리를 다시 받지 않게 함, `validate_plan` 이후의 순수한 축소, 기기 ABI를 감지할 수 없을 때 fail-safe) |
+| 7 | 대체됨: 피드보다 앞선 모듈을 절대 되돌리지 않음 (라이브로 설치된 `versionCode`가 "from" 버전의 하한이 됨), 오래된 downgrade plan의 부팅 시 자가 복구 |
+| 6 | 대체됨: 부팅 시 자가 복구, 오래된 `target <= 0` journal (제거된 stub이 남긴 baseline 0은 더 이상 UI나 부팅 동작을 유발하지 않음) |
+| 5 | 대체됨: 엔진 측 신뢰 앵커 제외 (피드가 담고 있어도 `vdlu/` 디렉터리는 무시됨), 파일당 128 MiB / manifest 2 MiB 상한 |
+| 4 | 대체됨: `key_id` allowlist, dot-segment/trailing-slash 경로 거부, 크기 상한, check 시점 락 |
+| <= 3 | 미지원: 현재 엔진으로 재벤더링할 것 |
 
 엔진 검증 또는 적용 로직의 어떤 변경이든 `ENGINE_VERSION`을 올린다.
 
@@ -198,7 +201,7 @@ keyring은 flash 시점에 모듈 안에 배포되고 업데이트 엔진에 의
 - **공개 설치에 서명되지 않은 코드 배포.** `hardened`는 서명을 필수로 만들고, 프로필은 반전에 의해 fail-closed라서 어떤 오타나 변조된 값도 그것을 다운그레이드하지 않습니다.
 - **더 낮은 신뢰의 키로 모듈 업데이트에 서명.** 모듈 업데이트 `key_id`는 fail-closed 허용 목록에 고정되어 pubkey가 선택되기 전에 확인되므로, keyring을 공유하는 유출된 핑거프린트 피드 키는 완전한 루트 업데이트에 서명할 수 없습니다.
 - **다른 모듈의 서명된 피드를 여기에 제공.** 서명된 `module` 필드가 이 `MODID`와 같아야 합니다.
-- **되돌리기.** `hardened`에서 다운그레이드가 차단됩니다.
+- **되돌리기.** 모든 프로필에서 다운그레이드가 차단됩니다.
 - **블롭을 탐지되지 않게 손상.** 다운로드된 모든 블롭은 두 프로필 모두에서 매니페스트 `sha256`에 대해 다시 해시됩니다. 세 번 시도 후 불일치는 아무것도 적용하지 않고 단계를 중단합니다.
 - **가짜 루트 fetcher 교체.** 부트스트랩된 `curl`은 설치되거나 실행되기 전에 모든 프로필에서 서명 및 해시가 확인됩니다.
 - **손상된 업데이트를 절반만 적용.** 트랜잭션은 모든 것의 재해시가 일치할 때만 `DONE`에 도달합니다. 실패한 적용은 백업 없이 덮어쓰는 대신 롤백합니다.

@@ -113,7 +113,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 - **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: 一个 Pixel `build.prop` 指纹数据集（[@T3SL4](https://github.com/0x11DFE) 的分支）。
 - **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: 通过一个小巧的 Go CLI 把 Telegram 用作对象存储。
 
-## Contacts
+## 联系方式
 
 - https://vd171.ru
 - https://vd.priv8.ru
@@ -137,7 +137,7 @@ VDLiveUpdate 是一个独立的、非官方的项目，不隶属于任何第三�
 "Android" 是 Google LLC 的商标，"KernelSU"、"Magisk" 和 "APatch" 是其各自作者的标志。VDLU
 完全运行在你的设备上以及你自己的发布主机上。
 
-## Tags
+## 标签
 
 `VDLU` `flashless-update` `incremental-update` `KernelSU` `Magisk` `APatch` `module-update` `ed25519` `content-addressed` `OTA` `self-update` `Android` `VDLiveUpdate`
 

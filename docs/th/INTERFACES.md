@@ -33,7 +33,7 @@
 CLI, ชื่อไฟล์ และคีย์ JSON ด้านล่างนี้ **เปลี่ยนแปลงไม่ได้** (การเปลี่ยนแปลงหมายถึงต้องปรับให้ตรงกันที่นี่ก่อน)
 
 หลักการที่สืบทอดมาจากรีโพ: **pure POSIX sh** บนอุปกรณ์ (ไม่มี bashism, รันด้วย toybox/busybox +
-`sha256sum`/`gzip`/`base64` ของ toybox + `curl` ที่ดึงมา + `ed25519-mini` ที่ฝังไว้ เรียว ไม่มีชุด bin
+`sha256sum`/`gzip`/`base64`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c` ของ toybox + `curl` ที่ดึงมา + `ed25519-mini` ที่ฝังไว้ เรียว ไม่มีชุด bin
 ติดมาด้วย), **ไม่มีคอมเมนต์ที่ไม่จำเป็น**, **เป็น release เสมอ**, **เข้มงวดเมื่อล้มเหลว** (ทรานแซกชันที่กลับมาทำต่อได้, ไม่มีอะไร
 "เสร็จแล้ว" แบบปลอม ๆ, ไม่มีอะไรสูญหาย), **ไม่ผ่อนปรนอะไร**
 
@@ -47,12 +47,13 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   current.json         # manifest of the ACTIVE version (diff base); absent = never updated
   journal.json         # transaction in progress (§4); absent = idle
   cancel               # presence = cancel request (WebUI creates it; engine deletes it on stop)
-  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID)
-  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed)
+  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID + its start time)
+  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed); emptied when the transaction is DONE
   rollback/<version>/<path>   # backup of overwritten files
   staged/<path>.vdlu-new      # REBOOT-hard awaiting swap at boot
   target.json          # PINNED manifest of the in-flight transaction (presence = active transaction; becomes current.json on DONE)
   plan.tsv  plan.del   # engine's internal plan (progress); the WebUI IGNORES it (reads only journal/config/current)
+  target.bak  plan.settled  repair   # target copy, 'live files verified' mark, version to finish after both copies are lost
 ```
 `cancelled:true` ใน journal = เอนจินหยุดเพราะการยกเลิก (สถานะที่ยังไม่สิ้นสุด, กลับมาทำต่อได้, `error`
 ยังคงเป็น null)
@@ -66,8 +67,8 @@ $VDLU_DIR = /data/adb/<module>/vdlu
 
 | cmd | ทำอะไร |
 |---|---|
-| `check` | DIFF: ดาวน์โหลด manifest, เปรียบเทียบ; พิมพ์ JSON บรรทัดเดียว `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`; ไม่เปลี่ยนแปลงอะไร อุปกรณ์ AHEAD (ล้ำหน้า) กว่าฟีด (บล็อก downgrade, ทำให้แข็งแรงขึ้น) = สถานะ BENIGN (ไม่เป็นอันตราย): `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (ไม่เคยเป็น "check failed") do_diff rc: 2 fetch/parse, 3 verify/meta, 4 ahead |
-| `run` | รอบเต็ม: DIFF->FETCH->APPLY->COMMIT; เคารพ `cancel`; เขียนความคืบหน้าไปยัง `journal.json`; apply แบบ LIVE, stage REBOOT-hard |
+| `check` | DIFF: ดาวน์โหลด manifest, เปรียบเทียบ, พิมพ์ JSON บรรทัดเดียว `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, ไม่เปลี่ยนแปลงอะไร อุปกรณ์ AHEAD (ล้ำหน้า) กว่าฟีด (บล็อก downgrade) = สถานะ BENIGN (ไม่เป็นอันตราย): `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (ไม่เคยเป็น "check failed") do_diff rc: 2 fetch/parse, 3 verify/meta, 4 ahead |
+| `run` | รอบเต็ม: DIFF->FETCH->APPLY->COMMIT, เคารพ `cancel`, เขียนความคืบหน้าไปยัง `journal.json`, apply แบบ LIVE, stage REBOOT-hard |
 | `resume` | ทำทรานแซกชัน `journal.json` ต่อจากเฟสปัจจุบัน (idempotent) |
 | `boot` | โหมด pre-zygote: `resume` + ทำ SWAP ของ `staged/*.vdlu-new` (apply `.so`), ปิด `PENDING_REBOOT`->`DONE` |
 | `status` | พิมพ์ `journal.json` (หรือ `{"state":"idle"}`) |
@@ -90,27 +91,31 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   ค่าดีฟอลต์ตาม path, ไม่เคยลดระดับ `reboot`->`live`
 - `enc`: `gz` (gzip `-9 -n`, deterministic, toybox gunzip บนอุปกรณ์) เฉพาะเมื่อบีบอัดได้ดี และ
   ขนาดมีนัยสำคัญ, `sha256` เป็นของเนื้อหาต้นฉบับ เสมอ
-- `sig`: ลายเซ็นของ manifest เชิง canonical โดยไม่มีฟิลด์ `sig` (§4 ของ verify)
+- `sig`: ลายเซ็นของ manifest เชิง canonical โดยไม่มีฟิลด์ `sig` (§6)
 - **การกัน trust anchor (ฝั่ง engine, VDLU#2):** engine ทิ้งจาก plan ทุก path `files[]`/`delete[]` ที่อยู่
   ภายใต้ `vdlu/` (`update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config ของตัวเอง) โดยไม่เคย fetch, apply,
   หรือลบ แม้ว่าฟีดที่เซ็นแล้วจะพกมันมา trust anchor บนอุปกรณ์เปลี่ยนได้เฉพาะด้วยการ re-flash ที่เซ็นแล้ว
   เต็มรูปแบบ ไม่ใช่ผ่านเครือข่าย, `vdlu-pack` ก็กัน `vdlu/` ออกฝั่ง producer ด้วย ดังนั้นนี่จึงเป็น guard ที่สอง
   ฝั่ง engine ต่อคีย์สำหรับเซ็นที่รั่วไหล
+- **การลด plan ตาม ABI (ฝั่ง engine, VDLU#3):** ฟีดถูกแพ็กจาก zip แบบ universal-full (ครบทั้ง 4 ABI `arm64-v8a`/`armeabi-v7a`/`x86`/`x86_64`) แต่ `customize.sh` ตัดทุกการติดตั้งให้เหลือ ABI เดียวที่อุปกรณ์ใช้งานจริง engine ตรวจหา ABI เดียวนั้นบนอุปกรณ์ (ตัวที่มี `bin/<abi>`, `vdlu/verify/<abi>`, `verify/<abi>`, `lib/<abi>` หรือ `zygisk/<abi>.so` อยู่ใต้ `MODULE_DIR` ถ้าไม่ได้จึงใช้ `getprop ro.product.cpu.abi`) แล้วทิ้งจาก plan ทุก path ที่มีส่วนของ ABI ที่รู้จักแต่ไม่ใช่ของอุปกรณ์ การติดตั้งที่ตัดเหลือ ABI เดียวจึงไม่ถูกดันกลับไปเป็นต้นไม้ universal-full (~255 MiB) ⛔ **HARD: นี่เป็นการลด plan เท่านั้น (ไม่เคยเพิ่มหรือแก้ไข path) และทำงานหลัง `validate_plan` การตรวจสอบความปลอดภัยจึงเห็น manifest ฉบับเต็มเสมอ** มันไม่สามารถซ่อนการอัปเดตที่เป็นอันตรายของไฟล์ ABI ของอุปกรณ์เองหรือไฟล์ที่ไม่ผูกกับ ABI ได้ **Fail-SAFE:** หากตรวจหา ABI ไม่ได้ จะไม่ทิ้งอะไรเลย (ทำงานเหมือนเดิม) ฟีดยังคงแพ็กแบบ universal-full (ไม่มีการเปลี่ยน `vdlu-pack`)
+  ABI ที่สองซึ่งอุปกรณ์รันได้ด้วย (`ro.product.cpu.abilist`) จะยังอยู่ในแผนเฉพาะใน `zygisk/` ซึ่งระบบโหลดไลบรารีเข้าไปในทุกแอป ดังนั้นไลบรารี Zygisk แบบ 32 บิตที่อยู่คู่กับแบบ 64 บิตจึงได้รับการอัปเดตด้วย
 
 ## 4. journal.json (ENGINE เขียน, WEBUI อ่าน, สัญญาเรื่องความคืบหน้า)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
-  "phase":"diff|fetch|apply|commit", "state":"PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
+  "phase":"diff|fetch|apply|commit", "state":"DIFFING|PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
   "total":<int>, "done":<int>, "current":"<path>", "bytes":<int>, "reboot_pending":bool,
   "cancelled":bool, "error":"<str|null>", "updated":"<ISO8601>",
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-เครื่องจักรสถานะ (ลำดับตายตัว): `PLANNED->FETCHING->FETCHED->APPLYING->APPLIED_LIVE->(PENDING_REBOOT|DONE)`
+เครื่องจักรสถานะ (ลำดับตายตัว): `DIFFING->PLANNED->FETCHING->FETCHED->APPLYING->APPLIED_LIVE->(PENDING_REBOOT|DONE)`
 `DONE` เกิดขึ้นเมื่อ re-hash ของ ทุกอย่าง ตรงกันเท่านั้น หาก stage REBOOT-hard => `PENDING_REBOOT` (ไม่ใช่ `DONE`) ทางออก
 จากเฟส `fetch`: `ERROR` (ความล้มเหลวร้ายแรง) หรือ `DEFERRED` (net_policy บล็อกการดาวน์โหลด ไม่เป็นอันตราย/กลับมาทำต่อได้,
 ไม่ใช่ error)
+
+ทุก `run`/`resume` จบด้วยสถานะสิ้นสุด แม้จะหยุดที่ขั้น diff: `ERROR` (`error` คือ `offline` หรือเหตุผล) หรือ `DONE` พร้อม `phase:"diff"` เมื่อไม่มีอะไรต้องนำไปใช้ โมดูลที่กำลังทำงานอยู่ (`apply_busy_file`) จะจบที่ `DEFERRED`
 
 ## 5. config (key=value, หนึ่งต่อบรรทัด, แก้ไขได้ใน WEBUI)
 
@@ -122,6 +127,9 @@ channel=stable
 profile=trusted        # trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed, 9a9a824)
 net_policy=any         # any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
 allow_metered=0        # ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
+silent_update=0        # WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
+                       # the update still applies in the background. The bar's per-version "x" dismissal is
+                       # persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
 pubkey_dir=keyring     # relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
 key_id=                # ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
                        # UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
@@ -148,14 +156,16 @@ manifest ล้มเหลวเพราะ เครือข่าย (`fetc
   lookup route ของ kernel ที่เคารพ policy-routing ของ Android, ไม่มีแพ็กเก็ต) คอยคุมแต่ละรอบ ดังนั้นมันใช้ fetch
   ก็ต่อเมื่อเครือข่ายปรากฏขึ้นแล้วเท่านั้น
 - ไม่เคย ลองใหม่กับความล้มเหลวแบบ deterministic (manifest/sig/downgrade) `--connect-timeout 15` บน fetch (ไม่
-  ค้างกับ captive portal) `service.sh` รันมันเป็น background (boot ไม่เคยค้าง)
+  ค้างกับ captive portal) ตัว `boot` เองทำงานแบบ synchronous ใน post-fs-data (การ swap `.so` จำเป็นต้องใช้) ดังนั้นเมื่อ
+  `boot_retry_minutes>0`, source เป็น http และไม่มีเครือข่าย การบูตจะรอได้นานถึงเพดานนั้น ให้คงค่าไว้ที่ 0
+  เว้นแต่จะยอมรับการรอนั้นได้
 - ⛔ **HARD: การเปิด `boot_retry_minutes>0` ต้องใช้เอนจินแบบ PATIENT** (ตัวที่มี
   `net_allowed`+`acquire_lock_try`, canonical `da7115f4`+) boot-retry รุ่นก่อน (ยึด lock ไว้ตลอดทั้ง
   หน้าต่างเวลา + ลองใหม่ด้วย blind curl ขณะออฟไลน์) **ดูดแบตเตอรี่/ปลุกวิทยุ** การเปิดการลองใหม่ในเอนจินเก่า
   เป็น footgun เมื่อจะเปิดใช้งาน ให้ vendor เอนจินปัจจุบัน
 
 **`net_policy` (any|wifi|mobile):** คอยคุม **การดาวน์โหลด** ตามประเภทเครือข่าย `net_type()` จำแนก egress
-ของ `ip route get` (cellular iface `rmnet/ccmni/v4-*/clat` = mobile, อย่างอื่นทั้งหมด = wifi, kernel lookup, ไม่มี
+ของ `ip route get` (cellular iface `rmnet`/`ccmni` = mobile, อย่างอื่นทั้งหมด = wifi, ส่วน clat `v4-<iface>` นับตาม iface ฐานของมัน, kernel lookup, ไม่มี
 แพ็กเก็ต) `net_allowed()` เปรียบเทียบกับ `net_policy` และคอยคุม `do_fetch` (blobs) + การ probe ของ boot-retry
 แบบอดทน **การ check manifest ยังคงฟรี** (เล็ก -> UI รายงานว่ามีอัปเดตบนเครือข่ายใดก็ได้), เฉพาะการดาวน์โหลด
 เท่านั้นที่รอเครือข่ายที่อนุญาต การดาวน์โหลดบนเครือข่ายที่ไม่อนุญาต = สถานะ **`DEFERRED`** ใน journal
@@ -196,18 +206,20 @@ blob เดียวกัน = ยกเลิกเฟส (ไม่มีก�
 
 - ยิง: `ksu.exec("sh $MODULE_DIR/vdlu/update.sh run")` (background)
 - ความคืบหน้า: poll เบา ๆ `ksu.exec("cat $VDLU_DIR/journal.json")` ทุก ~1s, เรนเดอร์ `{phase,state,total,done,current,bytes}`
-- Liveness: journal หายไป 8 ticks => "no response" journal FROZEN (ค่าเดิม) 20 ticks => เช็ค `lock.d`: ยังมีชีวิต = ทำต่อ (fetch blob 1 ตัวช้า), ตาย = error + Resume หากไม่มีสิ่งนี้ การ run ที่ตายกลางการ fetch จะทำให้ toast ค้างอยู่ที่ "updating"
-- Cancel: `ksu.exec("touch $VDLU_DIR/cancel")`
-- Config: อ่าน/เขียน `$VDLU_DIR/config` (key=value) ในแท็บ "Updates"
+- Liveness: journal หายไป 8 ticks => "no response" journal FROZEN (ค่าเดิม) 20 ticks (5 ticks ขณะ `DIFFING`) => เช็ค `lock.d` และ pid ของมัน: ยังมีชีวิต = ทำต่อ (fetch blob 1 ตัวช้า), ตาย = error + Resume หากไม่มีสิ่งนี้ การ run ที่ตายกลางการ fetch จะทำให้ toast ค้างอยู่ที่ "updating" journal ที่ค้างมาจากการ run ครั้งก่อนไม่ใช่คำตอบของครั้งใหม่: คำสั่งเริ่มงานจะส่งมันกลับมา และการ poll จะเพิกเฉยจนกว่ามันจะเปลี่ยนหรือ engine จะจบการทำงานไปแล้ว
+- Cancel: `ksu.exec("touch $VDLU_DIR/cancel")` คำสั่งเริ่มงานจะลบคำขอที่ค้างอยู่ก่อน และ engine จะล้างมันเมื่อธุรกรรมสิ้นสุด
+- Config: อ่าน/เขียน `$VDLU_DIR/config` (key=value) ในแท็บ "Updates" เขียนทีละครั้ง แต่ละครั้งอิงจากการอ่านใหม่และวางไฟล์ด้วย rename และจะไม่เขียนเลยหากการอ่านนั้นล้มเหลว คอมเมนต์และคีย์ที่ไม่รู้จักยังคงอยู่
 - Toast: บาร์ + `phase done/total · current`, เมื่อจบด้วย `reboot_pending` => แบนเนอร์ถาวร "reboot to activate the .so"
+- แถบอัปเดต (แบนเนอร์รีบูต): ปิดได้ด้วย "x" และการปิดนั้นถูกบันทึกไว้ฝั่ง WebUI (localStorage แยกตามโมดูล ผูกกับเวอร์ชันเป้าหมาย) จึงยังคงอยู่แม้เปิด WebUI ใหม่ เวอร์ชันที่ใหม่กว่าจะแสดงแถบอีกครั้ง สวิตช์ `silent_update` ใน config (แผง Updates) ซ่อนแถบทั้งหมด แต่การอัปเดตยังคง apply ตามปกติ
 - Auto-open (`auto_on_webui_open=1`): ทำ `check()` แบบ เงียบ ก่อน (ไม่มี toast ความคืบหน้า), จะยิง `run`+toast ถาวรก็ต่อเมื่อ `update && fetch>0` ทันสมัยแล้ว/ล้ำหน้า/ไม่มีอะไรใหม่ = ผลลัพธ์ inline ในแผง, ไม่มี toast ค้าง ไม่รบกวนเหมือนปุ่มกดเอง (toast ปรากฏเฉพาะเมื่อมีการดาวน์โหลดจริง) การ bootstrap curl เป็นครั้งเดียว
 
-## 10. การ Integrate เข้ากับ demo (คอมโพเนนต์ INTEGRATION): SNIPPET, อย่าแก้ไฟล์ที่ใช้งานจริง
+## 10. การนำไปใช้ในโมดูลโฮสต์ (ADOPTION): การเชื่อมต่อที่ผู้นำไปใช้ต้องทำ
 
-ผลิต, ใน `integration/demo/`, snippet + `INTEGRATION.md` ที่ระบุว่าแต่ละอันไปอยู่ตรงไหน (โดยไม่ apply):
+การ vendor VDLU เข้าไปในโมดูลคือชุด snippet สำหรับคัดลอกไปวาง ไม่ใช่คอมโพเนนต์ที่ทำงานอยู่
+[`docs/QUICKSTART.md`](QUICKSTART.md) คือเช็กลิสต์ทีละขั้นตอน ซึ่งครอบคลุม:
 - hook `auto_on_reboot` ใน `post-fs-data`/`service.sh` (pre-zygote -> `update.sh boot`) และ `auto_on_webui_open`
-- ค่าดีฟอลต์ `config` + keyring ที่ฝังไว้ + การ vendor (`modules/<mod>/vdlu/`)
-- รุ่น PARTIAL (merge เข้าไปในไดเรกทอรีที่ mount ไว้)
+- ค่าดีฟอลต์ `config` + keyring ที่ฝังไว้ + การ vendor (`<module>/vdlu/`)
+- การเชื่อมต่อแผง WebUI และขั้นตอนฝั่ง release: `vdlu-pack` + `vdlu-sign` + `baseline.json`
 
 ## 11. toolchain ที่ดึงมา + baseline (SLIM, แนวทาง B)
 
@@ -220,9 +232,9 @@ verify/<abi>/ed25519-mini, baseline.json}` **ไม่มี** `bin/` (openssl/c
 
 **tools-feed** (เฉพาะโปรไฟล์ public/https): ให้บริการที่ `<tools_source>` (default ที่ derive มา: สลับ segment
 สุดท้ายของ `source` เป็น `vdlu-tools`, เช่น `https://<user>.github.io/<repo>/vdlu-tools`) มี:
-- `tools-manifest.json` - manifest `vdlu-pack` ที่ SIGNED แล้ว เหนือต้นไม้ `<abi>/curl`, ปัก `sha256` ของ
+- `tools-manifest.json`: manifest `vdlu-pack` ที่ SIGNED แล้ว เหนือต้นไม้ `<abi>/curl`, ปัก `sha256` ของ
   curl แต่ละตัว (คีย์ `release-2026` เดียวกัน)
-- `<abi>/curl` - curl แบบ **static** ดิบ (self-contained, ~1MB, curl 8.11.1 + mbedTLS) 🪤 mbedTLS ไม่
+- `<abi>/curl`: curl แบบ **static** ดิบ (self-contained, ~1MB, curl 8.11.1 + mbedTLS) 🪤 mbedTLS ไม่
   มี CA bundle: `fetch_url` ส่ง `--capath` (auto-detect ของ Android trust store: `/system/etc/security/cacerts`
   -> APEX conscrypt, `ca_path` override) ไม่มี capath = error 60 ความถูกต้องคือ ed25519, การเช็ค cert เป็น defense-in-depth
 

@@ -87,10 +87,10 @@ producer/vdlu-keygen <id> ./keys
 
 Bu üç dosya yayar:
 
-- `<id>.pem` - özel anahtar. Onu her cihazdan uzak ve herhangi bir repo
+- `<id>.pem`: özel anahtar. Onu her cihazdan uzak ve herhangi bir repo
   gönderimi veya CI gizli bilgisinin dışında tutun.
-- `<id>.pub` - PEM açık anahtar. Yalnızca PC tarafı (`vdlu-sign` tarafından kullanılır).
-- `<id>.pub.raw` - cihaz keyring'i için HAM 32 baytlık açık anahtar.
+- `<id>.pub`: PEM açık anahtar. Yalnızca PC tarafı (`vdlu-sign` tarafından kullanılır).
+- `<id>.pub.raw`: cihaz keyring'i için HAM 32 baytlık açık anahtar.
 
 Ayrımın neden önemli olduğu için bkz. [[Security and Trust Model]].
 
@@ -137,7 +137,20 @@ katmanı, bir `sepolicy.rule`) ekstra bir yeniden başlatma olmadan değiştiril
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
-sh "$MODDIR/vdlu/update.sh" boot
+export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
+[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+# auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
+# always swapped in, or they would wait forever. A failed update waits for the user.
+pending=0
+grep '"reboot_pending":true' "$VDLU_DIR/journal.json" 2>/dev/null | grep -qv '"state":"ERROR"' && pending=1
+if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
+	sh "$MODDIR/vdlu/update.sh" boot &
+	engine=$!
+	# Staged files must land before zygote and need no network: wait for them, but never more than 6 s, because every
+	# module shares the time the manager allows here. Any other boot may wait for the network, so it is not waited for.
+	n=0
+	while [ "$pending" = 1 ] && kill -0 "$engine" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.1; n=$((n + 1)); done
+fi
 ```
 
 **WebUI açılışında** (`auto_on_webui_open`): yerleştirilebilir Updates panelini
@@ -192,6 +205,25 @@ cp ./seed/manifest.json <module>/vdlu/baseline.json
 
 Yoksa ölümcül değildir: cihaz ilk güncellemede basitçe `0` sürümünden
 başlar.
+
+## 8. Kaldırırken temizleyin
+
+Durum dizini modülün dışında yer alır, bu yüzden yönetici onu modülle birlikte silmez. Temizlik yapılmazsa rollback kopyaları, indirme önbelleği ve journal cihazda kalır, sonraki bir kurulum da bu journal'ı kendisininki sanar. Bunu `uninstall.sh` dosyasına ekleyin:
+
+```sh
+VDLU_DIR=/data/adb/<module>/vdlu
+case "${VDLU_DIR:-}" in
+  /data/adb/?*/vdlu)
+    if [ -d "$VDLU_DIR" ] && [ ! -L "$VDLU_DIR" ]; then
+      for _v in "$VDLU_DIR"/* "$VDLU_DIR"/.[!.]* "$VDLU_DIR"/..?*; do
+        [ -e "$_v" ] || [ -L "$_v" ] || continue
+        [ "${_v##*/}" = config ] || rm -rf "$_v"
+      done
+    fi ;;
+esac
+```
+
+`config` kullanıcının seçimlerini tutar, bu yüzden kalan tek şey odur.
 
 ---
 

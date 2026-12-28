@@ -73,12 +73,12 @@ Manifest adalah deskripsi lengkap dari satu rilis: setiap file dalam tree target
 |---|---|
 | `schema` | Versi format dari manifest itu sendiri (saat ini `1`). |
 | `module` | Id modul. Perangkat menolak manifest jika ia tidak cocok dengan id modulnya sendiri, sehingga feed yang ditandatangani valid untuk modul berbeda tidak dapat disajikan sebagai gantinya. |
-| `version` | Versi integer. Engine memperbarui hanya maju; feed yang lebih lama dari perangkat adalah state "ahead" yang benign, bukan error. |
+| `version` | Versi integer. Engine memperbarui hanya maju, feed yang lebih lama dari perangkat adalah state "ahead" yang benign, bukan error. |
 | `version_name` | String versi yang terbaca manusia (misalnya `v106`). |
 | `built` | Timestamp build ISO 8601. Menghormati `SOURCE_DATE_EPOCH` untuk reproduksibilitas. |
 | `engine_min` | Versi engine minimum yang dibutuhkan untuk menerapkan manifest ini. |
 | `channel` | Channel rilis (misalnya `stable`). |
-| `key_id` | Key mana dalam keyring perangkat yang menandatangani manifest ini. Memilih public key untuk verifikasi, dan harus ada dalam allowlist update-modul engine (lihat [[Security and Trust Model]]); key yang sekadar ada di keyring tetapi tidak di-allowlist ditolak sebelum pubkey-nya dimuat. |
+| `key_id` | Key mana dalam keyring perangkat yang menandatangani manifest ini. Memilih public key untuk verifikasi, dan harus ada dalam allowlist update-modul engine (lihat [[Security and Trust Model]]), key yang sekadar ada di keyring tetapi tidak di-allowlist ditolak sebelum pubkey-nya dimuat. |
 | `files[]` | Tree target **lengkap** (bukan diff). Setiap entri: `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`). |
 | `delete[]` | Path yang hadir di rilis sebelumnya tetapi hilang sekarang, untuk dihapus perangkat. |
 | `sig` | Signature ed25519, base64. Lihat kanonikalisasi di bawah. |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 Penghilangan itu adalah segelintir POSIX parameter expansion, identik di signer dan verifier, tanpa `sed` dan tanpa `jq`:
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Langkah 3: tandatangani hash dari itu.** Message yang ditandatangani/diverifikasi adalah **sha256 hex** (64 karakter ASCII, tanpa newline) dari bentuk kanonik. ed25519 menandatangani hex itu.
@@ -156,12 +158,12 @@ Feed membawa **hanya konten milik modul sendiri**. Sekumpulan path tetap dijauhk
 | Dikecualikan | Mengapa |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (trust root: raw public key + biner verifier) | **Ini adalah alasan keamanan inti.** Trust anchor bersifat **flash-only**. Jika keyring atau verifier dapat dikirim lewat feed, sebuah manifest dapat menimpa hal yang memvalidasinya. Menjauhkannya dari kabel berarti sebuah manifest tidak pernah dapat menulis ulang trust anchor di perangkat. Sebagai penjaga kedua yang independen (`ENGINE_VERSION` 5), engine juga **mengabaikan** setiap path `vdlu/` dalam sebuah plan yang diambil, sehingga bahkan feed yang membawanya tidak dapat menyentuh anchor. |
-| `vdlu/baseline.json` | Ia adalah salinan dari manifest yang ditandatangani (install seed); mem-pack-nya akan menjadi loop referensi-diri. |
+| `vdlu/baseline.json` | Ia adalah salinan dari manifest yang ditandatangani (install seed), mem-pack-nya akan menjadi loop referensi-diri. |
 | infrastruktur flash `.vd/` | Scaffolding flash-gate yang dikirim dalam zip, tidak pernah diterapkan live. |
 | `update.json`, `update-mmrl.json` | size/sha-nya diisi oleh CI *setelah* zip dibangun, jadi salinan yang dikirim berbeda dari salinan feed mana pun. Mem-feed-nya akan menyebabkan phantom single-file fetch pada setiap self-update pertama instalasi, dan keduanya vestigial di perangkat toh (manager membaca update JSON raw jarak jauh). |
-| `META-INF/`, `customize.sh` (scaffolding installer) | Dikonsumsi oleh manager pada saat **flash** dan tidak disimpan dalam modul yang terpasang. Keduanya bukan konten VDLU; menyajikannya memboroskan blob dan, jika salah satu pernah berubah antar versi, ia akan ditulis sebagai file installer ke dalam direktori modul live. |
+| `META-INF/`, `customize.sh` (scaffolding installer) | Dikonsumsi oleh manager pada saat **flash** dan tidak disimpan dalam modul yang terpasang. Keduanya bukan konten VDLU, menyajikannya memboroskan blob dan, jika salah satu pernah berubah antar versi, ia akan ditulis sebagai file installer ke dalam direktori modul live. |
 | Pendamping `.sha256` per-file | Keduanya milik zip flashable saja, menjadi basi setelah update inkremental, dan akan menggandakan manifest. |
-| File dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Tidak pernah dikirim ke perangkat; menyajikannya memboroskan blob dan mengaduk manifest yang ditandatangani pada setiap edit doc. |
+| File dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Tidak pernah dikirim ke perangkat, menyajikannya memboroskan blob dan mengaduk manifest yang ditandatangani pada setiap edit doc. |
 
 Penalaran di balik eksklusi trust-root diperluas di [[Security and Trust Model]].
 

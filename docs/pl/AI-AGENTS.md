@@ -52,13 +52,13 @@ Podczas developmentu ten sam skrypt leży w `engine/update.sh` w tym repozytoriu
 | Czasownik | Robi | Wypisuje |
 |------|------|--------|
 | `check` | DIFF tylko do odczytu wobec kanału, nic nie zmienia | `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, lub `{"update":false,"ahead":true,"from":N,"to":M}` gdy urządzenie wyprzedza kanał (downgrade zablokowany, łagodny, rc 0) |
-| `run` | pełny cykl LIVE DIFF -> FETCH -> APPLY -> COMMIT, stosuje pliki LIVE i inscenizuje REBOOT-hard, honoruje `cancel` | postęp w `journal.json` |
+| `run` | pełny cykl LIVE DIFF -> FETCH -> APPLY -> COMMIT, stosuje pliki LIVE i przygotowuje REBOOT-hard, honoruje `cancel` | postęp w `journal.json` |
 | `resume` | wznawia oczekującą transakcję od jej bieżącej fazy, idempotentny, nigdy nie podmienia `.so` | zaktualizowany `journal.json` |
-| `boot` | tryb pre-zygote, `resume` plus podmiana zainscenizowanego `.so`, zamyka `PENDING_REBOOT` w `DONE` | zaktualizowany `journal.json` |
+| `boot` | tryb pre-zygote, `resume` plus podmiana zaprzygotowanego `.so`, zamyka `PENDING_REBOOT` w `DONE` | zaktualizowany `journal.json` |
 | `status` | migawka tylko do odczytu, nic nie zmienia | `journal.json`, lub `{"state":"idle"}` gdy żadna transakcja nie jest aktywna |
 | `cancel` | prosi o zatrzymanie, trwający `run` zatrzymuje się w następnym bezpiecznym punkcie | tworzy `$VDLU_DIR/cancel` |
 
-Bezgłowa aktualizacja to `check`, by zobaczyć, czy coś oczekuje, `run`, by zastosować wszystko, co może pójść na żywo, potem `boot` przy następnym rozruchu, by podmienić każdy zainscenizowany `.so` (lub `resume`, by ponowić odroczone pobranie). Każdy czasownik można bezpiecznie wywołać ponownie, awaria lub zerwanie sieci w połowie cyklu zostawia wznawialny dziennik, nigdy modułu zastosowanego w połowie.
+Bezgłowa aktualizacja to `check`, by zobaczyć, czy coś oczekuje, `run`, by zastosować wszystko, co może pójść na żywo, potem `boot` przy następnym rozruchu, by podmienić każdy zaprzygotowany `.so` (lub `resume`, by ponowić odroczone pobranie). Każdy czasownik można bezpiecznie wywołać ponownie, awaria lub zerwanie sieci w połowie cyklu zostawia wznawialny dziennik, nigdy modułu zastosowanego w połowie.
 
 ## JSON statusu
 
@@ -74,8 +74,8 @@ Bezgłowa aktualizacja to `check`, by zobaczyć, czy coś oczekuje, `run`, by za
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` porusza się w ustalonej kolejności: `PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
-- `DONE` osiąga się dopiero po tym, jak re-hash wszystkiego się zgadza. Zainscenizowany plik REBOOT-hard daje `PENDING_REBOOT`, nigdy fałszywego `DONE`, uruchom `boot`, by go dokończyć.
+- `state` porusza się w ustalonej kolejności: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- `DONE` osiąga się dopiero po tym, jak re-hash wszystkiego się zgadza. Zaprzygotowany plik REBOOT-hard daje `PENDING_REBOOT`, nigdy fałszywego `DONE`, uruchom `boot`, by go dokończyć.
 - `DEFERRED` oznacza, że `net_policy` zablokowało pobranie, stan łagodny i wznawialny, a nie błąd, plan trwa, a następny `check`/`boot` kontynuuje.
 - `ERROR` niesie powód w `error`, zastosowane pliki LIVE są cofane z `rollback/`, moduł nigdy nie zostaje zastosowany w połowie.
 - `cancelled:true` z `error:null` to czyste zatrzymanie, dziennik pozostaje wznawialny.

@@ -87,7 +87,7 @@ VDLU は、中央にある一つのものでつながれた二つの側面を持
 すべてのトランザクションがクラッシュセーフなのは、その進捗がジャーナル(`journal.json`)に存在し、進行中のトランザクションで固定されたターゲットが `target.json` に存在するからです。状態機械は決まった順序で動作します:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 

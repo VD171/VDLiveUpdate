@@ -33,7 +33,7 @@ KSU/Magisk modülleri için flashless, artımlı güncelleme istemcisi.
 `DIFF -> FETCH -> APPLY -> COMMIT` döngüsünü devam ettirilebilir bir işlem olarak uygular. `INTERFACES.md`'ye (yakınsama
 yasası) uyar.
 
-Saf POSIX sh (mksh/busybox/toybox). **SLIM:** yalnızca toybox'a (`sha256sum`/`gzip`/`base64`/`date`) +
+Saf POSIX sh (mksh/busybox/toybox). **SLIM:** yalnızca toybox'a (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) +
 gömülü `ed25519-mini`'ye (ed25519 verify, **cihazda openssl yok**) + ilk https güncellemesinde **getirilen** statik bir
 `curl`'e bağımlıdır (WebUI `fetch()`'i yapar, onu Tier-2'de kalıcı kılar ve `install-tool` kullanmadan ÖNCE
 imzasını+hash'ini doğrular). `file://` curl gerektirmez. `jq`'ya sıfır bağımlılık.
@@ -50,22 +50,22 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 
 | cmd | yaptığı |
 |---|---|
-| `check` | salt okunur DIFF; `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}` yazdırır; hiçbir şeyi değiştirmez |
-| `run` | tam LIVE döngüsü + REBOOT-hard'ı sahneler; `cancel`'ı dikkate alır; ilerleme `journal.json`'da |
-| `resume` | bekleyen işlemi (`target.json`) geçerli aşamadan devam ettirir; idempotent; `.so`'yu swap **etmez** |
+| `check` | salt okunur DIFF; `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}` yazdırır, hiçbir şeyi değiştirmez |
+| `run` | tam LIVE döngüsü + REBOOT-hard'ı hazırlar; `cancel`'ı dikkate alır, ilerleme `journal.json`'da |
+| `resume` | bekleyen işlemi (`target.json`) geçerli aşamadan devam ettirir, idempotent; `.so`'yu swap **etmez** |
 | `boot` | pre-zygote modu: resume **+** `staged/*.vdlu-new`'i swap eder → `PENDING_REBOOT`→`DONE`'ı kapatır. Bekleyen işlem yoksa, taze bir döngü çalıştırır ve tek bir boot'ta her şeyi (`.so` dahil) uygular |
 | `status` | `journal.json`'u yazdırır (ya da `{"state":"idle"}`) |
-| `cancel` | `$VDLU_DIR/cancel` oluşturur; devam eden bir `run` bir sonraki güvenli noktada durur |
+| `cancel` | `$VDLU_DIR/cancel` oluşturur, devam eden bir `run` bir sonraki güvenli noktada durur |
 
 ## Durum makinesi (journal.json)
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-`DONE` yalnızca HER ŞEYİN yeniden hash'i eşleştiğinde. Herhangi bir REBOOT-hard sahnelenmişse ⇒ `PENDING_REBOOT` (asla
+`DONE` yalnızca HER ŞEYİN yeniden hash'i eşleştiğinde. Herhangi bir REBOOT-hard hazırlanmışsa ⇒ `PENDING_REBOOT` (asla
 sahte bir `DONE` değil). Herhangi bir başarısızlıkta `ERROR`, modülü bozmadan (uygulanan LIVE dosyalar
-`rollback/<v>/`'den geri alınır, hiçbir şey "yalan söyleyerek yarı uygulanmış" değildir). `fetch` aşamasının zararsız çıkışı: **`DEFERRED`** -
+`rollback/<v>/`'den geri alınır, hiçbir şey "yalan söyleyerek yarı uygulanmış" değildir). `fetch` aşamasının zararsız çıkışı **`DEFERRED`** durumudur:
 indirme `net_policy` tarafından ertelendi (ağa izin verilmedi), plan/target kalıcıdır ve sonraki
 check/boot'ta devam eder (WebUI mavi bir bilgi toast'u "X ağı bekleniyor" gösterir, bir hata değil).
 
@@ -83,7 +83,7 @@ check/boot'ta devam eder (WebUI mavi bir bilgi toast'u "X ağı bekleniyor" gös
 - **APPLY** (yalnızca `FETCHED`'den): `live`/`soft` → `rollback/<v>/`'ye yedek → `.vdlu-tmp` → `chmod` → doğrula →
   atomik `rename`. `reboot` → `staged/<path>.vdlu-new` içine materyalize eder (canlı inode'a DOKUNMAZ).
   `delete[]` → yedekle → kaldır. İdempotent (zaten hedef hash'inde olan bir dosya atlanır).
-- **COMMIT:** her `live`/`soft`'un yeniden hash'i, ancak o zaman `current.json`'u yazar. Sahnelenmiş dosyalar varsa ⇒
+- **COMMIT:** her `live`/`soft`'un yeniden hash'i, ancak o zaman `current.json`'u yazar. Hazırlanmış dosyalar varsa ⇒
   `PENDING_REBOOT`. `boot`, `mv -f staged/....vdlu-new $MODULE_DIR/<path>` yapar (pre-zygote) + yeniden doğrular +
   `DONE`.
 - **cancel:** dosyalar arasında kontrol edilir (güvenli nokta), devam eden `.vdlu-tmp`/`.part`'ı kaldırır, `cancel`'ı
@@ -91,8 +91,12 @@ check/boot'ta devam eder (WebUI mavi bir bilgi toast'u "X ağı bekleniyor" gös
 - **mkdir-lock `$VDLU_DIR/lock.d`** serileştirir (flock toybox'ta çalışmaz, PID ile eskimiş-kurtarma). SABIRLI
   boot-retry beklerken ne kilidi tutar (`acquire_lock_try`+denemeler arası release) ne de bir
   wakelock, bu yüzden pil dostu kalır. Yol ortasında bir çökme/ağ/yeniden başlatma → `resume`/`boot` sürdürür.
+- `boot`, post-fs-data'da **senkron** çalışır (pre-zygote, `.so` değişiminin herhangi bir süreç onu eşlemeden önce
+  tamamlanması için gereklidir). Sabırlı boot-retry yalnızca file olmayan (http) bir kaynakla VE
+  `boot_retry_minutes>0` iken devreye girer. Gizli bir önyükleme gecikmesi yalnızca bu yapılandırmada mümkündür.
 - **profile=hardened** ⇒ kullanımdan ÖNCE manifest üzerinde `vdlu-verify` zorunlu, başarısızlık = iptal, sürüm düşürme engellendi
   (monoton sürüm). **trusted** ⇒ verify en iyi çabadır, ama her blob'un hash'i HER ZAMAN kontrol edilir.
+  Alt sürüme dönüş burada da engellenir: geri dönmek için eski `.zip` dosyasını kurun.
 - **module-update anahtar allowlist'i (her iki profiles):** `verify_manifest`, `key_id`'si yapılandırılmış `key_id` allowlist'inde (bkz. INTERFACES §5/§6) olmayan her manifesti, pubkey seçilmeden ÖNCE fail-closed reddeder, böylece yalnızca keyring'de duran daha düşük güvenli bir anahtar (ör. bir fingerprint-feed anahtarı) asla bir flashless root güncellemesi imzalayamaz. Ayarlanmamışken varsayılan-güvenli: tek anahtarlı keyring = yalnızca o tek anahtar, çok anahtarlı keyring = `key_id` sabitlenene kadar reddedilir.
 - **Güven çıpası hariç tutma (VDLU#2):** engine getirilen bir plandaki her `vdlu/` yolunu (`update.sh`,
   `vdlu-verify`, `verify/*`, `keyring/*`, config) YOK SAYAR. Bunlar asla getirilmez, uygulanmaz veya silinmez,
@@ -120,16 +124,16 @@ JSON'a karşı sağlam. `sh` onu `grep`/`cut` ile tüketir, dosya başına plan 
 
 | dosya | rol |
 |---|---|
-| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…; INTERFACES §5'e bakın) |
-| `current.json` | AKTİF sürümün manifesti (diff tabanı); yok = hiç güncellenmedi |
-| `target.json` | devam eden işlemin sabitlenmiş manifesti (varlığı = aktif işlem); `DONE`'da `current.json` olur |
+| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…, INTERFACES §5'e bakın) |
+| `current.json` | AKTİF sürümün manifesti (diff tabanı), yok = hiç güncellenmedi |
+| `target.json` | devam eden işlemin sabitlenmiş manifesti (varlığı = aktif işlem), `DONE`'da `current.json` olur |
 | `plan.tsv` / `plan.del` | plan + dosya başına ilerleme (st) / silinecek yollar |
 | `journal.json` | WebUI için ilerleme (her geçişte yeniden üretilir) |
 | `blobs/<sha256>` | doğrulanmış orijinal içeriğin önbelleği |
-| `rollback/<version>/<path>` | üzerine yazılan dosyaların yedeği (geri al; son 3'ü tutar) |
+| `rollback/<version>/<path>` | üzerine yazılan dosyaların yedeği (geri al, son 3'ü tutar) |
 | `staged/<path>.vdlu-new` | boot'ta swap bekleyen REBOOT-hard |
-| `lock.d/` | mkdir-lock (flock toybox'ta çalışmaz; PID ile eskimiş-kurtarma) |
-| `tools/<abi>/curl` | getirilen statik curl (slim bootstrap); güncellemeler boyunca kalıcıdır |
+| `lock.d/` | mkdir-lock (flock toybox'ta çalışmaz, PID ile eskimiş-kurtarma) |
+| `tools/<abi>/curl` | getirilen statik curl (slim bootstrap), güncellemeler boyunca kalıcıdır |
 | `cancel` | iptal isteği |
 
 <!-- doc-footer -->

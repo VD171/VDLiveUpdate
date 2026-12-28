@@ -25,7 +25,7 @@
 
 # VDLiveUpdate (VDLU)
 
-**VDLU, KernelSU / APatch / Magisk modülleri için flash gerektirmeyen, artımlı (incremental) bir kendini guncelleme motorudur: kurulu bir modül, kendi dosyalarını imzalı bir feed uzerinden gunceller, yalnizca degisen kismi indirir ve bunun cogunu yeniden baslatma olmadan uygular.**
+**VDLU, KernelSU / APatch / Magisk modülleri için flash gerektirmeyen, artımlı (incremental) bir kendini güncelleme motorudur: kurulu bir modül, kendi dosyalarını imzalı bir feed üzerinden günceller, yalnızca değişen kısmı indirir ve bunun çoğunu yeniden başlatma olmadan uygular.**
 
 Normal bir modül güncellemesi tüm `.zip` dosyasını yeniden gönderir, yani birkaç değişen satır tam bir yeniden indirmeye mal olur ve statik bir güncelleme manifestosu yalnızca tek bir `zipUrl` gösterebilir (her cihaz için tek bir çeşit). VDLU farklı bir yol izler: gerçekten kurulu olan ağacı imzalı, içerik adresli bir feed ile karşılaştırır (diff), yalnızca farkları (delta) indirir ve bunları yerinde yazar. Bir arm64 tam kurulum arm64 tam kalır, bir lite kurulum lite kalır ve modül asla yeniden flash edilmez.
 

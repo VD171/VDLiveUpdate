@@ -73,12 +73,12 @@ Het manifest is de complete beschrijving van één release: elk bestand in de do
 |---|---|
 | `schema` | Formaatversie van het manifest zelf (momenteel `1`). |
 | `module` | De module-id. Het apparaat verwerpt het manifest als die niet overeenkomt met zijn eigen module-id, zodat een geldig gesigneerde feed voor een andere module niet in plaats daarvan kan worden geserveerd. |
-| `version` | Integer-versie. De engine updatet alleen voorwaarts; een feed ouder dan het apparaat is een onschuldige "ahead"-toestand, geen fout. |
+| `version` | Integer-versie. De engine updatet alleen voorwaarts, een feed ouder dan het apparaat is een onschuldige "ahead"-toestand, geen fout. |
 | `version_name` | Door mensen leesbare versie-string (bijvoorbeeld `v106`). |
 | `built` | ISO 8601-build-tijdstempel. Respecteert `SOURCE_DATE_EPOCH` voor reproduceerbaarheid. |
 | `engine_min` | De minimale engine-versie vereist om dit manifest toe te passen. |
 | `channel` | Release-kanaal (bijvoorbeeld `stable`). |
-| `key_id` | Welke sleutel in de keyring van het apparaat dit manifest signeerde. Selecteert de publieke sleutel voor verificatie, en moet op de module-update-allowlist van de engine staan (zie [[Security and Trust Model]]); een sleutel die slechts in de keyring aanwezig is maar niet op de allowlist staat, wordt afgewezen voordat zijn pubkey wordt geladen. |
+| `key_id` | Welke sleutel in de keyring van het apparaat dit manifest signeerde. Selecteert de publieke sleutel voor verificatie, en moet op de module-update-allowlist van de engine staan (zie [[Security and Trust Model]]), een sleutel die slechts in de keyring aanwezig is maar niet op de allowlist staat, wordt afgewezen voordat zijn pubkey wordt geladen. |
 | `files[]` | De **complete** doelboom (geen diff). Elke entry: `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`). |
 | `delete[]` | Paden aanwezig in de vorige release maar nu weg, voor het apparaat om te verwijderen. |
 | `sig` | De ed25519-handtekening, base64. Zie de canonicalisatie hieronder. |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 De verwijdering is een handvol POSIX-parameteruitbreidingen, identiek in de signer en de verifier, zonder `sed` en zonder `jq`:
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Stap 3: signeer de hash daarvan.** Het gesigneerde/geverifieerde bericht is de **sha256 hex** (64 ASCII-tekens, geen newline) van de canonieke vorm. ed25519 signeert die hex.
@@ -156,12 +158,12 @@ De feed draagt **alleen de eigen inhoud van de module**. Een vaste set paden wor
 | Uitgesloten | Waarom |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (de trust-root: rauwe publieke sleutels + het verifier-binary) | **Dit is de kernbeveiligingsreden.** Het vertrouwensanker is **flash-only**. Als de keyring of verifier via de feed leverbaar waren, zou een manifest juist datgene kunnen overschrijven dat het valideert. Ze van de draad houden betekent dat een manifest het vertrouwensanker op het apparaat nooit kan herschrijven. Als een tweede, onafhankelijke bewaking (`ENGINE_VERSION` 5) **negeert** de engine ook elk `vdlu/`-pad in een opgehaald plan, zodat zelfs een feed die ze meedraagt het anker niet kan aanraken. |
-| `vdlu/baseline.json` | Het is een kopie van het gesigneerde manifest (de install-seed); het packen ervan zou een zelfverwijzingslus zijn. |
+| `vdlu/baseline.json` | Het is een kopie van het gesigneerde manifest (de install-seed), het packen ervan zou een zelfverwijzingslus zijn. |
 | `.vd/` flash-infrastructuur | Flash-gate-steigers die in de zip meeleveren, nooit live toegepast. |
 | `update.json`, `update-mmrl.json` | Hun size/sha worden door CI ingevuld *nadat* de zips zijn gebouwd, zodat de meegeleverde kopie afwijkt van elke feed-kopie. Ze voeden zou een fantoom fetch van één bestand veroorzaken bij de eerste zelf-update van elke installatie, en ze zijn op het apparaat toch vestigiaal (de manager leest de externe rauwe update-JSON). |
-| `META-INF/`, `customize.sh` (installer-steigers) | Verbruikt door de manager op **flash**-tijd en niet bewaard in de geinstalleerde module. Ze zijn geen VDLU-inhoud; ze serveren verspilt blobs en, als een ervan ooit tussen versies veranderde, zou die als installerbestand in de live moduledirectory worden geschreven. |
+| `META-INF/`, `customize.sh` (installer-steigers) | Verbruikt door de manager op **flash**-tijd en niet bewaard in de geinstalleerde module. Ze zijn geen VDLU-inhoud, ze serveren verspilt blobs en, als een ervan ooit tussen versies veranderde, zou die als installerbestand in de live moduledirectory worden geschreven. |
 | Per-bestand `.sha256`-companions | Ze horen alleen bij de flashbare zip, verschalen na een incrementele update, en zouden het manifest verdubbelen. |
-| Dev-/doc-bestanden (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Nooit naar het apparaat geleverd; ze serveren verspilt blobs en karnt het gesigneerde manifest bij elke doc-bewerking. |
+| Dev-/doc-bestanden (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Nooit naar het apparaat geleverd, ze serveren verspilt blobs en karnt het gesigneerde manifest bij elke doc-bewerking. |
 
 De redenering achter de trust-root-uitsluiting is uitgewerkt in [[Security and Trust Model]].
 

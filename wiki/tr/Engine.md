@@ -37,7 +37,7 @@ Tüm motor tek bir fikir etrafında kurulmuştur: bir güncelleme **devam ettiri
 
 Özellikle, `jq` yoktur. VDLU, `manifest.json`'u `awk` ile yazılmış küçük bir gron tarzı düzleştirici ile ayrıştırır: JSON'u birer karakter dolaşır ve yaprak başına bir `path<TAB>value` satırı yayar (örneğin `files/0/sha256<TAB>ab..` veya `version<TAB>6`). Kabuk daha sonra bu satırları `grep` ve `cut` ile okur. Bu, hem sıkıştırılmış hem de güzel yazdırılmış JSON üzerinde çalışır ve asla orada bulunmayan bir JSON aracını çağırmaz.
 
-Motor yalnızca toybox'ın zaten sağladığı şeylere (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`), gömülü `ed25519-mini` doğrulayıcısına ve `https://` feed'leri için bir kez alınan ve doğrulanan küçük bir statik `curl`'e bağımlıdır. Bir `file://` feed'i hiç `curl` gerektirmez.
+Motor yalnızca toybox'ın zaten sağladığı şeylere (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`, `awk`, `sed`, `grep -o`, `find`, `head -c`, `tail -c`, `wc -c`), gömülü `ed25519-mini` doğrulayıcısına ve `https://` feed'leri için bir kez alınan ve doğrulanan küçük bir statik `curl`'e bağımlıdır. Bir `file://` feed'i hiç `curl` gerektirmez.
 
 ## Altı komut
 
@@ -66,7 +66,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 Her `run`, WebUI'nin (ve sizin) izleyebilmesi için `journal.json`'a kaydedilen sabit bir durum makinesi boyunca ilerler:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 **DIFF.** Motor `manifest.json`'u alır, her alanı doğrular (aşağıya ve [[Security and Trust Model]]'e bakın) ve imzalı hedef ağacı, zaten kurulu olan sürümün manifestosu olan `current.json` ile karşılaştırır. Sonuç, `plan.tsv`'ye yazılan dosya başına bir plandır: dosya başına bir satır, sınıfını, hedef hash'ini, modunu ve ilerleme durumunu taşır. Zaten hedef hash'te olan dosyalar atlanmak üzere işaretlenir.
@@ -91,6 +91,7 @@ Bunu gözetimsiz çalıştırmayı güvenli kılan garantiler:
 - **Hiçbir şey kaybolmaz.** Her dosya üzerine yazılmadan önce `rollback/<version>/`'ye yedeklenir ve son üç sürüm tutulur. Bir uygulama başarısız olursa, canlı dosyalar yedekten geri alınır ve modül asla yarı uygulanmış halde bunun hakkında yalan söyleyerek bırakılmaz. `apply_live`, yedek adımı başarısız olursa, geri dönüş olmadan üzerine yazmak yerine doğrudan iptal eder.
 - **Her şey atomiktir.** Yeni içerik hedefin üzerine `rename`/`mv` ile yerine konur, böylece bir okuyucu ya eski dosyayı ya da yeni dosyayı görür, asla kesik bir yazmayı değil.
 - **Bir çökme veya öldürmeden sonra devam ettirilebilir.** Bir çökme, kopan bir ağ veya ortada bir yeniden başlatma geçerli bir günlük bırakır ve `resume` (veya `boot`) kaydedilen aşamadan devam eder. Tasarım, kesintiye uğrayacağını varsayar.
+- **Yeniden başlatmadan önce olanlara saygı gösterilir.** Bir dosya uygulandıktan sonra değişirse, siz düzenlediğiniz ya da modül kendi `module.prop` dosyasını yeniden yazdığı için, korunur ve güncelleme yine de tamamlanır. Kaybolan veya sıfırlanan dosya geri getirilir. Sabitlenen manifestin `target.bak` adlı bir kopyası vardır ve ikisi de hasarlıysa, güncel olarak bildirilmek yerine aynı sürüm imzalı beslemeden yeniden alınıp tamamlanır.
 - **Temiz bir şekilde azalır.** Eksik bir ikili, çökmüş bir ağ veya dolu bir disk, modülü bozmadan stderr'de net bir hata ve günlükte `state:ERROR` üretir.
 - **Güven çıpası hariç tutulur (`ENGINE_VERSION` 5).** Motor, getirilen bir plandaki her `vdlu/` yolunu (kendi `update.sh`, `vdlu-verify`, `verify/` ikilileri, keyring ve config) yok sayar, bu yüzden bir feed doğrulayıcıyı veya imzalama anahtarını asla ağ üzerinden değiştiremez. Çıpa yalnızca tam imzalı bir yeniden-flaş ile değişir. Bkz. [[Security and Trust Model]].
 - **Modül meşgulken bir güncelleme ertelenir.** Opt-in `apply_busy_file`, host modülün kendi işlemleri sırasında dokunduğu mutlak bir yola (örneğin çalışan bir yedekleme) ayarlandığında, o yol var olduğu sürece APPLY bekler, bu yüzden dosyalar asla işlem ortasında değiştirilmez. Blob'lar zaten getirilmiştir, bu yüzden sonraki tetikleme yeniden indirme olmadan uygular.
@@ -128,15 +129,15 @@ Motorun tüm durumu `$VDLU_DIR` içinde yaşar (modül dizininin dışında), b�
 | Yol | Rol |
 |---|---|
 | `config` | key=value ayarları (source, profile, channel, ağ politikası, önyükleme yeniden denemesi) |
-| `current.json` | etkin sürümün manifestosu; bu fark temelidir. Yokluğu asla güncellenmediği anlamına gelir |
+| `current.json` | etkin sürümün manifestosu, bu fark temelidir. Yokluğu asla güncellenmediği anlamına gelir |
 | `target.json` | devam eden işlemin sabitlenmiş manifestosu. Varlığı etkin bir işlemi işaretler; `DONE`'da `current.json` olur |
 | `plan.tsv` / `plan.del` | dosya başına plan ve ilerleme ve silinecek yolların listesi |
 | `journal.json` | WebUI için ilerleme, her durum değişikliğinde yeniden yazılır |
-| `blobs/<sha256>` | doğrulanmış, açılmış orijinal içeriğin önbelleği |
-| `rollback/<version>/<path>` | üzerine yazılan dosyaların yedekleri; son üç sürüm tutulur |
+| `blobs/<sha256>` | doğrulanmış, açılmış orijinal içeriğin önbelleği, işlem tamamlandığında boşaltılır |
+| `rollback/<version>/<path>` | üzerine yazılan dosyaların yedekleri, son üç sürüm tutulur |
 | `staged/<path>.vdlu-new` | önyükleme değişimini bekleyen bir yeniden başlatma sınıfı dosya |
 | `lock.d/` | mkdir kilidi |
-| `tools/<abi>/curl` | alınan, doğrulanan statik curl; güncellemeler arasında kalıcıdır |
+| `tools/<abi>/curl` | alınan, doğrulanan statik curl, güncellemeler arasında kalıcıdır |
 | `cancel` | bir iptal isteği |
 
 ## Ayrıca bakınız

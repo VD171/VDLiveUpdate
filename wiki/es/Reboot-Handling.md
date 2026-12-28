@@ -110,6 +110,8 @@ Las etapas son solo la mitad de una sensación sin reinicio. La otra mitad es qu
 
 En otras palabras, un `.so` por etapas no le cuesta al usuario nada más allá de un reinicio que iba a hacer de todos modos. No tiene que tocar nada la segunda vez.
 
+Con `auto_on_reboot=0` el módulo no busca actualizaciones en el arranque, pero un intercambio ya preparado se completa igualmente: el usuario pidió esa actualización y, de lo contrario, los archivos esperarían para siempre.
+
 ## Sin conexión en el arranque, sin drenar la batería
 
 A veces `boot` quiere comprobar el feed pero el dispositivo aún no tiene red. VDLU puede esperarla, con paciencia y de forma barata, controlado por `boot_retry_minutes` (0 lo desactiva). La espera es deliberadamente segura para la batería:

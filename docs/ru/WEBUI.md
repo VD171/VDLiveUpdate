@@ -38,9 +38,9 @@
 
 | Файл | Что |
 |---|---|
-| `vdlu.js` | компонент - экспонирует `window.VDLU` |
+| `vdlu.js` | компонент, который экспонирует `window.VDLU` |
 | `vdlu.css` | тост прогресса, баннер reboot, вкладка "Updates" (тёмная тема, наследует переменные хоста) |
-| `demo.html` | автономная страница с мокнутым `ksu.exec` - открывается в браузере, без устройства |
+| `demo.html` | автономная страница с мокнутым `ksu.exec`, открывается в браузере, без устройства |
 
 ## Интеграция в хостовый `index.html`
 
@@ -94,9 +94,9 @@ WebUI.
 | Функция | Делает |
 |---|---|
 | `init(opts)` | конфигурирует (см. выше). Возвращает `window.VDLU`. |
-| `onWebUIOpen()` | вызовите при загрузке: показывает баннер, если `reboot_pending`; предлагает **Resume**, если есть нетерминальная транзакция; с `auto_on_webui_open=1` запускает **ТИХОЕ авто-обновление** (сначала бесшумный `check()`; запускает `run`+постоянный тост только если `update && fetch>0` - актуально/впереди = встроенный результат в панели, ноль тоста). |
-| `mountUpdatesPanel(el)` | рендерит вкладку "Updates" внутри `el` (строковый id или элемент): **Check for update**, **Update now**, переключатели `auto_on_webui_open`/`auto_on_reboot`, поля boot-retry, селект **Network** (`net_policy`: Wi-Fi+мобильная / только-Wi-Fi / только-мобильная) и поля `source`/`channel`/`profile`. |
-| `check()` | запускает `update.sh check`; `Promise<{update,from,to,fetch,reboot}>`. |
+| `onWebUIOpen()` | вызовите при загрузке: показывает баннер, если `reboot_pending`, предлагает **Resume**, если есть нетерминальная транзакция, с `auto_on_webui_open=1` запускает **ТИХОЕ авто-обновление** (сначала бесшумный `check()`, запускает `run`+постоянный тост только если `update && fetch>0`, иначе актуально/впереди = встроенный результат в панели, ноль тоста). |
+| `mountUpdatesPanel(el)` | рендерит вкладку "Updates" внутри `el` (строковый id или элемент): **Check for update**, **Update now**, переключатели `auto_on_webui_open`/`auto_on_reboot`/`silent_update`, поля boot-retry, селект **Network** (`net_policy`: Wi-Fi+мобильная / только-Wi-Fi / только-мобильная) и поля `source`/`channel`/`profile`. |
+| `check()` | запускает `update.sh check`, `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | запускает `run` в фоне + тост прогресса с **Cancel**. |
 | `cancel()` | создаёт `$VDLU_DIR/cancel` (engine останавливается на безопасной точке). |
 | `resume()` | `update.sh resume` + тост (возобновляет текущую фазу). |
@@ -108,13 +108,13 @@ WebUI.
 
 ### Поток состояний, который отражает тост (journal.json, §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` в любой момент. Тост
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` в любой момент. Тост
 показывает **полосу + `phase done/total · current · bytes`**. Терминалы:
-- **`DONE`** → зелёный тост "v&lt;target&gt; применена".
-- **`PENDING_REBOOT`** (или `reboot_pending=true`) → зелёный тост + **постоянный баннер** "⚠️ Перезагрузите для
-  активации новой `.so` (vX)".
+- **`DONE`** → зелёный тост "v&lt;target&gt; применено · всё проверено".
+- **`PENDING_REBOOT`** → зелёный тост + **постоянный баннер** "⚠️ Перезагрузите для
+  активации новой `.so` (vX)". Кнопка "x" закрывает его для этой версии, а при `silent_update=1` он не показывается никогда.
 - **`ERROR`** → красный тост с причиной (`journal.error`/stderr). Никогда не имитирует успех.
-- **Отменено** → "отменено - N/M, возобновляемо" + кнопка **Resume**.
+- **Отменено** → `Отменено · N/M применено · можно возобновить` + кнопка **Resume**.
 
 ## Запуск демо
 
@@ -146,12 +146,12 @@ WebUI.
 бесшумный дрейф (это случалось на практике: вендоренная копия отстала и была без `net_policy`, тоста
 `DEFERRED` и полей `boot_retry`).
 
-Страж: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) находит каждую копию в дереве исходников и помечает
+Страж: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) находит каждую копию в дереве исходников и помечает
 те, что расходятся с канонической (только `vdlu.js`/`vdlu.css`, keyring это "проверять, не копировать").
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 Keyring (`keyring/<id>.pub` RAW 32B) и engine (`vdlu/update.sh`) имеют свою собственную каденцию пере-вендоринга;

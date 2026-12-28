@@ -37,7 +37,7 @@ Pokud chcete nejprve velký obraz, viz [[Architecture]]. Pro to, jak se aktualiz
 
 Zejména není žádné `jq`. VDLU parsuje `manifest.json` malým gron-podobným flattenerem napsaným v `awk`: prochází JSON znak po znaku a vydá jeden řádek `path<TAB>value` na list (například `files/0/sha256<TAB>ab..` nebo `version<TAB>6`). Shell pak čte tyto řádky pomocí `grep` a `cut`. Funguje to na kompaktním i pěkně formátovaném JSON a nikdy nevolá nástroj pro JSON, který tam není.
 
-Engine závisí jen na tom, co toybox již dodává (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`), na vestavěném ověřovači `ed25519-mini` a, pro `https://` feedy, na malém statickém `curl`, které se jednou stáhne a ověří. `file://` feed nepotřebuje žádné `curl`.
+Engine závisí jen na tom, co toybox již dodává (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`, `awk`, `sed`, `grep -o`, `find`, `head -c`, `tail -c`, `wc -c`), na vestavěném ověřovači `ed25519-mini` a, pro `https://` feedy, na malém statickém `curl`, které se jednou stáhne a ověří. `file://` feed nepotřebuje žádné `curl`.
 
 ## Šest příkazů
 
@@ -53,9 +53,9 @@ Návratový kód `0` znamená úspěch. Jakýkoli jiný kód znamená chybu, s d
 | Příkaz | Co dělá |
 |---|---|
 | `check` | Diff jen pro čtení. Stáhne manifest, porovná ho s nainstalovaným a vypíše jednořádkové JSON shrnutí: `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`. Na disku nic nemění. Pokud je zařízení novější než feed (zablokovaný downgrade), nahlásí `{"update":false,"ahead":true,...}` s návratem `0`, ne chybu. |
-| `run` | Úplný živý cyklus: DIFF, FETCH, APPLY, COMMIT. Aplikuje každý živý soubor okamžitě a inscenuje těch několik souborů třídy reboot. Respektuje `cancel`. Zapisuje postup do `journal.json`. |
-| `resume` | Pokračuje v přerušené transakci, začíná od fáze, ve které byla. Idempotentní. **Nevymění** inscenované `.so` (to je vyhrazeno pro `boot`). |
-| `boot` | Pre-zygote cesta. Provede `resume` a pak vymění všechny inscenované soubory `*.vdlu-new` na místo, čímž uzavře `PENDING_REBOOT` na `DONE`. Pokud není žádná čekající transakce, spustí čerstvý cyklus a aplikuje vše, včetně `.so`, v tomto jediném bootu. |
+| `run` | Úplný živý cyklus: DIFF, FETCH, APPLY, COMMIT. Aplikuje každý živý soubor okamžitě a připravuje těch několik souborů třídy reboot. Respektuje `cancel`. Zapisuje postup do `journal.json`. |
+| `resume` | Pokračuje v přerušené transakci, začíná od fáze, ve které byla. Idempotentní. **Nevymění** připravené `.so` (to je vyhrazeno pro `boot`). |
+| `boot` | Pre-zygote cesta. Provede `resume` a pak vymění všechny připravené soubory `*.vdlu-new` na místo, čímž uzavře `PENDING_REBOOT` na `DONE`. Pokud není žádná čekající transakce, spustí čerstvý cyklus a aplikuje vše, včetně `.so`, v tomto jediném bootu. |
 | `status` | Vypíše `journal.json`, nebo `{"state":"idle"}`, když nic neprobíhá. |
 | `cancel` | Vytvoří marker `cancel`. Probíhající `run` se čistě zastaví v příštím bezpečném bodě. |
 
@@ -66,7 +66,7 @@ Příkaz `check` je záměrně levný, aby vám UI mohlo říct, že aktualizace
 Každý `run` prochází pevným stavovým automatem, zaznamenaným v `journal.json`, takže WebUI (a vy) ho můžete sledovat:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 **DIFF.** Engine stáhne `manifest.json`, ověří každé pole (viz níže a [[Security and Trust Model]]) a porovná podepsaný cílový strom proti `current.json`, manifestu již nainstalované verze. Výsledkem je plán po souborech zapsaný do `plan.tsv`: jeden řádek na soubor, nesoucí jeho třídu, cílový hash, mód a stav postupu. Soubory již na cílovém hashi se označí k přeskočení.
@@ -81,16 +81,17 @@ Fetch je omezen síťovou politikou: feed může být omezen jen na Wi-Fi, jen n
 - soubory `reboot` (`.so`, overlay `/system`, `sepolicy.rule`): materializuj do `staged/<path>.vdlu-new`. Živý inode se zde nikdy nedotýká. Viz [[Reboot Handling]].
 - mazání: zálohuj, pak odstraň. Mazání se aplikují až úplně na konci, při čistém `DONE`, nikdy zatímco restart stále čeká.
 
-**COMMIT.** Engine znovu zahashuje každý živý a soft soubor, kterého se dotkl. Jen když všechny souhlasí, zapíše `current.json`, čímž učiní novou verzi základem diffu. Pokud byl inscenován nějaký soubor třídy reboot, stav se stane `PENDING_REBOOT` místo `DONE`. Výměna a finální opětovné ověření se stanou později pod příkazem `boot`.
+**COMMIT.** Engine znovu zahashuje každý živý a soft soubor, kterého se dotkl. Jen když všechny souhlasí, zapíše `current.json`, čímž učiní novou verzi základem diffu. Pokud byl připraven nějaký soubor třídy reboot, stav se stane `PENDING_REBOOT` místo `DONE`. Výměna a finální opětovné ověření se stanou později pod příkazem `boot`.
 
 ## Bezpečné z konstrukce
 
 Záruky, které činí bezpečným spouštět to bez dozoru:
 
-- **Nic se neoznačí `DONE` bez odpovídajícího opětovného zahashování.** `DONE` se dosáhne až poté, co byl každý aplikovaný soubor přečten zpět a jeho SHA-256 porovnán s manifestem. Inscenovaný soubor reboot vynutí `PENDING_REBOOT`, nikdy falešné `DONE`.
+- **Nic se neoznačí `DONE` bez odpovídajícího opětovného zahashování.** `DONE` se dosáhne až poté, co byl každý aplikovaný soubor přečten zpět a jeho SHA-256 porovnán s manifestem. Připravený soubor reboot vynutí `PENDING_REBOOT`, nikdy falešné `DONE`.
 - **Nic se neztrácí.** Každý soubor se zálohuje do `rollback/<version>/` dříve, než se přepíše, a uchovávají se poslední tři verze. Pokud aplikace selže, živé soubory se vrátí ze zálohy. Modul nikdy nezůstane napůl aplikovaný, zatímco o tom lze. `apply_live` okamžitě přeruší, pokud krok zálohy selže, místo přepsání bez cesty zpět.
 - **Vše je atomické.** Nový obsah přistane přes `rename`/`mv` přes cíl, takže čtenář vidí vždy buď starý nebo nový soubor, nikdy oříznutý zápis.
 - **Obnovitelné po pádu nebo zabití.** Pád, ztráta sítě nebo restart v půlce zanechá platný žurnál a `resume` (nebo `boot`) pokračuje od zaznamenané fáze. Návrh předpokládá, že bude přerušeno.
+- **Co se stane před restartem, se respektuje.** Pokud se soubor po použití změní, protože jste ho upravili nebo modul přepsal vlastní `module.prop`, zůstane zachován a aktualizace se přesto dokončí. Ztracený nebo vynulovaný soubor se obnoví. Připnutý manifest má kopii `target.bak`, a pokud jsou poškozené obě, stejná verze se znovu stáhne z podepsaného feedu a dokončí, místo aby byla hlášena jako aktuální.
 - **Degraduje čistě.** Chybějící binární soubor, vypadlá síť nebo plný disk vyprodukuje jasnou chybu na stderr a `state:ERROR` v žurnálu, aniž by poškodil modul.
 - **Kotva důvěry je vyloučena (`ENGINE_VERSION` 5).** Engine ignoruje každou cestu `vdlu/` ve staženém plánu (své vlastní `update.sh`, `vdlu-verify`, binárky `verify/`, keyring a config), takže feed nikdy nemůže vyměnit ověřovač ani podepisovací klíč po síti. Kotva se mění jen úplným podepsaným re-flashem. Viz [[Security and Trust Model]].
 - **Update se odloží, dokud je modul zaneprázdněný.** S opt-in `apply_busy_file` nastaveným na absolutní cestu, které se hostitelský modul dotýká během svých vlastních operací (například běžící záloha), APPLY čeká, dokud ta cesta existuje, takže se soubory nikdy nevymění uprostřed operace. Bloby jsou již stažené, takže další spoušť aplikuje bez opětovného stahování.
@@ -128,20 +129,20 @@ Všechen stav enginu žije v `$VDLU_DIR` (mimo adresář modulu), takže samotn�
 | Cesta | Role |
 |---|---|
 | `config` | nastavení key=value (source, profil, kanál, síťová politika, opakování bootu) |
-| `current.json` | manifest aktivní verze; to je základ diffu. Nepřítomnost znamená nikdy neaktualizováno |
-| `target.json` | připnutý manifest probíhající transakce. Jeho přítomnost značí aktivní transakci; stane se `current.json` při `DONE` |
+| `current.json` | manifest aktivní verze, to je základ diffu. Nepřítomnost znamená nikdy neaktualizováno |
+| `target.json` | připnutý manifest probíhající transakce. Jeho přítomnost značí aktivní transakci, stane se `current.json` při `DONE` |
 | `plan.tsv` / `plan.del` | plán a postup po souborech a seznam cest ke smazání |
 | `journal.json` | postup pro WebUI, přepsán při každé změně stavu |
-| `blobs/<sha256>` | cache ověřeného, dekomprimovaného originálního obsahu |
-| `rollback/<version>/<path>` | zálohy přepsaných souborů; uchovávají se poslední tři verze |
+| `blobs/<sha256>` | cache ověřeného, dekomprimovaného originálního obsahu, po dokončení transakce se vyprázdní |
+| `rollback/<version>/<path>` | zálohy přepsaných souborů, uchovávají se poslední tři verze |
 | `staged/<path>.vdlu-new` | soubor třídy reboot čekající na výměnu při bootu |
 | `lock.d/` | zámek mkdir |
-| `tools/<abi>/curl` | stažené, ověřené statické curl; přetrvává napříč aktualizacemi |
+| `tools/<abi>/curl` | stažené, ověřené statické curl, přetrvává napříč aktualizacemi |
 | `cancel` | požadavek na zrušení |
 
 ## Viz také
 
-- [[Reboot Handling]]: jak třídní systém udržuje většinu aktualizací bez restartu a jak se inscenované `.so` vymění pre-zygote.
+- [[Reboot Handling]]: jak třídní systém udržuje většinu aktualizací bez restartu a jak se připravené `.so` vymění pre-zygote.
 - [[Security and Trust Model]]: dva profily, fail-closed validace a řetězec ed25519 se syrovým klíčem.
 - [[Feed Format]]: manifest a obsahově adresované bloby, které engine konzumuje.
 - [[Architecture]]: jak engine, producer a WebUI do sebe zapadají.

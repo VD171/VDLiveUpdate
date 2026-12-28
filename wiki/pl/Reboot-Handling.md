@@ -110,6 +110,8 @@ Etapowanie to tylko połowa odczucia braku ponownego uruchamiania. Druga połowa
 
 Innymi słowy, zetapowany `.so` nie kosztuje użytkownika nic poza ponownym uruchomieniem, które i tak miał zamiar zrobić. Nie musi stukać niczego drugi raz.
 
+Przy `auto_on_reboot=0` moduł nie szuka aktualizacji podczas rozruchu, ale już przygotowana podmiana i tak zostaje dokończona: użytkownik poprosił o tę aktualizację, a inaczej pliki czekałyby w nieskończoność.
+
 ## Offline przy rozruchu, bez drenażu baterii
 
 Czasem `boot` chce sprawdzić kanał, ale urządzenie nie ma jeszcze sieci. VDLU może na nią poczekać, cierpliwie i tanio, sterowane przez `boot_retry_minutes` (0 to wyłącza). Oczekiwanie jest celowo bezpieczne dla baterii:

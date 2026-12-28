@@ -46,14 +46,17 @@ değil, **yeniden-vendor** edilmesi beklenir.
 
 | ENGINE_VERSION | durum |
 |---|---|
-| 10 (güncel) | destekleniyor - `clear_stale_journal` artık yalnızca boot'ta değil run/resume başında da çalışır, böylece daha yüksek bir `versionCode`'a yeniden flashlanan bir modül yeniden başlatmadan önce eski bir downgrade planını sürdürmez (yeniden başlatma öncesi beslemenin önüne geçme penceresini kapatır) |
-| 9 | yerini aldı - `check` fiili her zaman ayrıştırılabilir JSON döndürür (`busy`/`offline`/`check_failed`, asla boş bir yanıt değil) ve manifest getirme süresini sınırlar, böylece WebUI eşzamanlı bir check sırasında yanıt verir kalır |
-| 8 | yerini aldı - ABI'ye duyarlı plan azaltma (diğer ABI yollarını atar, böylece ABI'ye göre budanmış bir install universal-full ağacını yeniden indirmeyi bırakır, `validate_plan` sonrası saf bir azaltma, cihaz ABI'si saptanamadığında fail-safe) |
-| 7 | yerini aldı - beslemenin önündeki bir modülü asla geri almama (canlı kurulu `versionCode`, "from" sürümüne taban oluşturur), eski bir downgrade planının önyüklemede kendini onarması |
-| 6 | yerini aldı - önyüklemede eski bir `target <= 0` journal'ının kendini onarması (kaldırılmış bir stub'ın bıraktığı baseline 0 artık hiçbir UI veya önyükleme eylemini tetiklemez) |
-| 5 | yerini aldı - engine tarafı güven çıpası hariç tutma (`vdlu/` dizini bir besleme onu taşısa bile yok sayılır), dosya başına 128 MiB / manifest başına 2 MiB tavanları |
-| 4 | yerini aldı - `key_id` allowlist'i, dot-segment/trailing-slash path reddi, boyut sınırları, check-time kilidi |
-| <= 3 | desteklenmiyor - güncel engine'i yeniden-vendor edin |
+| 13 (güncel) | destekleniyor: her `run`/`resume` günlüğün bir bitiş durumunda sona erer (nedeniyle birlikte `ERROR`, `DONE` veya `DEFERRED`), iptal isteği kendi işlemiyle birlikte geçerliliğini yitirir, aynı sürüm ve sürüm düşürme korumaları `current.json` olmadan da geçerlidir |
+| 12 | yerini aldı: uygulanacak bir şeyi olmayan `run` veya `boot` artık günlüğü `DIFFING` durumunda bırakmaz ve başka bir sürecin o anda aldığı kilit asla eski kilit sanılmaz |
+| 11 | yerini aldı: `version`'ı yüklü `versionCode` ile eşit olan bir besleme, canlı ağacın üzerine asla yeniden uygulanmaz (`validate_meta` hem trusted hem hardened profili için "güncel" döndürür), bu yüzden aynı sürümlü bir besleme yeniden hash alıp cihazdaki bir değişikliğin üzerine yazamaz, sürümler değişmezdir ve her zaman `versionCode`'u artırır, bu yüzden aynı sürümlü bir besleme asla meşru bir ileri güncelleme değildir |
+| 10 | yerini aldı: `clear_stale_journal` artık yalnızca boot'ta değil run/resume başında da çalışır, böylece daha yüksek bir `versionCode`'a yeniden flashlanan bir modül yeniden başlatmadan önce eski bir downgrade planını sürdürmez (yeniden başlatma öncesi beslemenin önüne geçme penceresini kapatır) |
+| 9 | yerini aldı: `check` fiili her zaman ayrıştırılabilir JSON döndürür (`busy`/`offline`/`check_failed`, asla boş bir yanıt değil) ve manifest getirme süresini sınırlar, böylece WebUI eşzamanlı bir check sırasında yanıt verir kalır |
+| 8 | yerini aldı: ABI'ye duyarlı plan azaltma (diğer ABI yollarını atar, böylece ABI'ye göre budanmış bir install universal-full ağacını yeniden indirmeyi bırakır, `validate_plan` sonrası saf bir azaltma, cihaz ABI'si saptanamadığında fail-safe) |
+| 7 | yerini aldı: beslemenin önündeki bir modülü asla geri almama (canlı kurulu `versionCode`, "from" sürümüne taban oluşturur), eski bir downgrade planının önyüklemede kendini onarması |
+| 6 | yerini aldı: önyüklemede eski bir `target <= 0` journal'ının kendini onarması (kaldırılmış bir stub'ın bıraktığı baseline 0 artık hiçbir UI veya önyükleme eylemini tetiklemez) |
+| 5 | yerini aldı: engine tarafı güven çıpası hariç tutma (`vdlu/` dizini bir besleme onu taşısa bile yok sayılır), dosya başına 128 MiB / manifest başına 2 MiB tavanları |
+| 4 | yerini aldı: `key_id` allowlist'i, dot-segment/trailing-slash path reddi, boyut sınırları, check-time kilidi |
+| <= 3 | desteklenmiyor: güncel engine'i yeniden-vendor edin |
 
 Engine doğrulamasında veya apply mantığında herhangi bir değişiklik `ENGINE_VERSION`'ı artırır.
 
@@ -110,7 +113,7 @@ zamanlamasını rapor başlığında koordine edin.
 - **Path içermesi.** Her yazma ve silme, `contained()` aracılığıyla `MODULE_DIR` içine sınırlanır: apply,
   delete ve reboot `stage_file`'ın hepsi aynı korumadan geçer. Ağaçtaki sembolik bağlantılar üretici
   tarafından atlanır (asla dışarıdan içerik sızdırmaz).
-- **İki profil, inversiyonla fail-closed.** `trusted` (özel, SSH-sahnelenmiş kaynak), best-effort doğrulamaya
+- **İki profil, inversiyonla fail-closed.** `trusted` (özel, SSH-hazırlanmış kaynak), best-effort doğrulamaya
   **tek** opt-in'dir, **diğer herhangi** bir değer (bir yazım hatası, bir trailing boşluk/CR ya da farklı bir
   büyük/küçük harf dahil) `hardened` olarak ele alınır, burada geçerli bir imza **zorunludur** ve bir
   başarısızlık iptal eder. Her blob'un `sha256`'sı her iki profilde de kontrol edilir.
@@ -132,16 +135,16 @@ zamanlamasını rapor başlığında koordine edin.
 - **Check-time kilidi.** `check`, çalışma dizinini yeniden kurmadan önce mkdir-kilidini alır, böylece eşzamanlı
   bir çalışma onunla yarışamaz.
 - **Staging içermesi.** `stage_file`, canlı apply ilkelleriyle aynı `contained()` korumasına sahiptir, böylece
-  sahnelenmiş bir reboot-hard yol da `MODULE_DIR`'den kaçamaz.
+  hazırlanmış bir reboot-hard yol da `MODULE_DIR`'den kaçamaz.
 - **TLS, güven kökü değil, derinlemesine savunmadır.** Statik curl, Android güven deposuyla mbedTLS kullanır
   (`--capath`, `ca_path` geçersiz kılma), bütünlük güvencesi ed25519 imzasıdır, sertifika kontrolü ikinci bir
   katmandır.
 
 ## Ayrıca bakın
 
-- [`INTERFACES.md`](INTERFACES.md) - değişmez seam sözleşmesi (§5 config, §6 imza, §11 toolchain).
-- [`ENGINE.md`](ENGINE.md) - cihaz tarafı engine ve durum makinesi.
-- [`PRODUCER.md`](PRODUCER.md) - paketleme, imzalama, kanonikleştirme ve anahtar rotasyonu.
+- [`INTERFACES.md`](INTERFACES.md): değişmez seam sözleşmesi (§5 config, §6 imza, §11 toolchain).
+- [`ENGINE.md`](ENGINE.md): cihaz tarafı engine ve durum makinesi.
+- [`PRODUCER.md`](PRODUCER.md): paketleme, imzalama, kanonikleştirme ve anahtar rotasyonu.
 - Wiki: **Security-and-Trust-Model**.
 
 <!-- doc-footer -->

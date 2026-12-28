@@ -37,7 +37,7 @@ Se você quer a visão geral primeiro, veja [[Architecture]]. Para como as atual
 
 Em particular, não há `jq`. O VDLU parseia `manifest.json` com um pequeno flattener estilo gron escrito em `awk`: ele percorre o JSON um caractere por vez e emite uma linha `path<TAB>value` por folha (por exemplo `files/0/sha256<TAB>ab..` ou `version<TAB>6`). O shell então lê essas linhas com `grep` e `cut`. Isso funciona tanto em JSON compacto quanto pretty-printed, e nunca invoca uma ferramenta JSON que não está lá.
 
-O motor depende apenas do que o toybox já traz (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`), do verificador `ed25519-mini` embarcado e, para feeds `https://`, de um pequeno `curl` estático que é buscado e verificado uma única vez. Um feed `file://` não precisa de `curl` nenhum.
+O motor depende apenas do que o toybox já traz (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`, `awk`, `sed`, `grep -o`, `find`, `head -c`, `tail -c`, `wc -c`), do verificador `ed25519-mini` embarcado e, para feeds `https://`, de um pequeno `curl` estático que é buscado e verificado uma única vez. Um feed `file://` não precisa de `curl` nenhum.
 
 ## Os seis comandos
 
@@ -66,7 +66,7 @@ O comando `check` é deliberadamente barato, para que a UI possa lhe dizer que u
 Todo `run` percorre uma máquina de estados fixa, registrada em `journal.json` para que a WebUI (e você) possa acompanhar:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 **DIFF.** O motor busca `manifest.json`, valida cada campo (veja abaixo e [[Security and Trust Model]]) e faz o diff da árvore alvo assinada contra `current.json`, o manifesto da versão já instalada. O resultado é um plano por arquivo gravado em `plan.tsv`: uma linha por arquivo, carregando sua classe, hash alvo, mode e estado de progresso. Arquivos já no hash alvo são marcados para pular.
@@ -91,6 +91,7 @@ As garantias que tornam isso seguro para rodar sem supervisão:
 - **Nada é perdido.** Todo arquivo é salvo em backup para `rollback/<version>/` antes de ser sobrescrito, e as últimas três versões são mantidas. Se um apply falha, os arquivos ao vivo são revertidos do backup, e o módulo nunca é deixado meio aplicado mentindo sobre isso. `apply_live` aborta de imediato se o passo de backup falha, em vez de sobrescrever sem volta.
 - **Tudo é atômico.** O novo conteúdo aterrissa via `rename`/`mv` sobre o alvo, de modo que um leitor sempre vê ou o arquivo antigo ou o novo, nunca uma gravação truncada.
 - **Resumível após um crash ou kill.** Um crash, uma rede perdida ou um reinício no meio deixam um journal válido, e `resume` (ou `boot`) continua da fase registrada. O design assume que será interrompido.
+- **O que acontece antes do reinício é respeitado.** Se um arquivo muda depois de aplicado, porque você o editou ou porque o módulo reescreveu o próprio `module.prop`, ele é mantido e a atualização termina mesmo assim. Um arquivo perdido ou zerado é restaurado. O manifesto fixado tem uma cópia, `target.bak`, e se as duas estiverem danificadas, a mesma versão é baixada de novo do feed assinado e concluída, em vez de ser informada como atualizada.
 - **Degrada de forma limpa.** Um binário faltando, uma rede caída ou um disco cheio produzem um erro claro no stderr e `state:ERROR` no journal, sem corromper o módulo.
 - **A âncora de confiança é excluída (`ENGINE_VERSION` 5).** O motor ignora todo path `vdlu/` em um plano buscado (seu próprio `update.sh`, `vdlu-verify`, os binários `verify/`, o keyring e a config), então um feed nunca pode trocar o verificador ou a chave de assinatura pela rede. A âncora muda apenas por um re-flash assinado completo. Veja [[Security and Trust Model]].
 - **Uma atualização adia enquanto o módulo está ocupado.** Com o opt-in `apply_busy_file` definido para um path absoluto que o módulo host toca durante suas próprias operações (por exemplo um backup em andamento), o APPLY espera enquanto esse path existe, então arquivos nunca são trocados no meio de uma operação. Os blobs já estão buscados, então o próximo trigger aplica sem re-download.
@@ -128,15 +129,15 @@ Todo o estado do motor vive em `$VDLU_DIR` (fora do diretório do módulo), de m
 | Caminho | Papel |
 |---|---|
 | `config` | configurações key=value (source, profile, channel, política de rede, retentativa de boot) |
-| `current.json` | manifesto da versão ativa; esta é a base do diff. Ausente significa nunca atualizado |
-| `target.json` | o manifesto fixado da transação em curso. Sua presença marca uma transação ativa; ele vira `current.json` no `DONE` |
+| `current.json` | manifesto da versão ativa, esta é a base do diff. Ausente significa nunca atualizado |
+| `target.json` | o manifesto fixado da transação em curso. Sua presença marca uma transação ativa, ele vira `current.json` no `DONE` |
 | `plan.tsv` / `plan.del` | o plano por arquivo e o progresso, e a lista de caminhos a deletar |
 | `journal.json` | progresso para a WebUI, reescrito a cada mudança de estado |
-| `blobs/<sha256>` | cache de conteúdo original verificado e descomprimido |
-| `rollback/<version>/<path>` | backups de arquivos sobrescritos; as últimas três versões são mantidas |
+| `blobs/<sha256>` | cache de conteúdo original verificado e descomprimido, esvaziado quando a transação termina |
+| `rollback/<version>/<path>` | backups de arquivos sobrescritos, as últimas três versões são mantidas |
 | `staged/<path>.vdlu-new` | um arquivo de classe reboot aguardando a troca no boot |
 | `lock.d/` | o lock de mkdir |
-| `tools/<abi>/curl` | o curl estático buscado e verificado; persiste entre atualizações |
+| `tools/<abi>/curl` | o curl estático buscado e verificado, persiste entre atualizações |
 | `cancel` | um pedido de cancelamento |
 
 ## Veja também

@@ -73,12 +73,12 @@ O manifesto é a descrição completa de um release: todo arquivo na árvore alv
 |---|---|
 | `schema` | Versão do formato do próprio manifesto (atualmente `1`). |
 | `module` | O id do módulo. O dispositivo rejeita o manifesto se ele não corresponde ao seu próprio id de módulo, de modo que um feed validamente assinado para um módulo diferente não pode ser servido em seu lugar. |
-| `version` | Versão inteira. O motor atualiza apenas para frente; um feed mais antigo que o dispositivo é um estado benigno de "ahead", não um erro. |
+| `version` | Versão inteira. O motor atualiza apenas para frente, um feed mais antigo que o dispositivo é um estado benigno de "ahead", não um erro. |
 | `version_name` | String de versão legível por humanos (por exemplo `v106`). |
 | `built` | Timestamp de build ISO 8601. Respeita `SOURCE_DATE_EPOCH` para reprodutibilidade. |
 | `engine_min` | A versão mínima do motor necessária para aplicar este manifesto. |
 | `channel` | Canal de release (por exemplo `stable`). |
-| `key_id` | Qual chave no keyring do dispositivo assinou este manifesto. Seleciona a chave pública para verificação, e deve estar na lista de permissão de atualização de módulo do motor (veja [[Security and Trust Model]]); uma chave meramente presente no keyring mas não na lista de permissão é rejeitada antes de sua pubkey ser carregada. |
+| `key_id` | Qual chave no keyring do dispositivo assinou este manifesto. Seleciona a chave pública para verificação, e deve estar na lista de permissão de atualização de módulo do motor (veja [[Security and Trust Model]]), uma chave meramente presente no keyring mas não na lista de permissão é rejeitada antes de sua pubkey ser carregada. |
 | `files[]` | A árvore alvo **completa** (não um diff). Cada entrada: `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`). |
 | `delete[]` | Caminhos presentes no release anterior mas sumidos agora, para o dispositivo remover. |
 | `sig` | A assinatura ed25519, base64. Veja a canonicalização abaixo. |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 A remoção é um punhado de expansões de parâmetro POSIX, idênticas no assinador e no verificador, sem `sed` e sem `jq`:
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Passo 3: assinar o hash disso.** A mensagem assinada/verificada é o **sha256 hex** (64 caracteres ASCII, sem newline) da forma canônica. O ed25519 assina esse hex.
@@ -156,12 +158,12 @@ O feed carrega **apenas o conteúdo próprio do módulo**. Um conjunto fixo de c
 | Excluído | Por que |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (a raiz de confiança: chaves públicas brutas + o binário verificador) | **Esta é a razão de segurança central.** O âncora de confiança é **flash-only**. Se o keyring ou o verificador fossem entregáveis por feed, um manifesto poderia sobrescrever exatamente a coisa que o valida. Mantê-los fora do fio significa que um manifesto nunca pode reescrever o âncora de confiança no dispositivo. Como uma segunda guarda, independente (`ENGINE_VERSION` 5), o engine também **ignora** todo path `vdlu/` em um plano buscado, então mesmo um feed que os carrega não pode tocar o âncora. |
-| `vdlu/baseline.json` | É uma cópia do manifesto assinado (o seed de instalação); empacotá-lo seria um loop de auto-referência. |
+| `vdlu/baseline.json` | É uma cópia do manifesto assinado (o seed de instalação), empacotá-lo seria um loop de auto-referência. |
 | `.vd/` infraestrutura de flash | Scaffolding de flash-gate que vem no zip, nunca aplicado ao vivo. |
 | `update.json`, `update-mmrl.json` | Seu size/sha são preenchidos pelo CI *depois* que os zips são construídos, então a cópia enviada difere de qualquer cópia de feed. Alimentá-los causaria um fetch fantasma de arquivo único na primeira autoatualização de toda instalação, e eles são vestigiais no dispositivo de qualquer forma (o manager lê o JSON de update remoto bruto). |
-| `META-INF/`, `customize.sh` (scaffolding do instalador) | Consumidos pelo manager no momento do **flash** e não mantidos no módulo instalado. Eles não são conteúdo do VDLU; servi-los desperdiça blobs e, se um algum dia mudasse entre versões, ele seria gravado como um arquivo de instalador no diretório do módulo ao vivo. |
+| `META-INF/`, `customize.sh` (scaffolding do instalador) | Consumidos pelo manager no momento do **flash** e não mantidos no módulo instalado. Eles não são conteúdo do VDLU, servi-los desperdiça blobs e, se um algum dia mudasse entre versões, ele seria gravado como um arquivo de instalador no diretório do módulo ao vivo. |
 | Companheiros `.sha256` por arquivo | Eles pertencem apenas ao zip flashável, ficam obsoletos depois de uma atualização incremental e dobrariam o manifesto. |
-| Arquivos de dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Nunca enviados ao dispositivo; servi-los desperdiça blobs e agita o manifesto assinado a cada edição de doc. |
+| Arquivos de dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Nunca enviados ao dispositivo, servi-los desperdiça blobs e agita o manifesto assinado a cada edição de doc. |
 
 O raciocínio por trás da exclusão da raiz de confiança é expandido em [[Security and Trust Model]].
 

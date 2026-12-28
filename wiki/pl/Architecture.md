@@ -87,7 +87,7 @@ Pełny układ pole po polu znajduje się w [[Feed Format]].
 Każda transakcja jest odporna na awarie, ponieważ jej postęp znajduje się w dzienniku (`journal.json`), a przypięty cel transakcji w toku znajduje się w `target.json`. Maszyna stanów działa w ustalonej kolejności:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
@@ -98,8 +98,8 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT |
 | `APPLYING` / `APPLIED_LIVE` | Zapisywanie plików / wszystkie żywe pliki zapisane |
 | `PENDING_REBOOT` | Plik klasy reboot jest zetapowany, czeka na podmianę przy rozruchu |
 | `DONE` | Ponowne obliczenie skrótu wszystkiego się zgodziło; `current.json` awansowany |
-| `ERROR` | Twarde niepowodzenie; moduł pozostawiony nieuszkodzony, żywe pliki przywrócone z `rollback/` |
-| `DEFERRED` | Pobieranie wstrzymane przez politykę sieciową; plan trwa, wznawia się później |
+| `ERROR` | Twarde niepowodzenie, moduł pozostawiony nieuszkodzony, żywe pliki przywrócone z `rollback/` |
+| `DEFERRED` | Pobieranie wstrzymane przez politykę sieciową, plan trwa, wznawia się później |
 
 `DONE` jest osiągane **tylko** po tym, jak ponowne obliczenie skrótu wszystkiego się zgadza, więc dziennik nigdy nie twierdzi, że połowicznie zastosowana aktualizacja jest kompletna. Awaria, zerwana sieć lub ponowne uruchomienie w połowie pozostawiają wznawialny dziennik, a `update.sh resume` (lub `boot`) podejmuje pracę od bieżącej fazy. Zobacz [[Engine]], aby poznać zestaw poleceń i pliki stanu na urządzeniu.
 

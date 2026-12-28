@@ -110,6 +110,8 @@ Staging hanyalah separuh dari rasa bebas-reboot. Separuh lainnya adalah bahwa pe
 
 Dengan kata lain, sebuah `.so` yang di-stage tidak menghabiskan biaya apa pun bagi pengguna selain reboot yang toh akan mereka lakukan. Mereka tidak harus men-tap apa pun untuk kedua kalinya.
 
+Dengan `auto_on_reboot=0` modul tidak mencari pembaruan saat boot, tetapi penukaran yang sudah disiapkan tetap diselesaikan: pengguna yang meminta pembaruan itu, dan jika tidak, berkasnya akan menunggu selamanya.
+
 ## Offline saat boot, tanpa menguras baterai
 
 Terkadang `boot` ingin memeriksa feed tetapi perangkat belum punya jaringan. VDLU dapat menunggunya, dengan sabar dan murah, dikendalikan oleh `boot_retry_minutes` (0 mematikannya). Menunggu itu sengaja hemat baterai:

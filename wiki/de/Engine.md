@@ -37,7 +37,7 @@ Wenn du zuerst das große Bild möchtest, siehe [[Architecture]]. Für die Art, 
 
 Insbesondere gibt es kein `jq`. VDLU parst `manifest.json` mit einem kleinen gron-artigen Flattener, geschrieben in `awk`: er geht das JSON Zeichen für Zeichen durch und gibt eine `path<TAB>value`-Zeile pro Blatt aus (zum Beispiel `files/0/sha256<TAB>ab..` oder `version<TAB>6`). Die Shell liest diese Zeilen dann mit `grep` und `cut`. Das funktioniert sowohl bei kompaktem als auch bei hübsch formatiertem JSON, und es ruft nie ein JSON-Werkzeug auf, das nicht da ist.
 
-Die Engine hängt nur von dem ab, was toybox ohnehin mitbringt (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`), vom eingebetteten `ed25519-mini`-Verifizierer und, für `https://`-Feeds, von einem kleinen statischen `curl`, das einmal geladen und verifiziert wird. Ein `file://`-Feed braucht überhaupt kein `curl`.
+Die Engine hängt nur von dem ab, was toybox ohnehin mitbringt (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`, `awk`, `sed`, `grep -o`, `find`, `head -c`, `tail -c`, `wc -c`), vom eingebetteten `ed25519-mini`-Verifizierer und, für `https://`-Feeds, von einem kleinen statischen `curl`, das einmal geladen und verifiziert wird. Ein `file://`-Feed braucht überhaupt kein `curl`.
 
 ## Die sechs Befehle
 
@@ -53,9 +53,9 @@ Exit-Code `0` bedeutet Erfolg. Jeder andere Code bedeutet einen Fehler, mit dem 
 | Befehl | Was er tut |
 |---|---|
 | `check` | Schreibgeschütztes Diff. Lädt das Manifest, vergleicht es mit dem Installierten und gibt eine einzeilige JSON-Zusammenfassung aus: `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`. Ändert nichts auf der Platte. Ist das Gerät neuer als der Feed (ein blockiertes Downgrade), meldet es `{"update":false,"ahead":true,...}` mit Exit `0`, kein Fehler. |
-| `run` | Der volle Live-Zyklus: DIFF, FETCH, APPLY, COMMIT. Wendet jede Live-Datei sofort an und inszeniert die wenigen Dateien der Reboot-Klasse. Respektiert `cancel`. Schreibt den Fortschritt nach `journal.json`. |
-| `resume` | Setzt eine unterbrochene Transaktion fort, beginnend bei der Phase, in der sie war. Idempotent. Es tauscht **keine** inszenierte `.so` (das ist `boot` vorbehalten). |
-| `boot` | Der Pre-Zygote-Pfad. Führt ein `resume` aus und tauscht dann alle inszenierten `*.vdlu-new`-Dateien an ihren Platz, womit `PENDING_REBOOT` zu `DONE` geschlossen wird. Gibt es keine ausstehende Transaktion, läuft ein frischer Zyklus und wendet alles an, einschließlich der `.so`, in diesem einen Boot. |
+| `run` | Der volle Live-Zyklus: DIFF, FETCH, APPLY, COMMIT. Wendet jede Live-Datei sofort an und stellt die wenigen Dateien der Reboot-Klasse bereit. Respektiert `cancel`. Schreibt den Fortschritt nach `journal.json`. |
+| `resume` | Setzt eine unterbrochene Transaktion fort, beginnend bei der Phase, in der sie war. Idempotent. Es tauscht **keine** bereitgestellte `.so` (das ist `boot` vorbehalten). |
+| `boot` | Der Pre-Zygote-Pfad. Führt ein `resume` aus und tauscht dann alle bereitgestellten `*.vdlu-new`-Dateien an ihren Platz, womit `PENDING_REBOOT` zu `DONE` geschlossen wird. Gibt es keine ausstehende Transaktion, läuft ein frischer Zyklus und wendet alles an, einschließlich der `.so`, in diesem einen Boot. |
 | `status` | Gibt `journal.json` aus, oder `{"state":"idle"}`, wenn nichts im Gange ist. |
 | `cancel` | Erstellt einen `cancel`-Marker. Ein laufender `run` stoppt sauber am nächsten sicheren Punkt. |
 
@@ -66,7 +66,7 @@ Der `check`-Befehl ist bewusst billig, damit die UI dir in jedem Netzwerk sagen 
 Jeder `run` durchläuft einen festen Zustandsautomaten, aufgezeichnet in `journal.json`, sodass die WebUI (und du) ihn beobachten können:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 **DIFF.** Die Engine lädt `manifest.json`, validiert jedes Feld (siehe unten und [[Security and Trust Model]]) und vergleicht den signierten Zielbaum mit `current.json`, dem Manifest der bereits installierten Version. Das Ergebnis ist ein Plan pro Datei, geschrieben nach `plan.tsv`: eine Zeile pro Datei, die ihre Klasse, den Ziel-Hash, den Modus und den Fortschrittszustand trägt. Dateien, die bereits den Ziel-Hash haben, werden zum Überspringen markiert.
@@ -81,16 +81,17 @@ Das Fetch wird durch die Netzwerkrichtlinie gesteuert: ein Feed kann auf nur WLA
 - `reboot`-Dateien (eine `.so`, ein `/system`-Overlay, eine `sepolicy.rule`): materialisieren nach `staged/<path>.vdlu-new`. Der Live-Inode wird hier nie berührt. Siehe [[Reboot Handling]].
 - Löschungen: sichern, dann entfernen. Löschungen werden erst ganz am Ende angewendet, bei einem sauberen `DONE`, nie während ein Neustart noch aussteht.
 
-**COMMIT.** Die Engine hasht jede berührte Live- und Soft-Datei erneut. Nur wenn alle übereinstimmen, schreibt sie `current.json` und macht die neue Version zur Diff-Basis. Wurde eine Datei der Reboot-Klasse inszeniert, wird der Zustand `PENDING_REBOOT` statt `DONE`, und der Tausch und die abschließende erneute Prüfung geschehen später unter dem `boot`-Befehl.
+**COMMIT.** Die Engine hasht jede berührte Live- und Soft-Datei erneut. Nur wenn alle übereinstimmen, schreibt sie `current.json` und macht die neue Version zur Diff-Basis. Wurde eine Datei der Reboot-Klasse bereitgestellt, wird der Zustand `PENDING_REBOOT` statt `DONE`, und der Tausch und die abschließende erneute Prüfung geschehen später unter dem `boot`-Befehl.
 
 ## Ausfallsicher durch Konstruktion
 
 Die Garantien, die den unbeaufsichtigten Betrieb sicher machen:
 
-- **Nichts wird als `DONE` markiert ohne ein passendes erneutes Hashen.** `DONE` wird erst erreicht, nachdem jede angewendete Datei zurückgelesen und ihr SHA-256 mit dem Manifest verglichen wurde. Eine inszenierte Reboot-Datei erzwingt `PENDING_REBOOT`, nie ein falsches `DONE`.
+- **Nichts wird als `DONE` markiert ohne ein passendes erneutes Hashen.** `DONE` wird erst erreicht, nachdem jede angewendete Datei zurückgelesen und ihr SHA-256 mit dem Manifest verglichen wurde. Eine bereitgestellte Reboot-Datei erzwingt `PENDING_REBOOT`, nie ein falsches `DONE`.
 - **Nichts geht verloren.** Jede Datei wird nach `rollback/<version>/` gesichert, bevor sie überschrieben wird, und die letzten drei Versionen werden aufbewahrt. Schlägt ein Apply fehl, werden die Live-Dateien aus dem Backup zurückgesetzt, und das Modul wird nie halb angewendet gelassen, während es darüber lügt. `apply_live` bricht sofort ab, wenn der Backup-Schritt fehlschlägt, statt ohne Rückweg zu überschreiben.
 - **Alles ist atomar.** Neuer Inhalt landet über `rename`/`mv` über dem Ziel, sodass ein Leser je entweder die alte oder die neue Datei sieht, nie einen abgeschnittenen Schreibvorgang.
 - **Wiederaufnehmbar nach einem Absturz oder Abwürgen.** Ein Absturz, ein verlorenes Netz oder ein Neustart auf halbem Weg hinterlässt ein gültiges Journal, und `resume` (oder `boot`) setzt bei der aufgezeichneten Phase fort. Das Design nimmt an, dass es unterbrochen wird.
+- **Was vor dem Neustart passiert, wird respektiert.** Ändert sich eine Datei nach dem Anwenden, weil du sie bearbeitet hast oder das Modul seine eigene `module.prop` neu geschrieben hat, bleibt sie erhalten und das Update wird trotzdem abgeschlossen. Eine verlorene oder genullte Datei wird wiederhergestellt. Das fixierte Manifest hat eine Kopie, `target.bak`, und wenn beide beschädigt sind, wird dieselbe Version erneut aus dem signierten Feed geholt und fertiggestellt, statt als aktuell gemeldet zu werden.
 - **Degradiert sauber.** Ein fehlendes Binary, ein ausgefallenes Netz oder eine volle Platte erzeugt einen klaren Fehler auf stderr und `state:ERROR` im Journal, ohne das Modul zu beschädigen.
 - **Der Vertrauensanker ist ausgeschlossen (`ENGINE_VERSION` 5).** Die Engine ignoriert jeden `vdlu/`-Pfad in einem geholten Plan (ihr eigenes `update.sh`, `vdlu-verify`, die `verify/`-Binaries, den Keyring und die Konfig), sodass ein Feed den Verifizierer oder den Signaturschlüssel niemals über die Leitung tauschen kann. Der Anker ändert sich nur durch ein vollständiges signiertes Re-Flash. Siehe [[Security and Trust Model]].
 - **Ein Update verschiebt sich, während das Modul beschäftigt ist.** Mit dem optionalen `apply_busy_file`, gesetzt auf einen absoluten Pfad, den das Host-Modul während seiner eigenen Operationen berührt (zum Beispiel ein laufendes Backup), wartet APPLY, solange dieser Pfad existiert, sodass Dateien nie mitten in einer Operation getauscht werden. Die Blobs sind bereits geholt, sodass der nächste Trigger ohne erneuten Download anwendet.
@@ -128,20 +129,20 @@ Der gesamte Zustand der Engine lebt in `$VDLU_DIR` (außerhalb des Modulverzeich
 | Pfad | Rolle |
 |---|---|
 | `config` | key=value-Einstellungen (Quelle, Profil, Kanal, Netzwerkrichtlinie, Boot-Retry) |
-| `current.json` | Manifest der aktiven Version; dies ist die Diff-Basis. Abwesend bedeutet nie aktualisiert |
-| `target.json` | das fixierte Manifest der laufenden Transaktion. Seine Anwesenheit markiert eine aktive Transaktion; es wird bei `DONE` zu `current.json` |
+| `current.json` | Manifest der aktiven Version, dies ist die Diff-Basis. Abwesend bedeutet nie aktualisiert |
+| `target.json` | das fixierte Manifest der laufenden Transaktion. Seine Anwesenheit markiert eine aktive Transaktion, es wird bei `DONE` zu `current.json` |
 | `plan.tsv` / `plan.del` | der Plan und Fortschritt pro Datei, und die Liste der zu löschenden Pfade |
 | `journal.json` | Fortschritt für die WebUI, bei jeder Zustandsänderung neu geschrieben |
-| `blobs/<sha256>` | Cache verifizierten, dekomprimierten Originalinhalts |
-| `rollback/<version>/<path>` | Backups überschriebener Dateien; die letzten drei Versionen werden aufbewahrt |
+| `blobs/<sha256>` | Cache verifizierten, dekomprimierten Originalinhalts, wird geleert, sobald die Transaktion abgeschlossen ist |
+| `rollback/<version>/<path>` | Backups überschriebener Dateien, die letzten drei Versionen werden aufbewahrt |
 | `staged/<path>.vdlu-new` | eine Datei der Reboot-Klasse, die auf den Boot-Tausch wartet |
 | `lock.d/` | der mkdir-Lock |
-| `tools/<abi>/curl` | das geladene, verifizierte statische curl; bleibt über Updates hinweg bestehen |
+| `tools/<abi>/curl` | das geladene, verifizierte statische curl, bleibt über Updates hinweg bestehen |
 | `cancel` | eine Abbruchanforderung |
 
 ## Siehe auch
 
-- [[Reboot Handling]]: wie das Klassensystem die meisten Updates neustartfrei hält, und wie eine inszenierte `.so` pre-zygote getauscht wird.
+- [[Reboot Handling]]: wie das Klassensystem die meisten Updates neustartfrei hält, und wie eine bereitgestellte `.so` pre-zygote getauscht wird.
 - [[Security and Trust Model]]: die zwei Profile, Fail-closed-Validierung und die Roh-Schlüssel-ed25519-Kette.
 - [[Feed Format]]: das Manifest und die inhaltsadressierten Blobs, die die Engine konsumiert.
 - [[Architecture]]: wie Engine, Producer und WebUI zusammenpassen.

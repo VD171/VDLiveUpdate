@@ -38,9 +38,9 @@ Konvergenz: `INTERFACES.md` §9 (WEBUI<->ENGINE), §4 (journal.json), §5 (confi
 
 | Datei | Was |
 |---|---|
-| `vdlu.js` | die Komponente - exponiert `window.VDLU` |
+| `vdlu.js` | die Komponente: exponiert `window.VDLU` |
 | `vdlu.css` | Fortschritts-Toast, Reboot-Banner, "Updates"-Tab (Dark Theme, erbt die Variablen des Hosts) |
-| `demo.html` | eigenständige Seite mit einem gemockten `ksu.exec` - öffnet in einem Browser, kein Gerät |
+| `demo.html` | eigenständige Seite mit einem gemockten `ksu.exec`, öffnet in einem Browser, kein Gerät |
 
 ## Integration in das Host-`index.html`
 
@@ -94,8 +94,8 @@ WebUI sprechen.
 | Funktion | Tut |
 |---|---|
 | `init(opts)` | konfiguriert (siehe oben). Gibt `window.VDLU` zurück. |
-| `onWebUIOpen()` | beim Laden aufrufen: zeigt das Banner, wenn `reboot_pending`; bietet **Resume** an, wenn es eine nicht-terminale Transaktion gibt; mit `auto_on_webui_open=1` führt es ein **STILLES Auto-Update** aus (zuerst ein lautloser `check()`; feuert `run`+persistenten Toast nur, wenn `update && fetch>0` - aktuell/voraus = Inline-Ergebnis im Panel, kein Toast). |
-| `mountUpdatesPanel(el)` | rendert den "Updates"-Tab innerhalb `el` (String-ID oder Element): **Check for update**, **Update now**, die `auto_on_webui_open`/`auto_on_reboot`-Toggles, die Boot-Retry-Felder, das **Network**-Select (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) und die `source`/`channel`/`profile`-Felder. |
+| `onWebUIOpen()` | beim Laden aufrufen: zeigt das Banner, wenn `reboot_pending`, bietet **Resume** an, wenn es eine nicht-terminale Transaktion gibt, mit `auto_on_webui_open=1` führt es ein **STILLES Auto-Update** aus (zuerst ein lautloser `check()`, feuert `run`+persistenten Toast nur, wenn `update && fetch>0`, sonst aktuell/voraus = Inline-Ergebnis im Panel, kein Toast). |
+| `mountUpdatesPanel(el)` | rendert den "Updates"-Tab innerhalb `el` (String-ID oder Element): **Check for update**, **Update now**, die `auto_on_webui_open`/`auto_on_reboot`/`silent_update`-Toggles, die Boot-Retry-Felder, das **Network**-Select (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) und die `source`/`channel`/`profile`-Felder. |
 | `check()` | führt `update.sh check` aus; `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | feuert `run` im Hintergrund + einen Fortschritts-Toast mit **Cancel**. |
 | `cancel()` | erzeugt `$VDLU_DIR/cancel` (die Engine stoppt am sicheren Punkt). |
@@ -108,13 +108,13 @@ leeres `<div>`).
 
 ### Der Zustandsfluss, den der Toast widerspiegelt (journal.json, §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` jederzeit. Der
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` jederzeit. Der
 Toast zeigt **einen Balken + `phase done/total · current · bytes`**. Terminale:
-- **`DONE`** → grüner Toast "v&lt;target&gt; applied".
-- **`PENDING_REBOOT`** (oder `reboot_pending=true`) → grüner Toast + **persistentes Banner** "⚠️ Reboot to
-  activate the new `.so` (vX)".
+- **`DONE`** → grüner Toast "v&lt;target&gt; angewendet · alles überprüft".
+- **`PENDING_REBOOT`** → grüner Toast + **persistentes Banner** "⚠️ Reboot to
+  activate the new `.so` (vX)". Das "x" schließt es für diese Version, und mit `silent_update=1` erscheint es nie.
 - **`ERROR`** → roter Toast mit dem Grund (`journal.error`/stderr). Täuscht nie Erfolg vor.
-- **Cancelled** → "cancelled - N/M, resumable" + ein **Resume**-Button.
+- **Cancelled** → `Abgebrochen · N/M angewendet · fortsetzbar` + ein **Resume**-Button.
 
 ## Die Demo ausführen
 
@@ -146,12 +146,12 @@ Ein neues Widget-Feature wird hier geboren und fließt per Re-Vendor nach unten,
 Drift (es ist in der Praxis passiert: eine eingebettete Kopie fiel zurück und es fehlten `net_policy`, der `DEFERRED`-
 Toast und die `boot_retry`-Felder).
 
-Wächter: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) findet jede Kopie im Quellbaum und flaggt
+Wächter: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) findet jede Kopie im Quellbaum und flaggt
 die, die von der kanonischen abweichen (nur `vdlu.js`/`vdlu.css`, das Keyring ist "verifizieren, nicht kopieren").
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 Das Keyring (`keyring/<id>.pub` RAW 32B) und die Engine (`vdlu/update.sh`) haben ihre eigene Re-Vendor-

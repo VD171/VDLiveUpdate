@@ -86,10 +86,10 @@ producer/vdlu-keygen <id> ./keys
 
 يُخرج هذا ثلاثة ملفات:
 
-- `<id>.pem` - المفتاح الخاص. أبقِه بعيدًا عن كل جهاز وخارج أي دفع إلى مستودع
+- `<id>.pem`: المفتاح الخاص. أبقِه بعيدًا عن كل جهاز وخارج أي دفع إلى مستودع
   أو سرّ CI.
-- `<id>.pub` - المفتاح العام PEM. جانب الحاسوب فقط (يستخدمه `vdlu-sign`).
-- `<id>.pub.raw` - المفتاح العام الخام بحجم 32 بايت، لـ keyring الجهاز.
+- `<id>.pub`: المفتاح العام PEM. جانب الحاسوب فقط (يستخدمه `vdlu-sign`).
+- `<id>.pub.raw`: المفتاح العام الخام بحجم 32 بايت، لـ keyring الجهاز.
 
 انظر [[Security and Trust Model]] لسبب أهمية الفصل.
 
@@ -135,7 +135,20 @@ pubkey_dir=keyring
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
-sh "$MODDIR/vdlu/update.sh" boot
+export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
+[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+# auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
+# always swapped in, or they would wait forever. A failed update waits for the user.
+pending=0
+grep '"reboot_pending":true' "$VDLU_DIR/journal.json" 2>/dev/null | grep -qv '"state":"ERROR"' && pending=1
+if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
+	sh "$MODDIR/vdlu/update.sh" boot &
+	engine=$!
+	# Staged files must land before zygote and need no network: wait for them, but never more than 6 s, because every
+	# module shares the time the manager allows here. Any other boot may wait for the network, so it is not waited for.
+	n=0
+	while [ "$pending" = 1 ] && kill -0 "$engine" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.1; n=$((n + 1)); done
+fi
 ```
 
 **عند فتح WebUI** (`auto_on_webui_open`): اربط لوحة Updates الجاهزة في
@@ -190,6 +203,25 @@ cp ./seed/manifest.json <module>/vdlu/baseline.json
 
 إنها غير قاتلة إن غابت: يبدأ الجهاز ببساطة من الإصدار `0` عند
 أول تحديث.
+
+## 8. التنظيف عند إلغاء التثبيت
+
+يقع مجلد الحالة خارج الوحدة، لذلك لا يحذفه المدير مع الوحدة. من دون تنظيف تبقى نسخ rollback وذاكرة التنزيل المؤقتة و journal على الجهاز، وأي تثبيت لاحق سيعدّ هذا الـ journal خاصًا به. أضف هذا إلى `uninstall.sh`:
+
+```sh
+VDLU_DIR=/data/adb/<module>/vdlu
+case "${VDLU_DIR:-}" in
+  /data/adb/?*/vdlu)
+    if [ -d "$VDLU_DIR" ] && [ ! -L "$VDLU_DIR" ]; then
+      for _v in "$VDLU_DIR"/* "$VDLU_DIR"/.[!.]* "$VDLU_DIR"/..?*; do
+        [ -e "$_v" ] || [ -L "$_v" ] || continue
+        [ "${_v##*/}" = config ] || rm -rf "$_v"
+      done
+    fi ;;
+esac
+```
+
+يحفظ `config` اختيارات المستخدم، ولذلك هو الشيء الوحيد الذي يبقى.
 
 ---
 

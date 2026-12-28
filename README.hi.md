@@ -137,7 +137,7 @@ VDLiveUpdate एक स्वतंत्र, अनौपचारिक पर
 "Android" Google LLC का ट्रेडमार्क है, "KernelSU", "Magisk" और "APatch" अपने-अपने लेखकों के चिह्न हैं।
 VDLU पूरी तरह आपके डिवाइस पर और आपके अपने रिलीज़ होस्ट पर चलता है।
 
-## Tags
+## टैग
 
 `VDLU` `flashless-update` `incremental-update` `KernelSU` `Magisk` `APatch` `module-update` `ed25519` `content-addressed` `OTA` `self-update` `Android` `VDLiveUpdate`
 

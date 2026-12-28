@@ -51,8 +51,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 Il écrit deux choses dans `<out_dir>` :
 
-- `manifest.json` - la description complète de l'arborescence cible (chaque fichier avec son `sha256`, `size`, `mode`, encodage et classe de redémarrage), encore **non signée** (les champs `key_id` et `sig` sont des espaces réservés vides).
-- `blobs/<sha256>` (ou `blobs/<sha256>.gz`) - un blob par contenu de fichier distinct.
+- `manifest.json` : la description complète de l'arborescence cible (chaque fichier avec son `sha256`, `size`, `mode`, encodage et classe de redémarrage), encore **non signée** (les champs `key_id` et `sig` sont des espaces réservés vides).
+- `blobs/<sha256>` (ou `blobs/<sha256>.gz`) : un blob par contenu de fichier distinct.
 
 ### Adressé par contenu et déduplication
 

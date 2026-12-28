@@ -51,8 +51,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 `<out_dir>` içine iki şey yazar:
 
-- `manifest.json` - hedef ağacın tam açıklaması (her dosya `sha256`'sı, `size`'ı, `mode`'u, kodlaması ve yeniden başlatma sınıfı ile), hâlâ **imzasız** (`key_id` ve `sig` alanları boş yer tutuculardır).
-- `blobs/<sha256>` (veya `blobs/<sha256>.gz`) - farklı dosya içeriği başına bir blob.
+- `manifest.json`: hedef ağacın tam açıklaması (her dosya `sha256`'sı, `size`'ı, `mode`'u, kodlaması ve yeniden başlatma sınıfı ile), hâlâ **imzasız** (`key_id` ve `sig` alanları boş yer tutuculardır).
+- `blobs/<sha256>` (veya `blobs/<sha256>.gz`): farklı dosya içeriği başına bir blob.
 
 ### İçerik adresli ve tekilleştiren
 

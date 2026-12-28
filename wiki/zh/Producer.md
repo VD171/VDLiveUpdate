@@ -51,8 +51,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 它向 `<out_dir>` 写入两样东西：
 
-- `manifest.json` - 目标目录树的完整描述（每个文件带其 `sha256`、`size`、`mode`、编码和 reboot class），仍是**未签名的**（`key_id` 和 `sig` 字段是空占位符）。
-- `blobs/<sha256>`（或 `blobs/<sha256>.gz`）- 每份不同的文件内容一个 blob。
+- `manifest.json`：目标目录树的完整描述（每个文件带其 `sha256`、`size`、`mode`、编码和 reboot class），仍是**未签名的**（`key_id` 和 `sig` 字段是空占位符）。
+- `blobs/<sha256>`（或 `blobs/<sha256>.gz`）：每份不同的文件内容一个 blob。
 
 ### 按内容寻址且去重
 

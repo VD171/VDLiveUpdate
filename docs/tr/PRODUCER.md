@@ -37,7 +37,7 @@ Bir modül için içerik-adresli teslimatı (manifest + blob'lar) oluşturur ve 
 | `producer/vdlu-pack` | PC / CI | python3 | nihai modül ağacını dolaş -> `manifest.json` + `blobs/` |
 | `producer/vdlu-keygen` | PC | sh + openssl | ed25519 anahtar çifti (`<id>.pem` priv, `<id>.pub` PEM, ince keyring için `<id>.pub.raw` RAW 32B) |
 | `producer/vdlu-sign` | PC | sh + openssl | bir manifeste yerinde `key_id` + `sig` enjekte et |
-| `engine/vdlu-verify` | **cihaz** | sh + ed25519-mini | `sig`'i gömülü ed25519-mini aracılığıyla doğrula; keyring = RAW 32B pubkey (cihazda openssl YOK) |
+| `engine/vdlu-verify` | **cihaz** | sh + ed25519-mini | `sig`'i gömülü ed25519-mini aracılığıyla doğrula, keyring = RAW 32B pubkey (cihazda openssl YOK) |
 
 ## Boru hattı
 
@@ -76,7 +76,7 @@ Yoldan türetilir (INTERFACES §3). Yalnızca varsayılanlar, bir yol kuralı as
 
 | class | neyle eşleşir | uygulanışı |
 |---|---|---|
-| `reboot` | `system/**`, `zygisk/**/*.so`, `*.rule` | sahnelenmiş `.vdlu-new`, boot'ta swap |
+| `reboot` | `system/**`, `zygisk/**/*.so`, `*.rule` | hazırlanmış `.vdlu-new`, boot'ta swap |
 | `soft` | kök `service.sh` / `post-fs-data.sh` / `boot-completed.sh` | canlı yazılır, sonraki boot'ta çalışır |
 | `live` | diğer her şey (webroot, bin, lib, confs, module.prop, ...) | canlı yazılır, atomik |
 
@@ -116,11 +116,13 @@ dönüşümüdür, bir JSON yeniden-serileştirmesi değil, böylece cihazda bir
 POSIX sh'de kaldırma (her iki araçta da aynı işlev, `sed`/`jq` yok):
 
 ```sh
-# $1 = full manifest text (trailing newline already stripped by $(cat ...))
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 `key_id`, kanonik formun bir parçasıdır (yalnızca `sig` soyulur), `vdlu-sign`, `key_id`'yi hash'lemeden **önce** ayarlar.
@@ -141,7 +143,7 @@ Python onu `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` sonra sh
   **`.pub.raw`'u (32B)** gönderir, asla `.pub` PEM'ini (113B) değil: PEM yalnızca PC tarafıdır ve `ed25519-mini` onu okuyamaz.
 
 Güven modeli (INTERFACES §6): `profile=hardened` (public) verify'ı zorunlu kılar. Başarısız
-ya da eksik bir imza güncellemeyi iptal eder. `profile=trusted` (private, SSH-sahnelenmiş kaynak) verify'ı
+ya da eksik bir imza güncellemeyi iptal eder. `profile=trusted` (private, SSH-hazırlanmış kaynak) verify'ı
 en iyi çaba olarak ele alır, ama her blob'un sha256'sı yine de kontrol edilir.
 
 ## Keyring + rotasyon

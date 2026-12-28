@@ -44,14 +44,17 @@ değil, **yeniden-vendor** edilmesi beklenir.
 
 | ENGINE_VERSION | durum |
 |---|---|
-| 10 (güncel) | destekleniyor - `clear_stale_journal` artık yalnızca boot'ta değil run/resume başında da çalışır, böylece daha yüksek bir `versionCode`'a yeniden flashlanan bir modül yeniden başlatmadan önce eski bir downgrade planını sürdürmez (yeniden başlatma öncesi beslemenin önüne geçme penceresini kapatır) |
-| 9 | yerini aldı - `check` fiili her zaman ayrıştırılabilir JSON döndürür (`busy`/`offline`/`check_failed`, asla boş bir yanıt değil) ve manifest getirme süresini sınırlar, böylece WebUI eşzamanlı bir check sırasında yanıt verir kalır |
-| 8 | yerini aldı - ABI'ye duyarlı plan azaltma (diğer ABI yollarını atar, böylece ABI'ye göre budanmış bir install universal-full ağacını yeniden indirmeyi bırakır, `validate_plan` sonrası saf bir azaltma, cihaz ABI'si saptanamadığında fail-safe) |
-| 7 | yerini aldı - beslemenin önündeki bir modülü asla geri almama (canlı kurulu `versionCode`, "from" sürümüne taban oluşturur), eski bir downgrade planının önyüklemede kendini onarması |
-| 6 | yerini aldı - önyüklemede eski bir `target <= 0` journal'ının kendini onarması (kaldırılmış bir stub'ın bıraktığı baseline 0 artık hiçbir UI veya önyükleme eylemini tetiklemez) |
-| 5 | yerini aldı - engine tarafı güven çıpası hariç tutma (`vdlu/` dizini bir besleme onu taşısa bile yok sayılır), dosya başına 128 MiB / manifest başına 2 MiB tavanları |
-| 4 | yerini aldı - `key_id` allowlist'i, dot-segment/trailing-slash path reddi, boyut sınırları, check-time kilidi |
-| <= 3 | desteklenmiyor - güncel engine'i yeniden-vendor edin |
+| 13 (güncel) | destekleniyor: her `run`/`resume` günlüğün bir bitiş durumunda sona erer (nedeniyle birlikte `ERROR`, `DONE` veya `DEFERRED`), iptal isteği kendi işlemiyle birlikte geçerliliğini yitirir, aynı sürüm ve sürüm düşürme korumaları `current.json` olmadan da geçerlidir |
+| 12 | yerini aldı: uygulanacak bir şeyi olmayan `run` veya `boot` artık günlüğü `DIFFING` durumunda bırakmaz ve başka bir sürecin o anda aldığı kilit asla eski kilit sanılmaz |
+| 11 | yerini aldı: `version`'ı yüklü `versionCode` ile eşit olan bir besleme, canlı ağacın üzerine asla yeniden uygulanmaz (`validate_meta` hem trusted hem hardened profili için "güncel" döndürür), bu yüzden aynı sürümlü bir besleme yeniden hash alıp cihazdaki bir değişikliğin üzerine yazamaz, sürümler değişmezdir ve her zaman `versionCode`'u artırır, bu yüzden aynı sürümlü bir besleme asla meşru bir ileri güncelleme değildir |
+| 10 | yerini aldı: `clear_stale_journal` artık yalnızca boot'ta değil run/resume başında da çalışır, böylece daha yüksek bir `versionCode`'a yeniden flashlanan bir modül yeniden başlatmadan önce eski bir downgrade planını sürdürmez (yeniden başlatma öncesi beslemenin önüne geçme penceresini kapatır) |
+| 9 | yerini aldı: `check` fiili her zaman ayrıştırılabilir JSON döndürür (`busy`/`offline`/`check_failed`, asla boş bir yanıt değil) ve manifest getirme süresini sınırlar, böylece WebUI eşzamanlı bir check sırasında yanıt verir kalır |
+| 8 | yerini aldı: ABI'ye duyarlı plan azaltma (diğer ABI yollarını atar, böylece ABI'ye göre budanmış bir install universal-full ağacını yeniden indirmeyi bırakır, `validate_plan` sonrası saf bir azaltma, cihaz ABI'si saptanamadığında fail-safe) |
+| 7 | yerini aldı: beslemenin önündeki bir modülü asla geri almama (canlı kurulu `versionCode`, "from" sürümüne taban oluşturur), eski bir downgrade planının önyüklemede kendini onarması |
+| 6 | yerini aldı: önyüklemede eski bir `target <= 0` journal'ının kendini onarması (kaldırılmış bir stub'ın bıraktığı baseline 0 artık hiçbir UI veya önyükleme eylemini tetiklemez) |
+| 5 | yerini aldı: engine tarafı güven çıpası hariç tutma (`vdlu/` dizini bir besleme onu taşısa bile yok sayılır), dosya başına 128 MiB / manifest başına 2 MiB tavanları |
+| 4 | yerini aldı: `key_id` allowlist'i, dot-segment/trailing-slash path reddi, boyut sınırları, check-time kilidi |
+| <= 3 | desteklenmiyor: güncel engine'i yeniden-vendor edin |
 
 Engine doğrulamasında veya apply mantığında herhangi bir değişiklik `ENGINE_VERSION`'ı artırır.
 
@@ -65,13 +68,13 @@ Bir manifesto yalnızca **her** girdi için şunların **hepsi** geçerliyse kab
 
 | Alan | Kural | Neden |
 |---|---|---|
-| `path` | mutlak değil, `..` bileşeni yok, `.` bileşeni yok, başta `./` yok, gömülü `/./` yok, sonda eğik çizgi yok, kontrol karakteri yok (sekme / yeni satır) | bir yol `MODULE_DIR` içinde kalmalıdır; mutlak veya `..` bir yol herhangi-bir-yere-yazmadır |
-| `sha256` | tam olarak `^[0-9a-f]{64}$` ile eşleşir | hex olmayan bir sha aksi halde bir kabuk yoluna enterpole edilir; içerik adresidir, bu yüzden saf bir hex özeti olmalı ve başka hiçbir şey olmamalıdır |
+| `path` | mutlak değil, `..` bileşeni yok, `.` bileşeni yok, başta `./` yok, gömülü `/./` yok, sonda eğik çizgi yok, kontrol karakteri yok (sekme / yeni satır) | bir yol `MODULE_DIR` içinde kalmalıdır, mutlak veya `..` bir yol herhangi-bir-yere-yazmadır |
+| `sha256` | tam olarak `^[0-9a-f]{64}$` ile eşleşir | hex olmayan bir sha aksi halde bir kabuk yoluna enterpole edilir, içerik adresidir, bu yüzden saf bir hex özeti olmalı ve başka hiçbir şey olmamalıdır |
 | `mode` | yalnızca sekizlik (octal) (`[0-7]`) | bir mod dizesi bir `chmod` argümanı olur |
 | `size` | yalnızca rakamlar ve motorun boyut tavanına `<=` | indirmeyi ve açmayı sınırlar |
 | `class` | tam olarak `live`, `soft` veya `reboot` | sınıf, bir dosyanın canlı mı uygulandığına yoksa yeniden başlatma için aşamalandığına mı karar verir |
 | `enc` | tam olarak `raw` veya `gz` | kodlama, blob'un gunzip'lenip lenmeyeceğine karar verir |
-| `delete[]` girdileri | yukarıdakiyle aynı yol kuralları | bir `delete[]` girdisi bir kaldırmayı yönlendirir; denetlenmemiş bir `..`, ağacın dışında bir `rm` olur |
+| `delete[]` girdileri | yukarıdakiyle aynı yol kuralları | bir `delete[]` girdisi bir kaldırmayı yönlendirir, denetlenmemiş bir `..`, ağacın dışında bir `rm` olur |
 
 Bu önce çalıştığı için, zehirli bir manifesto asla modülün dışına yazamaz, asla modülün dışında silemez ve asla bir komut satırına hex olmayan bir belirteç enjekte edemez.
 
@@ -198,7 +201,7 @@ Feed'e sahip olsa veya tam bir MITM olarak hat üzerinde otursa bile, bir saldı
 - **Herkese açık bir kuruluma imzasız kod göndermek.** `hardened` imzayı zorunlu kılar ve profil tersine çevirme yoluyla hata durumunda kapalıdır, bu yüzden hiçbir yazım hatası veya bozulmuş değer onu düşürmez.
 - **Bir modül güncellemesini daha düşük güvenli bir anahtarla imzalamak.** Modül güncelleme `key_id`'si, pubkey seçilmeden önce denetlenen fail-closed bir izin listesine sabitlenmiştir, bu yüzden keyring'i paylaşan sızdırılmış bir parmak izi feed'i anahtarı tam bir root güncellemesi imzalayamaz.
 - **Burada başka bir modülün imzalı feed'ini sunmak.** İmzalı `module` alanı bu `MODID`'ye eşit olmalıdır.
-- **Sizi geri almak.** Alt sürüm `hardened`'da engellenir.
+- **Sizi geri almak.** Alt sürüme dönüş her profilde engellenir.
 - **Bir blob'u fark edilmeden bozmak.** İndirilen her blob her iki profilde de manifesto `sha256`'sına karşı yeniden hashlenir. Üç denemeden sonra bir uyuşmazlık, hiçbir şey uygulanmadan aşamayı iptal eder.
 - **Sahte bir kök alıcı yerleştirmek.** Önyüklenen `curl`, her profilde kurulmadan veya çalıştırılmadan önce imza ve hash kontrollüdür.
 - **Bozuk bir güncellemeyi yarı uygulamak.** İşlem yalnızca her şeyin yeniden hash'i eşleştiğinde `DONE`'a ulaşır. Başarısız bir uygulama bir yedek olmadan üzerine yazmak yerine geri alınır.

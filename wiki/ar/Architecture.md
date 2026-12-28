@@ -87,7 +87,7 @@
 كل معاملة آمنة ضد الأعطال لأن تقدّمها يعيش في سجلّ (`journal.json`)، وهدف المعاملة الجارية المثبَّت يعيش في `target.json`. يعمل آلة الحالة بترتيب ثابت:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 

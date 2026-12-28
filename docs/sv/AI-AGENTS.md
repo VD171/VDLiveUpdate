@@ -52,7 +52,7 @@ Under utvecklingen ligger samma skript i `engine/update.sh` i detta repository, 
 | Verb | Gör | Skriver ut |
 |------|------|--------|
 | `check` | skrivskyddad DIFF mot flödet, ändrar ingenting | `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, eller `{"update":false,"ahead":true,"from":N,"to":M}` när enheten är före flödet (nedgradering blockerad, godartat, rc 0) |
-| `run` | full LIVE-cykel DIFF -> FETCH -> APPLY -> COMMIT, tillämpar LIVE-filer och iscensätter REBOOT-hard, respekterar `cancel` | förlopp i `journal.json` |
+| `run` | full LIVE-cykel DIFF -> FETCH -> APPLY -> COMMIT, tillämpar LIVE-filer och förbereder REBOOT-hard, respekterar `cancel` | förlopp i `journal.json` |
 | `resume` | återupptar den väntande transaktionen från dess aktuella fas, idempotent, byter aldrig `.so` | uppdaterad `journal.json` |
 | `boot` | pre-zygote-läge, `resume` plus bytet av den iscensatta `.so`, stänger `PENDING_REBOOT` till `DONE` | uppdaterad `journal.json` |
 | `status` | skrivskyddad ögonblicksbild, ändrar ingenting | `journal.json`, eller `{"state":"idle"}` när ingen transaktion är aktiv |
@@ -74,7 +74,7 @@ En huvudlös uppdatering är `check` för att se om något väntar, `run` för a
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` rör sig i fast ordning: `PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- `state` rör sig i fast ordning: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
 - `DONE` nås först efter att en ny hashning av allt stämmer. En iscensatt REBOOT-hard-fil ger `PENDING_REBOOT`, aldrig ett falskt `DONE`, kör `boot` för att slutföra den.
 - `DEFERRED` betyder att `net_policy` blockerade nedladdningen, ett godartat och återupptagbart tillstånd och inte ett fel, planen består och nästa `check`/`boot` fortsätter.
 - `ERROR` bär orsaken i `error`, de tillämpade LIVE-filerna återställs från `rollback/`, modulen lämnas aldrig halvt tillämpad.

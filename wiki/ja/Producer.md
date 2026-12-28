@@ -51,8 +51,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 `<out_dir>` に二つのものを書き込みます:
 
-- `manifest.json` - ターゲットツリーの完全な記述(各ファイルの `sha256`、`size`、`mode`、encoding、再起動クラスを含む)。まだ**未署名**です(`key_id` と `sig` フィールドは空のプレースホルダー)。
-- `blobs/<sha256>`(または `blobs/<sha256>.gz`)- 異なるファイル内容ごとに一つの blob。
+- `manifest.json`: ターゲットツリーの完全な記述(各ファイルの `sha256`、`size`、`mode`、encoding、再起動クラスを含む)。まだ**未署名**です(`key_id` と `sig` フィールドは空のプレースホルダー)。
+- `blobs/<sha256>`(または `blobs/<sha256>.gz`): 異なるファイル内容ごとに一つの blob。
 
 ### コンテンツアドレス方式で重複排除する
 

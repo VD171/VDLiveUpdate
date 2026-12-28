@@ -47,14 +47,17 @@ který žádá víc, než implementuje. Od starších vendorovaných enginů se 
 
 | ENGINE_VERSION | stav |
 |---|---|
-| 10 (aktuální) | podporováno - `clear_stale_journal` nyní běží i na začátku run/resume (nejen při bootu), takže modul přeflashovaný na vyšší `versionCode` neobnoví zastaralý downgrade plán před restartem (uzavírá okno vrácení před feedem před restartem) |
-| 9 | nahrazeno - příkaz `check` vždy vrací parsovatelný JSON (`busy`/`offline`/`check_failed`, nikdy prázdnou odpověď) a omezuje čas stažení manifestu, takže WebUI zůstává responzivní během souběžného check |
-| 8 | nahrazeno - redukce plánu zohledňující ABI (zahodí cesty jiných ABI, aby instalace ořezaná na jedno ABI přestala znovu stahovat strom universal-full, čistá redukce po `validate_plan`, fail-safe když ABI zařízení nelze zjistit) |
-| 7 | nahrazeno - nikdy nevracet modul, který je před feedem (živě nainstalovaný `versionCode` tvoří spodní hranici verze "from"), self-heal při bootu zastaralého downgrade plánu |
-| 6 | nahrazeno - self-heal při bootu pro zastaralý journal s `target <= 0` (baseline 0 po odstraněném stubu už neřídí žádné UI ani boot akci) |
-| 5 | nahrazeno - vyloučení kotvy důvěry na straně enginu (adresář `vdlu/` je ignorován, i když ho feed nese), stropy 128 MiB na soubor / 2 MiB na manifest |
-| 4 | nahrazeno - allowlist `key_id`, odmítnutí paths s dot-segmentem/trailing-slashem, stropy velikosti, lock v check-time |
-| <= 3 | nepodporováno - re-vendorovat aktuální engine |
+| 13 (aktuální) | podporováno: každý `run`/`resume` končí v koncovém stavu žurnálu (`ERROR` s důvodem, `DONE` nebo `DEFERRED`), požadavek na zrušení zaniká se svou transakcí a ochrany proti stejné verzi a downgradu platí i bez `current.json` |
+| 12 | nahrazeno: `run` nebo `boot`, který nemá co použít, už nenechává žurnál ve stavu `DIFFING` a zámek, který právě získává jiný proces, se nikdy nepovažuje za zastaralý |
+| 11 | nahrazeno: feed, jehož `version` se rovná nainstalovanému `versionCode`, se nikdy znovu neaplikuje na živý strom (`validate_meta` vrací aktuální, pro profily trusted i hardened), takže feed se stejnou verzí nemůže znovu zhašovat a přepsat změnu v zařízení, vydání jsou neměnná a vždy zvyšují versionCode, takže feed se stejnou verzí nikdy není legitimní dopředná aktualizace |
+| 10 | nahrazeno: `clear_stale_journal` nyní běží i na začátku run/resume (nejen při bootu), takže modul přeflashovaný na vyšší `versionCode` neobnoví zastaralý downgrade plán před restartem (uzavírá okno vrácení před feedem před restartem) |
+| 9 | nahrazeno: příkaz `check` vždy vrací parsovatelný JSON (`busy`/`offline`/`check_failed`, nikdy prázdnou odpověď) a omezuje čas stažení manifestu, takže WebUI zůstává responzivní během souběžného check |
+| 8 | nahrazeno: redukce plánu zohledňující ABI (zahodí cesty jiných ABI, aby instalace ořezaná na jedno ABI přestala znovu stahovat strom universal-full, čistá redukce po `validate_plan`, fail-safe když ABI zařízení nelze zjistit) |
+| 7 | nahrazeno: nikdy nevracet modul, který je před feedem (živě nainstalovaný `versionCode` tvoří spodní hranici verze "from"), self-heal při bootu zastaralého downgrade plánu |
+| 6 | nahrazeno: self-heal při bootu pro zastaralý journal s `target <= 0` (baseline 0 po odstraněném stubu už neřídí žádné UI ani boot akci) |
+| 5 | nahrazeno: vyloučení kotvy důvěry na straně enginu (adresář `vdlu/` je ignorován, i když ho feed nese), stropy 128 MiB na soubor / 2 MiB na manifest |
+| 4 | nahrazeno: allowlist `key_id`, odmítnutí paths s dot-segmentem/trailing-slashem, stropy velikosti, lock v check-time |
+| <= 3 | nepodporováno: re-vendorovat aktuální engine |
 
 Jakákoli změna ověřování enginu nebo apply logiky zvyšuje `ENGINE_VERSION`.
 
@@ -147,9 +150,9 @@ problém reprodukuje. Opravy se vydávají jako nový `ENGINE_VERSION` s položk
 
 ## Viz také
 
-- [`INTERFACES.md`](INTERFACES.md) - neměnný kontrakt costury (§5 config, §6 podpis, §11 toolchain).
-- [`ENGINE.md`](ENGINE.md) - engine na straně zařízení a jeho stavový automat.
-- [`PRODUCER.md`](PRODUCER.md) - packing, podepisování, kanonikalizace, a rotace klíčů.
+- [`INTERFACES.md`](INTERFACES.md): neměnný kontrakt costury (§5 config, §6 podpis, §11 toolchain).
+- [`ENGINE.md`](ENGINE.md): engine na straně zařízení a jeho stavový automat.
+- [`PRODUCER.md`](PRODUCER.md): packing, podepisování, kanonikalizace, a rotace klíčů.
 - Wiki: **Security-and-Trust-Model**.
 
 <!-- doc-footer -->

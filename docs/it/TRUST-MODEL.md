@@ -48,14 +48,17 @@ in place.
 
 | ENGINE_VERSION | stato |
 |---|---|
-| 10 (corrente) | supportato - `clear_stale_journal` ora viene eseguito anche all'inizio di run/resume (non solo al boot), così un modulo riflashato a un `versionCode` superiore non riprende un plan di downgrade obsoleto prima di un riavvio (chiude la finestra di ripristino in anticipo sul feed prima del riavvio) |
-| 9 | superato - il verbo `check` restituisce sempre JSON analizzabile (`busy`/`offline`/`check_failed`, mai una risposta vuota) e limita il tempo di fetch del manifesto, così la WebUI resta reattiva durante un check concorrente |
-| 8 | superato - riduzione di plan consapevole dell'ABI (scarta i paths di altre ABI così un install sfoltito per ABI smette di ri-scaricare l'albero universal-full, una riduzione pura dopo `validate_plan`, fail-safe quando l'ABI del dispositivo non è rilevabile) |
-| 7 | superato - mai riportare indietro un modulo più avanti del feed (il `versionCode` installato dal vivo fa da base alla versione "from"), auto-riparazione al boot di un plan di downgrade obsoleto |
-| 6 | superato - auto-riparazione al boot di un journal obsoleto con `target <= 0` (il baseline 0 lasciato da uno stub rimosso non guida più alcuna UI o azione di boot) |
-| 5 | superato - esclusione dell'ancora di fiducia lato-engine (la dir `vdlu/` viene ignorata anche se un feed la porta), soglie di 128 MiB per-file / 2 MiB manifest |
-| 4 | superato - allowlist `key_id`, rifiuto dei path con dot-segment/trailing-slash, size cap, lock in fase di check |
-| <= 3 | non supportato - fai il re-vendor dell'engine corrente |
+| 13 (corrente) | supportato: ogni `run`/`resume` termina in uno stato finale del journal (`ERROR` con il motivo, `DONE` o `DEFERRED`), una richiesta di annullamento scade con la propria transazione, e le protezioni da stessa versione e downgrade valgono anche senza `current.json` |
+| 12 | superato: un `run` o un `boot` senza nulla da applicare non lascia più il journal in `DIFFING`, e un lock che un altro processo sta acquisendo in quel momento non viene mai scambiato per uno obsoleto |
+| 11 | superato: un feed il cui `version` è uguale al `versionCode` installato non viene mai riapplicato sull'albero vivo (`validate_meta` restituisce aggiornato, per entrambi i profiles trusted e hardened), così un feed della stessa versione non può ri-hashare e sovrascrivere una modifica on-device, i release sono immutabili e fanno sempre il bump del versionCode, così un feed della stessa versione non è mai un aggiornamento in avanti legittimo |
+| 10 | superato: `clear_stale_journal` ora viene eseguito anche all'inizio di run/resume (non solo al boot), così un modulo riflashato a un `versionCode` superiore non riprende un plan di downgrade obsoleto prima di un riavvio (chiude la finestra di ripristino in anticipo sul feed prima del riavvio) |
+| 9 | superato: il verbo `check` restituisce sempre JSON analizzabile (`busy`/`offline`/`check_failed`, mai una risposta vuota) e limita il tempo di fetch del manifesto, così la WebUI resta reattiva durante un check concorrente |
+| 8 | superato: riduzione di plan consapevole dell'ABI (scarta i paths di altre ABI così un install sfoltito per ABI smette di ri-scaricare l'albero universal-full, una riduzione pura dopo `validate_plan`, fail-safe quando l'ABI del dispositivo non è rilevabile) |
+| 7 | superato: mai riportare indietro un modulo più avanti del feed (il `versionCode` installato dal vivo fa da base alla versione "from"), auto-riparazione al boot di un plan di downgrade obsoleto |
+| 6 | superato: auto-riparazione al boot di un journal obsoleto con `target <= 0` (il baseline 0 lasciato da uno stub rimosso non guida più alcuna UI o azione di boot) |
+| 5 | superato: esclusione dell'ancora di fiducia lato-engine (la dir `vdlu/` viene ignorata anche se un feed la porta), soglie di 128 MiB per-file / 2 MiB manifest |
+| 4 | superato: allowlist `key_id`, rifiuto dei path con dot-segment/trailing-slash, size cap, lock in fase di check |
+| <= 3 | non supportato: fai il re-vendor dell'engine corrente |
 
 Qualsiasi modifica alla verifica dell'engine o alla logica di apply fa il bump di
 `ENGINE_VERSION`.
@@ -157,9 +160,9 @@ nel `CHANGELOG.md`, coordina i tempi della disclosure sul thread della segnalazi
 
 ## Vedi anche
 
-- [`INTERFACES.md`](INTERFACES.md) - il contratto di costura immutabile (§5 config, §6 firma, §11 toolchain).
-- [`ENGINE.md`](ENGINE.md) - l'engine device-side e la sua macchina a stati.
-- [`PRODUCER.md`](PRODUCER.md) - packing, firma, canonicalizzazione, e rotazione delle chiavi.
+- [`INTERFACES.md`](INTERFACES.md): il contratto di costura immutabile (§5 config, §6 firma, §11 toolchain).
+- [`ENGINE.md`](ENGINE.md): l'engine device-side e la sua macchina a stati.
+- [`PRODUCER.md`](PRODUCER.md): packing, firma, canonicalizzazione, e rotazione delle chiavi.
 - Wiki: **Security-and-Trust-Model**.
 
 <!-- doc-footer -->

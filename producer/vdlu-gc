@@ -33,9 +33,10 @@ SAFETY (hard):
   - dry-run by DEFAULT (prints what WOULD be removed); --apply performs the deletion.
   - a blob referenced by ANY retained manifest is NEVER removed (a device on that release
     would break its fetch). The retained set is a UNION; GC removes only the complement.
-  - refuses to prune when it finds no retained manifest (fail-safe, never empties a feed).
+  - refuses to prune when the current manifest, an archived one or a --keep file cannot be read:
+    a manifest it cannot read is one whose blobs it cannot protect.
 Pushing the pruned feed to Pages is a batched WRITE (space it out, rate-guard).
-See producer/README.md.
+See docs/PRODUCER.md.
 """
 import argparse
 import json
@@ -50,18 +51,23 @@ def log(m):
 
 
 def load_manifest(p):
+    """The manifest, or None when it cannot be read as one."""
     try:
         with open(p, "r", encoding="utf-8") as f:
-            return json.load(f)
+            m = json.load(f)
     except Exception as e:
-        log("skip unreadable manifest %s: %s" % (p, e))
+        log("unreadable manifest %s: %s" % (p, e))
         return None
+    if not isinstance(m, dict) or not isinstance(m.get("files"), list):
+        log("not a manifest (no files list): %s" % p)
+        return None
+    return m
 
 
 def shas_of(m):
     out = set()
-    for f in m.get("files", []):
-        s = f.get("sha256")
+    for f in m["files"]:
+        s = f.get("sha256") if isinstance(f, dict) else None
         if isinstance(s, str) and len(s) == 64 and all(c in HEX for c in s):
             out.add(s)
     return out
@@ -85,9 +91,11 @@ def main():
 
     retained = []
     cur = os.path.join(feed, "manifest.json")
-    cur_m = load_manifest(cur) if os.path.isfile(cur) else None
-    if cur_m:
-        retained.append(("current", cur_m))
+    cur_m = load_manifest(cur)
+    if cur_m is None:
+        log("no readable manifest.json in the feed, refusing to prune: its blobs are the live release")
+        return 2
+    retained.append(("current", cur_m))
 
     archive = os.path.join(feed, "manifests")
     archived = []
@@ -96,20 +104,20 @@ def main():
             if not name.endswith(".json"):
                 continue
             m = load_manifest(os.path.join(archive, name))
-            if m and isinstance(m.get("version"), int):
-                archived.append((m["version"], m))
+            if m is None or not isinstance(m.get("version"), int):
+                log("cannot place manifests/%s in the retention window, refusing to prune" % name)
+                return 2
+            archived.append((m["version"], m))
     archived.sort(key=lambda x: x[0], reverse=True)
     for _, m in archived[:max(a.keep_last, 0)]:
         retained.append(("archive v%d" % m["version"], m))
 
     for kp in a.keep:
         m = load_manifest(kp)
-        if m:
-            retained.append((kp, m))
-
-    if not retained:
-        log("no retained manifest found, refusing to prune (fail-safe)")
-        return 2
+        if m is None:
+            log("--keep %s cannot be read, refusing to prune" % kp)
+            return 2
+        retained.append((kp, m))
 
     keep_shas = set()
     for _, m in retained:
@@ -128,6 +136,20 @@ def main():
         else:
             log("ignore non-blob file in blobs/: " + name)
 
+    if a.apply:
+        # Archive the current manifest first (immutable, never overwritten), with or without orphans to
+        # remove: the rollback window is made of archived manifests, so a release that was never archived
+        # would lose its blobs to the next one.
+        cv = cur_m.get("version")
+        if isinstance(cv, int):
+            os.makedirs(archive, exist_ok=True)
+            dst = os.path.join(archive, "%d.json" % cv)
+            if not os.path.exists(dst):
+                with open(cur, "rb") as _s, open(dst + ".tmp", "wb") as _d:
+                    _d.write(_s.read())
+                os.replace(dst + ".tmp", dst)
+                log("archived current manifest -> manifests/%d.json" % cv)
+
     if not orphans:
         log("no orphan blobs, feed is tight")
         return 0
@@ -140,17 +162,6 @@ def main():
         (len(orphans), total, "" if a.apply else " (dry-run; pass --apply to delete)"))
 
     if a.apply:
-        # Archive the current manifest before pruning (immutable, never overwrite), so the retained
-        # rollback window self-sustains: GC can never prune a head it did not first persist, even on
-        # a feed whose past releases were never archived by hand.
-        cv = cur_m.get("version") if cur_m else None
-        if isinstance(cv, int):
-            os.makedirs(archive, exist_ok=True)
-            dst = os.path.join(archive, "%d.json" % cv)
-            if not os.path.exists(dst):
-                with open(cur, "rb") as _s, open(dst, "wb") as _d:
-                    _d.write(_s.read())
-                log("archived current manifest -> manifests/%d.json" % cv)
         n = 0
         for name, _ in orphans:
             try:

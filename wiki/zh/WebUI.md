@@ -59,7 +59,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=... sh $MODULE_DIR/vdlu/update.sh <cmd>
 - **开始一次更新：**`update.sh run` 在**后台**（`(... &)`）启动，因此 UI 永远不会被一次长时间下载阻塞。
 - **读取进度：**对 `cat $VDLU_DIR/journal.json` 做轻量轮询（大约每秒一次）。
 - **取消：**`touch $VDLU_DIR/cancel`（引擎在下一个安全点停止）。
-- **配置：**读写 `$VDLU_DIR/config`（key=value），保留顺序和未知键，只触碰用户改动过的那些键。
+- **配置：**读写 `$VDLU_DIR/config`（key=value），保留顺序、注释和未知键，只触碰用户改动过的那些键。每次写入都从一次全新的读取开始，读取失败时不写入任何内容。
 
 如果宿主把它自己的 `exec`、`toast` 和 `confirm` 辅助函数传给 `init()`，小部件就会经由宿主自己的串行化命令队列和视觉元素进行路由，因此它的外观和行为就像那个 WebUI 的其余部分。如果它们被省略，小部件会回退到直接调用 `ksu.exec` 并注入它自己的迷你 toast。
 
@@ -70,24 +70,24 @@ VDLU_DIR=... MODULE_DIR=... MODID=... sh $MODULE_DIR/vdlu/update.sh <cmd>
 一旦一次更新正在运行，小部件就会显示一个非阻塞的角落 toast 并轮询 `journal.json`。该 toast 反映引擎的状态机：
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-它绘制一个进度条，外加一行 `phase done/total - current file - bytes`，并全程带有一个 **Cancel** 按钮。每个终止状态都有各自的处理：
+它绘制一个进度条，外加一行 `phase done/total · current file · bytes`，并全程带有一个 **Cancel** 按钮。每个终止状态都有各自的处理：
 
-- **DONE** -> 一个绿色 toast，"vX applied - all verified"。
+- **DONE** -> 一个绿色 toast，"vX 已应用 · 全部已校验"。
 - **PENDING_REBOOT** -> 一个绿色 toast，外加一个持久的重启横幅（见下文）。
 - **ERROR** -> 一个红色 toast，带来自 `journal.error` 或 stderr 的原因，并提供 Retry。它从不伪造成功。
-- **Cancelled** -> 一个琥珀色 toast，"cancelled - N/M applied, resumable"，并提供 **Resume**。
-- **DEFERRED** -> 一个柔和的蓝色信息 toast，"download deferred, waiting for the allowed network"。这是一次良性的网络策略等待，不是错误。它会在正确网络上的下一次 check 或 boot 时续传。
+- **Cancelled** -> 一个琥珀色 toast，"已取消 · N/M 已应用 · 可恢复"，并提供 **Resume**。
+- **DEFERRED** -> 一个柔和的蓝色信息 toast，"已推迟下载 · 正在等待允许的网络，将在下次检查时恢复"。这是一次良性的网络策略等待，不是错误。它会在正确网络上的下一次 check 或 boot 时续传。
 
-轮询是防御性的。一个写了一半的日志（引擎并发写入）会在那一拍（tick）被忽略，而不是被错误解析。如果在看到进度之后日志消失了，那意味着 commit 清除了它：小部件报告 DONE。如果日志从一开始就缺席达 8 拍，它报告 "no response"。而如果日志在相同的值上冻结达 20 拍，小部件会检查引擎的 `lock.d`：如果锁还活着，那只是一次缓慢的单 blob 拉取，toast 继续等待。如果锁已死，说明运行在中途死掉了，于是小部件浮现一个带 Resume 按钮的错误，而不是永远在 "updating" 上打转。
+轮询是防御性的。一个写了一半的日志（引擎并发写入）会在那一拍（tick）被忽略，而不是被错误解析。完成的更新总会留下一个 DONE 日志，因此在看到进度之后消失的日志意味着引擎放弃了该事务：小部件会运行 `check` 并报告当前的真实情况，绝不报告它无法证明的成功。如果日志从一开始就缺席达 8 拍，它报告 "no response"，除非引擎仍持有它的锁。而如果日志在相同的值上冻结达 20 拍，小部件会检查引擎的 `lock.d` 及其 pid：如果引擎还活着，那只是一次缓慢的单 blob 拉取，toast 继续等待。如果它已死，说明运行在中途死掉了，于是小部件浮现一个带 Resume 按钮的错误，而不是永远在 "updating" 上打转。
 
 ---
 
 ## 重启横幅
 
-有些文件无法在运行中的系统上交换：一个 `.so`、一个 `/system` overlay、一个 `sepolicy.rule`。引擎把这些 staged 并把事务标记为 `PENDING_REBOOT`。小部件随后显示一个**持久的顶部横幅**："Reboot to activate the new `.so` (vX)"。它会一直留到那些 staged 文件在下一次启动时被交换。在 WebUI 打开时，横幅会从日志重新评估，因此关闭并重新打开 UI 的用户仍然能看到它。关于启动时会发生什么，参见 [[Reboot Handling]]。
+有些文件无法在运行中的系统上交换：一个 `.so`、一个 `/system` overlay、一个 `sepolicy.rule`。引擎把这些 staged 并把事务标记为 `PENDING_REBOOT`。小部件随后显示一个**持久的顶部横幅**："Reboot to activate the new `.so` (vX)"。它会一直留到那些 staged 文件在下一次启动时被交换，除非用户用 "x" 关闭它（会针对该版本记住）或开启 **Silent update**。在 WebUI 打开时，横幅会从日志重新评估，因此关闭并重新打开 UI 的用户仍然能看到它。关于启动时会发生什么，参见 [[Reboot Handling]]。
 
 注意横幅是依据终止状态 `PENDING_REBOOT`，而不是依据 `reboot_pending` 标志（该标志在任何 `.so` 进入计划的那一刻就变为真）。这使横幅不会在运行中途、在真正有东西被 staged 之前出现。
 
@@ -104,6 +104,7 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 **Automation**（独立开关，每个在被切换的那一刻就写入 `config`）
 - **On WebUI open**（`auto_on_webui_open`）-> 在 UI 打开时运行一次静默更新。
 - **On reboot**（`auto_on_reboot`）-> 在启动时于 pre-zygote 应用。
+- **Silent update**（`silent_update`）-> 在后台应用，不显示重启栏。
 - **Boot retry every (s)** 和 **Boot retry up to (min)** -> 数字字段，用于在设备离线启动时重试一次清单拉取。
 
 **Source**

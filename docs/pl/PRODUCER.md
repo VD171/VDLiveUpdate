@@ -37,7 +37,7 @@ Zgodna z [`INTERFACES.md`](INTERFACES.md) §3/§6/§7.
 | `producer/vdlu-pack` | PC / CI | python3 | obchodzi finalne drzewo modułu -> `manifest.json` + `blobs/` |
 | `producer/vdlu-keygen` | PC | sh + openssl | para kluczy ed25519 (`<id>.pem` priv, `<id>.pub` PEM, `<id>.pub.raw` RAW 32B dla oszczędnego keyring) |
 | `producer/vdlu-sign` | PC | sh + openssl | wstrzykuje `key_id` + `sig` do manifestu, in place |
-| `engine/vdlu-verify` | **urządzenie** | sh + ed25519-mini | weryfikuje `sig` przez wbudowany ed25519-mini; keyring = pubkey RAW 32B (BEZ openssl na urządzeniu) |
+| `engine/vdlu-verify` | **urządzenie** | sh + ed25519-mini | weryfikuje `sig` przez wbudowany ed25519-mini, keyring = pubkey RAW 32B (BEZ openssl na urządzeniu) |
 
 ## Pipeline
 
@@ -76,7 +76,7 @@ Wywiedziona z path (INTERFACES §3). Tylko domyślne, reguła path nigdy nie obn
 
 | class | dopasowane przez | stosowane |
 |---|---|---|
-| `reboot` | `system/**`, `zygisk/**/*.so`, `*.rule` | zainscenizowane `.vdlu-new`, swap przy rozruchu |
+| `reboot` | `system/**`, `zygisk/**/*.so`, `*.rule` | zaprzygotowane `.vdlu-new`, swap przy rozruchu |
 | `soft` | korzeniowe `service.sh` / `post-fs-data.sh` / `boot-completed.sh` | zapisane live, uruchamia się przy następnym rozruchu |
 | `live` | wszystko inne (webroot, bin, lib, confs, module.prop, ...) | zapisane live, atomowo |
 
@@ -117,11 +117,13 @@ bajtów, a nie re-serializacją JSON, więc nie potrzebuje biblioteki JSON na ur
 Usunięcie w POSIX sh (identyczna funkcja w obu narzędziach, bez `sed`/`jq`):
 
 ```sh
-# $1 = full manifest text (trailing newline already stripped by $(cat ...))
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 `key_id` jest częścią formy kanonicznej (usuwany jest tylko `sig`), `vdlu-sign` ustawia `key_id` **przed**

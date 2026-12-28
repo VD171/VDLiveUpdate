@@ -33,7 +33,7 @@ KSU/Magisk मॉड्यूल के लिए Flashless, incremental अप�
 `DIFF -> FETCH -> APPLY -> COMMIT` चक्र को एक पुनः आरंभ करने योग्य ट्रांज़ैक्शन के रूप में लागू करता है। `INTERFACES.md` (अभिसरण
 का नियम) के अनुरूप।
 
-शुद्ध POSIX sh (mksh/busybox/toybox)। **SLIM:** यह केवल toybox (`sha256sum`/`gzip`/`base64`/`date`) +
+शुद्ध POSIX sh (mksh/busybox/toybox)। **SLIM:** यह केवल toybox (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) +
 अंतर्निहित `ed25519-mini` (ed25519 verify, **डिवाइस पर कोई openssl नहीं**) + पहले https अपडेट पर **fetch** किए गए एक static `curl`
 पर निर्भर करता है (WebUI `fetch()` करता है, इसे Tier-2 में बनाए रखता है, और `install-tool` इसका उपयोग करने से पहले इसके
 हस्ताक्षर+हैश को सत्यापित करता है)। `file://` को curl की आवश्यकता नहीं। `jq` पर शून्य निर्भरता।
@@ -50,22 +50,22 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 
 | cmd | करता है |
 |---|---|
-| `check` | केवल-पढ़ने वाला DIFF; `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}` प्रिंट करता है; कुछ नहीं बदलता |
-| `run` | पूर्ण LIVE चक्र + REBOOT-hard को stage करता है; `cancel` का सम्मान करता है; प्रगति `journal.json` में |
-| `resume` | लंबित ट्रांज़ैक्शन (`target.json`) को वर्तमान चरण से पुनः आरंभ करता है; idempotent; `.so` को swap **नहीं** करता |
+| `check` | केवल-पढ़ने वाला DIFF; `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}` प्रिंट करता है, कुछ नहीं बदलता |
+| `run` | पूर्ण LIVE चक्र + REBOOT-hard को stage करता है; `cancel` का सम्मान करता है, प्रगति `journal.json` में |
+| `resume` | लंबित ट्रांज़ैक्शन (`target.json`) को वर्तमान चरण से पुनः आरंभ करता है, idempotent; `.so` को swap **नहीं** करता |
 | `boot` | pre-zygote मोड: resume **+** `staged/*.vdlu-new` को swap करता है -> `PENDING_REBOOT`->`DONE` बंद करता है। कोई लंबित ट्रांज़ैक्शन न होने पर, यह एक नया चक्र चलाता है और सब कुछ (`.so` सहित) एक ही boot में लागू करता है |
 | `status` | `journal.json` प्रिंट करता है (या `{"state":"idle"}`) |
-| `cancel` | `$VDLU_DIR/cancel` बनाता है; चल रहा एक `run` अगले सुरक्षित बिंदु पर रुकता है |
+| `cancel` | `$VDLU_DIR/cancel` बनाता है, चल रहा एक `run` अगले सुरक्षित बिंदु पर रुकता है |
 
 ## State मशीन (journal.json)
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 `DONE` केवल तब जब सब कुछ का पुनः-हैश मेल खाता है। यदि कोई भी REBOOT-hard stage किया गया ⇒ `PENDING_REBOOT` (कभी एक झूठा
 `DONE` नहीं)। किसी भी विफलता पर `ERROR`, मॉड्यूल को भ्रष्ट किए बिना (लागू किए गए LIVE फ़ाइलें `rollback/<v>/` से वापस लौटा दी
-जाती हैं, कुछ भी "आधा-लागू और इसके बारे में झूठ बोलता हुआ" नहीं)। `fetch` चरण का सौम्य निकास: **`DEFERRED`** -
+जाती हैं, कुछ भी "आधा-लागू और इसके बारे में झूठ बोलता हुआ" नहीं)। `fetch` चरण का सौम्य निकास **`DEFERRED`** है:
 डाउनलोड `net_policy` द्वारा स्थगित किया गया (नेटवर्क अनुमत नहीं), plan/target बने रहते हैं और यह अगले check/boot पर पुनः आरंभ होता है
 (WebUI एक नीला info toast "X नेटवर्क की प्रतीक्षा में" दिखाता है, कोई त्रुटि नहीं)।
 
@@ -88,8 +88,10 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 - **mkdir-lock `$VDLU_DIR/lock.d`** क्रमबद्ध करता है (toybox पर flock अव्यवहार्य, PID द्वारा stale-recovery)।
   धैर्यवान boot-retry प्रतीक्षा के दौरान न lock पकड़े रहता है (`acquire_lock_try`+release प्रयासों के बीच) न ही एक
   wakelock, तो बैटरी-सुरक्षित। बीच में एक crash/network/reboot -> `resume`/`boot` जारी रखता है।
+- `boot` post-fs-data में **synchronously** चलता है (pre-zygote, जो ज़रूरी है ताकि किसी process के `.so` को map करने से पहले उसका swap हो जाए)। धैर्यवान boot-retry केवल तभी सक्रिय होता है जब source फ़ाइल न हो (http) और साथ ही `boot_retry_minutes>0` हो। boot के अटकने की संभावना केवल इसी config में है।
 - **profile=hardened** ⇒ उपयोग से पहले manifest पर `vdlu-verify` अनिवार्य, विफलता = abort, downgrade अवरुद्ध
   (monotonic संस्करण)। **trusted** ⇒ verify best-effort है, लेकिन हर blob का हैश हमेशा जाँचा जाता है।
+  यहाँ भी downgrade अवरुद्ध है: वापस जाने के लिए पुराना `.zip` इंस्टॉल करें।
 - **module-update कुंजी allowlist (दोनों profiles):** `verify_manifest`, pubkey चुने जाने से पहले, किसी भी ऐसे manifest को fail-closed अस्वीकार करता है जिसका `key_id` कॉन्फ़िगर की गई `key_id` allowlist (देखें INTERFACES §5/§6) में नहीं है, ताकि केवल keyring में पड़ी एक कम-भरोसे वाली कुंजी (जैसे एक fingerprint-feed कुंजी) कभी भी flashless root अपडेट पर हस्ताक्षर न कर सके। अनसेट होने पर डिफ़ॉल्ट-सुरक्षित: एकल-कुंजी keyring = केवल वही एक कुंजी, बहु-कुंजी keyring = `key_id` पिन होने तक अस्वीकृत।
 - **Trust-anchor exclusion (VDLU#2):** engine एक fetch किए गए plan में हर `vdlu/` path (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) को अनदेखा करता है। यह उन्हें कभी fetch, apply, या delete नहीं करता, भले ही एक signed feed उन्हें ढोए। एक feed कभी on-device verifier या signing key को swap नहीं कर सकता, trust anchor सिर्फ एक पूर्ण signed re-flash से बदलता है, तो एक अकेली leak हुई signing key wire पर root बनाए नहीं रख सकती।
 - **Busy-defer (opt-in `apply_busy_file`):** `apply_busy_file` सेट होने पर (एक absolute path जिसे host module अपने खुद के operations के दौरान touch करता है, उदा. एक चल रहा backup), जब तक वह path मौजूद है तब तक APPLY स्थगित रहता है, ताकि एक update कभी किसी operation के बीच में module files swap न करे। blobs पहले से fetch किए जा चुके होते हैं, तो अगला trigger बिना re-download के apply करता है।
@@ -109,16 +111,16 @@ locals) manifest को char-by-char टोकनाइज़ करता ह�
 
 | file | भूमिका |
 |---|---|
-| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…; INTERFACES §5 देखें) |
-| `current.json` | ACTIVE संस्करण का manifest (diff आधार); अनुपस्थित = कभी अपडेट नहीं |
-| `target.json` | in-flight ट्रांज़ैक्शन का pinned manifest (उपस्थिति = सक्रिय ट्रांज़ैक्शन); `DONE` पर `current.json` बन जाता है |
+| `config` | key=value (`source`/`profile`/`channel`/`net_policy`/`key_id`/`apply_busy_file`/`boot_retry_*`/…, INTERFACES §5 देखें) |
+| `current.json` | ACTIVE संस्करण का manifest (diff आधार), अनुपस्थित = कभी अपडेट नहीं |
+| `target.json` | in-flight ट्रांज़ैक्शन का pinned manifest (उपस्थिति = सक्रिय ट्रांज़ैक्शन), `DONE` पर `current.json` बन जाता है |
 | `plan.tsv` / `plan.del` | plan + प्रति-फ़ाइल प्रगति (st) / हटाने के लिए paths |
 | `journal.json` | WebUI के लिए प्रगति (हर transition पर पुनः उत्पन्न) |
 | `blobs/<sha256>` | सत्यापित मूल सामग्री का cache |
-| `rollback/<version>/<path>` | अधिलेखित फ़ाइलों का backup (undo; अंतिम 3 रखता है) |
+| `rollback/<version>/<path>` | अधिलेखित फ़ाइलों का backup (undo, अंतिम 3 रखता है) |
 | `staged/<path>.vdlu-new` | REBOOT-hard boot पर swap की प्रतीक्षा में |
-| `lock.d/` | mkdir-lock (toybox पर flock अव्यवहार्य; PID द्वारा stale-recovery) |
-| `tools/<abi>/curl` | fetch किया गया static curl (slim bootstrap); अपडेट के पार बना रहता है |
+| `lock.d/` | mkdir-lock (toybox पर flock अव्यवहार्य, PID द्वारा stale-recovery) |
+| `tools/<abi>/curl` | fetch किया गया static curl (slim bootstrap), अपडेट के पार बना रहता है |
 | `cancel` | cancel अनुरोध |
 
 <!-- doc-footer -->

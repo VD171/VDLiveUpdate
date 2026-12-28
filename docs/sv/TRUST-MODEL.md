@@ -47,14 +47,17 @@ plocka upp en fix, inte efterlappade på plats.
 
 | ENGINE_VERSION | status |
 |---|---|
-| 10 (aktuell) | stöds - `clear_stale_journal` körs nu även i början av run/resume (inte bara vid boot), så att en modul omflashad till ett högre `versionCode` inte återupptar en inaktuell downgrade-plan före en omstart (stänger fönstret för att återställa före flödet före omstarten) |
-| 9 | ersatt - verbet `check` returnerar alltid parsebar JSON (`busy`/`offline`/`check_failed`, aldrig ett tomt svar) och begränsar manifest-fetch-tiden, så att WebUI förblir responsiv under en samtidig check |
-| 8 | ersatt - ABI-medveten plan-reduktion (tar bort paths för andra ABI:er så att en per-ABI beskuren install slutar återhämta universal-full-trädet, en ren reduktion efter `validate_plan`, fail-safe när enhetens ABI inte kan upptäckas) |
-| 7 | ersatt - aldrig återställa en modul som ligger före flödet (den live-installerade `versionCode` utgör golvet för "from"-versionen), self-heal vid boot av en inaktuell downgrade-plan |
-| 6 | ersatt - self-heal vid boot av en inaktuell journal med `target <= 0` (baseline 0 som en borttagen stub lämnade driver inte längre någon UI- eller boot-åtgärd) |
-| 5 | ersatt - engine-sidig exkludering av tillitsankaret (`vdlu/`-katalogen ignoreras även om ett flöde bär den), tak på 128 MiB per fil / 2 MiB för manifestet |
-| 4 | ersatt - `key_id`-allowlist, avvisning av sökväg med dot-segment/avslutande-snedstreck, storleksgränser, lock vid check-tid |
-| <= 3 | stöds inte - om-vendora den aktuella engine |
+| 13 (aktuell) | stöds: varje `run`/`resume` slutar i ett sluttillstånd i journalen (`ERROR` med orsaken, `DONE` eller `DEFERRED`), en avbrottsbegäran upphör med sin egen transaktion, och skydden mot samma version och nedgradering gäller även utan `current.json` |
+| 12 | ersatt: en `run` eller `boot` utan något att tillämpa lämnar inte längre journalen i `DIFFING`, och ett lås som en annan process just håller på att ta misstas aldrig för ett inaktuellt |
+| 11 | ersatt: ett flöde vars `version` är lika med det installerade `versionCode` återappliceras aldrig över det levande trädet (`validate_meta` returnerar "aktuell" för både profilen trusted och hardened), så ett flöde med samma version kan inte omhasha och skriva över en ändring på enheten, releaser är oföränderliga och höjer alltid `versionCode`, så ett flöde med samma version är aldrig en legitim framåtuppdatering |
+| 10 | ersatt: `clear_stale_journal` körs nu även i början av run/resume (inte bara vid boot), så att en modul omflashad till ett högre `versionCode` inte återupptar en inaktuell downgrade-plan före en omstart (stänger fönstret för att återställa före flödet före omstarten) |
+| 9 | ersatt: verbet `check` returnerar alltid parsebar JSON (`busy`/`offline`/`check_failed`, aldrig ett tomt svar) och begränsar manifest-fetch-tiden, så att WebUI förblir responsiv under en samtidig check |
+| 8 | ersatt: ABI-medveten plan-reduktion (tar bort paths för andra ABI:er så att en per-ABI beskuren install slutar återhämta universal-full-trädet, en ren reduktion efter `validate_plan`, fail-safe när enhetens ABI inte kan upptäckas) |
+| 7 | ersatt: aldrig återställa en modul som ligger före flödet (den live-installerade `versionCode` utgör golvet för "from"-versionen), self-heal vid boot av en inaktuell downgrade-plan |
+| 6 | ersatt: self-heal vid boot av en inaktuell journal med `target <= 0` (baseline 0 som en borttagen stub lämnade driver inte längre någon UI- eller boot-åtgärd) |
+| 5 | ersatt: engine-sidig exkludering av tillitsankaret (`vdlu/`-katalogen ignoreras även om ett flöde bär den), tak på 128 MiB per fil / 2 MiB för manifestet |
+| 4 | ersatt: `key_id`-allowlist, avvisning av sökväg med dot-segment/avslutande-snedstreck, storleksgränser, lock vid check-tid |
+| <= 3 | stöds inte: om-vendora den aktuella engine |
 
 Varje ändring av engine-verifiering eller apply-logik höjer `ENGINE_VERSION`.
 
@@ -148,9 +151,9 @@ tidpunkten för avslöjandet i rapporttråden.
 
 ## Se även
 
-- [`INTERFACES.md`](INTERFACES.md) - det oföränderliga sömkontraktet (§5 config, §6 signatur, §11 toolchain).
-- [`ENGINE.md`](ENGINE.md) - den enhetssidiga engine och dess tillståndsmaskin.
-- [`PRODUCER.md`](PRODUCER.md) - packing, signering, kanonikalisering, och nyckelrotation.
+- [`INTERFACES.md`](INTERFACES.md): det oföränderliga sömkontraktet (§5 config, §6 signatur, §11 toolchain).
+- [`ENGINE.md`](ENGINE.md): den enhetssidiga engine och dess tillståndsmaskin.
+- [`PRODUCER.md`](PRODUCER.md): packing, signering, kanonikalisering, och nyckelrotation.
 - Wiki: **Security-and-Trust-Model**.
 
 <!-- doc-footer -->

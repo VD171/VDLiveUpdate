@@ -44,14 +44,17 @@ VDLU एक module को जगह पर, network के ऊपर, root क�
 
 | ENGINE_VERSION | स्थिति |
 |---|---|
-| 10 (वर्तमान) | समर्थित - `clear_stale_journal` अब run/resume की शुरुआत में भी चलता है (केवल boot पर नहीं), ताकि ऊँचे `versionCode` पर reflash किया गया module reboot से पहले पुराने downgrade plan को resume न करे (reboot से पहले feed से आगे revert की window बंद करता है) |
-| 9 | प्रतिस्थापित - `check` verb हमेशा parseable JSON लौटाता है (`busy`/`offline`/`check_failed`, कभी खाली response नहीं) और manifest fetch समय को सीमित करता है, ताकि WebUI समानांतर check के दौरान responsive बना रहे |
-| 8 | प्रतिस्थापित - ABI-सचेत plan reduction (अन्य ABI के paths हटाता है ताकि per-ABI छँटा install universal-full tree को फिर से fetch करना बंद कर दे, `validate_plan` के बाद एक शुद्ध reduction, device ABI का पता न चलने पर fail-safe) |
-| 7 | प्रतिस्थापित - feed से आगे वाले module को कभी revert न करें (live installed `versionCode` "from" version की न्यूनतम सीमा तय करता है), boot पर पुराने downgrade plan का self-heal |
-| 6 | प्रतिस्थापित - boot पर पुराने `target <= 0` journal का self-heal (हटाए गए stub का baseline 0 अब कोई UI या boot क्रिया नहीं चलाता) |
-| 5 | प्रतिस्थापित - engine-side trust-anchor exclusion (`vdlu/` dir को अनदेखा किया जाता है भले ही एक feed इसे ढोए), 128 MiB प्रति-file / 2 MiB manifest सीमाएँ |
-| 4 | प्रतिस्थापित - `key_id` allowlist, dot-segment/trailing-slash path अस्वीकृति, size caps, check-time lock |
-| <= 3 | असमर्थित - वर्तमान engine को re-vendor करें |
+| 13 (वर्तमान) | समर्थित: हर `run`/`resume` जर्नल की अंतिम स्थिति में समाप्त होता है (कारण सहित `ERROR`, `DONE` या `DEFERRED`), रद्द करने का अनुरोध अपने ही ट्रांज़ैक्शन के साथ समाप्त हो जाता है, और समान संस्करण तथा downgrade की सुरक्षा `current.json` के बिना भी लागू रहती है |
+| 12 | प्रतिस्थापित: जिस `run` या `boot` में लागू करने को कुछ न हो, वह अब जर्नल को `DIFFING` में नहीं छोड़ता, और जो लॉक कोई दूसरी प्रक्रिया अभी ले रही हो उसे कभी पुराना नहीं माना जाता |
+| 11 | प्रतिस्थापित: ऐसा feed जिसकी `version` स्थापित `versionCode` के बराबर है, live tree पर कभी दोबारा लागू नहीं किया जाता (`validate_meta`, trusted और hardened दोनों profiles के लिए, up to date लौटाता है), इसलिए समान-version वाला feed on-device बदलाव को दोबारा hash करके overwrite नहीं कर सकता, releases अपरिवर्तनीय हैं और हमेशा versionCode बढ़ाते हैं, इसलिए समान-version वाला feed कभी वैध forward update नहीं होता |
+| 10 | प्रतिस्थापित: `clear_stale_journal` अब run/resume की शुरुआत में भी चलता है (केवल boot पर नहीं), ताकि ऊँचे `versionCode` पर reflash किया गया module reboot से पहले पुराने downgrade plan को resume न करे (reboot से पहले feed से आगे revert की window बंद करता है) |
+| 9 | प्रतिस्थापित: `check` verb हमेशा parseable JSON लौटाता है (`busy`/`offline`/`check_failed`, कभी खाली response नहीं) और manifest fetch समय को सीमित करता है, ताकि WebUI समानांतर check के दौरान responsive बना रहे |
+| 8 | प्रतिस्थापित: ABI-सचेत plan reduction (अन्य ABI के paths हटाता है ताकि per-ABI छँटा install universal-full tree को फिर से fetch करना बंद कर दे, `validate_plan` के बाद एक शुद्ध reduction, device ABI का पता न चलने पर fail-safe) |
+| 7 | प्रतिस्थापित: feed से आगे वाले module को कभी revert न करें (live installed `versionCode` "from" version की न्यूनतम सीमा तय करता है), boot पर पुराने downgrade plan का self-heal |
+| 6 | प्रतिस्थापित: boot पर पुराने `target <= 0` journal का self-heal (हटाए गए stub का baseline 0 अब कोई UI या boot क्रिया नहीं चलाता) |
+| 5 | प्रतिस्थापित: engine-side trust-anchor exclusion (`vdlu/` dir को अनदेखा किया जाता है भले ही एक feed इसे ढोए), 128 MiB प्रति-file / 2 MiB manifest सीमाएँ |
+| 4 | प्रतिस्थापित: `key_id` allowlist, dot-segment/trailing-slash path अस्वीकृति, size caps, check-time lock |
+| <= 3 | असमर्थित: वर्तमान engine को re-vendor करें |
 
 engine verification या apply logic में कोई भी परिवर्तन `ENGINE_VERSION` को bump करता है।
 
@@ -65,13 +68,13 @@ engine verification या apply logic में कोई भी परिव�
 
 | Field | नियम | क्यों |
 |---|---|---|
-| `path` | absolute नहीं, कोई `..` component नहीं, कोई `.` component नहीं, कोई leading `./` नहीं, कोई embedded `/./` नहीं, कोई trailing slash नहीं, कोई control character नहीं (tab / newline) | एक path को `MODULE_DIR` के अंदर रहना चाहिए; एक absolute या `..` path कहीं-भी-लिखो है |
-| `sha256` | ठीक `^[0-9a-f]{64}$` से मेल खाता है | एक non-hex sha वरना एक shell path में interpolate हो जाता; यह content address है, तो यह एक शुद्ध hex digest होना चाहिए और और कुछ नहीं |
+| `path` | absolute नहीं, कोई `..` component नहीं, कोई `.` component नहीं, कोई leading `./` नहीं, कोई embedded `/./` नहीं, कोई trailing slash नहीं, कोई control character नहीं (tab / newline) | एक path को `MODULE_DIR` के अंदर रहना चाहिए, एक absolute या `..` path कहीं-भी-लिखो है |
+| `sha256` | ठीक `^[0-9a-f]{64}$` से मेल खाता है | एक non-hex sha वरना एक shell path में interpolate हो जाता, यह content address है, तो यह एक शुद्ध hex digest होना चाहिए और और कुछ नहीं |
 | `mode` | सिर्फ octal (`[0-7]`) | एक mode string एक `chmod` argument बनता है |
 | `size` | सिर्फ digits, और engine की size ceiling से `<=` | download और decompression को सीमित करता है |
 | `class` | ठीक `live`, `soft` या `reboot` | class तय करती है कि एक file live लागू होती है या reboot के लिए stage होती है |
 | `enc` | ठीक `raw` या `gz` | encoding तय करता है कि blob gunzip होता है या नहीं |
-| `delete[]` entries | ऊपर जैसे ही वही path नियम | एक `delete[]` entry एक removal चलाती है; एक बिना-जाँचा `..` tree के बाहर `rm` होता |
+| `delete[]` entries | ऊपर जैसे ही वही path नियम | एक `delete[]` entry एक removal चलाती है, एक बिना-जाँचा `..` tree के बाहर `rm` होता |
 
 क्योंकि यह पहले चलता है, एक ज़हरीला manifest कभी module के बाहर नहीं लिख सकता, कभी module के बाहर delete नहीं कर सकता, और कभी एक command line में एक non-hex token inject नहीं कर सकता।
 
@@ -198,7 +201,7 @@ feed का मालिक होकर भी, या एक पूरे MITM
 - **एक public install को unsigned code भेजना।** `hardened` signature को अनिवार्य बनाता है, और profile inversion से fail-closed है, तो कोई typo या विकृत value उसे downgrade नहीं करती।
 - **एक कम-trust वाली key से एक module update sign करना।** module-update `key_id` एक fail-closed allowlist से pin है, जो pubkey चुने जाने से पहले जाँची जाती है, तो keyring साझा करती एक leak हुई fingerprint-feed key एक पूरा root update sign नहीं कर सकती।
 - **यहाँ एक दूसरे module का signed feed परोसना।** signed `module` field इस `MODID` के बराबर होनी चाहिए।
-- **आपको वापस roll करना।** `hardened` में Downgrade blocked है।
+- **आपको वापस roll करना।** हर profile में Downgrade blocked है।
 - **एक blob को बिना पकड़े corrupt करना।** हर डाउनलोड किया गया blob दोनों profiles में manifest `sha256` के विरुद्ध दोबारा-hash होता है। तीन प्रयासों के बाद एक mismatch phase को बिना कुछ लागू किए abort कर देता है।
 - **एक नकली root fetcher swap करना।** bootstrapped `curl` हर profile में install या run होने से पहले signature- और hash-checked होता है।
 - **एक corrupt update को आधा-apply करना।** transaction `DONE` तभी पहुँचता है जब हर चीज़ का re-hash मेल खाता है। एक विफल apply बिना backup के overwrite करने के बजाय rollback हो जाता है।

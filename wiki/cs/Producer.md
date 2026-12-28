@@ -51,8 +51,8 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 Zapíše dvě věci do `<out_dir>`:
 
-- `manifest.json` - úplný popis cílového stromu (každý soubor s jeho `sha256`, `size`, `mode`, kódováním a třídou reboot), stále **nepodepsaný** (pole `key_id` a `sig` jsou prázdné zástupné symboly).
-- `blobs/<sha256>` (nebo `blobs/<sha256>.gz`) - jeden blob na odlišný obsah souboru.
+- `manifest.json`: úplný popis cílového stromu (každý soubor s jeho `sha256`, `size`, `mode`, kódováním a třídou reboot), stále **nepodepsaný** (pole `key_id` a `sig` jsou prázdné zástupné symboly).
+- `blobs/<sha256>` (nebo `blobs/<sha256>.gz`): jeden blob na odlišný obsah souboru.
 
 ### Obsahově adresované a deduplikující
 
@@ -76,7 +76,7 @@ Pro každý soubor `vdlu-pack` rozhodne, jak blob uložit:
 
 ### Třída reboot a bezpečnost
 
-`vdlu-pack` také označuje každý soubor třídou reboot (`class`: `live`, `soft`, `reboot`) odvozenou z jeho cesty, takže engine ví, co lze aplikovat bez restartu a co musí být inscenováno. Pravidla a to, co zařízení s každou třídou dělá, jsou pokryta v [[Reboot Handling]].
+`vdlu-pack` také označuje každý soubor třídou reboot (`class`: `live`, `soft`, `reboot`) odvozenou z jeho cesty, takže engine ví, co lze aplikovat bez restartu a co musí být připraveno. Pravidla a to, co zařízení s každou třídou dělá, jsou pokryta v [[Reboot Handling]].
 
 Několik věcí, které `vdlu-pack` záměrně **nedělá**:
 

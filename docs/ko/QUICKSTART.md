@@ -120,7 +120,20 @@ pubkey_dir=keyring
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
-sh "$MODDIR/vdlu/update.sh" boot
+export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
+[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+# auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
+# always swapped in, or they would wait forever. A failed update waits for the user.
+pending=0
+grep '"reboot_pending":true' "$VDLU_DIR/journal.json" 2>/dev/null | grep -qv '"state":"ERROR"' && pending=1
+if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/null; then
+	sh "$MODDIR/vdlu/update.sh" boot &
+	engine=$!
+	# Staged files must land before zygote and need no network: wait for them, but never more than 6 s, because every
+	# module shares the time the manager allows here. Any other boot may wait for the network, so it is not waited for.
+	n=0
+	while [ "$pending" = 1 ] && kill -0 "$engine" 2>/dev/null && [ "$n" -lt 60 ]; do sleep 0.1; n=$((n + 1)); done
+fi
 ```
 
 **WebUI 열림 시** (`auto_on_webui_open`): 당신의 `webroot/index.html`에 드롭인 Updates 패널을 연결하라:
@@ -165,6 +178,25 @@ cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 없어도 치명적이지 않다 (기기는 첫 업데이트에서 단지 `0`부터 시작할 뿐이다).
+
+## 8. 제거 시 정리하기
+
+상태 디렉터리는 모듈 밖에 있으므로 매니저가 모듈과 함께 삭제하지 않습니다. 정리하지 않으면 rollback 사본, 다운로드 캐시, journal이 기기에 남고, 이후 설치가 그 journal을 자기 것으로 받아들입니다. 다음을 `uninstall.sh`에 추가하세요:
+
+```sh
+VDLU_DIR=/data/adb/<module>/vdlu
+case "${VDLU_DIR:-}" in
+  /data/adb/?*/vdlu)
+    if [ -d "$VDLU_DIR" ] && [ ! -L "$VDLU_DIR" ]; then
+      for _v in "$VDLU_DIR"/* "$VDLU_DIR"/.[!.]* "$VDLU_DIR"/..?*; do
+        [ -e "$_v" ] || [ -L "$_v" ] || continue
+        [ "${_v##*/}" = config ] || rm -rf "$_v"
+      done
+    fi ;;
+esac
+```
+
+`config`에는 사용자의 선택이 들어 있으므로 이것만 남습니다.
 
 ---
 

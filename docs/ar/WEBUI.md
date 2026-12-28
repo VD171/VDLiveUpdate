@@ -38,9 +38,9 @@
 
 | الملف | ما هو |
 |---|---|
-| `vdlu.js` | العنصر - يُظهِر `window.VDLU` |
+| `vdlu.js` | العنصر: يُظهِر `window.VDLU` |
 | `vdlu.css` | نخب التقدّم، لافتة إعادة الإقلاع، تبويب "Updates" (سمة داكنة، يرث متغيّرات المضيف) |
-| `demo.html` | صفحة مستقلّة بـ `ksu.exec` مُحاكى - تُفتح في متصفّح، بلا جهاز |
+| `demo.html` | صفحة مستقلّة بـ `ksu.exec` مُحاكى، تُفتح في متصفّح، بلا جهاز |
 
 ## الدمج في الـ `index.html` المضيف
 
@@ -94,8 +94,8 @@ WebUI.
 | الدالة | تفعل |
 |---|---|
 | `init(opts)` | تهيّئ (انظر أعلاه). تُرجع `window.VDLU`. |
-| `onWebUIOpen()` | ادعُها عند التحميل: تُظهِر اللافتة إن كان `reboot_pending`؛ تعرض **Resume** إن وُجدت معاملة غير نهائية؛ مع `auto_on_webui_open=1` تشغّل **تحديثًا تلقائيًّا صامتًا** (أولًا `check()` صامت؛ لا تطلق `run`+نخبًا ثابتًا إلا إذا `update && fetch>0` - محدَّث/متقدّم = نتيجة ضمنية في اللوحة، بلا نخب). |
-| `mountUpdatesPanel(el)` | تعرض تبويب "Updates" داخل `el` (معرّف نصّي أو عنصر): **Check for update**، **Update now**، مفاتيح `auto_on_webui_open`/`auto_on_reboot`، حقول boot-retry، قائمة **Network** (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) وحقول `source`/`channel`/`profile`. |
+| `onWebUIOpen()` | ادعُها عند التحميل: تُظهِر اللافتة إن كان `reboot_pending`؛ تعرض **Resume** إن وُجدت معاملة غير نهائية؛ مع `auto_on_webui_open=1` تشغّل **تحديثًا تلقائيًّا صامتًا** (أولًا `check()` صامت؛ لا تطلق `run`+نخبًا ثابتًا إلا إذا `update && fetch>0`، وإلّا فمحدَّث/متقدّم = نتيجة ضمنية في اللوحة، بلا نخب). |
+| `mountUpdatesPanel(el)` | تعرض تبويب "Updates" داخل `el` (معرّف نصّي أو عنصر): **Check for update**، **Update now**، مفاتيح `auto_on_webui_open`/`auto_on_reboot`/`silent_update`، حقول boot-retry، قائمة **Network** (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) وحقول `source`/`channel`/`profile`. |
 | `check()` | تشغّل `update.sh check`؛ `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | تطلق `run` في الخلفية + نخب تقدّم بزر **Cancel**. |
 | `cancel()` | تنشئ `$VDLU_DIR/cancel` (المحرّك يتوقّف عند النقطة الآمنة). |
@@ -108,13 +108,13 @@ WebUI.
 
 ### تدفّق الحالة الذي يعكسه النخب (journal.json، §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`، مع `ERROR` في أي لحظة.
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`، مع `ERROR` في أي لحظة.
 النخب يُظهِر **شريطًا + `phase done/total · current · bytes`**. النهايات:
-- **`DONE`** ← نخب أخضر "v&lt;target&gt; applied".
-- **`PENDING_REBOOT`** (أو `reboot_pending=true`) ← نخب أخضر + **لافتة ثابتة** "⚠️ Reboot to
-  activate the new `.so` (vX)".
+- **`DONE`** ← نخب أخضر "v&lt;target&gt; تم التطبيق · تم التحقق من الكل".
+- **`PENDING_REBOOT`** ← نخب أخضر + **لافتة ثابتة** "⚠️ Reboot to
+  activate the new `.so` (vX)". يُغلقها "x" لتلك النسخة، ومع `silent_update=1` لا تظهر أبدًا.
 - **`ERROR`** ← نخب أحمر بالسبب (`journal.error`/stderr). لا يزيّف النجاح أبدًا.
-- **Cancelled** ← "cancelled - N/M, resumable" + زر **Resume**.
+- **Cancelled** ← `أُلغي · N/M تم التطبيق · قابل للاستئناف` + زر **Resume**.
 
 ## تشغيل الـ demo
 
@@ -146,12 +146,12 @@ WebUI.
 (حدث عمليًّا: نسخة مُضمَّنة تأخّرت ونقصها `net_policy` ونخب `DEFERRED`
 وحقول `boot_retry`).
 
-الحارس: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) يجد كل نسخة في شجرة المصدر ويعلّم
+الحارس: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) يجد كل نسخة في شجرة المصدر ويعلّم
 المنحرفة عن القانونية (فقط `vdlu.js`/`vdlu.css`، فالـ keyring هو "تحقّق، لا تنسخ").
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 الـ keyring (`keyring/<id>.pub` RAW 32B) والمحرّك (`vdlu/update.sh`) لهما إيقاع إعادة vendor

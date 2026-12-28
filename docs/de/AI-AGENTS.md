@@ -74,7 +74,7 @@ Ein headless Update ist `check`, um zu sehen, ob etwas ansteht, `run`, um alles 
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` bewegt sich in fester Reihenfolge: `PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- `state` bewegt sich in fester Reihenfolge: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
 - `DONE` wird erst erreicht, nachdem ein Re-Hash von allem stimmt. Eine gestagte REBOOT-hard-Datei ergibt `PENDING_REBOOT`, nie ein falsches `DONE`, führe `boot` aus, um es abzuschließen.
 - `DEFERRED` bedeutet, dass `net_policy` den Download blockiert hat, ein harmloser, fortsetzbarer Zustand und kein Fehler, der Plan bleibt bestehen und der nächste `check`/`boot` fährt fort.
 - `ERROR` trägt den Grund in `error`, die angewendeten LIVE-Dateien werden aus `rollback/` zurückgesetzt, das Modul bleibt nie halb angewendet.

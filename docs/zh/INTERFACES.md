@@ -33,7 +33,7 @@
 下面的 CLI 签名、文件名和 JSON 键是**不可变的**（更改意味着先在此处对齐）。
 
 从各仓库继承的原则：设备上使用**纯 POSIX sh**（无 bashism，以 toybox/busybox +
-toybox 的 `sha256sum`/`gzip`/`base64` + 抓取的 `curl` + 内嵌的 `ed25519-mini` 运行，精简、无二进制
+toybox 的 `sha256sum`/`gzip`/`base64`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c` + 抓取的 `curl` + 内嵌的 `ed25519-mini` 运行，精简、无二进制
 捆绑包），**零多余注释**，**始终 release**，**失败时严谨**（可恢复的事务，没有任何东西被虚假地“完成”，
 没有任何东西丢失），**不放松任何东西**。
 
@@ -47,12 +47,13 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   current.json         # manifest of the ACTIVE version (diff base); absent = never updated
   journal.json         # transaction in progress (§4); absent = idle
   cancel               # presence = cancel request (WebUI creates it; engine deletes it on stop)
-  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID)
-  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed)
+  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID + its start time)
+  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed); emptied when the transaction is DONE
   rollback/<version>/<path>   # backup of overwritten files
   staged/<path>.vdlu-new      # REBOOT-hard awaiting swap at boot
   target.json          # PINNED manifest of the in-flight transaction (presence = active transaction; becomes current.json on DONE)
   plan.tsv  plan.del   # engine's internal plan (progress); the WebUI IGNORES it (reads only journal/config/current)
+  target.bak  plan.settled  repair   # target copy, 'live files verified' mark, version to finish after both copies are lost
 ```
 journal 中的 `cancelled:true` = engine 因取消而停止（一个非终止、可恢复的状态，`error`
 保持 null）。
@@ -66,7 +67,7 @@ journal 中的 `cancelled:true` = engine 因取消而停止（一个非终止、
 
 | cmd | 作用 |
 |---|---|
-| `check` | DIFF：下载清单，比较；打印一行 JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`；不改变任何东西。设备领先于 feed（降级被阻止，hardened）= 一个良性状态：`{"update":false,"ahead":true,"from":N,"to":M}` + rc0（永不“check failed”）。do_diff rc：2 fetch/parse，3 verify/meta，4 ahead |
+| `check` | DIFF：下载清单，比较；打印一行 JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`；不改变任何东西。设备领先于 feed（降级被阻止）= 一个良性状态：`{"update":false,"ahead":true,"from":N,"to":M}` + rc0（永不“check failed”）。do_diff rc：2 fetch/parse，3 verify/meta，4 ahead |
 | `run` | 完整周期：DIFF→FETCH→APPLY→COMMIT；遵从 `cancel`；将进度写入 `journal.json`；应用 LIVE，暂存 REBOOT-hard |
 | `resume` | 从当前阶段恢复 `journal.json` 事务（幂等） |
 | `boot` | pre-zygote 模式：`resume` + 执行 `staged/*.vdlu-new` 的交换（应用 `.so`），关闭 `PENDING_REBOOT`→`DONE` |
@@ -90,26 +91,30 @@ Blob/清单来源：config 中的 `source`。`<source>` + `/manifest.json`、`/b
   按路径默认，绝不将 `reboot`→`live` 降级。
 - `enc`：`gz`（gzip `-9 -n`，确定性，设备上用 toybox gunzip）仅当压缩良好 **且**
   大小可观时，`sha256` 始终是原始内容的。
-- `sig`：对不含 `sig` 字段的规范清单的签名（verify 的 §4）。
+- `sig`：对不含 `sig` 字段的规范清单的签名（§6）。
 - **信任锚排除（engine 侧，VDLU#2）：** engine 会从计划中丢弃 `vdlu/` 下的任何 `files[]`/`delete[]` path
   （它自己的 `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config），从不抓取、应用或删除，即使一个
   已签名的 feed 携带它们。设备上的信任锚只通过一次完整的已签名 re-flash 才改变，而非通过网络，`vdlu-pack`
   也在 producer 侧排除 `vdlu/`，因此这是针对泄露签名密钥的第二道、engine 侧的防护。
+- **按 ABI 缩减计划（engine 侧，VDLU#3）：** feed 由通用完整版 zip 打包而成（包含全部 4 个 ABI：`arm64-v8a`/`armeabi-v7a`/`x86`/`x86_64`），但 `customize.sh` 会把每次安装裁剪到设备实际使用的**唯一** ABI。engine 检测设备上的这个 ABI（即 `MODULE_DIR` 下存在 `bin/<abi>`、`vdlu/verify/<abi>`、`verify/<abi>`、`lib/<abi>` 或 `zygisk/<abi>.so` 的那个，否则取 `getprop ro.product.cpu.abi`），并从计划中丢弃所有带有已知 ABI 段但**不**属于该设备的 path，因此裁剪过的单 ABI 安装不会被推回通用完整树（约 255 MiB）。⛔ **硬性：这只是对计划的缩减（绝不添加或更改 path），并且在 `validate_plan` 之后运行，因此安全检查看到的始终是完整清单**。它无法掩盖针对设备自身 ABI 文件或与 ABI 无关文件的恶意更新。**Fail-SAFE：** 如果无法检测到 ABI，则不丢弃任何内容（行为与之前相同）。feed 仍按通用完整版打包（`vdlu-pack` 无需改动）。
+  设备同时运行的第二种 ABI（`ro.product.cpu.abilist`）仅在 `zygisk/` 下保留在计划中（系统从那里把库加载到每个应用），因此与 64 位库并存的 32 位 Zygisk 库也会得到更新。
 
 ## 4. journal.json（ENGINE 写，WEBUI 读，进度契约）
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
-  "phase":"diff|fetch|apply|commit", "state":"PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
+  "phase":"diff|fetch|apply|commit", "state":"DIFFING|PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
   "total":<int>, "done":<int>, "current":"<path>", "bytes":<int>, "reboot_pending":bool,
   "cancelled":bool, "error":"<str|null>", "updated":"<ISO8601>",
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-状态机（固定顺序）：`PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`。
+状态机（固定顺序）：`DIFFING→PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`。
 `DONE` 仅当对所有内容的重新哈希匹配时。暂存的 REBOOT-hard ⇒ `PENDING_REBOOT`（非 `DONE`）。从
 `fetch` 阶段退出：`ERROR`（硬失败）或 `DEFERRED`（net_policy 阻止了下载，良性/可恢复，
 非错误）。
+
+每次 `run`/`resume` 都以终止状态结束，即使停在 diff 阶段: `ERROR`（`error` 为 `offline` 或具体原因），没有内容可应用时则为带 `phase:"diff"` 的 `DONE`。模块繁忙时（`apply_busy_file`）以 `DEFERRED` 结束。
 
 ## 5. config（key=value，每行一个，在 WEBUI 中可编辑）
 
@@ -121,6 +126,9 @@ channel=stable
 profile=trusted        # trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed, 9a9a824)
 net_policy=any         # any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
 allow_metered=0        # ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
+silent_update=0        # WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
+                       # the update still applies in the background. The bar's per-version "x" dismissal is
+                       # persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
 pubkey_dir=keyring     # relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
 key_id=                # ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
                        # UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
@@ -146,14 +154,15 @@ boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot;
 - **不无故唤醒射频：** 一次 `net_allowed` 探测（通过 `net_type`/`ip route get`，一次内核 route
   查找，尊重 Android 的策略路由，无数据包）控制每次尝试，因此它仅在网络出现后才花费一次抓取。
 - 从不重试确定性失败（manifest/sig/downgrade）。抓取上有 `--connect-timeout 15`（不会
-  卡在 captive portal 上）。`service.sh` 将其放到后台（boot 从不挂起）。
+  卡在 captive portal 上）。`boot` 本身在 post-fs-data 中同步运行（`.so` 的交换需要如此），因此当
+  `boot_retry_minutes>0`、使用 http 源且没有网络时，启动会**等待**，最长可达该上限。除非可以接受这种等待，否则请保持为 0。
 - ⛔ **硬性：开启 `boot_retry_minutes>0` 需要耐心 engine**（即带有
   `net_allowed`+`acquire_lock_try` 的那个，规范 `da7115f4`+）。之前的 boot-retry（整个窗口
   持有锁 + 离线盲 curl 重试）**耗电/唤醒射频**。在旧 engine 中开启重试
   是一个 footgun。开启它时，vendor 当前的 engine。
 
 **`net_policy`（any|wifi|mobile）：** 按网络类型控制**下载**。`net_type()` 分类
-`ip route get` 的出口（蜂窝 iface `rmnet/ccmni/v4-*/clat` = mobile，其余一切 = wifi，内核查找，无
+`ip route get` 的出口（蜂窝 iface `rmnet`/`ccmni` = mobile，其余一切 = wifi，`v4-<iface>` clat 则按其基础 iface 计算，内核查找，无
 数据包）。`net_allowed()` 与 `net_policy` 比较并控制 `do_fetch`（blob）+ 耐心 boot-retry 探测。
 **清单检查保持免费**（极小 → UI 在任何网络上报告有更新），只有下载
 等待被允许的网络。在不被允许的网络上下载 = journal 中的 **`DEFERRED`** 状态
@@ -194,10 +203,11 @@ Engine `97baf887`+（`file://` 从不被控制）。
 
 - 触发：`ksu.exec("sh $MODULE_DIR/vdlu/update.sh run")`（后台）。
 - 进度：轻量轮询 `ksu.exec("cat $VDLU_DIR/journal.json")` 每约 1s，渲染 `{phase,state,total,done,current,bytes}`。
-- 存活：journal 缺失 8 个 tick ⇒“无响应”。journal 冻结（相同值）20 个 tick ⇒ 检查 `lock.d`：存活 = 继续（1 个 blob 的缓慢抓取），死亡 = 错误 + Resume。没有这个，一个在抓取中途死掉的 run 会把 toast 冻结在“updating”。
-- 取消：`ksu.exec("touch $VDLU_DIR/cancel")`。
-- Config：在“Updates”标签页中读/写 `$VDLU_DIR/config`（key=value）。
+- 存活：journal 缺失 8 个 tick ⇒“无响应”。journal 冻结（相同值）20 个 tick（`DIFFING` 期间为 5 个 tick）⇒ 检查 `lock.d` 及其 pid：存活 = 继续（1 个 blob 的缓慢抓取），死亡 = 错误 + Resume。没有这个，一个在抓取中途死掉的 run 会把 toast 冻结在“updating”。**上一次**运行留下的 journal 不算对新一次运行的答复：启动命令会返回它，轮询则忽略它，直到它发生变化或 engine 已经退出。
+- 取消：`ksu.exec("touch $VDLU_DIR/cancel")`。启动命令会先删除残留的取消请求，engine 则在事务结束时将其清除。
+- Config：在“Updates”标签页中读/写 `$VDLU_DIR/config`（key=value）。每次只进行一个写入，每个写入都基于一次全新的读取并通过 rename 落盘，读取失败时绝不写入。注释和未知的键都会保留。
 - Toast：进度条 + `phase done/total · current`，完成时若 `reboot_pending` ⇒ 一个持久横幅“reboot to activate the .so”。
+- 更新栏（重启横幅）：可通过“x”关闭，关闭状态保存在 WebUI 侧（localStorage，按模块区分，以目标版本为键），因此在 WebUI 重启后依然有效。**更新的**版本会让该栏再次显示。config 中的 `silent_update` 开关（Updates 面板）会完全隐藏该栏，但更新仍会应用。
 - Auto-open（`auto_on_webui_open=1`）：先做一次静默 `check()`（无进度 toast），仅当 `update && fetch>0` 时才触发 `run`+持久 toast。已是最新/领先/无新内容 = 面板中的内联结果，零残留 toast。像手动按钮一样不打扰（只有当存在真实下载时 toast 才出现）。curl bootstrap 是一次性的。
 
 ## 10. 采纳进宿主模块（ADOPTION）：采纳方所需应用的接线
@@ -219,9 +229,9 @@ verify/<abi>/ed25519-mini, baseline.json}`。**没有** `bin/`（openssl/curl/zs
 
 **tools-feed**（仅 public/https profile）：在 `<tools_source>` 处提供（默认派生：将 `source` 的最后一段
 替换为 `vdlu-tools`，例如 `https://<user>.github.io/<repo>/vdlu-tools`）。包含：
-- `tools-manifest.json` - 对 `<abi>/curl` 树的一个已签名 `vdlu-pack` 清单，固定每个 curl 的 `sha256`
+- `tools-manifest.json`: 对 `<abi>/curl` 树的一个已签名 `vdlu-pack` 清单，固定每个 curl 的 `sha256`
   （相同的 `release-2026` 密钥）。
-- `<abi>/curl` - 原始**静态** curl（自包含，~1MB，curl 8.11.1 + mbedTLS）。🪤 mbedTLS 不
+- `<abi>/curl`: 原始**静态** curl（自包含，~1MB，curl 8.11.1 + mbedTLS）。🪤 mbedTLS 不
   自带 CA bundle：`fetch_url` 传递 `--capath`（自动检测 Android 信任库：`/system/etc/security/cacerts`
   → APEX conscrypt，`ca_path` 覆盖）。无 capath = 错误 60。完整性是 ed25519，证书检查是纵深防御。
 

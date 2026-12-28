@@ -52,7 +52,7 @@ Durante lo sviluppo lo stesso script risiede in `engine/update.sh` in questo rep
 | Verbo | Fa | Stampa |
 |------|------|--------|
 | `check` | DIFF in sola lettura contro il feed, non cambia nulla | `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, oppure `{"update":false,"ahead":true,"from":N,"to":M}` quando il dispositivo è avanti rispetto al feed (downgrade bloccato, benigno, rc 0) |
-| `run` | ciclo LIVE completo DIFF -> FETCH -> APPLY -> COMMIT, applica i file LIVE e mette in scena i REBOOT-hard, rispetta `cancel` | progresso in `journal.json` |
+| `run` | ciclo LIVE completo DIFF -> FETCH -> APPLY -> COMMIT, applica i file LIVE e prepara i REBOOT-hard, rispetta `cancel` | progresso in `journal.json` |
 | `resume` | riprende la transazione in sospeso dalla sua fase corrente, idempotente, non scambia mai il `.so` | `journal.json` aggiornato |
 | `boot` | modalità pre-zygote, `resume` più lo scambio del `.so` messo in scena, chiude `PENDING_REBOOT` in `DONE` | `journal.json` aggiornato |
 | `status` | snapshot in sola lettura, non cambia nulla | `journal.json`, oppure `{"state":"idle"}` quando nessuna transazione è attiva |
@@ -74,7 +74,7 @@ Un aggiornamento headless è `check` per vedere se c'è qualcosa in sospeso, `ru
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` si muove in ordine fisso: `PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- `state` si muove in ordine fisso: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
 - `DONE` si raggiunge solo dopo che un re-hash di tutto combacia. Un file REBOOT-hard messo in scena produce `PENDING_REBOOT`, mai un `DONE` fasullo, esegui `boot` per completarlo.
 - `DEFERRED` significa che `net_policy` ha bloccato il download, uno stato benigno e ripristinabile e non un errore, il piano persiste e il prossimo `check`/`boot` continua.
 - `ERROR` porta il motivo in `error`, i file LIVE applicati vengono ripristinati da `rollback/`, il modulo non resta mai applicato a metà.

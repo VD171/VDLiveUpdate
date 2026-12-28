@@ -58,7 +58,7 @@ Every blob's sha256 is verified after download regardless of profile. See
 ## What does it need on the device (dependencies)?
 
 Very little. Pure POSIX sh (mksh / busybox / toybox) plus toybox's `sha256sum`,
-`gzip`, `base64` and `date`; the embedded `ed25519-mini` verifier; and, only for
+`gzip`, `base64` and `date`, the embedded `ed25519-mini` verifier, and, only for
 an `https` source, a static `curl` that is fetched once and cached in Tier-2.
 A `file://` source needs no curl at all. There is **no dependency on `jq`**: the
 engine parses JSON with a gron-style flattener written in `awk`. See [[Engine]].

@@ -38,9 +38,9 @@ KernelSU/APatch root マネージャ WebUI 向けの VDLU (VD Live Update) イ�
 
 | ファイル | 内容 |
 |---|---|
-| `vdlu.js` | コンポーネント - `window.VDLU` を公開する |
+| `vdlu.js` | `window.VDLU` を公開するコンポーネント |
 | `vdlu.css` | 進捗トースト、reboot バナー、「Updates」タブ (ダークテーマ、ホストの変数を継承する) |
-| `demo.html` | モックされた `ksu.exec` を持つスタンドアロンページ - ブラウザで開く、デバイス不要 |
+| `demo.html` | モックされた `ksu.exec` を持つスタンドアロンページ。ブラウザで開き、デバイスは不要 |
 
 ## ホストの `index.html` への統合
 
@@ -93,8 +93,8 @@ KernelSU/APatch root マネージャ WebUI 向けの VDLU (VD Live Update) イ�
 | 関数 | 動作 |
 |---|---|
 | `init(opts)` | 設定する (上記参照)。`window.VDLU` を返す。 |
-| `onWebUIOpen()` | load 時に呼ぶ: `reboot_pending` ならバナーを表示する。非終端トランザクションがあれば **Resume** を提供する。`auto_on_webui_open=1` では **QUIET な自動更新**を実行する (まず無音の `check()`。`update && fetch>0` のときだけ `run`+永続トーストを起動する - 最新/ahead = パネル内のインライン結果、トーストはゼロ)。 |
-| `mountUpdatesPanel(el)` | `el` (文字列 id または要素) 内に「Updates」タブをレンダリングする: **Check for update**、**Update now**、`auto_on_webui_open`/`auto_on_reboot` トグル、boot-retry フィールド、**Network** セレクト (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only)、`source`/`channel`/`profile` フィールド。 |
+| `onWebUIOpen()` | load 時に呼ぶ: `reboot_pending` ならバナーを表示する。非終端トランザクションがあれば **Resume** を提供する。`auto_on_webui_open=1` では **QUIET な自動更新**を実行する (まず無音の `check()`。`update && fetch>0` のときだけ `run`+永続トーストを起動する。それ以外の最新/ahead = パネル内のインライン結果、トーストはゼロ)。 |
+| `mountUpdatesPanel(el)` | `el` (文字列 id または要素) 内に「Updates」タブをレンダリングする: **Check for update**、**Update now**、`auto_on_webui_open`/`auto_on_reboot`/`silent_update` トグル、boot-retry フィールド、**Network** セレクト (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only)、`source`/`channel`/`profile` フィールド。 |
 | `check()` | `update.sh check` を実行する。`Promise<{update,from,to,fetch,reboot}>`。 |
 | `startUpdate()` | `run` をバックグラウンドで起動 + **Cancel** 付きの進捗トースト。 |
 | `cancel()` | `$VDLU_DIR/cancel` を作成する (エンジンは安全地点で停止する)。 |
@@ -107,13 +107,13 @@ KernelSU/APatch root マネージャ WebUI 向けの VDLU (VD Live Update) イ�
 
 ### トーストが反映する状態フロー (journal.json、§4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`。いつでも `ERROR`。
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`。いつでも `ERROR`。
 トーストは**バー + `phase done/total · current · bytes`**を表示する。終端:
-- **`DONE`** → 緑のトースト「v&lt;target&gt; applied」。
-- **`PENDING_REBOOT`** (または `reboot_pending=true`) → 緑のトースト + **永続バナー**「⚠️ Reboot to
-  activate the new `.so` (vX)」。
+- **`DONE`** → 緑のトースト「v&lt;target&gt; 適用済み · すべて検証済み」。
+- **`PENDING_REBOOT`** → 緑のトースト + **永続バナー**「⚠️ Reboot to
+  activate the new `.so` (vX)」。「x」を押すとそのバージョンについては閉じられ、`silent_update=1` では一切表示されない。
 - **`ERROR`** → 理由付きの赤いトースト (`journal.error`/stderr)。決して成功を偽らない。
-- **Cancelled** → 「cancelled - N/M, resumable」+ **Resume** ボタン。
+- **Cancelled** → 「キャンセル済み · N/M 適用 · 再開可能」+ **Resume** ボタン。
 
 ## デモの実行
 
@@ -144,12 +144,12 @@ KernelSU/APatch root マネージャ WebUI 向けの VDLU (VD Live Update) イ�
 新しいウィジェット機能はここで生まれ、再同梱で下流に流れる。逆は静かなドリフトを生む (実際に起きた: 同梱コピーが
 遅れをとり、`net_policy`、`DEFERRED` トースト、`boot_retry` フィールドを欠いていた)。
 
-ガーディアン: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) はソースツリー内のすべてのコピーを見つけ、
+ガーディアン: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) はソースツリー内のすべてのコピーを見つけ、
 正規のものから乖離しているものを指摘する (`vdlu.js`/`vdlu.css` のみ。keyring は「コピーではなく検証」)。
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 keyring (`keyring/<id>.pub` RAW 32B) とエンジン (`vdlu/update.sh`) は独自の再同梱サイクルを持つ。

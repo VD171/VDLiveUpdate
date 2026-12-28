@@ -74,7 +74,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` يتحرّك بترتيب ثابت: `PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- `state` يتحرّك بترتيب ثابت: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
 - `DONE` لا يُبلَغ إلا بعد أن يتطابق إعادة تجزئة كل شيء. ملف REBOOT-hard مُجهّز يُنتج `PENDING_REBOOT`، لا `DONE` زائفاً أبداً، شغّل `boot` لإنهائه.
 - `DEFERRED` يعني أن `net_policy` منعت التنزيل، حالة حميدة وقابلة للاستئناف وليست خطأً، تبقى الخطة قائمة ويُكمل `check`/`boot` التالي.
 - `ERROR` يحمل السبب في `error`، وتُستعاد ملفات LIVE المُطبَّقة من `rollback/`، ولا تُترك الوحدة مُطبَّقة نصفياً أبداً.

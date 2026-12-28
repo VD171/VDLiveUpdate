@@ -37,7 +37,7 @@ Wil je eerst het grote plaatje, zie [[Architecture]]. Voor hoe updates een herst
 
 In het bijzonder is er geen `jq`. VDLU parst `manifest.json` met een kleine gron-achtige flattener geschreven in `awk`: het loopt teken voor teken door de JSON en zendt één `path<TAB>value`-regel uit per blad (bijvoorbeeld `files/0/sha256<TAB>ab..` of `version<TAB>6`). De shell leest die regels vervolgens met `grep` en `cut`. Dit werkt op zowel compacte als pretty-printed JSON, en het shelt nooit uit naar een JSON-tool die er niet is.
 
-De engine hangt alleen af van wat toybox al meelevert (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`), de ingebedde `ed25519-mini`-verifier, en, voor `https://`-feeds, een kleine statische `curl` die eenmalig wordt opgehaald en geverifieerd. Een `file://`-feed heeft helemaal geen `curl` nodig.
+De engine hangt alleen af van wat toybox al meelevert (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`, `awk`, `sed`, `grep -o`, `find`, `head -c`, `tail -c`, `wc -c`), de ingebedde `ed25519-mini`-verifier, en, voor `https://`-feeds, een kleine statische `curl` die eenmalig wordt opgehaald en geverifieerd. Een `file://`-feed heeft helemaal geen `curl` nodig.
 
 ## De zes commando's
 
@@ -66,7 +66,7 @@ Het `check`-commando is bewust goedkoop, zodat de UI je op elk netwerk kan verte
 Elke `run` beweegt door een vaste toestandsmachine, vastgelegd in `journal.json` zodat de WebUI (en jij) kan meekijken:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 **DIFF.** De engine haalt `manifest.json` op, valideert elk veld (zie hieronder en [[Security and Trust Model]]), en diffet de gesigneerde doelboom tegen `current.json`, het manifest van de reeds geinstalleerde versie. Het resultaat is een plan per bestand geschreven naar `plan.tsv`: één rij per bestand, met zijn class, doelhash, mode en voortgangstoestand. Bestanden die al op de doelhash staan worden gemarkeerd om over te slaan.
@@ -91,6 +91,7 @@ De garanties die dit veilig maken om onbeheerd te draaien:
 - **Niets gaat verloren.** Elk bestand wordt geback-upt naar `rollback/<version>/` voordat het wordt overschreven, en de laatste drie versies worden bewaard. Als een apply mislukt, worden de live bestanden teruggezet vanuit de back-up, en de module wordt nooit half toegepast achtergelaten terwijl die daarover liegt. `apply_live` breekt regelrecht af als de back-upstap mislukt, in plaats van te overschrijven zonder weg terug.
 - **Alles is atomair.** Nieuwe inhoud landt via `rename`/`mv` over het doel, zodat een lezer ooit ofwel het oude bestand of het nieuwe ziet, nooit een afgekapte schrijfbewerking.
 - **Hervatbaar na een crash of kill.** Een crash, een verloren netwerk of een herstart halverwege laat een geldig journal achter, en `resume` (of `boot`) vervolgt vanaf de vastgelegde fase. Het ontwerp gaat ervan uit dat het onderbroken zal worden.
+- **Wat er vóór de herstart gebeurt, wordt gerespecteerd.** Als een bestand verandert nadat het is toegepast, omdat je het hebt bewerkt of de module zijn eigen `module.prop` heeft herschreven, blijft het behouden en wordt de update toch afgerond. Een verloren of op nul gezet bestand wordt hersteld. Het vastgezette manifest heeft een kopie, `target.bak`, en als beide beschadigd zijn, wordt dezelfde versie opnieuw uit de ondertekende feed gehaald en afgerond, in plaats van als actueel te worden gemeld.
 - **Degradeert netjes.** Een ontbrekend binary, een down netwerk of een volle schijf levert een duidelijke fout op stderr op en `state:ERROR` in het journal, zonder de module te beschadigen.
 - **Het vertrouwensanker is uitgesloten (`ENGINE_VERSION` 5).** De engine negeert elk `vdlu/`-pad in een opgehaald plan (zijn eigen `update.sh`, `vdlu-verify`, de `verify/`-binaries, de keyring en de config) zodat een feed de verifier of de signeersleutel nooit over de draad kan omwisselen. Het anker verandert alleen door een volledige getekende re-flash. Zie [[Security and Trust Model]].
 - **Een update stelt uit terwijl de module bezig is.** Met de opt-in `apply_busy_file` gezet op een absoluut pad dat de host-module aanraakt tijdens zijn eigen operaties (bijvoorbeeld een lopende back-up), wacht APPLY zolang dat pad bestaat, zodat bestanden nooit midden in een operatie worden omgewisseld. De blobs zijn al opgehaald, dus de volgende trigger past toe zonder opnieuw te downloaden.
@@ -128,15 +129,15 @@ Alle toestand van de engine leeft in `$VDLU_DIR` (buiten de moduledirectory), zo
 | Pad | Rol |
 |---|---|
 | `config` | key=value-instellingen (source, profile, channel, netwerkbeleid, boot retry) |
-| `current.json` | manifest van de actieve versie; dit is de diff-basis. Afwezig betekent nooit bijgewerkt |
-| `target.json` | het vastgezette manifest van de lopende transactie. De aanwezigheid ervan markeert een actieve transactie; het wordt `current.json` bij `DONE` |
+| `current.json` | manifest van de actieve versie, dit is de diff-basis. Afwezig betekent nooit bijgewerkt |
+| `target.json` | het vastgezette manifest van de lopende transactie. De aanwezigheid ervan markeert een actieve transactie, het wordt `current.json` bij `DONE` |
 | `plan.tsv` / `plan.del` | het plan per bestand en de voortgang, en de lijst met te verwijderen paden |
 | `journal.json` | voortgang voor de WebUI, bij elke toestandsverandering herschreven |
-| `blobs/<sha256>` | cache van geverifieerde, gedecomprimeerde originele inhoud |
-| `rollback/<version>/<path>` | back-ups van overschreven bestanden; de laatste drie versies worden bewaard |
+| `blobs/<sha256>` | cache van geverifieerde, gedecomprimeerde originele inhoud, wordt geleegd zodra de transactie is afgerond |
+| `rollback/<version>/<path>` | back-ups van overschreven bestanden, de laatste drie versies worden bewaard |
 | `staged/<path>.vdlu-new` | een bestand van de herstartklasse dat op de boot-swap wacht |
 | `lock.d/` | de mkdir-lock |
-| `tools/<abi>/curl` | de opgehaalde, geverifieerde statische curl; blijft bestaan over updates heen |
+| `tools/<abi>/curl` | de opgehaalde, geverifieerde statische curl, blijft bestaan over updates heen |
 | `cancel` | een annuleringsverzoek |
 
 ## Zie ook

@@ -110,6 +110,8 @@ Staging is only half of a reboot-free feel. The other half is that the user shou
 
 In other words, a staged `.so` costs the user nothing beyond a reboot they were going to do anyway. They do not have to tap anything the second time.
 
+With `auto_on_reboot=0` the module does not look for updates at boot, but a swap that is already staged is still finished: the user asked for that update, and otherwise the files would wait forever.
+
 ## Offline at boot, without draining the battery
 
 Sometimes `boot` wants to check the feed but the device has no network yet. VDLU can wait for it, patiently and cheaply, controlled by `boot_retry_minutes` (0 turns it off). The waiting is deliberately battery-safe:

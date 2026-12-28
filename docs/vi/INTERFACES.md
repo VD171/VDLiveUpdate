@@ -33,7 +33,7 @@
 chữ ký CLI, tên tệp và khóa JSON bên dưới là **bất biến** (một thay đổi nghĩa là phải căn chỉnh tại đây trước).
 
 Các nguyên tắc kế thừa từ các repo: **POSIX sh thuần** trên thiết bị (không có bashism, chạy với toybox/busybox +
-`sha256sum`/`gzip`/`base64` của toybox + `curl` được tải về + `ed25519-mini` nhúng, gọn nhẹ, không có gói
+`sha256sum`/`gzip`/`base64`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c` của toybox + `curl` được tải về + `ed25519-mini` nhúng, gọn nhẹ, không có gói
 binary), **không chú thích thừa**, **luôn release**, **nghiêm ngặt khi thất bại** (giao dịch có thể tiếp tục, không có gì
 bị "xong" giả, không mất gì), **không nới lỏng gì**.
 
@@ -47,12 +47,13 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   current.json         # manifest of the ACTIVE version (diff base); absent = never updated
   journal.json         # transaction in progress (§4); absent = idle
   cancel               # presence = cancel request (WebUI creates it; engine deletes it on stop)
-  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID)
-  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed)
+  lock.d/              # mkdir-lock (flock unworkable on toybox; stale-recovery by PID + its start time)
+  blobs/<sha256>       # cache of verified blobs (ORIGINAL content, already decompressed); emptied when the transaction is DONE
   rollback/<version>/<path>   # backup of overwritten files
   staged/<path>.vdlu-new      # REBOOT-hard awaiting swap at boot
   target.json          # PINNED manifest of the in-flight transaction (presence = active transaction; becomes current.json on DONE)
   plan.tsv  plan.del   # engine's internal plan (progress); the WebUI IGNORES it (reads only journal/config/current)
+  target.bak  plan.settled  repair   # target copy, 'live files verified' mark, version to finish after both copies are lost
 ```
 `cancelled:true` trong journal = engine đã dừng do một yêu cầu hủy (một trạng thái không kết thúc, có thể tiếp tục, `error`
 vẫn là null).
@@ -66,8 +67,8 @@ Engine được vendor trong module: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verif
 
 | cmd | làm gì |
 |---|---|
-| `check` | DIFF: tải manifest, so sánh; in một dòng JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`; không thay đổi gì. Thiết bị ĐI TRƯỚC feed (downgrade bị chặn, hardened) = một trạng thái LÀNH: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (không bao giờ "check failed"). rc của do_diff: 2 fetch/parse, 3 verify/meta, 4 ahead |
-| `run` | chu trình đầy đủ: DIFF→FETCH→APPLY→COMMIT; tôn trọng `cancel`; ghi tiến độ vào `journal.json`; áp dụng LIVE, staging REBOOT-hard |
+| `check` | DIFF: tải manifest, so sánh, in một dòng JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, không thay đổi gì. Thiết bị ĐI TRƯỚC feed (downgrade bị chặn) = một trạng thái LÀNH: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (không bao giờ "check failed"). rc của do_diff: 2 fetch/parse, 3 verify/meta, 4 ahead |
+| `run` | chu trình đầy đủ: DIFF→FETCH→APPLY→COMMIT, tôn trọng `cancel`, ghi tiến độ vào `journal.json`, áp dụng LIVE, staging REBOOT-hard |
 | `resume` | tiếp tục giao dịch `journal.json` từ pha hiện tại (idempotent) |
 | `boot` | chế độ pre-zygote: `resume` + thực hiện HOÁN ĐỔI của `staged/*.vdlu-new` (áp dụng `.so`), đóng `PENDING_REBOOT`→`DONE` |
 | `status` | in `journal.json` (hoặc `{"state":"idle"}`) |
@@ -90,27 +91,31 @@ Nguồn blob/manifest: `source` từ config. `<source>` + `/manifest.json`, `/bl
   Mặc định theo path, không bao giờ hạ cấp `reboot`→`live`.
 - `enc`: `gz` (gzip `-9 -n`, xác định, toybox gunzip trên thiết bị) chỉ khi nén tốt VÀ
   kích thước đáng kể, `sha256` LUÔN LUÔN của nội dung gốc.
-- `sig`: chữ ký của manifest chuẩn hóa KHÔNG CÓ trường `sig` (§4 của verify).
+- `sig`: chữ ký của manifest chuẩn hóa KHÔNG CÓ trường `sig` (§6).
 - **Loại trừ neo tin cậy (phía engine, VDLU#2):** engine LOẠI BỎ khỏi kế hoạch bất kỳ path
   `files[]`/`delete[]` nào dưới `vdlu/` (chính các `update.sh`/`vdlu-verify`/`verify/*`/`keyring/*`/config của
   nó), không bao giờ được tải, apply hay xóa, ngay cả khi một feed đã ký mang chúng. Neo tin cậy trên thiết
   bị chỉ thay đổi qua một lần re-flash có ký đầy đủ, chứ không qua mạng, `vdlu-pack` cũng loại trừ `vdlu/` ở
   phía producer, nên đây là một lớp bảo vệ thứ hai, phía engine, chống lại một khóa ký bị rò rỉ.
+- **Thu gọn kế hoạch theo ABI (phía engine, VDLU#3):** feed được đóng gói từ zip universal-full (đủ cả 4 ABI `arm64-v8a`/`armeabi-v7a`/`x86`/`x86_64`), nhưng `customize.sh` cắt tỉa mọi bản cài xuống còn MỘT ABI duy nhất mà thiết bị đang dùng. Engine phát hiện ABI duy nhất đó trên thiết bị (ABI có `bin/<abi>`, `vdlu/verify/<abi>`, `verify/<abi>`, `lib/<abi>` hoặc `zygisk/<abi>.so` nằm dưới `MODULE_DIR`, nếu không thì lấy `getprop ro.product.cpu.abi`) và LOẠI BỎ khỏi kế hoạch mọi path mang một đoạn ABI đã biết mà KHÔNG phải của thiết bị, nên một bản cài đã cắt tỉa theo ABI không bị đẩy ngược về cây universal-full (~255 MiB). ⛔ **CỨNG: đây chỉ là việc THU GỌN kế hoạch (không bao giờ thêm hay sửa một path) và chạy SAU `validate_plan`, nên các kiểm tra bảo mật luôn thấy manifest ĐẦY ĐỦ**. Nó không thể che giấu một bản cập nhật độc hại nhắm vào các tệp thuộc ABI của chính thiết bị hay các tệp không gắn với ABI. **Fail-SAFE:** nếu không phát hiện được ABI thì nó không loại bỏ gì (hoạt động như trước). Feed vẫn được đóng gói universal-full (`vdlu-pack` không thay đổi).
+  ABI thứ hai mà thiết bị cũng chạy (`ro.product.cpu.abilist`) chỉ nằm trong kế hoạch dưới `zygisk/`, nơi hệ thống nạp thư viện vào mọi ứng dụng, nên thư viện Zygisk 32-bit bên cạnh bản 64-bit cũng được cập nhật.
 
 ## 4. journal.json (ENGINE ghi, WEBUI đọc, hợp đồng tiến độ)
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
-  "phase":"diff|fetch|apply|commit", "state":"PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
+  "phase":"diff|fetch|apply|commit", "state":"DIFFING|PLANNED|FETCHING|FETCHED|APPLYING|APPLIED_LIVE|PENDING_REBOOT|DONE|ERROR|DEFERRED",
   "total":<int>, "done":<int>, "current":"<path>", "bytes":<int>, "reboot_pending":bool,
   "cancelled":bool, "error":"<str|null>", "updated":"<ISO8601>",
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-Máy trạng thái (thứ tự cố định): `PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
+Máy trạng thái (thứ tự cố định): `DIFFING→PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE` chỉ khi băm lại TẤT CẢ khớp. Một REBOOT-hard đã staging ⇒ `PENDING_REBOOT` (không phải `DONE`). Các lối ra
 khỏi pha `fetch`: `ERROR` (thất bại cứng) hoặc `DEFERRED` (net_policy đã chặn việc tải, lành/có thể tiếp tục,
 không phải lỗi).
+
+Mọi `run`/`resume` đều kết thúc ở một trạng thái cuối, kể cả khi dừng ở bước diff: `ERROR` (`error` là `offline` hoặc lý do), hoặc `DONE` với `phase:"diff"` khi không có gì để áp dụng. Module đang bận (`apply_busy_file`) kết thúc ở `DEFERRED`.
 
 ## 5. config (key=value, mỗi dòng một cái, chỉnh sửa được trong WEBUI)
 
@@ -122,6 +127,9 @@ channel=stable
 profile=trusted        # trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed, 9a9a824)
 net_policy=any         # any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
 allow_metered=0        # ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
+silent_update=0        # WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
+                       # the update still applies in the background. The bar's per-version "x" dismissal is
+                       # persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
 pubkey_dir=keyring     # relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
 key_id=                # ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
                        # UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
@@ -148,14 +156,16 @@ thử lại cho đến khi thành công HOẶC cạn `boot_retry_minutes` thời
   kernel tôn trọng policy-routing của Android, không gói tin) kiểm soát mỗi lần thử, nên nó chỉ tốn một fetch khi
   mạng đã xuất hiện.
 - KHÔNG BAO GIỜ thử lại một thất bại xác định (manifest/sig/downgrade). `--connect-timeout 15` trên fetch (không
-  treo ở captive portal). `service.sh` đưa nó vào nền (boot không bao giờ treo).
+  treo ở captive portal). Bản thân `boot` chạy đồng bộ trong post-fs-data (việc hoán đổi `.so` cần điều đó), nên với
+  `boot_retry_minutes>0`, nguồn http và không có mạng, quá trình khởi động sẽ CHỜ tối đa đến mức trần đó. Hãy giữ 0
+  trừ khi chấp nhận được việc chờ đó.
 - ⛔ **CỨNG: bật `boot_retry_minutes>0` đòi hỏi engine KIÊN NHẪN** (loại có
   `net_allowed`+`acquire_lock_try`, chuẩn `da7115f4`+). Boot-retry TRƯỚC ĐÓ (giữ khóa suốt cả
   cửa sổ + thử lại curl mù offline) **HAO PIN/ĐÁNH THỨC RADIO**. Bật thử lại trong một engine cũ
   là một footgun. Khi bật nó, hãy vendor engine hiện tại.
 
 **`net_policy` (any|wifi|mobile):** kiểm soát **VIỆC TẢI** theo loại mạng. `net_type()` phân loại cổng ra
-của `ip route get` (iface di động `rmnet/ccmni/v4-*/clat` = mobile, mọi thứ khác = wifi, tra cứu ở kernel, không
+của `ip route get` (iface di động `rmnet`/`ccmni` = mobile, mọi thứ khác = wifi, còn clat `v4-<iface>` được tính theo iface gốc của nó, tra cứu ở kernel, không
 gói tin). `net_allowed()` so với `net_policy` và kiểm soát `do_fetch` (các blob) + thăm dò boot-retry kiên nhẫn.
 **Việc kiểm tra manifest vẫn miễn phí** (nhỏ xíu → UI báo một cập nhật trên bất kỳ mạng nào), chỉ việc tải
 chờ mạng được phép. Một lần tải trên mạng không được phép = trạng thái **`DEFERRED`** trong journal
@@ -196,18 +206,20 @@ bỏ qua việc tải.
 
 - Kích hoạt: `ksu.exec("sh $MODULE_DIR/vdlu/update.sh run")` (nền).
 - Tiến độ: một poll nhẹ `ksu.exec("cat $VDLU_DIR/journal.json")` mỗi ~1s, render `{phase,state,total,done,current,bytes}`.
-- Sống còn: journal vắng mặt 8 tick ⇒ "không phản hồi". Journal ĐÓNG BĂNG (cùng giá trị) 20 tick ⇒ kiểm tra `lock.d`: còn sống = tiếp tục (fetch chậm của 1 blob), chết = lỗi + Resume. Không có cái này, một run chết giữa chừng fetch sẽ đóng băng toast ở "updating".
-- Hủy: `ksu.exec("touch $VDLU_DIR/cancel")`.
-- Config: đọc/ghi `$VDLU_DIR/config` (key=value) trong một tab "Updates".
+- Sống còn: journal vắng mặt 8 tick ⇒ "không phản hồi". Journal ĐÓNG BĂNG (cùng giá trị) 20 tick (5 tick khi `DIFFING`) ⇒ kiểm tra `lock.d` và pid của nó: còn sống = tiếp tục (fetch chậm của 1 blob), chết = lỗi + Resume. Không có cái này, một run chết giữa chừng fetch sẽ đóng băng toast ở "updating". Journal còn sót lại từ một lần chạy TRƯỚC không phải là câu trả lời cho lần chạy mới: lệnh khởi chạy trả về nó, và poll bỏ qua nó cho đến khi nó thay đổi hoặc engine đã kết thúc.
+- Hủy: `ksu.exec("touch $VDLU_DIR/cancel")`. Lệnh khởi chạy xóa yêu cầu còn sót lại trước tiên, và engine dọn nó khi giao dịch kết thúc.
+- Config: đọc/ghi `$VDLU_DIR/config` (key=value) trong một tab "Updates". Mỗi lúc chỉ một lần ghi, mỗi lần dựa trên một lần đọc mới và được đưa vào chỗ bằng rename, và không bao giờ ghi khi lần đọc đó thất bại. Các chú thích và khóa không xác định được giữ nguyên.
 - Toast: thanh + `phase done/total · current`, khi kết thúc với `reboot_pending` ⇒ một banner bền "reboot to activate the .so".
+- Thanh cập nhật (banner khởi động lại): đóng được bằng "x", và việc đóng được lưu ở phía WebUI (localStorage, theo từng module, gắn với phiên bản đích) nên vẫn giữ nguyên sau khi WebUI khởi động lại. Một phiên bản MỚI HƠN sẽ hiện lại thanh. Công tắc `silent_update` trong config (panel Updates) ẩn hẳn thanh này, nhưng bản cập nhật vẫn được áp dụng.
 - Auto-open (`auto_on_webui_open=1`): trước tiên làm một `check()` LẶNG LẼ (không toast tiến độ), chỉ kích hoạt `run`+toast bền nếu `update && fetch>0`. Đã cập nhật/đi trước/không có gì mới = một kết quả inline trong panel, không có toast thừa. Không xâm lấn như nút thủ công (toast chỉ xuất hiện khi có một lần tải thực sự). curl bootstrap là một lần.
 
-## 10. Tích hợp vào demo (thành phần INTEGRATION): ĐOẠN MÃ, đừng chỉnh các tệp live
+## 10. Đưa vào một module chủ (ADOPTION): phần kết nối mà bên áp dụng thực hiện
 
-Tạo, trong `integration/demo/`, các đoạn mã + một `INTEGRATION.md` nói mỗi cái đi đâu (không áp dụng):
+Vendor VDLU vào một module là một tập đoạn mã để sao chép và dán, không phải một thành phần đang chạy.
+[`docs/QUICKSTART.md`](QUICKSTART.md) là danh sách kiểm tra từng bước, bao gồm:
 - hook `auto_on_reboot` trong `post-fs-data`/`service.sh` (pre-zygote → `update.sh boot`) và `auto_on_webui_open`.
-- các giá trị mặc định của `config` + keyring nhúng + việc vendor (`modules/<mod>/vdlu/`).
-- biến thể PARTIAL (hợp nhất vào thư mục được mount).
+- các giá trị mặc định của `config` + keyring nhúng + việc vendor (`<module>/vdlu/`).
+- việc kết nối panel WebUI và các bước ở phía phát hành: `vdlu-pack` + `vdlu-sign` + `baseline.json`.
 
 ## 11. Toolchain được tải + baseline (SLIM, Phương án B)
 
@@ -220,9 +232,9 @@ verify/<abi>/ed25519-mini, baseline.json}`. **KHÔNG CÓ** `bin/` (openssl/curl/
 
 **tools-feed** (chỉ profile public/https): phục vụ tại `<tools_source>` (mặc định suy ra: đổi đoạn cuối
 của `source` thành `vdlu-tools`, ví dụ `https://<user>.github.io/<repo>/vdlu-tools`). Chứa:
-- `tools-manifest.json` - một manifest `vdlu-pack` ĐÃ KÝ trên cây `<abi>/curl`, ghim `sha256` của
+- `tools-manifest.json`: một manifest `vdlu-pack` ĐÃ KÝ trên cây `<abi>/curl`, ghim `sha256` của
   mỗi curl (cùng khóa `release-2026`).
-- `<abi>/curl` - curl **tĩnh** THÔ (tự chứa, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS KHÔNG
+- `<abi>/curl`: curl **tĩnh** THÔ (tự chứa, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS KHÔNG
   mang theo CA bundle: `fetch_url` truyền `--capath` (tự động phát hiện kho tin cậy Android: `/system/etc/security/cacerts`
   → APEX conscrypt, `ca_path` ghi đè). Không capath = lỗi 60. Tính toàn vẹn là ed25519, kiểm tra cert là phòng-thủ-theo-tầng.
 

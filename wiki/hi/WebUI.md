@@ -59,7 +59,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=... sh $MODULE_DIR/vdlu/update.sh <cmd>
 - **एक update शुरू करें:** `update.sh run` को **background** (`(... &)`) में launch किया जाता है ताकि UI कभी एक लंबे download से block न हो।
 - **Progress पढ़ें:** `cat $VDLU_DIR/journal.json` का एक हल्का poll (लगभग प्रति सेकंड एक बार)।
 - **Cancel:** `touch $VDLU_DIR/cancel` (engine अगले safe point पर रुक जाता है)।
-- **Config:** `$VDLU_DIR/config` (key=value) पढ़ना और लिखना, क्रम और अज्ञात keys को संरक्षित करते हुए और सिर्फ उन्हीं keys को छूते हुए जो user ने बदलीं।
+- **Config:** `$VDLU_DIR/config` (key=value) पढ़ना और लिखना, क्रम, comments और अज्ञात keys को संरक्षित करते हुए और सिर्फ उन्हीं keys को छूते हुए जो user ने बदलीं। हर write एक ताज़ा read से शुरू होता है, और वह read विफल हो तो कुछ नहीं लिखा जाता।
 
 अगर host अपने खुद के `exec`, `toast` और `confirm` helpers `init()` को पास करता है, तो widget host की अपनी serialized command queue और visuals के ज़रिए route करता है, तो यह उस WebUI के बाकी हिस्से जैसा दिखता और व्यवहार करता है। अगर वे छोड़ दिए जाते हैं, तो widget सीधे `ksu.exec` को call करने पर वापस आ जाता है और अपना खुद का mini-toast inject करता है।
 
@@ -70,24 +70,24 @@ VDLU_DIR=... MODULE_DIR=... MODID=... sh $MODULE_DIR/vdlu/update.sh <cmd>
 एक बार एक update चलने लगे, widget एक non-blocking corner toast दिखाता है और `journal.json` poll करता है। toast engine की state machine को दर्शाता है:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-यह एक progress bar और साथ में `phase done/total - current file - bytes` की एक line render करता है, और भर एक **Cancel** button ढोता है। terminal states में से हर एक को अपना treatment मिलता है:
+यह एक progress bar और साथ में `phase done/total · current file · bytes` की एक line render करता है, और भर एक **Cancel** button ढोता है। terminal states में से हर एक को अपना treatment मिलता है:
 
-- **DONE** -> एक हरा toast, "vX applied - all verified".
+- **DONE** -> एक हरा toast, "vX लागू · सब सत्यापित".
 - **PENDING_REBOOT** -> एक हरा toast और साथ में एक persistent reboot banner (नीचे)।
 - **ERROR** -> `journal.error` या stderr से वजह के साथ एक लाल toast, Retry की पेशकश करता है। यह कभी success का दिखावा नहीं करता।
-- **Cancelled** -> एक amber toast, "cancelled - N/M applied, resumable", **Resume** की पेशकश करता है।
-- **DEFERRED** -> एक सौम्य नीला info toast, "download deferred, waiting for the allowed network". यह एक सौम्य network-policy प्रतीक्षा है, कोई error नहीं। यह सही network पर अगले check या boot पर resume होता है।
+- **Cancelled** -> एक amber toast, "रद्द किया गया · N/M लागू · फिर से शुरू करने योग्य", **Resume** की पेशकश करता है।
+- **DEFERRED** -> एक सौम्य नीला info toast, "डाउनलोड स्थगित · अनुमत नेटवर्क की प्रतीक्षा, अगली जाँच पर फिर शुरू होगा". यह एक सौम्य network-policy प्रतीक्षा है, कोई error नहीं। यह सही network पर अगले check या boot पर resume होता है।
 
-poll रक्षात्मक है। एक आधा-लिखा journal (engine समानांतर में लिखता है) उस tick के लिए अनदेखा कर दिया जाता है बजाय इसके कि गलत parse हो। अगर progress दिखने के बाद journal अनुपस्थित हो जाता है, तो इसका मतलब है commit ने उसे साफ कर दिया: widget DONE रिपोर्ट करता है। अगर journal शुरू से ही 8 ticks के लिए अनुपस्थित है, तो यह "no response" रिपोर्ट करता है। और अगर journal 20 ticks के लिए उन्हीं values पर जम जाता है, तो widget engine की `lock.d` जाँचता है: अगर lock ज़िंदा है तो यह बस एक धीमा single-blob fetch है और toast इंतज़ार करता रहता है। अगर lock मर चुका है तो run बीच में मर गया, तो widget "updating" पर हमेशा घूमते रहने के बजाय एक Resume button के साथ एक error सामने लाता है।
+poll रक्षात्मक है। एक आधा-लिखा journal (engine समानांतर में लिखता है) उस tick के लिए अनदेखा कर दिया जाता है बजाय इसके कि गलत parse हो। पूरा हुआ update हमेशा एक DONE journal छोड़ता है, तो अगर progress दिखने के बाद journal गायब हो जाता है, इसका मतलब है engine ने transaction छोड़ दिया: widget `check` चलाता है और वही रिपोर्ट करता है जो अभी सच है, कभी ऐसी सफलता नहीं जिसे वह साबित न कर सके। अगर journal शुरू से ही 8 ticks के लिए अनुपस्थित है, तो यह "no response" रिपोर्ट करता है, बशर्ते engine ने अपना lock अब भी न पकड़ रखा हो। और अगर journal 20 ticks के लिए उन्हीं values पर जम जाता है, तो widget engine की `lock.d` और उसका pid जाँचता है: अगर engine ज़िंदा है तो यह बस एक धीमा single-blob fetch है और toast इंतज़ार करता रहता है। अगर वह मर चुका है तो run बीच में मर गया, तो widget "updating" पर हमेशा घूमते रहने के बजाय एक Resume button के साथ एक error सामने लाता है।
 
 ---
 
 ## Reboot banner
 
-कुछ files एक live system पर swap नहीं की जा सकतीं: एक `.so`, एक `/system` overlay, एक `sepolicy.rule`। engine उन्हें stage करता है और transaction को `PENDING_REBOOT` चिह्नित करता है। फिर widget एक **persistent top banner** दिखाता है: "Reboot to activate the new `.so` (vX)". यह तब तक रहता है जब तक staged files अगले boot पर swap न हो जाएँ। WebUI खुलने पर banner journal से दोबारा मूल्यांकित होता है, तो एक user जो UI बंद करके दोबारा खोलता है वह अभी भी इसे देखता है। boot पर क्या होता है, इसके लिए देखें [[Reboot Handling]]।
+कुछ files एक live system पर swap नहीं की जा सकतीं: एक `.so`, एक `/system` overlay, एक `sepolicy.rule`। engine उन्हें stage करता है और transaction को `PENDING_REBOOT` चिह्नित करता है। फिर widget एक **persistent top banner** दिखाता है: "Reboot to activate the new `.so` (vX)". यह तब तक रहता है जब तक staged files अगले boot पर swap न हो जाएँ, सिवाय तब जब user इसे "x" से बंद कर दे (उस version के लिए याद रखा जाता है) या **Silent update** चालू कर दे। WebUI खुलने पर banner journal से दोबारा मूल्यांकित होता है, तो एक user जो UI बंद करके दोबारा खोलता है वह अभी भी इसे देखता है। boot पर क्या होता है, इसके लिए देखें [[Reboot Handling]]।
 
 ध्यान दें कि banner terminal state `PENDING_REBOOT` से trigger होता है, `reboot_pending` flag से नहीं (जो किसी भी `.so` के plan में आते ही true हो जाता है)। यह banner को run के बीच में, कुछ भी असल में stage होने से पहले, प्रकट होने से रोकता है।
 
@@ -104,6 +104,7 @@ poll रक्षात्मक है। एक आधा-लिखा journal
 **Automation** (स्वतंत्र toggles, हर एक flip होते ही `config` में लिखा जाता है)
 - **On WebUI open** (`auto_on_webui_open`) -> UI खुलने पर एक quiet update चलाओ।
 - **On reboot** (`auto_on_reboot`) -> boot पर pre-zygote में apply करो।
+- **Silent update** (`silent_update`) -> reboot bar दिखाए बिना background में apply करो।
 - **Boot retry every (s)** और **Boot retry up to (min)** -> एक manifest fetch को तब retry करने के लिए numeric fields जब device offline boot होता है।
 
 **Source**

@@ -118,7 +118,7 @@ body { font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; ba
       'boot_retry_minutes=0',
       'pubkey_dir=keyring'
     ].join('\n') + '\n',
-    journal: null, cancelFile: false,
+    journal: null, cancelFile: false, checkFile: null,
     frames: [], idx: 0, timer: null
   };
   window.__vdluSim = sim;
@@ -160,7 +160,9 @@ body { font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; ba
     if (sim.timer) clearInterval(sim.timer);
     sim.timer = setInterval(function () {
       if (sim.cancelFile) {                 // cancel requested: consume the flag and stop at a safe (non-terminal) point
-        sim.cancelFile = false; clearInterval(sim.timer); sim.timer = null; return;
+        sim.cancelFile = false; clearInterval(sim.timer); sim.timer = null;
+        if (sim.journal) sim.journal = Object.assign({}, sim.journal, { cancelled: true });
+        return;
       }
       if (sim.idx >= sim.frames.length) { clearInterval(sim.timer); sim.timer = null; return; }
       sim.journal = sim.frames[sim.idx++];
@@ -178,19 +180,23 @@ body { font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; ba
   function handle(cmd) {
     if (cmd.indexOf('update.sh') >= 0) {
       var tail = cmd.slice(cmd.indexOf('update.sh'));
-      if (/\brun\b/.test(tail)) { run(false); return [0, 'started', '']; }
-      if (/\bresume\b/.test(tail)) { run(true); return [0, 'resumed', '']; }
+      var before = sim.journal ? JSON.stringify(sim.journal) : '__VDLU_ABSENT__';   // the launch answers with the journal as it was
+      if (/\brun\b/.test(tail)) { sim.cancelFile = false; run(false); return [0, before, '']; }
+      if (/\bresume\b/.test(tail)) { sim.cancelFile = false; run(true); return [0, before, '']; }
       if (/\bcheck\b/.test(tail)) {
-        if (sim.scenario === 'ahead') return [0, JSON.stringify({ update: false, ahead: true, from: 107, to: 106 }), ''];
-        var upd = true, rb = (sim.scenario === 'reboot');
-        return [0, JSON.stringify({ update: upd, from: 106, to: 107, fetch: FILES.length, reboot: rb }), ''];
+        // the widget now runs check in the BACKGROUND (writes check.json, then polls that file); the launch
+        // command returns immediately. Stash the result for the cat-poll below and ack with "started".
+        if (sim.scenario === 'ahead') sim.checkFile = JSON.stringify({ update: false, ahead: true, from: 107, to: 106 });
+        else sim.checkFile = JSON.stringify({ update: true, from: 106, to: 107, fetch: FILES.length, reboot: (sim.scenario === 'reboot') });
+        return [0, 'started', ''];
       }
     }
-    if (cmd.indexOf('cancel') >= 0 && cmd.indexOf('touch') >= 0) { sim.cancelFile = true; if (!sim.timer) run(true); return [0, '', '']; }
-    if (cmd.indexOf('/cancel') >= 0 && cmd.indexOf('[ -e') >= 0) { return [0, sim.cancelFile ? 'P' : 'G', '']; }
+    if (cmd.indexOf('cancel') >= 0 && cmd.indexOf('touch') >= 0) { sim.cancelFile = true; return [0, '', '']; }
+    if (cmd.indexOf('/lock.d') >= 0) { return [0, sim.timer ? 'R' : 'G', '']; }
     if (cmd.indexOf('cat >') >= 0 && cmd.indexOf('/config') >= 0) { var b = heredocBody(cmd); if (b != null) sim.config = b.replace(/\n?$/, '\n'); return [0, '', '']; }
-    if (/^cat\b/.test(cmd) && cmd.indexOf('/journal.json') >= 0) { return sim.journal ? [0, JSON.stringify(sim.journal), ''] : [1, '', '']; }
-    if (/^cat\b/.test(cmd) && cmd.indexOf('/config') >= 0) { return [0, sim.config, '']; }
+    if (/^cat\b/.test(cmd) && cmd.indexOf('/check.json') >= 0) { var cf = sim.checkFile; sim.checkFile = null; return cf ? [0, cf, ''] : [1, '', '']; }
+    if (cmd.indexOf('/journal.json') >= 0) { return [0, sim.journal ? JSON.stringify(sim.journal) : '__VDLU_ABSENT__', '']; }
+    if (cmd.indexOf('/config') >= 0) { return [0, sim.config + '\n__VDLU_END__\n', '']; }
     return [0, '', ''];
   }
 

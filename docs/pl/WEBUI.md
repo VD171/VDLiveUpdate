@@ -38,9 +38,9 @@ Zbieżność: `INTERFACES.md` §9 (WEBUI↔ENGINE), §4 (journal.json), §5 (con
 
 | Plik | Co |
 |---|---|
-| `vdlu.js` | komponent - eksponuje `window.VDLU` |
+| `vdlu.js` | komponent, który eksponuje `window.VDLU` |
 | `vdlu.css` | toast postępu, baner reboot, zakładka "Updates" (ciemny motyw, dziedziczy zmienne hosta) |
-| `demo.html` | samodzielna strona z zamockowanym `ksu.exec` - otwiera się w przeglądarce, bez urządzenia |
+| `demo.html` | samodzielna strona z zamockowanym `ksu.exec`, otwiera się w przeglądarce, bez urządzenia |
 
 ## Integracja z hostowym `index.html`
 
@@ -94,9 +94,9 @@ WebUI.
 | Funkcja | Robi |
 |---|---|
 | `init(opts)` | konfiguruje (zob. wyżej). Zwraca `window.VDLU`. |
-| `onWebUIOpen()` | wywołaj przy ładowaniu: pokazuje baner jeśli `reboot_pending`; oferuje **Resume** jeśli jest nieterminalna transakcja; z `auto_on_webui_open=1` uruchamia **CICHĄ auto-aktualizację** (najpierw cichy `check()`; wyzwala `run`+trwały toast tylko jeśli `update && fetch>0` - aktualne/przed = wynik inline w panelu, zero toasta). |
-| `mountUpdatesPanel(el)` | renderuje zakładkę "Updates" wewnątrz `el` (string id lub element): **Check for update**, **Update now**, przełączniki `auto_on_webui_open`/`auto_on_reboot`, pola boot-retry, select **Network** (`net_policy`: Wi-Fi+komórkowa / tylko-Wi-Fi / tylko-komórkowa) i pola `source`/`channel`/`profile`. |
-| `check()` | uruchamia `update.sh check`; `Promise<{update,from,to,fetch,reboot}>`. |
+| `onWebUIOpen()` | wywołaj przy ładowaniu: pokazuje baner jeśli `reboot_pending`, oferuje **Resume** jeśli jest nieterminalna transakcja, z `auto_on_webui_open=1` uruchamia **CICHĄ auto-aktualizację** (najpierw cichy `check()`, wyzwala `run`+trwały toast tylko jeśli `update && fetch>0`, w przeciwnym razie aktualne/przed = wynik inline w panelu, zero toasta). |
+| `mountUpdatesPanel(el)` | renderuje zakładkę "Updates" wewnątrz `el` (string id lub element): **Check for update**, **Update now**, przełączniki `auto_on_webui_open`/`auto_on_reboot`/`silent_update`, pola boot-retry, select **Network** (`net_policy`: Wi-Fi+komórkowa / tylko-Wi-Fi / tylko-komórkowa) i pola `source`/`channel`/`profile`. |
+| `check()` | uruchamia `update.sh check`, `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | wyzwala `run` w tle + toast postępu z **Cancel**. |
 | `cancel()` | tworzy `$VDLU_DIR/cancel` (engine zatrzymuje się w bezpiecznym punkcie). |
 | `resume()` | `update.sh resume` + toast (wznawia bieżącą fazę). |
@@ -108,13 +108,13 @@ Toast (narożny overlay, nieblokujący) i baner (góra, trwały) są wstrzykiwan
 
 ### Przepływ stanów, który toast odzwierciedla (journal.json, §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` w każdej chwili. Toast
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, `ERROR` w każdej chwili. Toast
 pokazuje **pasek + `phase done/total · current · bytes`**. Terminale:
-- **`DONE`** → zielony toast "v&lt;target&gt; zastosowana".
-- **`PENDING_REBOOT`** (lub `reboot_pending=true`) → zielony toast + **trwały baner** "⚠️ Zrestartuj, aby
-  aktywować nową `.so` (vX)".
+- **`DONE`** → zielony toast "v&lt;target&gt; zastosowano · wszystko zweryfikowane".
+- **`PENDING_REBOOT`** → zielony toast + **trwały baner** "⚠️ Zrestartuj, aby
+  aktywować nową `.so` (vX)". Przycisk "x" zamyka go dla tej wersji, a przy `silent_update=1` nigdy się nie pojawia.
 - **`ERROR`** → czerwony toast z powodem (`journal.error`/stderr). Nigdy nie udaje sukcesu.
-- **Anulowano** → "anulowano - N/M, wznawialne" + przycisk **Resume**.
+- **Anulowano** → "Anulowano · N/M zastosowano · wznawialne" + przycisk **Resume**.
 
 ## Uruchamianie demo
 
@@ -146,12 +146,12 @@ swojej na miejscu. Nowa funkcja widgetu rodzi się tutaj i spływa w dół przez
 cichy dryf (zdarzyło się w praktyce: wendorowana kopia została w tyle i brakowało jej `net_policy`, toasta
 `DEFERRED` i pól `boot_retry`).
 
-Strażnik: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) znajduje każdą kopię w drzewie źródeł i oznacza
+Strażnik: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) znajduje każdą kopię w drzewie źródeł i oznacza
 te, które rozchodzą się z kanoniczną (tylko `vdlu.js`/`vdlu.css`, keyring to "weryfikuj, nie kopiuj").
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 Keyring (`keyring/<id>.pub` RAW 32B) i engine (`vdlu/update.sh`) mają własną kadencję re-wendoringu,

@@ -46,14 +46,17 @@ engine zostaną **ponownie wendorowane**, aby pobrać poprawkę, a nie załatane
 
 | ENGINE_VERSION | status |
 |---|---|
-| 10 (bieżący) | wspierany - `clear_stale_journal` działa teraz także na początku run/resume (nie tylko przy boot), więc moduł przeflashowany na wyższy `versionCode` nie wznawia nieaktualnego planu downgrade przed restartem (zamyka okno cofania przed feedem przed restartem) |
-| 9 | zastąpiony - polecenie `check` zawsze zwraca parsowalny JSON (`busy`/`offline`/`check_failed`, nigdy pustej odpowiedzi) i ogranicza czas pobrania manifestu, więc WebUI pozostaje responsywne podczas równoległego check |
-| 8 | zastąpiony - redukcja planu świadoma ABI (odrzuca ścieżki innych ABI, aby przycięta pod jedno ABI instalacja przestała ponownie pobierać drzewo universal-full, czysta redukcja po `validate_plan`, fail-safe gdy ABI urządzenia jest niewykrywalne) |
-| 7 | zastąpiony - nigdy nie cofać modułu wyprzedzającego feed (zainstalowany na żywo `versionCode` stanowi dolną granicę wersji "from"), self-heal przy boot nieaktualnego planu downgrade |
-| 6 | zastąpiony - self-heal przy boot dla nieaktualnego journala z `target <= 0` (baseline 0 po usuniętym stubie nie napędza już żadnego UI ani akcji boot) |
-| 5 | zastąpiony - wykluczenie kotwicy zaufania po stronie engine (katalog `vdlu/` jest ignorowany, nawet jeśli feed go niesie), limity 128 MiB na plik / 2 MiB na manifest |
-| 4 | zastąpiony - allowlista `key_id`, odrzucanie path z dot-segmentem/końcowym-slashem, limity rozmiaru, lock w czasie check |
-| <= 3 | niewspierany - ponownie wendoruj bieżący engine |
+| 13 (bieżący) | wspierany: każdy `run`/`resume` kończy się stanem końcowym dziennika (`ERROR` z powodem, `DONE` lub `DEFERRED`), żądanie anulowania wygasa wraz ze swoją transakcją, a ochrona przed tą samą wersją i downgrade'em działa nawet bez `current.json` |
+| 12 | zastąpiony: `run` lub `boot`, który nie ma nic do zastosowania, nie zostawia już dziennika w stanie `DIFFING`, a blokada właśnie przejmowana przez inny proces nigdy nie jest brana za nieaktualną |
+| 11 | zastąpiony: feed, którego `version` równa się zainstalowanemu `versionCode`, nigdy nie jest ponownie stosowany na żywym drzewie (`validate_meta` zwraca aktualny, dla obu profiles trusted i hardened), więc feed tej samej wersji nie może ponownie zahashować i nadpisać zmiany na urządzeniu, release'y są niezmienne i zawsze podbijają versionCode, więc feed tej samej wersji nigdy nie jest prawowitą aktualizacją w przód |
+| 10 | zastąpiony: `clear_stale_journal` działa teraz także na początku run/resume (nie tylko przy boot), więc moduł przeflashowany na wyższy `versionCode` nie wznawia nieaktualnego planu downgrade przed restartem (zamyka okno cofania przed feedem przed restartem) |
+| 9 | zastąpiony: polecenie `check` zawsze zwraca parsowalny JSON (`busy`/`offline`/`check_failed`, nigdy pustej odpowiedzi) i ogranicza czas pobrania manifestu, więc WebUI pozostaje responsywne podczas równoległego check |
+| 8 | zastąpiony: redukcja planu świadoma ABI (odrzuca ścieżki innych ABI, aby przycięta pod jedno ABI instalacja przestała ponownie pobierać drzewo universal-full, czysta redukcja po `validate_plan`, fail-safe gdy ABI urządzenia jest niewykrywalne) |
+| 7 | zastąpiony: nigdy nie cofać modułu wyprzedzającego feed (zainstalowany na żywo `versionCode` stanowi dolną granicę wersji "from"), self-heal przy boot nieaktualnego planu downgrade |
+| 6 | zastąpiony: self-heal przy boot dla nieaktualnego journala z `target <= 0` (baseline 0 po usuniętym stubie nie napędza już żadnego UI ani akcji boot) |
+| 5 | zastąpiony: wykluczenie kotwicy zaufania po stronie engine (katalog `vdlu/` jest ignorowany, nawet jeśli feed go niesie), limity 128 MiB na plik / 2 MiB na manifest |
+| 4 | zastąpiony: allowlista `key_id`, odrzucanie path z dot-segmentem/końcowym-slashem, limity rozmiaru, lock w czasie check |
+| <= 3 | niewspierany: ponownie wendoruj bieżący engine |
 
 Każda zmiana weryfikacji engine lub logiki apply podbija `ENGINE_VERSION`.
 
@@ -146,9 +149,9 @@ skoordynuj czas ujawnienia w wątku zgłoszenia.
 
 ## Zobacz też
 
-- [`INTERFACES.md`](INTERFACES.md) - niezmienny kontrakt styku (§5 config, §6 podpis, §11 toolchain).
-- [`ENGINE.md`](ENGINE.md) - engine po stronie urządzenia i jego maszyna stanów.
-- [`PRODUCER.md`](PRODUCER.md) - packing, podpisywanie, kanonikalizacja i rotacja klucza.
+- [`INTERFACES.md`](INTERFACES.md): niezmienny kontrakt styku (§5 config, §6 podpis, §11 toolchain).
+- [`ENGINE.md`](ENGINE.md): engine po stronie urządzenia i jego maszyna stanów.
+- [`PRODUCER.md`](PRODUCER.md): packing, podpisywanie, kanonikalizacja i rotacja klucza.
 - Wiki: **Security-and-Trust-Model**.
 
 <!-- doc-footer -->

@@ -31,7 +31,7 @@ Es ist **Vanilla JavaScript**: kein Framework, kein Build-Schritt, kein CDN. Dre
 
 | Datei | Was es ist |
 |---|---|
-| `vdlu.js` | das Widget; stellt `window.VDLU` bereit |
+| `vdlu.js` | das Widget, stellt `window.VDLU` bereit |
 | `vdlu.css` | die Stile für Toast, Banner und Panel (dunkles Theme, erbt die CSS-Variablen des Hosts) |
 | `demo.html` | eine eigenständige Seite, die die Gerätebrücke nachbildet, sodass die gesamte UI in einem schlichten Browser läuft |
 
@@ -59,7 +59,7 @@ Ein paar konkrete Aufrufe:
 - **Ein Update starten:** `update.sh run` wird im **Hintergrund** (`(... &)`) gestartet, sodass die UI nie durch einen langen Download blockiert wird.
 - **Fortschritt lesen:** ein leichtes Polling (etwa einmal pro Sekunde) von `cat $VDLU_DIR/journal.json`.
 - **Abbruch:** `touch $VDLU_DIR/cancel` (die Engine stoppt am nächsten sicheren Punkt).
-- **Konfig:** `$VDLU_DIR/config` lesen und schreiben (key=value), unter Wahrung der Reihenfolge und unbekannter Schlüssel und nur die vom Nutzer geänderten Schlüssel berührend.
+- **Konfig:** `$VDLU_DIR/config` lesen und schreiben (key=value), unter Wahrung der Reihenfolge, der Kommentare und unbekannter Schlüssel und nur die vom Nutzer geänderten Schlüssel berührend. Jeder Schreibvorgang geht von einem frischen Lesen aus, und schlägt dieses fehl, wird nichts geschrieben.
 
 Übergibt der Host seine eigenen `exec`-, `toast`- und `confirm`-Helfer an `init()`, leitet das Widget durch die eigene serialisierte Befehlswarteschlange und Optik des Hosts, sodass es wie der Rest jener WebUI aussieht und sich verhält. Werden sie weggelassen, fällt das Widget darauf zurück, `ksu.exec` direkt aufzurufen, und injiziert seinen eigenen Mini-Toast.
 
@@ -70,26 +70,26 @@ Ein paar konkrete Aufrufe:
 Sobald ein Update läuft, zeigt das Widget einen nicht-blockierenden Eck-Toast und pollt `journal.json`. Der Toast spiegelt den Zustandsautomaten der Engine wider:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-Er rendert einen Fortschrittsbalken plus eine Zeile `phase done/total - current file - bytes` und trägt durchgehend einen **Cancel**-Button. Die Endzustände bekommen jeweils ihre eigene Behandlung:
+Er rendert einen Fortschrittsbalken plus eine Zeile `phase done/total · current file · bytes` und trägt durchgehend einen **Cancel**-Button. Die Endzustände bekommen jeweils ihre eigene Behandlung:
 
-- **DONE** -> ein grüner Toast, "vX applied - all verified".
+- **DONE** -> ein grüner Toast, "vX angewendet · alles überprüft".
 - **PENDING_REBOOT** -> ein grüner Toast plus ein persistentes Neustart-Banner (unten).
 - **ERROR** -> ein roter Toast mit dem Grund aus `journal.error` oder stderr, der Retry anbietet. Er täuscht nie Erfolg vor.
-- **Cancelled** -> ein bernsteinfarbener Toast, "cancelled - N/M applied, resumable", der **Resume** anbietet.
-- **DEFERRED** -> ein sanfter blauer Info-Toast, "download deferred, waiting for the allowed network". Dies ist ein harmloses Warten auf die Netzwerkrichtlinie, kein Fehler. Es wird beim nächsten Check oder Boot im richtigen Netzwerk fortgesetzt.
+- **Cancelled** -> ein bernsteinfarbener Toast, "Abgebrochen · N/M angewendet · fortsetzbar", der **Resume** anbietet.
+- **DEFERRED** -> ein sanfter blauer Info-Toast, "Download verschoben · wartet auf das erlaubte Netzwerk, wird bei der nächsten Prüfung fortgesetzt". Dies ist ein harmloses Warten auf die Netzwerkrichtlinie, kein Fehler. Es wird beim nächsten Check oder Boot im richtigen Netzwerk fortgesetzt.
 
-Das Polling ist defensiv. Ein halb geschriebenes Journal (die Engine schreibt nebenläufig) wird für diesen Tick ignoriert, statt falsch geparst. Verschwindet das Journal, nachdem Fortschritt gesehen wurde, bedeutet das, dass der Commit es geleert hat: das Widget meldet DONE. Ist das Journal von Anfang an für 8 Ticks abwesend, meldet es "no response". Und friert das Journal für 20 Ticks auf denselben Werten ein, prüft das Widget den `lock.d` der Engine: lebt der Lock, ist es nur ein langsames Einzel-Blob-Fetch und der Toast wartet weiter. Ist der Lock tot, ist der Lauf auf halbem Weg gestorben, sodass das Widget einen Fehler mit einem Resume-Button auftauchen lässt, statt ewig auf "updating" zu drehen.
+Das Polling ist defensiv. Ein halb geschriebenes Journal (die Engine schreibt nebenläufig) wird für diesen Tick ignoriert, statt falsch geparst. Ein abgeschlossenes Update hinterlässt immer ein DONE-Journal. Verschwindet das Journal, nachdem Fortschritt gesehen wurde, hat die Engine die Transaktion also verworfen: das Widget führt `check` aus und meldet, was jetzt gilt, nie einen Erfolg, den es nicht belegen kann. Ist das Journal von Anfang an für 8 Ticks abwesend, meldet es "no response", es sei denn, die Engine hält ihren Lock noch. Und friert das Journal für 20 Ticks auf denselben Werten ein, prüft das Widget den `lock.d` der Engine und dessen pid: lebt die Engine, ist es nur ein langsames Einzel-Blob-Fetch und der Toast wartet weiter. Ist sie tot, ist der Lauf auf halbem Weg gestorben, sodass das Widget einen Fehler mit einem Resume-Button auftauchen lässt, statt ewig auf "updating" zu drehen.
 
 ---
 
 ## Das Neustart-Banner
 
-Manche Dateien können auf einem Live-System nicht getauscht werden: eine `.so`, ein `/system`-Overlay, eine `sepolicy.rule`. Die Engine inszeniert diese und markiert die Transaktion `PENDING_REBOOT`. Das Widget zeigt dann ein **persistentes oberes Banner**: "Reboot to activate the new `.so` (vX)". Es bleibt, bis die inszenierten Dateien beim nächsten Boot getauscht werden. Beim Öffnen der WebUI wird das Banner aus dem Journal neu bewertet, sodass ein Nutzer, der die UI schließt und wieder öffnet, es dennoch sieht. Siehe [[Reboot Handling]] für das, was beim Boot geschieht.
+Manche Dateien können auf einem Live-System nicht getauscht werden: eine `.so`, ein `/system`-Overlay, eine `sepolicy.rule`. Die Engine legt diese bereit und markiert die Transaktion `PENDING_REBOOT`. Das Widget zeigt dann ein **persistentes oberes Banner**: "Reboot to activate the new `.so` (vX)". Es bleibt, bis die bereitgestellten Dateien beim nächsten Boot getauscht werden, es sei denn, der Nutzer schließt es mit dem "x" (das wird für diese Version gemerkt) oder schaltet **Silent update** ein. Beim Öffnen der WebUI wird das Banner aus dem Journal neu bewertet, sodass ein Nutzer, der die UI schließt und wieder öffnet, es dennoch sieht. Siehe [[Reboot Handling]] für das, was beim Boot geschieht.
 
-Beachte, dass das Banner sich am Endzustand `PENDING_REBOOT` orientiert, nicht am `reboot_pending`-Flag (das wahr wird, sobald irgendeine `.so` in den Plan eintritt). Das verhindert, dass das Banner mitten im Lauf erscheint, bevor tatsächlich etwas inszeniert ist.
+Beachte, dass das Banner sich am Endzustand `PENDING_REBOOT` orientiert, nicht am `reboot_pending`-Flag (das wahr wird, sobald irgendeine `.so` in den Plan eintritt). Das verhindert, dass das Banner mitten im Lauf erscheint, bevor tatsächlich etwas bereitgestellt ist.
 
 ---
 
@@ -104,6 +104,7 @@ Beachte, dass das Banner sich am Endzustand `PENDING_REBOOT` orientiert, nicht a
 **Automation** (unabhängige Umschalter, jeder in `config` geschrieben, sobald er umgelegt wird)
 - **On WebUI open** (`auto_on_webui_open`) -> ein stilles Update ausführen, wenn die UI öffnet.
 - **On reboot** (`auto_on_reboot`) -> in pre-zygote beim Boot anwenden.
+- **Silent update** (`silent_update`) -> im Hintergrund anwenden, ohne die Neustart-Leiste anzuzeigen.
 - **Boot retry every (s)** und **Boot retry up to (min)** -> numerische Felder für das erneute Versuchen eines Manifest-Fetches, wenn das Gerät offline bootet.
 
 **Source**
@@ -182,7 +183,7 @@ Der Host muss nur die Tier-2-Pfade liefern und ein leeres `<div>` für das Panel
 
 | Funktion | Tut |
 |---|---|
-| `init(opts)` | das Widget konfigurieren; gibt `window.VDLU` zurück |
+| `init(opts)` | das Widget konfigurieren, gibt `window.VDLU` zurück |
 | `onWebUIOpen()` | beim Laden aufrufen: Banner, Resume-Angebot und stilles Auto-Update |
 | `mountUpdatesPanel(el)` | das Updates-Panel in `el` rendern (Id-String oder Element) |
 | `check()` | `update.sh check` ausführen; `Promise<{update, from, to, fetch, reboot}>` |

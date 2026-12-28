@@ -38,9 +38,9 @@ build नहीं, कोई CDN नहीं। Drop-in: host `index.html` 2 �
 
 | File | क्या |
 |---|---|
-| `vdlu.js` | घटक - `window.VDLU` को उजागर करता है |
+| `vdlu.js` | घटक: `window.VDLU` को उजागर करता है |
 | `vdlu.css` | progress toast, reboot banner, "Updates" tab (dark theme, host के variables विरासत में लेता है) |
-| `demo.html` | एक mocked `ksu.exec` के साथ standalone page - एक browser में खुलता है, कोई डिवाइस नहीं |
+| `demo.html` | एक mocked `ksu.exec` के साथ standalone page, एक browser में खुलता है, कोई डिवाइस नहीं |
 
 ## host `index.html` में एकीकरण
 
@@ -93,8 +93,8 @@ host के अपने को पास करने से widget शेष W
 | Function | करता है |
 |---|---|
 | `init(opts)` | कॉन्फ़िगर करता है (ऊपर देखें)। `window.VDLU` लौटाता है। |
-| `onWebUIOpen()` | इसे load पर कॉल करें: यदि `reboot_pending` तो banner दिखाता है; यदि कोई गैर-टर्मिनल ट्रांज़ैक्शन है तो **Resume** प्रस्तुत करता है; `auto_on_webui_open=1` के साथ यह एक **QUIET auto-update** चलाता है (पहले एक silent `check()`; `run`+स्थायी toast केवल तब चलाता है जब `update && fetch>0` - अप-टू-डेट/ahead = panel में inline परिणाम, शून्य toast)। |
-| `mountUpdatesPanel(el)` | `el` (string id या element) के भीतर "Updates" tab रेंडर करता है: **Check for update**, **Update now**, `auto_on_webui_open`/`auto_on_reboot` toggles, boot-retry fields, **Network** select (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) और `source`/`channel`/`profile` fields। |
+| `onWebUIOpen()` | इसे load पर कॉल करें: यदि `reboot_pending` तो banner दिखाता है, यदि कोई गैर-टर्मिनल ट्रांज़ैक्शन है तो **Resume** प्रस्तुत करता है; `auto_on_webui_open=1` के साथ यह एक **QUIET auto-update** चलाता है (पहले एक silent `check()`; `run`+स्थायी toast केवल तब चलाता है जब `update && fetch>0`, अन्यथा अप-टू-डेट/ahead = panel में inline परिणाम, शून्य toast)। |
+| `mountUpdatesPanel(el)` | `el` (string id या element) के भीतर "Updates" tab रेंडर करता है: **Check for update**, **Update now**, `auto_on_webui_open`/`auto_on_reboot`/`silent_update` toggles, boot-retry fields, **Network** select (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) और `source`/`channel`/`profile` fields। |
 | `check()` | `update.sh check` चलाता है; `Promise<{update,from,to,fetch,reboot}>`। |
 | `startUpdate()` | background में `run` + **Cancel** के साथ एक progress toast चलाता है। |
 | `cancel()` | `$VDLU_DIR/cancel` बनाता है (engine सुरक्षित बिंदु पर रुकता है)। |
@@ -107,13 +107,13 @@ host को उनके लिए किसी HTML की आवश्यक�
 
 ### वह state प्रवाह जिसे toast दर्शाता है (journal.json, §4)
 
-`PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, किसी भी क्षण `ERROR`।
+`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`, किसी भी क्षण `ERROR`।
 toast **एक बार + `phase done/total · current · bytes`** दिखाता है। Terminals:
-- **`DONE`** → हरा toast "v&lt;target&gt; applied"।
-- **`PENDING_REBOOT`** (या `reboot_pending=true`) → हरा toast + **स्थायी banner** "⚠️ Reboot to
-  activate the new `.so` (vX)"।
+- **`DONE`** → हरा toast "v&lt;target&gt; लागू · सब सत्यापित"।
+- **`PENDING_REBOOT`** → हरा toast + **स्थायी banner** "⚠️ Reboot to
+  activate the new `.so` (vX)"। "x" इसे उस संस्करण के लिए बंद कर देता है, और `silent_update=1` होने पर यह कभी नहीं दिखता।
 - **`ERROR`** → कारण के साथ लाल toast (`journal.error`/stderr)। कभी सफलता का दिखावा नहीं करता।
-- **Cancelled** → "cancelled - N/M, resumable" + एक **Resume** बटन।
+- **Cancelled** → `रद्द किया गया · N/M लागू · फिर से शुरू करने योग्य` + एक **Resume** बटन।
 
 ## डेमो चलाना
 
@@ -145,12 +145,12 @@ Widget स्ट्रिंग्स डिफ़ॉल्ट रूप से 
 drift उत्पन्न करता है (यह व्यवहार में हुआ है: एक vendor की गई प्रति पीछे रह गई और `net_policy`, `DEFERRED`
 toast और `boot_retry` fields गायब थे)।
 
-Guardian: [`../tools/webui-parity.sh`](../../tools/webui-parity.sh) स्रोत वृक्ष में हर प्रति ढूँढता है और उन्हें
+Guardian: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) स्रोत वृक्ष में हर प्रति ढूँढता है और उन्हें
 चिह्नित करता है जो कैनोनिकल से विचलित होती हैं (केवल `vdlu.js`/`vdlu.css`, keyring "verify, not copy" है)।
 
 ```sh
-tools/webui-parity.sh         # report; exits 1 if there is drift
-tools/webui-parity.sh --fix   # re-vendors the divergent ones from the canonical
+tools/widget-parity.sh         # report; exits 1 if there is drift
+tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
 > 🪤 keyring (`keyring/<id>.pub` RAW 32B) और engine (`vdlu/update.sh`) की अपनी स्वयं की पुनः-vendor cadence है,

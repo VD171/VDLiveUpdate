@@ -31,7 +31,7 @@ Jest to **czysty JavaScript**: bez frameworka, bez kroku budowania, bez CDN. Trz
 
 | Plik | Co to jest |
 |---|---|
-| `vdlu.js` | widget; udostępnia `window.VDLU` |
+| `vdlu.js` | widget, udostępnia `window.VDLU` |
 | `vdlu.css` | style dla toastu, banera i panelu (ciemny motyw, dziedziczy zmienne CSS hosta) |
 | `demo.html` | samodzielna strona, która mockuje mostek urządzenia, aby cały UI działał w zwykłej przeglądarce |
 
@@ -59,7 +59,7 @@ Kilka konkretnych wywołań:
 - **Rozpocznij aktualizację:** `update.sh run` jest uruchamiany w **tle** (`(... &)`), więc UI nigdy nie jest blokowany przez długie pobieranie.
 - **Odczytaj postęp:** lekki poll (około raz na sekundę) `cat $VDLU_DIR/journal.json`.
 - **Anuluj:** `touch $VDLU_DIR/cancel` (silnik zatrzymuje się w następnym bezpiecznym punkcie).
-- **Konfiguracja:** odczyt i zapis `$VDLU_DIR/config` (key=value), zachowując kolejność i nieznane klucze oraz dotykając tylko kluczy, które użytkownik zmienił.
+- **Konfiguracja:** odczyt i zapis `$VDLU_DIR/config` (key=value), zachowując kolejność, komentarze i nieznane klucze oraz dotykając tylko kluczy, które użytkownik zmienił. Każdy zapis zaczyna się od świeżego odczytu, a jeśli ten odczyt się nie powiódł, nic nie jest zapisywane.
 
 Jeśli host przekaże swoje własne helpery `exec`, `toast` i `confirm` do `init()`, widget kieruje przez własną zserializowaną kolejkę poleceń i wizualia hosta, więc wygląda i zachowuje się jak reszta tego WebUI. Jeśli zostaną pominięte, widget wraca do wywoływania `ksu.exec` bezpośrednio i wstrzykuje swój własny mini-toast.
 
@@ -70,24 +70,24 @@ Jeśli host przekaże swoje własne helpery `exec`, `toast` i `confirm` do `init
 Gdy aktualizacja jest uruchomiona, widget pokazuje nieblokujący toast w rogu i polluje `journal.json`. Toast odzwierciedla maszynę stanów silnika:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-Renderuje pasek postępu plus linię `phase done/total - current file - bytes` i niesie przycisk **Cancel** przez cały czas. Stany końcowe każdy dostaje swoje własne potraktowanie:
+Renderuje pasek postępu plus linię `phase done/total · current file · bytes` i niesie przycisk **Cancel** przez cały czas. Stany końcowe każdy dostaje swoje własne potraktowanie:
 
-- **DONE** -> zielony toast, "vX applied - all verified".
+- **DONE** -> zielony toast, "vX zastosowano · wszystko zweryfikowane".
 - **PENDING_REBOOT** -> zielony toast plus trwały baner restartu (poniżej).
 - **ERROR** -> czerwony toast z przyczyną z `journal.error` lub stderr, oferujący Retry. Nigdy nie udaje sukcesu.
-- **Cancelled** -> bursztynowy toast, "cancelled - N/M applied, resumable", oferujący **Resume**.
-- **DEFERRED** -> łagodny niebieski toast informacyjny, "download deferred, waiting for the allowed network". To jest łagodne oczekiwanie polityki sieciowej, a nie błąd. Wznawia się przy następnym check lub rozruchu we właściwej sieci.
+- **Cancelled** -> bursztynowy toast, "Anulowano · N/M zastosowano · wznawialne", oferujący **Resume**.
+- **DEFERRED** -> łagodny niebieski toast informacyjny, "Pobieranie odroczone · oczekiwanie na dozwoloną sieć, wznowi się przy następnym sprawdzeniu". To jest łagodne oczekiwanie polityki sieciowej, a nie błąd. Wznawia się przy następnym check lub rozruchu we właściwej sieci.
 
-Poll jest defensywny. Połowicznie zapisany dziennik (silnik zapisuje równolegle) jest ignorowany dla tego taktu, zamiast być błędnie sparsowany. Jeśli dziennik znika po tym, jak zaobserwowano postęp, oznacza to, że commit go wyczyścił: widget raportuje DONE. Jeśli dziennik jest nieobecny od początku przez 8 taktów, raportuje "no response". A jeśli dziennik zamarza na tych samych wartościach przez 20 taktów, widget sprawdza `lock.d` silnika: jeśli blokada żyje, to po prostu powolne pobieranie pojedynczego bloba i toast nadal czeka. Jeśli blokada jest martwa, uruchomienie umarło w połowie, więc widget ujawnia błąd z przyciskiem Resume, zamiast kręcić się na "updating" w nieskończoność.
+Poll jest defensywny. Połowicznie zapisany dziennik (silnik zapisuje równolegle) jest ignorowany dla tego taktu, zamiast być błędnie sparsowany. Ukończona aktualizacja zawsze pozostawia dziennik DONE, więc jeśli dziennik znika po tym, jak zaobserwowano postęp, oznacza to, że silnik porzucił transakcję: widget uruchamia `check` i podaje faktyczny stan na tę chwilę, nigdy sukces, którego nie może dowieść. Jeśli dziennik jest nieobecny od początku przez 8 taktów, raportuje "no response", chyba że silnik nadal trzyma swoją blokadę. A jeśli dziennik zamarza na tych samych wartościach przez 20 taktów, widget sprawdza `lock.d` silnika i jego pid: jeśli silnik żyje, to po prostu powolne pobieranie pojedynczego bloba i toast nadal czeka. Jeśli jest martwy, uruchomienie umarło w połowie, więc widget ujawnia błąd z przyciskiem Resume, zamiast kręcić się na "updating" w nieskończoność.
 
 ---
 
 ## Baner restartu
 
-Niektórych plików nie da się podmienić na żywym systemie: `.so`, nakładki `/system`, `sepolicy.rule`. Silnik etapuje je i oznacza transakcję jako `PENDING_REBOOT`. Widget pokazuje wtedy **trwały baner u góry**: "Reboot to activate the new `.so` (vX)". Pozostaje, aż zetapowane pliki zostaną podmienione przy następnym rozruchu. Przy otwarciu WebUI baner jest ponownie oceniany z dziennika, więc użytkownik, który zamknie i ponownie otworzy UI, wciąż go widzi. Zobacz [[Reboot Handling]], aby dowiedzieć się, co dzieje się przy rozruchu.
+Niektórych plików nie da się podmienić na żywym systemie: `.so`, nakładki `/system`, `sepolicy.rule`. Silnik etapuje je i oznacza transakcję jako `PENDING_REBOOT`. Widget pokazuje wtedy **trwały baner u góry**: "Reboot to activate the new `.so` (vX)". Pozostaje, aż zetapowane pliki zostaną podmienione przy następnym rozruchu, chyba że użytkownik zamknie go przyciskiem "x" (zapamiętywane dla tej wersji) lub włączy **Silent update**. Przy otwarciu WebUI baner jest ponownie oceniany z dziennika, więc użytkownik, który zamknie i ponownie otworzy UI, wciąż go widzi. Zobacz [[Reboot Handling]], aby dowiedzieć się, co dzieje się przy rozruchu.
 
 Zauważ, że baner opiera się na stanie końcowym `PENDING_REBOOT`, a nie na fladze `reboot_pending` (która staje się prawdziwa, gdy tylko jakikolwiek `.so` wejdzie do planu). To powstrzymuje baner od pojawienia się w trakcie uruchomienia, zanim cokolwiek zostanie faktycznie zetapowane.
 
@@ -104,6 +104,7 @@ Zauważ, że baner opiera się na stanie końcowym `PENDING_REBOOT`, a nie na fl
 **Automation** (niezależne przełączniki, każdy zapisywany do `config` w chwili przełączenia)
 - **On WebUI open** (`auto_on_webui_open`) -> uruchom cichą aktualizację, gdy UI się otwiera.
 - **On reboot** (`auto_on_reboot`) -> zastosuj w przed-zygote przy rozruchu.
+- **Silent update** (`silent_update`) -> zastosuj w tle bez pokazywania paska ponownego uruchomienia.
 - **Boot retry every (s)** i **Boot retry up to (min)** -> pola numeryczne do ponawiania pobrania manifestu, gdy urządzenie uruchamia się offline.
 
 **Source**
@@ -182,10 +183,10 @@ Host musi tylko dostarczyć ścieżki Tier-2 i przydzielić jeden pusty `<div>` 
 
 | Funkcja | Robi |
 |---|---|
-| `init(opts)` | konfiguruje widget; zwraca `window.VDLU` |
+| `init(opts)` | konfiguruje widget, zwraca `window.VDLU` |
 | `onWebUIOpen()` | wywołaj przy ładowaniu: baner, oferta Resume i ciche automatyczne aktualizacje |
 | `mountUpdatesPanel(el)` | renderuje panel Updates do `el` (id string lub element) |
-| `check()` | uruchamia `update.sh check`; `Promise<{update, from, to, fetch, reboot}>` |
+| `check()` | uruchamia `update.sh check`, `Promise<{update, from, to, fetch, reboot}>` |
 | `startUpdate()` | odpala `run` w tle plus toast postępu z Cancel |
 | `cancel()` | tworzy `$VDLU_DIR/cancel` (silnik zatrzymuje się w bezpiecznym punkcie) |
 | `resume()` | wznawia bieżącą transakcję plus toast |

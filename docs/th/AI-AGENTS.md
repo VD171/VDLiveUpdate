@@ -74,7 +74,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` เคลื่อนในลำดับคงที่: `PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`
+- `state` เคลื่อนในลำดับคงที่: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`
 - `DONE` จะไปถึงก็ต่อเมื่อการแฮชทุกสิ่งซ้ำแล้วตรงกัน ไฟล์ REBOOT-hard ที่จัดฉากไว้ให้ผลเป็น `PENDING_REBOOT` ไม่เคยเป็น `DONE` ปลอม จงรัน `boot` เพื่อทำให้เสร็จ
 - `DEFERRED` หมายถึง `net_policy` บล็อกการดาวน์โหลด เป็นสถานะไม่เป็นภัยและดำเนินต่อได้ ไม่ใช่ข้อผิดพลาด แผนคงอยู่และ `check`/`boot` ครั้งถัดไปดำเนินต่อ
 - `ERROR` บรรจุเหตุผลไว้ใน `error` ไฟล์ LIVE ที่ปรับใช้ถูกย้อนกลับจาก `rollback/` โมดูลไม่เคยถูกทิ้งไว้ปรับใช้ครึ่งเดียว

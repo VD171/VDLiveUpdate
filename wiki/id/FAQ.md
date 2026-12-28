@@ -58,7 +58,7 @@ Anda, jadi feed yang ditandatangani valid untuk modul berbeda tidak dapat disaji
 ## Apa yang dibutuhkannya di perangkat (dependensi)?
 
 Sangat sedikit. Murni POSIX sh (mksh / busybox / toybox) ditambah `sha256sum`,
-`gzip`, `base64` dan `date` toybox; verifier `ed25519-mini` yang tertanam; dan, hanya untuk
+`gzip`, `base64` dan `date` toybox, verifier `ed25519-mini` yang tertanam, dan, hanya untuk
 sumber `https`, sebuah `curl` statis yang diambil sekali dan di-cache di Tier-2.
 Sumber `file://` tidak membutuhkan curl sama sekali. **Tidak ada dependensi pada `jq`**:
 engine mem-parse JSON dengan flattener gaya gron yang ditulis dalam `awk`. Lihat [[Engine]].

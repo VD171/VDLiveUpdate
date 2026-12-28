@@ -37,7 +37,7 @@ Menyesuaikan diri dengan [`INTERFACES.md`](INTERFACES.md) §3/§6/§7.
 | `producer/vdlu-pack` | PC / CI | python3 | menelusuri pohon modul final -> `manifest.json` + `blobs/` |
 | `producer/vdlu-keygen` | PC | sh + openssl | pasangan kunci ed25519 (`<id>.pem` priv, `<id>.pub` PEM, `<id>.pub.raw` RAW 32B untuk keyring ramping) |
 | `producer/vdlu-sign` | PC | sh + openssl | menyuntikkan `key_id` + `sig` ke dalam manifest, in place |
-| `engine/vdlu-verify` | **perangkat** | sh + ed25519-mini | memverifikasi `sig` via ed25519-mini yang tertanam; keyring = pubkey RAW 32B (TANPA openssl di perangkat) |
+| `engine/vdlu-verify` | **perangkat** | sh + ed25519-mini | memverifikasi `sig` via ed25519-mini yang tertanam, keyring = pubkey RAW 32B (TANPA openssl di perangkat) |
 
 ## Pipeline
 
@@ -117,11 +117,13 @@ byte, bukan re-serialisasi JSON, sehingga tidak membutuhkan library JSON di pera
 Penghapusan dalam sh POSIX (fungsi identik di kedua tool, tanpa `sed`/`jq`):
 
 ```sh
-# $1 = full manifest text (trailing newline already stripped by $(cat ...))
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 `key_id` adalah bagian dari bentuk kanonik (hanya `sig` yang dicabut), `vdlu-sign` mengatur `key_id` **sebelum**

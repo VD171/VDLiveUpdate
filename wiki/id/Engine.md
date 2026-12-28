@@ -37,7 +37,7 @@ Jika Anda ingin gambaran besarnya dulu, lihat [[Architecture]]. Untuk bagaimana 
 
 Khususnya, tidak ada `jq`. VDLU mem-parse `manifest.json` dengan flattener kecil gaya gron yang ditulis dalam `awk`: ia menelusuri JSON satu karakter demi satu dan memancarkan satu baris `path<TAB>value` per daun (misalnya `files/0/sha256<TAB>ab..` atau `version<TAB>6`). Shell lalu membaca baris-baris itu dengan `grep` dan `cut`. Ini bekerja pada JSON yang ringkas maupun yang di-pretty-print, dan ia tidak pernah memanggil tool JSON yang tidak ada di sana.
 
-Engine hanya bergantung pada apa yang sudah dibawa toybox (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`), verifier `ed25519-mini` yang tertanam, dan, untuk feed `https://`, sebuah `curl` statis kecil yang diambil dan diverifikasi sekali. Feed `file://` tidak membutuhkan `curl` sama sekali.
+Engine hanya bergantung pada apa yang sudah dibawa toybox (`sha256sum`, `gzip`/`gunzip`, `base64`, `date`, `awk`, `sed`, `grep -o`, `find`, `head -c`, `tail -c`, `wc -c`), verifier `ed25519-mini` yang tertanam, dan, untuk feed `https://`, sebuah `curl` statis kecil yang diambil dan diverifikasi sekali. Feed `file://` tidak membutuhkan `curl` sama sekali.
 
 ## Enam perintah
 
@@ -66,7 +66,7 @@ Perintah `check` sengaja murah, sehingga UI dapat memberi tahu Anda bahwa sebuah
 Setiap `run` bergerak melalui state machine tetap, dicatat dalam `journal.json` sehingga WebUI (dan Anda) dapat mengamatinya:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 **DIFF.** Engine mengambil `manifest.json`, memvalidasi setiap field (lihat di bawah dan [[Security and Trust Model]]), dan mendiff tree target yang ditandatangani terhadap `current.json`, manifest dari versi yang sudah terpasang. Hasilnya adalah plan per-file yang ditulis ke `plan.tsv`: satu baris per file, membawa class, hash target, mode, dan state progresnya. File yang sudah pada hash target ditandai untuk dilewati.
@@ -91,6 +91,7 @@ Jaminan yang membuat ini aman dijalankan tanpa pengawasan:
 - **Tidak ada yang hilang.** Setiap file dibackup ke `rollback/<version>/` sebelum ditimpa, dan tiga versi terakhir disimpan. Jika sebuah apply gagal, file live di-revert dari backup, dan modul tidak pernah dibiarkan setengah diterapkan sambil berbohong tentangnya. `apply_live` membatalkan secara langsung jika langkah backup gagal, alih-alih menimpa tanpa jalan kembali.
 - **Semuanya atomik.** Konten baru mendarat melalui `rename`/`mv` di atas target, jadi pembaca hanya pernah melihat file lama atau file baru, tidak pernah penulisan yang terpotong.
 - **Resumable setelah crash atau kill.** Sebuah crash, jaringan yang hilang, atau reboot di tengah jalan meninggalkan journal yang valid, dan `resume` (atau `boot`) melanjutkan dari fase yang tercatat. Desain berasumsi ia akan terinterupsi.
+- **Yang terjadi sebelum reboot dihormati.** Jika sebuah berkas berubah setelah diterapkan, karena Anda menyuntingnya atau modul menulis ulang `module.prop` miliknya sendiri, berkas itu dipertahankan dan pembaruan tetap selesai. Berkas yang hilang atau menjadi nol dipulihkan. Manifes yang disematkan memiliki salinan, `target.bak`, dan jika keduanya rusak, versi yang sama diambil lagi dari feed bertanda tangan lalu diselesaikan, alih-alih dilaporkan sudah terbaru.
 - **Menurun dengan rapi.** Biner yang hilang, jaringan yang mati, atau disk penuh menghasilkan error yang jelas di stderr dan `state:ERROR` dalam journal, tanpa merusak modul.
 - **Trust anchor dikecualikan (`ENGINE_VERSION` 5).** Engine mengabaikan setiap path `vdlu/` dalam sebuah plan yang diambil (`update.sh`-nya sendiri, `vdlu-verify`, biner `verify/`, keyring dan config) sehingga sebuah feed tidak pernah dapat menukar verifier atau signing key lewat kabel. Anchor hanya berubah melalui re-flash bertanda tangan penuh. Lihat [[Security and Trust Model]].
 - **Sebuah update menunda selagi modul sibuk.** Dengan opt-in `apply_busy_file` disetel ke sebuah path absolut yang disentuh modul host selama operasinya sendiri (misalnya sebuah backup yang berjalan), APPLY menunggu selama path itu ada, sehingga file tidak pernah di-swap di tengah operasi. Blob sudah diambil, sehingga trigger berikutnya menerapkan tanpa unduh ulang.
@@ -128,15 +129,15 @@ Semua state engine hidup dalam `$VDLU_DIR` (di luar direktori modul), jadi tree 
 | Path | Peran |
 |---|---|
 | `config` | setting key=value (source, profile, channel, kebijakan jaringan, boot retry) |
-| `current.json` | manifest dari versi aktif; ini adalah basis diff. Absen berarti tidak pernah diupdate |
-| `target.json` | manifest yang di-pin dari transaksi yang sedang berjalan. Kehadirannya menandai transaksi aktif; ia menjadi `current.json` pada `DONE` |
+| `current.json` | manifest dari versi aktif, ini adalah basis diff. Absen berarti tidak pernah diupdate |
+| `target.json` | manifest yang di-pin dari transaksi yang sedang berjalan. Kehadirannya menandai transaksi aktif, ia menjadi `current.json` pada `DONE` |
 | `plan.tsv` / `plan.del` | plan per-file dan progres, dan daftar path untuk dihapus |
 | `journal.json` | progres untuk WebUI, ditulis ulang pada setiap perubahan state |
-| `blobs/<sha256>` | cache konten asli yang terverifikasi dan terdekompres |
-| `rollback/<version>/<path>` | backup file yang ditimpa; tiga versi terakhir disimpan |
+| `blobs/<sha256>` | cache konten asli yang terverifikasi dan terdekompres, dikosongkan saat transaksi selesai |
+| `rollback/<version>/<path>` | backup file yang ditimpa, tiga versi terakhir disimpan |
 | `staged/<path>.vdlu-new` | file kelas reboot yang menunggu swap saat boot |
 | `lock.d/` | mkdir lock |
-| `tools/<abi>/curl` | curl statis yang diambil dan terverifikasi; bertahan lintas update |
+| `tools/<abi>/curl` | curl statis yang diambil dan terverifikasi, bertahan lintas update |
 | `cancel` | sebuah permintaan cancel |
 
 ## Lihat juga

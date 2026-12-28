@@ -59,7 +59,7 @@ doğrulanır. Bkz. [[Security and Trust Model]].
 ## Cihazda neye ihtiyaç duyar (bağımlılıklar)?
 
 Çok az. Saf POSIX sh (mksh / busybox / toybox) artı toybox'ın `sha256sum`,
-`gzip`, `base64` ve `date`'i; gömülü `ed25519-mini` doğrulayıcısı; ve yalnızca bir
+`gzip`, `base64` ve `date`'i, gömülü `ed25519-mini` doğrulayıcısı ve yalnızca bir
 `https` kaynağı için, bir kez alınan ve Tier-2'de önbelleğe alınan statik bir `curl`.
 Bir `file://` kaynağı hiç curl gerektirmez. **`jq`'ya bağımlılık yoktur**: motor
 JSON'u `awk` ile yazılmış bir gron tarzı düzleştirici ile ayrıştırır. Bkz. [[Engine]].

@@ -113,7 +113,7 @@ Engine được điều khiển hoàn toàn từ shell (`sh engine/update.sh <ch
 - **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: một tập dữ liệu dấu vân tay `build.prop` của Pixel (fork của [@T3SL4](https://github.com/0x11DFE)).
 - **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: dùng Telegram như một kho lưu trữ đối tượng từ một Go CLI nhỏ gọn.
 
-## Contacts
+## Liên hệ
 
 - https://vd171.ru
 - https://vd.priv8.ru
@@ -137,7 +137,7 @@ VDLiveUpdate là một dự án độc lập, không chính thức, không liên
 "Android" là thương hiệu của Google LLC, "KernelSU", "Magisk" và "APatch" là các nhãn hiệu của các tác giả
 tương ứng của chúng. VDLU chạy hoàn toàn trên thiết bị của bạn và trên máy chủ phát hành của riêng bạn.
 
-## Tags
+## Thẻ
 
 `VDLU` `flashless-update` `incremental-update` `KernelSU` `Magisk` `APatch` `module-update` `ed25519` `content-addressed` `OTA` `self-update` `Android` `VDLiveUpdate`
 

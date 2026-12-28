@@ -31,7 +31,7 @@ Je to **vanilla JavaScript**: žádný framework, žádný build krok, žádné 
 
 | Soubor | Co to je |
 |---|---|
-| `vdlu.js` | widget; vystavuje `window.VDLU` |
+| `vdlu.js` | widget, vystavuje `window.VDLU` |
 | `vdlu.css` | styly pro toast, banner a panel (tmavý motiv, dědí CSS proměnné hostitele) |
 | `demo.html` | samostatná stránka, která napodobuje most zařízení, takže celé UI běží v obyčejném prohlížeči |
 
@@ -59,7 +59,7 @@ Několik konkrétních volání:
 - **Spustit aktualizaci:** `update.sh run` se spustí na **pozadí** (`(... &)`), takže UI nikdy není blokováno dlouhým stahováním.
 - **Číst postup:** lehký polling (asi jednou za sekundu) `cat $VDLU_DIR/journal.json`.
 - **Zrušení:** `touch $VDLU_DIR/cancel` (engine se zastaví v příštím bezpečném bodě).
-- **Konfigurace:** čtení a zápis `$VDLU_DIR/config` (key=value), zachovávající pořadí a neznámé klíče a dotýkající se jen klíčů, které uživatel změnil.
+- **Konfigurace:** čtení a zápis `$VDLU_DIR/config` (key=value), zachovávající pořadí, komentáře a neznámé klíče a dotýkající se jen klíčů, které uživatel změnil. Každý zápis vychází z čerstvého čtení, a pokud toto čtení selže, nezapíše se nic.
 
 Pokud hostitel předá vlastní pomocníky `exec`, `toast` a `confirm` do `init()`, widget směruje přes vlastní serializovanou frontu příkazů a vizuál hostitele, takže vypadá a chová se jako zbytek té WebUI. Pokud jsou vynechány, widget se vrátí k přímému volání `ksu.exec` a vloží svůj vlastní mini-toast.
 
@@ -70,26 +70,26 @@ Pokud hostitel předá vlastní pomocníky `exec`, `toast` a `confirm` do `init(
 Jakmile aktualizace běží, widget zobrazí neblokující rohový toast a polluje `journal.json`. Toast odráží stavový automat enginu:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-Vykreslí progress bar plus řádek `phase done/total - current file - bytes` a nese tlačítko **Cancel** po celou dobu. Koncové stavy každý dostanou vlastní zacházení:
+Vykreslí progress bar plus řádek `phase done/total · current file · bytes` a nese tlačítko **Cancel** po celou dobu. Koncové stavy každý dostanou vlastní zacházení:
 
-- **DONE** -> zelený toast, "vX applied - all verified".
+- **DONE** -> zelený toast, "vX použito · vše ověřeno".
 - **PENDING_REBOOT** -> zelený toast plus trvalý banner restartu (níže).
 - **ERROR** -> červený toast s důvodem z `journal.error` nebo stderr, nabízející Retry. Nikdy nepředstírá úspěch.
-- **Cancelled** -> jantarový toast, "cancelled - N/M applied, resumable", nabízející **Resume**.
-- **DEFERRED** -> jemný modrý informační toast, "download deferred, waiting for the allowed network". To je neškodné čekání na síťovou politiku, ne chyba. Obnoví se při příští kontrole nebo bootu na správné síti.
+- **Cancelled** -> jantarový toast, "Zrušeno · N/M použito · lze obnovit", nabízející **Resume**.
+- **DEFERRED** -> jemný modrý informační toast, "Stahování odloženo · čeká na povolenou síť, obnoví se při příští kontrole". To je neškodné čekání na síťovou politiku, ne chyba. Obnoví se při příští kontrole nebo bootu na správné síti.
 
-Polling je defenzivní. Napůl zapsaný žurnál (engine zapisuje souběžně) se pro ten tick ignoruje místo špatného parsování. Pokud žurnál zmizí poté, co byl viděn postup, znamená to, že ho commit vymazal: widget nahlásí DONE. Pokud je žurnál nepřítomný od začátku po 8 ticků, nahlásí "no response". A pokud žurnál zamrzne na stejných hodnotách po 20 ticků, widget zkontroluje `lock.d` enginu: pokud je zámek živý, je to jen pomalé stahování jednoho blobu a toast dále čeká. Pokud je zámek mrtvý, běh zemřel v půlce, takže widget vynoří chybu s tlačítkem Resume místo donekonečna točit na "updating".
+Polling je defenzivní. Napůl zapsaný žurnál (engine zapisuje souběžně) se pro ten tick ignoruje místo špatného parsování. Dokončená aktualizace po sobě vždy zanechá žurnál DONE, takže pokud žurnál zmizí poté, co byl viděn postup, engine transakci zahodil: widget spustí `check` a nahlásí, co platí teď, nikdy ne úspěch, který nemůže doložit. Pokud je žurnál nepřítomný od začátku po 8 ticků, nahlásí "no response", ledaže engine stále drží svůj zámek. A pokud žurnál zamrzne na stejných hodnotách po 20 ticků, widget zkontroluje `lock.d` enginu a jeho pid: pokud engine žije, je to jen pomalé stahování jednoho blobu a toast dále čeká. Pokud je mrtvý, běh zemřel v půlce, takže widget vynoří chybu s tlačítkem Resume místo donekonečna točit na "updating".
 
 ---
 
 ## Banner restartu
 
-Některé soubory nelze vyměnit na živém systému: `.so`, overlay `/system`, `sepolicy.rule`. Engine je inscenuje a označí transakci `PENDING_REBOOT`. Widget pak zobrazí **trvalý horní banner**: "Reboot to activate the new `.so` (vX)". Zůstává, dokud se inscenované soubory při příštím bootu nevymění. Při otevření WebUI se banner znovu vyhodnotí ze žurnálu, takže uživatel, který UI zavře a znovu otevře, ho stále vidí. Viz [[Reboot Handling]] pro to, co se stane při bootu.
+Některé soubory nelze vyměnit na živém systému: `.so`, overlay `/system`, `sepolicy.rule`. Engine je připravuje a označí transakci `PENDING_REBOOT`. Widget pak zobrazí **trvalý horní banner**: "Reboot to activate the new `.so` (vX)". Zůstává, dokud se připravené soubory při příštím bootu nevymění, pokud ho uživatel nezavře tlačítkem "x" (pro danou verzi se to zapamatuje) nebo nezapne **Silent update**. Při otevření WebUI se banner znovu vyhodnotí ze žurnálu, takže uživatel, který UI zavře a znovu otevře, ho stále vidí. Viz [[Reboot Handling]] pro to, co se stane při bootu.
 
-Všimněte si, že banner se řídí koncovým stavem `PENDING_REBOOT`, ne příznakem `reboot_pending` (který se stane pravdivým, jakmile jakékoli `.so` vstoupí do plánu). To brání banneru objevit se uprostřed běhu dříve, než se něco skutečně inscenuje.
+Všimněte si, že banner se řídí koncovým stavem `PENDING_REBOOT`, ne příznakem `reboot_pending` (který se stane pravdivým, jakmile jakékoli `.so` vstoupí do plánu). To brání banneru objevit se uprostřed běhu dříve, než se něco skutečně připravuje.
 
 ---
 
@@ -104,6 +104,7 @@ Všimněte si, že banner se řídí koncovým stavem `PENDING_REBOOT`, ne pří
 **Automation** (nezávislé přepínače, každý zapsán do `config` v okamžiku přepnutí)
 - **On WebUI open** (`auto_on_webui_open`) -> spustit tichou aktualizaci, když se UI otevře.
 - **On reboot** (`auto_on_reboot`) -> aplikovat v pre-zygote při bootu.
+- **Silent update** (`silent_update`) -> aplikovat na pozadí bez zobrazení lišty restartu.
 - **Boot retry every (s)** a **Boot retry up to (min)** -> číselná pole pro opakování fetche manifestu, když zařízení bootuje offline.
 
 **Source**
@@ -182,10 +183,10 @@ Hostitel potřebuje jen dodat Tier-2 cesty a alokovat jeden prázdný `<div>` pr
 
 | Funkce | Dělá |
 |---|---|
-| `init(opts)` | nakonfigurovat widget; vrací `window.VDLU` |
+| `init(opts)` | nakonfigurovat widget, vrací `window.VDLU` |
 | `onWebUIOpen()` | volat při načtení: banner, nabídka Resume a tichá auto-aktualizace |
 | `mountUpdatesPanel(el)` | vykreslit panel Updates do `el` (id řetězec nebo element) |
-| `check()` | spustit `update.sh check`; `Promise<{update, from, to, fetch, reboot}>` |
+| `check()` | spustit `update.sh check`, `Promise<{update, from, to, fetch, reboot}>` |
 | `startUpdate()` | spustit `run` na pozadí plus toast postupu s Cancel |
 | `cancel()` | vytvořit `$VDLU_DIR/cancel` (engine se zastaví v bezpečném bodě) |
 | `resume()` | obnovit aktuální transakci plus toast |

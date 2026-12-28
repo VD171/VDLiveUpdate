@@ -44,14 +44,17 @@ diharapkan untuk **re-vendor** guna mengambil sebuah perbaikan, bukan di-back-pa
 
 | ENGINE_VERSION | status |
 |---|---|
-| 10 (saat ini) | didukung - `clear_stale_journal` kini juga berjalan di awal run/resume (bukan hanya saat boot), sehingga modul yang di-reflash ke `versionCode` lebih tinggi tidak melanjutkan plan downgrade usang sebelum reboot (menutup jendela revert mendahului feed sebelum reboot) |
-| 9 | digantikan - verba `check` selalu mengembalikan JSON yang dapat diparse (`busy`/`offline`/`check_failed`, tidak pernah respons kosong) dan membatasi waktu fetch manifest, sehingga WebUI tetap responsif selama check bersamaan |
-| 8 | digantikan - reduksi plan sadar-ABI (membuang paths ABI lain sehingga install yang dipangkas per-ABI berhenti mengunduh ulang pohon universal-full, reduksi murni setelah `validate_plan`, fail-safe ketika ABI perangkat tidak terdeteksi) |
-| 7 | digantikan - jangan pernah merevert modul yang lebih maju dari feed (`versionCode` terpasang live menjadi lantai versi "from"), self-heal saat boot untuk plan downgrade usang |
-| 6 | digantikan - self-heal saat boot untuk journal usang dengan `target <= 0` (baseline 0 dari stub yang dihapus tidak lagi memicu UI atau aksi boot apa pun) |
-| 5 | digantikan - pengecualian jangkar-kepercayaan sisi-engine (dir `vdlu/` diabaikan bahkan jika sebuah feed membawanya), batas 128 MiB per-file / 2 MiB manifest |
-| 4 | digantikan - allowlist `key_id`, penolakan path dot-segment/trailing-slash, batas ukuran, lock saat check |
-| <= 3 | tidak didukung - re-vendor engine saat ini |
+| 13 (saat ini) | didukung: setiap `run`/`resume` berakhir pada status akhir jurnal (`ERROR` beserta alasannya, `DONE`, atau `DEFERRED`), permintaan pembatalan kedaluwarsa bersama transaksinya sendiri, dan perlindungan versi sama serta downgrade tetap berlaku tanpa `current.json` |
+| 12 | digantikan: `run` atau `boot` yang tidak punya apa pun untuk diterapkan tidak lagi meninggalkan jurnal di `DIFFING`, dan lock yang sedang diambil proses lain tidak pernah dianggap usang |
+| 11 | digantikan: sebuah feed yang `version`-nya sama dengan `versionCode` yang terpasang tidak pernah diterapkan ulang di atas pohon live (`validate_meta` mengembalikan terkini, untuk kedua profile trusted dan hardened), sehingga feed berversi sama tidak dapat me-rehash dan menimpa perubahan di perangkat, rilis bersifat tidak dapat diubah dan selalu menaikkan versionCode, sehingga feed berversi sama tidak pernah merupakan pembaruan maju yang sah |
+| 10 | digantikan: `clear_stale_journal` kini juga berjalan di awal run/resume (bukan hanya saat boot), sehingga modul yang di-reflash ke `versionCode` lebih tinggi tidak melanjutkan plan downgrade usang sebelum reboot (menutup jendela revert mendahului feed sebelum reboot) |
+| 9 | digantikan: verba `check` selalu mengembalikan JSON yang dapat diparse (`busy`/`offline`/`check_failed`, tidak pernah respons kosong) dan membatasi waktu fetch manifest, sehingga WebUI tetap responsif selama check bersamaan |
+| 8 | digantikan: reduksi plan sadar-ABI (membuang paths ABI lain sehingga install yang dipangkas per-ABI berhenti mengunduh ulang pohon universal-full, reduksi murni setelah `validate_plan`, fail-safe ketika ABI perangkat tidak terdeteksi) |
+| 7 | digantikan: jangan pernah merevert modul yang lebih maju dari feed (`versionCode` terpasang live menjadi lantai versi "from"), self-heal saat boot untuk plan downgrade usang |
+| 6 | digantikan: self-heal saat boot untuk journal usang dengan `target <= 0` (baseline 0 dari stub yang dihapus tidak lagi memicu UI atau aksi boot apa pun) |
+| 5 | digantikan: pengecualian jangkar-kepercayaan sisi-engine (dir `vdlu/` diabaikan bahkan jika sebuah feed membawanya), batas 128 MiB per-file / 2 MiB manifest |
+| 4 | digantikan: allowlist `key_id`, penolakan path dot-segment/trailing-slash, batas ukuran, lock saat check |
+| <= 3 | tidak didukung: re-vendor engine saat ini |
 
 Setiap perubahan pada logika verifikasi atau apply engine menaikkan `ENGINE_VERSION`.
 
@@ -65,8 +68,8 @@ Sebuah manifest diterima hanya jika **semua** hal ini berlaku untuk **setiap** e
 
 | Field | Aturan | Mengapa |
 |---|---|---|
-| `path` | tidak absolut, tanpa komponen `..`, tanpa komponen `.`, tanpa `./` di awal, tanpa `/./` tertanam, tanpa slash di akhir, tanpa karakter kontrol (tab / newline) | sebuah path harus tetap di dalam `MODULE_DIR`; path absolut atau `..` berarti write-anywhere |
-| `sha256` | cocok `^[0-9a-f]{64}$` persis | sha non-hex jika tidak akan diinterpolasi ke dalam path shell; ia adalah content address, jadi ia harus digest hex murni dan tidak lebih |
+| `path` | tidak absolut, tanpa komponen `..`, tanpa komponen `.`, tanpa `./` di awal, tanpa `/./` tertanam, tanpa slash di akhir, tanpa karakter kontrol (tab / newline) | sebuah path harus tetap di dalam `MODULE_DIR`, path absolut atau `..` berarti write-anywhere |
+| `sha256` | cocok `^[0-9a-f]{64}$` persis | sha non-hex jika tidak akan diinterpolasi ke dalam path shell, ia adalah content address, jadi ia harus digest hex murni dan tidak lebih |
 | `mode` | oktal saja (`[0-7]`) | string mode menjadi argumen `chmod` |
 | `size` | digit saja, dan `<=` plafon ukuran engine | membatasi download dan dekompresi |
 | `class` | persis `live`, `soft` atau `reboot` | class memutuskan apakah file diterapkan live atau di-stage untuk reboot |
@@ -198,7 +201,7 @@ Bahkan dengan memiliki feed, atau duduk di kabel sebagai MITM penuh, penyerang t
 - **Mengirim kode tak-bertanda-tangan ke instalasi publik.** `hardened` membuat signature wajib, dan profil fail-closed melalui inversi, jadi tidak ada salah ketik atau nilai yang dikacaukan yang men-downgrade itu.
 - **Menandatangani update modul dengan key berkepercayaan-lebih-rendah.** `key_id` update-modul dikunci ke allowlist fail-closed, diperiksa sebelum pubkey dipilih, sehingga key feed fingerprint yang bocor yang berbagi keyring tidak bisa menandatangani update root penuh.
 - **Menyajikan feed yang ditandatangani milik modul lain di sini.** Field `module` yang ditandatangani harus sama dengan `MODID` ini.
-- **Memutar Anda kembali.** Downgrade diblokir dalam `hardened`.
+- **Memutar Anda kembali.** Downgrade diblokir di semua profil.
 - **Merusak sebuah blob tanpa terdeteksi.** Setiap blob yang diunduh di-re-hash terhadap `sha256` manifest dalam kedua profil. Ketidakcocokan setelah tiga percobaan membatalkan fase tanpa apa pun yang diterapkan.
 - **Men-swap masuk fetcher root palsu.** `curl` yang di-bootstrap diperiksa signature dan hash-nya sebelum ia dipasang atau dijalankan, dalam setiap profil.
 - **Setengah-menerapkan update yang rusak.** Transaksi hanya mencapai `DONE` ketika re-hash atas segalanya cocok. Apply yang gagal di-rollback alih-alih menimpa tanpa backup.

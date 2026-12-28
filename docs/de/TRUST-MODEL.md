@@ -48,14 +48,17 @@ sie an Ort und Stelle nachgepatcht werden.
 
 | ENGINE_VERSION | Status |
 |---|---|
-| 10 (aktuell) | unterstützt - `clear_stale_journal` läuft jetzt auch am Anfang von run/resume (nicht nur beim boot), sodass ein auf einen höheren `versionCode` neu geflashtes Modul vor einem Neustart keinen veralteten Downgrade-Plan fortsetzt (schließt das Fenster des Zurücksetzens vor dem Feed vor dem Neustart) |
-| 9 | abgelöst - das Verb `check` liefert immer parsebares JSON (`busy`/`offline`/`check_failed`, nie eine leere Antwort) und begrenzt die Manifest-Fetch-Zeit, sodass die WebUI während eines gleichzeitigen check reaktionsfähig bleibt |
-| 8 | abgelöst - ABI-bewusste Plan-Reduktion (entfernt Pfade anderer ABIs, damit ein pro-ABI beschnittener Install den universal-full-Baum nicht erneut lädt, eine reine Reduktion nach `validate_plan`, fail-safe wenn die ABI des Geräts nicht erkennbar ist) |
-| 7 | abgelöst - ein Modul, das dem Feed voraus ist, nie zurücksetzen (der live installierte `versionCode` bildet die Untergrenze der "from"-Version), Boot-Self-Heal eines veralteten Downgrade-Plans |
-| 6 | abgelöst - Boot-Self-Heal eines veralteten Journals mit `target <= 0` (die Baseline 0 eines entfernten Stubs steuert keine UI- oder Boot-Aktion mehr) |
-| 5 | abgelöst - engine-seitiger Trust-Anchor-Ausschluss (das `vdlu/`-Verzeichnis wird ignoriert, selbst wenn ein Feed es trägt), 128 MiB pro Datei / 2 MiB Manifest-Obergrenzen |
-| 4 | abgelöst - `key_id`-Allowlist, Ablehnung von Dot-Segment-/Trailing-Slash-Pfaden, Größen-Caps, Lock zur Check-Zeit |
-| <= 3 | nicht unterstützt - die aktuelle Engine neu vendorisieren |
+| 13 (aktuell) | unterstützt: jeder `run`/`resume` endet in einem Endzustand des Journals (`ERROR` mit dem Grund, `DONE` oder `DEFERRED`), eine Abbruchanforderung verfällt mit ihrer eigenen Transaktion, und der Schutz vor gleicher Version und Downgrade greift auch ohne `current.json` |
+| 12 | abgelöst: ein `run` oder `boot` ohne anzuwendende Änderungen lässt das Journal nicht mehr in `DIFFING` stehen, und ein Lock, das ein anderer Prozess gerade erst anlegt, gilt nie als veraltet |
+| 11 | abgelöst: ein Feed, dessen `version` dem installierten `versionCode` entspricht, wird nie erneut über den Live-Baum angewendet (`validate_meta` liefert aktuell, für beide Profile trusted und hardened), sodass ein Feed mit derselben Version eine Änderung auf dem Gerät nicht neu hashen und überschreiben kann, Releases sind unveränderlich und erhöhen immer den versionCode, sodass ein Feed mit derselben Version nie ein legitimes Vorwärts-Update ist |
+| 10 | abgelöst: `clear_stale_journal` läuft jetzt auch am Anfang von run/resume (nicht nur beim boot), sodass ein auf einen höheren `versionCode` neu geflashtes Modul vor einem Neustart keinen veralteten Downgrade-Plan fortsetzt (schließt das Fenster des Zurücksetzens vor dem Feed vor dem Neustart) |
+| 9 | abgelöst: das Verb `check` liefert immer parsebares JSON (`busy`/`offline`/`check_failed`, nie eine leere Antwort) und begrenzt die Manifest-Fetch-Zeit, sodass die WebUI während eines gleichzeitigen check reaktionsfähig bleibt |
+| 8 | abgelöst: ABI-bewusste Plan-Reduktion (entfernt Pfade anderer ABIs, damit ein pro-ABI beschnittener Install den universal-full-Baum nicht erneut lädt, eine reine Reduktion nach `validate_plan`, fail-safe wenn die ABI des Geräts nicht erkennbar ist) |
+| 7 | abgelöst: ein Modul, das dem Feed voraus ist, nie zurücksetzen (der live installierte `versionCode` bildet die Untergrenze der "from"-Version), Boot-Self-Heal eines veralteten Downgrade-Plans |
+| 6 | abgelöst: Boot-Self-Heal eines veralteten Journals mit `target <= 0` (die Baseline 0 eines entfernten Stubs steuert keine UI- oder Boot-Aktion mehr) |
+| 5 | abgelöst: engine-seitiger Trust-Anchor-Ausschluss (das `vdlu/`-Verzeichnis wird ignoriert, selbst wenn ein Feed es trägt), 128 MiB pro Datei / 2 MiB Manifest-Obergrenzen |
+| 4 | abgelöst: `key_id`-Allowlist, Ablehnung von Dot-Segment-/Trailing-Slash-Pfaden, Größen-Caps, Lock zur Check-Zeit |
+| <= 3 | nicht unterstützt: die aktuelle Engine neu vendorisieren |
 
 Jede Änderung an der Engine-Verifizierungs- oder Apply-Logik bumpt `ENGINE_VERSION`.
 
@@ -154,9 +157,9 @@ Melde-Thread.
 
 ## Siehe auch
 
-- [`INTERFACES.md`](INTERFACES.md) - der unveränderliche Schnittstellenvertrag (§5 config, §6 Signatur, §11 Toolchain).
-- [`ENGINE.md`](ENGINE.md) - die Device-seitige Engine und ihr Zustandsautomat.
-- [`PRODUCER.md`](PRODUCER.md) - Packen, Signieren, Kanonisierung und Schlüsselrotation.
+- [`INTERFACES.md`](INTERFACES.md): der unveränderliche Schnittstellenvertrag (§5 config, §6 Signatur, §11 Toolchain).
+- [`ENGINE.md`](ENGINE.md): die Device-seitige Engine und ihr Zustandsautomat.
+- [`PRODUCER.md`](PRODUCER.md): Packen, Signieren, Kanonisierung und Schlüsselrotation.
 - Wiki: **Security-and-Trust-Model**.
 
 <!-- doc-footer -->

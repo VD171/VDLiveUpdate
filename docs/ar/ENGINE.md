@@ -33,7 +33,7 @@
 ‏`DIFF -> FETCH -> APPLY -> COMMIT` كمعاملة قابلة للاستئناف. يمتثل لـ `INTERFACES.md` (قانون
 التقارب).
 
-POSIX sh خالص (mksh/busybox/toybox). **نحيف:** يعتمد فقط على toybox (`sha256sum`/`gzip`/`base64`/`date`) +
+POSIX sh خالص (mksh/busybox/toybox). **نحيف:** يعتمد فقط على toybox (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) +
 الـ `ed25519-mini` المضمّن (تحقّق ed25519، **بلا openssl على الجهاز**) + `curl` ثابت **يُجلَب** عند أول
 تحديث https (الـ WebUI يجري الـ `fetch()`، ويبقيه في Tier-2، و`install-tool` يتحقّق من
 توقيعه+تجزئته **قبل** الاستخدام). `file://` لا يحتاج curl. صفر اعتماد على `jq`.
@@ -60,13 +60,13 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 ## آلة الحالة (journal.json)
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
 ‏`DONE` فقط بعد أن تتطابق إعادة تجزئة كل شيء. إن جُهِّز أي REBOOT-hard ⇐ `PENDING_REBOOT` (أبدًا
 ‏`DONE` زائف). `ERROR` عند أي فشل، دون إفساد الوحدة (ملفات LIVE المطبَّقة تُعاد
-من `rollback/<v>/`، لا شيء "مطبَّق نصفيًا يكذب عن ذلك"). المخرج الحميد لطور `fetch`: **`DEFERRED`** -
-التنزيل أُجِّل بسبب `net_policy` (الشبكة غير مسموح بها)، ويبقى plan/target ويُستأنَف عند الفحص/الإقلاع
+من `rollback/<v>/`، لا شيء "مطبَّق نصفيًا يكذب عن ذلك"). المخرج الحميد لطور `fetch` هو **`DEFERRED`**،
+أي أن التنزيل أُجِّل بسبب `net_policy` (الشبكة غير مسموح بها)، ويبقى plan/target ويُستأنَف عند الفحص/الإقلاع
 التالي (الـ WebUI يعرض نخبًا أزرق إعلاميًا "waiting for X network"، لا خطأً).
 
 ## ضمانات الصرامة
@@ -91,8 +91,10 @@ PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | 
 - **mkdir-lock `$VDLU_DIR/lock.d`** يُسلسِل (flock غير عملي على toybox، stale-recovery حسب PID).
   إعادة محاولة الإقلاع **الصبورة** لا تمسك القفل أثناء الانتظار (`acquire_lock_try`+release بين المحاولات) ولا
   wakelock، فهي آمنة للبطارية. تعطّل/شبكة/إقلاع في المنتصف ← `resume`/`boot` يتابع.
+- يعمل `boot` **بشكل متزامن** في post-fs-data (pre-zygote، وهذا لازم كي يتمّ تبديل الـ `.so` قبل أن تعيّنه أي عملية في الذاكرة). ولا تتدخّل إعادة محاولة الإقلاع الصبورة إلا مع مصدر غير ملفّي (http) **و** `boot_retry_minutes>0` معًا. لا يوجد احتمال لتعطّل الإقلاع إلا في هذا الإعداد.
 - **profile=hardened** ⇐ `vdlu-verify` إلزامي على المانيفست **قبل** الاستخدام، الفشل = إجهاض، downgrade محجوب
   (نسخة رتيبة التزايد). **trusted** ⇐ التحقّق بذل أفضل جهد، لكن تجزئة كل blob **تُفحَص دائمًا**.
+  التخفيض محجوب هنا أيضاً: للعودة إلى إصدار أقدم، ثبّت ملف `.zip` الأقدم.
 - **قائمة سماح لمفتاح module-update (كلا الـ profiles):** يرفض `verify_manifest`، بنمط fail-closed، أيّ مانيفست لا يكون `key_id` الخاص به ضمن قائمة سماح `key_id` المضبوطة (انظر INTERFACES §5/§6) قبل اختيار pubkey، فلا يستطيع مفتاح أدنى ثقة يقبع فقط في الـ keyring (مثل مفتاح fingerprint-feed) أن يوقّع أبدًا تحديث root من نوع flashless. آمن افتراضيًا عند عدم الضبط: keyring بمفتاح واحد = ذلك المفتاح الوحيد فقط، وkeyring متعدّد المفاتيح = مرفوض حتى يُثبَّت `key_id`.
 - **استبعاد مرساة الثقة (VDLU#2):** يتجاهل المحرّك كلّ مسار `vdlu/` في خطّة مجلوبة (`update.sh`، `vdlu-verify`، `verify/*`، `keyring/*`، config). لا يُجلَب ولا يُطبَّق ولا يُحذَف أبدًا، حتى لو حملته تغذية موقّعة. لا تستطيع تغذية أبدًا تبديل المتحقِّق أو مفتاح التوقيع على الجهاز، ولا تتغيّر مرساة الثقة إلا بإعادة فلاش موقّعة كاملة، فلا يستطيع مفتاح توقيع واحد مسرَّب الإبقاء على الـ root عبر الشبكة.
 - **التأجيل عند الانشغال (opt-in `apply_busy_file`):** مع ضبط `apply_busy_file` (مسار مطلق تلمسه الوحدة المضيفة أثناء عملياتها الخاصة، مثل نسخ احتياطي جارٍ) يُؤجَّل الـ APPLY ما دام ذلك المسار موجودًا، فلا يبدّل تحديثٌ أبدًا ملفات الوحدة في منتصف عملية. الـ blobs مجلوبة سلفًا، فيطبّق المشغّل التالي دون إعادة تنزيل.

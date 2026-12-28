@@ -31,7 +31,7 @@ Nó là **vanilla JavaScript**: không framework, không bước build, không C
 
 | Tệp | Nó là gì |
 |---|---|
-| `vdlu.js` | widget; phơi ra `window.VDLU` |
+| `vdlu.js` | widget, phơi ra `window.VDLU` |
 | `vdlu.css` | các kiểu cho toast, biểu ngữ và bảng (giao diện tối, kế thừa các biến CSS của host) |
 | `demo.html` | một trang độc lập giả lập cầu nối thiết bị để toàn bộ giao diện chạy trong một trình duyệt thường |
 
@@ -59,7 +59,7 @@ Một vài lời gọi cụ thể:
 - **Bắt đầu một bản cập nhật:** `update.sh run` được khởi chạy ở **nền** (`(... &)`) để giao diện không bao giờ bị chặn bởi một lần tải dài.
 - **Đọc tiến trình:** một lần thăm dò nhẹ (khoảng mỗi giây một lần) của `cat $VDLU_DIR/journal.json`.
 - **Hủy:** `touch $VDLU_DIR/cancel` (engine dừng tại điểm an toàn kế tiếp).
-- **Cấu hình:** đọc và ghi `$VDLU_DIR/config` (key=value), bảo toàn thứ tự và các khóa chưa biết và chỉ chạm vào các khóa mà người dùng đã thay đổi.
+- **Cấu hình:** đọc và ghi `$VDLU_DIR/config` (key=value), bảo toàn thứ tự, các chú thích và các khóa chưa biết và chỉ chạm vào các khóa mà người dùng đã thay đổi. Mỗi lần ghi bắt đầu từ một lần đọc mới, và không ghi gì khi lần đọc đó thất bại.
 
 Nếu host truyền các helper `exec`, `toast` và `confirm` của riêng nó vào `init()`, widget định tuyến qua hàng đợi lệnh tuần tự hóa và phần hình ảnh của riêng host, nên nó trông và hành xử giống phần còn lại của WebUI đó. Nếu chúng bị bỏ qua, widget quay về gọi `ksu.exec` trực tiếp và chèn mini-toast của riêng nó.
 
@@ -70,24 +70,24 @@ Nếu host truyền các helper `exec`, `toast` và `confirm` của riêng nó v
 Một khi một bản cập nhật đang chạy, widget hiển thị một toast góc không chặn và thăm dò `journal.json`. Toast phản ánh máy trạng thái của engine:
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-Nó vẽ một thanh tiến trình cộng với một dòng `phase done/total - current file - bytes`, và mang theo một nút **Cancel** xuyên suốt. Mỗi trạng thái kết thúc đều có cách xử lý riêng:
+Nó vẽ một thanh tiến trình cộng với một dòng `phase done/total · current file · bytes`, và mang theo một nút **Cancel** xuyên suốt. Mỗi trạng thái kết thúc đều có cách xử lý riêng:
 
-- **DONE** -> một toast xanh lá, "vX applied - all verified".
+- **DONE** -> một toast xanh lá, "vX đã áp dụng · tất cả đã xác minh".
 - **PENDING_REBOOT** -> một toast xanh lá cộng với một biểu ngữ khởi động lại dai dẳng (bên dưới).
 - **ERROR** -> một toast đỏ kèm lý do từ `journal.error` hoặc stderr, kèm nút Retry. Nó không bao giờ giả vờ thành công.
-- **Cancelled** -> một toast hổ phách, "cancelled - N/M applied, resumable", kèm nút **Resume**.
-- **DEFERRED** -> một toast thông tin xanh dương nhẹ nhàng, "download deferred, waiting for the allowed network". Đây là một lần chờ chính sách mạng lành tính, không phải lỗi. Nó tiếp tục ở lần check hoặc boot tiếp theo trên mạng đúng.
+- **Cancelled** -> một toast hổ phách, "Đã hủy · N/M đã áp dụng · có thể tiếp tục", kèm nút **Resume**.
+- **DEFERRED** -> một toast thông tin xanh dương nhẹ nhàng, "Đã hoãn tải xuống · đang chờ mạng được phép, tiếp tục ở lần kiểm tra sau". Đây là một lần chờ chính sách mạng lành tính, không phải lỗi. Nó tiếp tục ở lần check hoặc boot tiếp theo trên mạng đúng.
 
-Việc thăm dò mang tính phòng vệ. Một nhật ký ghi dở dang (engine ghi đồng thời) bị bỏ qua cho nhịp (tick) đó thay vì bị phân tích sai. Nếu nhật ký biến mất sau khi đã thấy tiến trình, điều đó nghĩa là commit đã xóa nó: widget báo cáo DONE. Nếu nhật ký vắng mặt ngay từ đầu trong 8 nhịp, nó báo cáo "no response". Và nếu nhật ký đóng băng ở cùng các giá trị trong 20 nhịp, widget kiểm tra `lock.d` của engine: nếu khóa còn sống thì đó chỉ là một lần fetch một-blob chậm và toast tiếp tục chờ. Nếu khóa đã chết thì lần chạy đã chết giữa chừng, nên widget nổi lên một lỗi kèm nút Resume thay vì quay mãi ở "updating".
+Việc thăm dò mang tính phòng vệ. Một nhật ký ghi dở dang (engine ghi đồng thời) bị bỏ qua cho nhịp (tick) đó thay vì bị phân tích sai. Một bản cập nhật hoàn tất luôn để lại nhật ký DONE, nên một nhật ký biến mất sau khi đã thấy tiến trình nghĩa là engine đã bỏ giao dịch: widget chạy `check` và báo cáo điều đang đúng lúc này, không bao giờ báo một thành công mà nó không thể chứng minh. Nếu nhật ký vắng mặt ngay từ đầu trong 8 nhịp, nó báo cáo "no response", trừ khi engine vẫn đang giữ khóa. Và nếu nhật ký đóng băng ở cùng các giá trị trong 20 nhịp, widget kiểm tra `lock.d` của engine và pid của nó: nếu engine còn sống thì đó chỉ là một lần fetch một-blob chậm và toast tiếp tục chờ. Nếu engine đã chết thì lần chạy đã chết giữa chừng, nên widget nổi lên một lỗi kèm nút Resume thay vì quay mãi ở "updating".
 
 ---
 
 ## Biểu ngữ khởi động lại
 
-Một số tệp không thể được hoán đổi trên một hệ thống đang sống: một `.so`, một overlay `/system`, một `sepolicy.rule`. Engine staged những thứ đó và đánh dấu giao dịch `PENDING_REBOOT`. Widget khi đó hiển thị một **biểu ngữ trên cùng dai dẳng**: "Reboot to activate the new `.so` (vX)". Nó ở lại cho đến khi các tệp đã staged được hoán đổi ở lần khởi động tiếp theo. Khi mở WebUI, biểu ngữ được đánh giá lại từ nhật ký, nên một người dùng đóng và mở lại giao diện vẫn thấy nó. Xem [[Reboot Handling]] để biết điều gì xảy ra lúc boot.
+Một số tệp không thể được hoán đổi trên một hệ thống đang sống: một `.so`, một overlay `/system`, một `sepolicy.rule`. Engine staged những thứ đó và đánh dấu giao dịch `PENDING_REBOOT`. Widget khi đó hiển thị một **biểu ngữ trên cùng dai dẳng**: "Reboot to activate the new `.so` (vX)". Nó ở lại cho đến khi các tệp đã staged được hoán đổi ở lần khởi động tiếp theo, trừ khi người dùng đóng nó bằng "x" (được ghi nhớ cho phiên bản đó) hoặc bật **Silent update**. Khi mở WebUI, biểu ngữ được đánh giá lại từ nhật ký, nên một người dùng đóng và mở lại giao diện vẫn thấy nó. Xem [[Reboot Handling]] để biết điều gì xảy ra lúc boot.
 
 Lưu ý biểu ngữ dựa theo trạng thái kết thúc `PENDING_REBOOT`, không dựa theo cờ `reboot_pending` (cờ này thành true ngay khi bất kỳ `.so` nào vào kế hoạch). Điều đó giữ cho biểu ngữ không xuất hiện giữa lần chạy trước khi bất cứ thứ gì thực sự được staged.
 
@@ -104,6 +104,7 @@ Lưu ý biểu ngữ dựa theo trạng thái kết thúc `PENDING_REBOOT`, khô
 **Automation** (các công tắc độc lập, mỗi cái được ghi vào `config` ngay khi nó được bật/tắt)
 - **On WebUI open** (`auto_on_webui_open`) -> chạy một bản cập nhật im lặng khi giao diện mở.
 - **On reboot** (`auto_on_reboot`) -> áp dụng trong pre-zygote lúc boot.
+- **Silent update** (`silent_update`) -> áp dụng ở chế độ nền mà không hiển thị thanh khởi động lại.
 - **Boot retry every (s)** và **Boot retry up to (min)** -> các ô số để thử lại lần fetch manifest khi thiết bị boot lên offline.
 
 **Source**
@@ -182,10 +183,10 @@ Host chỉ cần cung cấp các đường dẫn Tier-2 và cấp phát một `<
 
 | Hàm | Làm gì |
 |---|---|
-| `init(opts)` | cấu hình widget; trả về `window.VDLU` |
+| `init(opts)` | cấu hình widget, trả về `window.VDLU` |
 | `onWebUIOpen()` | gọi khi nạp: biểu ngữ, đề nghị Resume, và bản cập nhật tự động im lặng |
 | `mountUpdatesPanel(el)` | vẽ bảng Updates vào `el` (chuỗi id hoặc phần tử) |
-| `check()` | chạy `update.sh check`; `Promise<{update, from, to, fetch, reboot}>` |
+| `check()` | chạy `update.sh check`, `Promise<{update, from, to, fetch, reboot}>` |
 | `startUpdate()` | khai hỏa `run` ở nền cộng với toast tiến trình kèm Cancel |
 | `cancel()` | tạo `$VDLU_DIR/cancel` (engine dừng tại một điểm an toàn) |
 | `resume()` | tiếp tục giao dịch hiện tại cộng với một toast |

@@ -58,7 +58,7 @@ sha256 của mọi blob được xác minh sau khi tải bất kể profile nào
 ## Nó cần gì trên thiết bị (các phụ thuộc)?
 
 Rất ít. Thuần POSIX sh (mksh / busybox / toybox) cộng với `sha256sum`,
-`gzip`, `base64` và `date` của toybox; bộ xác minh `ed25519-mini` được nhúng sẵn; và, chỉ cho
+`gzip`, `base64` và `date` của toybox, bộ xác minh `ed25519-mini` được nhúng sẵn và, chỉ cho
 một nguồn `https`, một `curl` tĩnh được fetch một lần và cache trong Tier-2.
 Một nguồn `file://` không cần curl chút nào. **Không có phụ thuộc vào `jq`**:
 engine phân tích JSON bằng một bộ làm phẳng theo kiểu gron viết bằng `awk`. Xem [[Engine]].

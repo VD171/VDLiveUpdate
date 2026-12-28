@@ -73,12 +73,12 @@ Manifest to kompletny opis jednego wydania: każdy plik w docelowym drzewie, co 
 |---|---|
 | `schema` | Wersja formatu samego manifestu (obecnie `1`). |
 | `module` | Id modułu. Urządzenie odrzuca manifest, jeśli nie pasuje do jego własnego id modułu, więc ważnie podpisany kanał dla innego modułu nie może być podany w jego miejscu. |
-| `version` | Całkowita wersja. Silnik aktualizuje tylko do przodu; kanał starszy niż urządzenie to łagodny stan "ahead", a nie błąd. |
+| `version` | Całkowita wersja. Silnik aktualizuje tylko do przodu, kanał starszy niż urządzenie to łagodny stan "ahead", a nie błąd. |
 | `version_name` | Czytelny dla człowieka ciąg wersji (na przykład `v106`). |
 | `built` | Znacznik czasu budowania ISO 8601. Honoruje `SOURCE_DATE_EPOCH` dla reprodukowalności. |
 | `engine_min` | Minimalna wersja silnika wymagana do zastosowania tego manifestu. |
 | `channel` | Kanał wydania (na przykład `stable`). |
-| `key_id` | Który klucz w keyringu urządzenia podpisał ten manifest. Wybiera klucz publiczny do weryfikacji i musi znajdować się na liście dozwolonych aktualizacji modułu silnika (zobacz [[Security and Trust Model]]); klucz jedynie obecny w keyringu, ale nie na liście dozwolonych, jest odrzucany, zanim jego pubkey zostanie załadowany. |
+| `key_id` | Który klucz w keyringu urządzenia podpisał ten manifest. Wybiera klucz publiczny do weryfikacji i musi znajdować się na liście dozwolonych aktualizacji modułu silnika (zobacz [[Security and Trust Model]]), klucz jedynie obecny w keyringu, ale nie na liście dozwolonych, jest odrzucany, zanim jego pubkey zostanie załadowany. |
 | `files[]` | **Kompletne** docelowe drzewo (nie diff). Każdy wpis: `path`, `sha256`, `size`, `mode`, `enc` (`raw`/`gz`), `class` (`live`/`soft`/`reboot`). |
 | `delete[]` | Ścieżki obecne w poprzednim wydaniu, ale już nieobecne teraz, do usunięcia przez urządzenie. |
 | `sig` | Podpis ed25519, base64. Zobacz kanonikalizację poniżej. |
@@ -102,11 +102,13 @@ json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 Usunięcie to garść rozwinięć parametrów POSIX, identyczne w podpisującym i weryfikatorze, bez `sed` i bez `jq`:
 
 ```sh
-# $1 = the full manifest text
-_pre=${_c%%\"sig\":\"*}     # up to  ...,"schema":N,
-_rest=${_c#*\"sig\":\"}      # after "sig":"
-_tail=${_rest#*\",}          # after <value>",  ->  "version":...
-printf '%s%s' "$_pre" "$_tail" | sha256sum | cut -d' ' -f1
+# $1 = the manifest file. Only its last bytes go through the shell, so the cost does not grow with the manifest.
+_size=$(wc -c <"$_f"); _win=4096; [ "$_size" -ge "$_win" ] || _win=$_size
+_t=$(tail -c "$_win" "$_f")                                   # ...,"schema":1,"sig":"<value>","version":...
+_before=${_t%%\"sig\":\"*}; _rest=${_t#*\"sig\":\"}            # around the one "sig":" of the file
+_off=$(( _size - _win + $(printf '%s' "$_before" | wc -c) ))  # byte offset of the field
+_sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 value, then "version":...
+{ head -c "$_off" "$_f"; printf '%s' "$_tail"; } | sha256sum | cut -d' ' -f1
 ```
 
 **Krok 3: podpisz skrót tego.** Podpisana/zweryfikowana wiadomość to **sha256 hex** (64 znaki ASCII, bez nowej linii) formy kanonicznej. ed25519 podpisuje ten hex.
@@ -156,12 +158,12 @@ Kanał niesie **tylko własną treść modułu**. Ustalony zestaw ścieżek jest
 | Wykluczone | Dlaczego |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (korzeń zaufania: surowe klucze publiczne + plik binarny weryfikatora) | **To jest podstawowy powód bezpieczeństwa.** Kotwica zaufania jest **tylko-z-flasha**. Gdyby keyring lub weryfikator były dostarczalne przez kanał, manifest mógłby nadpisać samą rzecz, która go waliduje. Trzymanie ich poza łączem oznacza, że manifest nigdy nie może przepisać kotwicy zaufania na urządzeniu. Jako druga, niezależna straż (`ENGINE_VERSION` 5), engine także **ignoruje** każdą ścieżkę `vdlu/` w pobranym planie, więc nawet feed, który je niesie, nie może dotknąć kotwicy. |
-| `vdlu/baseline.json` | To kopia podpisanego manifestu (zalążek instalacji); spakowanie go byłoby pętlą samoodwołania. |
+| `vdlu/baseline.json` | To kopia podpisanego manifestu (zalążek instalacji), spakowanie go byłoby pętlą samoodwołania. |
 | `.vd/` infrastruktura flasha | Rusztowanie bramy flasha, które dostarczane jest w zipie, nigdy stosowane na żywo. |
 | `update.json`, `update-mmrl.json` | Ich rozmiar/sha są wypełniane przez CI *po* zbudowaniu zipów, więc dostarczona kopia różni się od każdej kopii z kanału. Podanie ich powodowałoby fantomowe pobranie pojedynczego pliku przy pierwszej samoaktualizacji każdej instalacji, a i tak są szczątkowe na urządzeniu (menedżer czyta zdalny surowy update JSON). |
-| `META-INF/`, `customize.sh` (rusztowanie instalatora) | Konsumowane przez menedżera w czasie **flasha** i nie zachowywane w zainstalowanym module. Nie są treścią VDLU; serwowanie ich marnuje bloby i, gdyby jeden kiedykolwiek zmienił się między wersjami, zostałby zapisany jako plik instalatora do żywego katalogu modułu. |
+| `META-INF/`, `customize.sh` (rusztowanie instalatora) | Konsumowane przez menedżera w czasie **flasha** i nie zachowywane w zainstalowanym module. Nie są treścią VDLU, serwowanie ich marnuje bloby i, gdyby jeden kiedykolwiek zmienił się między wersjami, zostałby zapisany jako plik instalatora do żywego katalogu modułu. |
 | Towarzyszące `.sha256` per-plik | Należą tylko do flashowalnego zipa, stają się przestarzałe po przyrostowej aktualizacji i podwajałyby manifest. |
-| Pliki dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Nigdy nie dostarczane na urządzenie; serwowanie ich marnuje bloby i wzburza podpisany manifest przy każdej edycji dokumentacji. |
+| Pliki dev/doc (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Nigdy nie dostarczane na urządzenie, serwowanie ich marnuje bloby i wzburza podpisany manifest przy każdej edycji dokumentacji. |
 
 Rozumowanie stojące za wykluczeniem korzenia zaufania jest rozwinięte w [[Security and Trust Model]].
 

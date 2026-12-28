@@ -58,7 +58,7 @@ manifest ต้องพกลายเซ็น ed25519 ที่ถูกต�
 ## มันต้องการอะไรบนอุปกรณ์ (dependencies)
 
 น้อยมาก POSIX sh ล้วน ๆ (mksh / busybox / toybox) บวกกับ `sha256sum`,
-`gzip`, `base64` และ `date` ของ toybox; ตัวตรวจสอบ `ed25519-mini` ที่ฝังมา; และเฉพาะสำหรับ
+`gzip`, `base64` และ `date` ของ toybox, ตัวตรวจสอบ `ed25519-mini` ที่ฝังมา และเฉพาะสำหรับ
 ต้นทาง `https` ก็มี `curl` แบบสแตติกที่ fetch ครั้งเดียวและแคชไว้ใน Tier-2
 ต้นทาง `file://` ไม่ต้องใช้ curl เลย **ไม่มี dependency กับ `jq`**: เอนจิน
 แจง JSON ด้วยตัวทำให้แบนสไตล์ gron ที่เขียนด้วย `awk` ดู [[Engine]]

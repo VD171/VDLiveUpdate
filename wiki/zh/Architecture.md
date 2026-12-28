@@ -87,7 +87,7 @@ Feed 是按内容寻址的：清单列出**完整**的目标目录树，每个�
 每笔事务都能抵御崩溃，因为其进度存在于一个日志（`journal.json`）中，而进行中事务的固定目标（pinned target）存在于 `target.json` 中。状态机按固定顺序运行：
 
 ```
-PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
+DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDING_REBOOT | DONE )
                                                                \-> ERROR / DEFERRED
 ```
 
