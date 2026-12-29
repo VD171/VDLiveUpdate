@@ -66,7 +66,7 @@
 
 ### ما يجب على المضيف تعريفه
 
-- **`moduleDir`** = `$MODULE_DIR` (`/data/adb/modules/<modid>`)، حيث المحرّك مُضمَّن
+- **‏`moduleDir`** = `$MODULE_DIR` (`/data/adb/modules/<modid>`)، حيث المحرّك مُضمَّن
   (`vdlu/update.sh`).
 - **`vdluDir`** = `$VDLU_DIR` (`/data/adb/<modid>/vdlu`)، حالة Tier-2 (`journal.json`، `config`،
   `cancel`).
@@ -108,7 +108,7 @@ WebUI.
 
 ### تدفّق الحالة الذي يعكسه الإشعار المنبثق (journal.json، §4)
 
-`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`، مع `ERROR` في أي لحظة.
+‏`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`، مع `ERROR` في أي لحظة.
 الإشعار المنبثق يُظهِر **شريطًا + `phase done/total · current · bytes`**. النهايات:
 - **`DONE`** ← إشعار منبثق أخضر "v&lt;target&gt; تم التطبيق · تم التحقق من الكل".
 - **`PENDING_REBOOT`** ← إشعار منبثق أخضر + **لافتة ثابتة** "⚠️ Reboot to

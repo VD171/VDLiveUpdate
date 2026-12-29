@@ -32,7 +32,7 @@
 کلاینت به‌روزرسانیِ flashless و تدریجی برای ماژول‌های KSU/Magisk. چرخه‌ی `DIFF -> FETCH -> APPLY -> COMMIT` را به‌صورت یک
 تراکنشِ ازسرگیری‌پذیر پیاده می‌کند. با `INTERFACES.md` (قانون همگرایی) تطبیق دارد.
 
-sh خالصِ POSIX (mksh/busybox/toybox). **SLIM:** تنها به toybox (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) + `ed25519-mini`
+‏sh خالصِ POSIX (mksh/busybox/toybox). **SLIM:** تنها به toybox (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) + `ed25519-mini`
 تعبیه‌شده (verify ed25519، **بدون openssl روی دستگاه**) + یک `curl` استاتیک که در نخستین به‌روزرسانی https **واکشی می‌شود**
 (WebUI کارِ `fetch()` را انجام می‌دهد، آن را در Tier-2 ماندگار می‌کند، و `install-tool` پیش از استفاده امضا+هش آن را تایید
 می‌کند) وابسته است. `file://` نیازی به curl ندارد. صفر وابستگی به `jq`.
@@ -44,7 +44,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   sh $MODULE_DIR/vdlu/update.sh <cmd>
 ```
 
-`rc 0` = ok، `rc != 0` = خطا (دلیل روی stderr). `vdlu-verify` را مولفه‌ی دیگری تحویل می‌دهد (امضا در `INTERFACES.md §6`)،
+‏`rc 0` = ok، `rc != 0` = خطا (دلیل روی stderr). `vdlu-verify` را مولفه‌ی دیگری تحویل می‌دهد (امضا در `INTERFACES.md §6`)،
 و موتور تنها آن را صدا می‌زند.
 
 | cmd | چه می‌کند |
@@ -62,7 +62,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-`DONE` تنها زمانی که re-hash همه‌چیز مطابقت کند. اگر هر REBOOT-hardی آماده شده باشد ⇒ `PENDING_REBOOT` (هرگز یک `DONE`
+‏`DONE` تنها زمانی که re-hash همه‌چیز مطابقت کند. اگر هر REBOOT-hardی آماده شده باشد ⇒ `PENDING_REBOOT` (هرگز یک `DONE`
 ساختگی). `ERROR` در هر شکست، بدون خراب‌کردن ماژول (فایل‌های LIVEِ اعمال‌شده از `rollback/<v>/` بازگردانده می‌شوند، هیچ‌چیزِ
 «نیمه‌اعمال‌شده که درباره‌اش دروغ بگوید»). خروجیِ خوش‌خیمِ فاز `fetch` همان **`DEFERRED`** است: دانلود توسط `net_policy` به‌تعویق
 افتاد (شبکه مجاز نبود)، و plan/target باقی می‌مانند و در check/boot بعدی ازسر گرفته می‌شود (WebUI یک toast اطلاعاتیِ آبی
@@ -71,7 +71,7 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 
 ## تضمین‌های سخت‌گیری
 
-- **FETCH:** توسط `net_policy` دروازه‌بانی می‌شود (any/wifi/mobile، فقط http/https، `file://` هرگز). شبکه‌ی غیرمجاز ⇒
+- **‏FETCH:** توسط `net_policy` دروازه‌بانی می‌شود (any/wifi/mobile، فقط http/https، `file://` هرگز). شبکه‌ی غیرمجاز ⇒
   `DEFERRED` (ازسرگیری‌پذیر)، بدون خرج داده. تنها آنچه را که کم است در `<sha>.part` دانلود می‌کند (curl با
   `--connect-timeout` + `--speed-time`، هرگز گیر نمی‌کند)، `gz` را از حالت فشرده خارج می‌کند (toybox `gunzip`)، بررسی می‌کند
   `sha256sum` == مانیفست، `mv` اتمی به `blobs/<sha>`. یک بلابِ کش‌شده+درست رد می‌شود. می‌تواند بلاب را از یک فایل محلیِ بدون
@@ -133,4 +133,4 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 
 ---
 
-> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. اصلاحات و بهبودها خوش‌آمد است، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._
+> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. از اصلاحات و بهبودها استقبال می‌شود، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._

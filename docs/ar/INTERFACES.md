@@ -87,7 +87,7 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   "delete":["<path>"], "sig":"<base64>" }
 ```
 
-- `files[]` = شجرة الهدف **الكاملة**. `class`: `live` (webroot/bin/lib/confs/scripts-on-demand/module.prop) ·
+- ‏`files[]` = شجرة الهدف **الكاملة**. `class`: `live` (webroot/bin/lib/confs/scripts-on-demand/module.prop) ·
   `soft` (service.sh/post-fs-data.sh/boot-completed.sh) · `reboot` (`zygisk/**/*.so`, `system/**`, `*.rule`).
   الافتراضي حسب المسار، ولا يخفّض أبدًا `reboot`→`live`.
 - `enc`: `gz` (gzip `-9 -n`، حتمي، toybox gunzip على الجهاز) فقط حين يُضغط جيّدًا و كذلك حين يكون
@@ -210,7 +210,7 @@ boot_retry_minutes=0
 
 ## 8. APPLY حسب الصنف (ENGINE)
 
-- `live`/`soft`: نسخ احتياطي `rollback/<v>/<path>` ← يكتب `$MODULE_DIR/<path>.vdlu-tmp` من الـ blob ← `chmod mode` ←
+- ‏`live`/`soft`: نسخ احتياطي `rollback/<v>/<path>` ← يكتب `$MODULE_DIR/<path>.vdlu-tmp` من الـ blob ← `chmod mode` ←
   ‏`rename` ذرّي فوق الهدف. على تجزئة الهدف أصلًا = تخطٍّ. (في متغيّر Zygisk تذهب الكتابة إلى
   المجلد المركّب (mounted) = دمج لكل ملف، أبدًا `rm -rf` للمجلد.)
 - `reboot`: يُجسّد في `$VDLU_DIR/staged/<path>.vdlu-new` (لا يمسّ الحيّ). التبديل (swap) عند `boot`.
@@ -241,10 +241,10 @@ boot_retry_minutes=0
 verify/<abi>/ed25519-mini, baseline.json}`. **بلا** `bin/` (openssl/curl/zstd). يستطيع `customize.sh` تقليم
 ‏`verify/` إلى ABI الجهاز (`vdlu-verify` يجد الـ mini عند `<dir>/ed25519-mini` أو `<dir>/verify/<abi>/ed25519-mini`).
 
-**ed25519-mini** (ثنائي مضمّن، للتحقّق فقط): `ed25519-mini <pubkey32> <msg> <sig64>` ← rc 0=صالح،
+**‏ed25519-mini** (ثنائي مضمّن، للتحقّق فقط): `ed25519-mini <pubkey32> <msg> <sig64>` ← rc 0=صالح،
 1=غير صالح، 2=usage/IO. msg = البايتات الموقّعة بالضبط (لا يعيد التجزئة). TweetNaCl PD، ثنائي واحد لكل ABI مربوط بـ bionic فقط، PROVENANCE.
 
-**tools-feed** (ملف public/https فقط): يُقدَّم عند `<tools_source>` (الافتراضي مشتقّ: يستبدل آخر مقطع
+**‏tools-feed** (ملف public/https فقط): يُقدَّم عند `<tools_source>` (الافتراضي مشتقّ: يستبدل آخر مقطع
 من `source` بـ `vdlu-tools`، مثلًا `https://<user>.github.io/<repo>/vdlu-tools`). يحتوي:
 - `tools-manifest.json`: مانيفست `vdlu-pack` **موقّع** فوق شجرة `<abi>/curl`، يثبّت `sha256` كلّ
   curl (المفتاح نفسه `release-2026`).
@@ -252,12 +252,12 @@ verify/<abi>/ed25519-mini, baseline.json}`. **بلا** `bin/` (openssl/curl/zstd
   يحمل حزمة CA: `fetch_url` يمرّر `--capath` (كشف تلقائي لمخزن ثقة أندرويد: `/system/etc/security/cacerts`
   ← APEX conscrypt، `ca_path` يتجاوز). لا capath = خطأ 60. السلامة هي ed25519، وفحص الشهادة دفاع متعمّق.
 
-**install-tool** (ENGINE): `update.sh install-tool <abi>` يقرأ `$VDLU_DIR/.work/{tools-manifest.json, tool.<abi>}`
+**‏install-tool** (ENGINE): `update.sh install-tool <abi>` يقرأ `$VDLU_DIR/.work/{tools-manifest.json, tool.<abi>}`
 (الـ WEBUI ينزّله عبر `fetch()` ويكتبه هناك)، **يتحقّق من توقيع tools-manifest (ed25519-mini،
 إلزامي في أي ملف تعريف)** + تجزئة الـ curl == المانيفست + أنه يعمل على هذا الجهاز، وعندها فقط يثبّته في `$VDLU_DIR/tools/<abi>/curl` (0755).
 الـ curl يعمل كـ root ← sig+hash قبل exec يُغلق الـ RCE. يبقى في Tier-2: لا يُعاد تنزيله أبدًا (إلا عند إلغاء التثبيت).
 
-**fetch-bootstrap** (WEBUI، `ensureToolchain()`): يعمل قبل check/run/resume. `file://` = لا عمل، وcurl **متوفّر أصلًا**
+**‏fetch-bootstrap** (WEBUI، `ensureToolchain()`): يعمل قبل check/run/resume. `file://` = لا عمل، وcurl **متوفّر أصلًا**
 (Tier-2، أو `module/bin/<abi>/curl` من وحدة **مُحزَّمة ذاتيًا**، أو النظام) = لا عمل
 (VDLU يعيد استخدام الـ curl الموجود)، ووحده `https` **بلا أي curl إطلاقًا** ينزّل curl + tools-manifest عبر الـ webview، ويكتبهما
 إلى `.work` (base64 مقطّع عبر `ksu.exec`)، ويستدعي `install-tool`. الثقة = الفحص على الجهاز، لا التنزيل.
@@ -267,7 +267,7 @@ verify/<abi>/ed25519-mini, baseline.json}`. **بلا** `bin/` (openssl/curl/zstd
 > (gz، mini، baseline، الإصلاحات) و**يعيد استخدام** سلسلة الأدوات المضمّنة. فقط الوحدات بلا سلسلة أدوات خاصة
 > تكسب الـ ~2MB.
 
-**baseline.json** (إصلاح from:0): يَنسخ الإصدار الـ `manifest.json` **غير الموقّع** للنسخة المُشحونة إلى
+**‏baseline.json** (إصلاح from:0): يَنسخ الإصدار الـ `manifest.json` **غير الموقّع** للنسخة المُشحونة إلى
 `vdlu/baseline.json` (يصل داخل ملف `.zip` المُفلَّش، فلا يحتاج إلى مفتاح)، وعند تثبيت جديد يبذر المحرّك `current.json` منه (`init_paths`، فقط إن كان غائبًا) ← يولد
 الجهاز "محدَّثًا"، بلا تحديث ذاتي لنفسه وبلا إعادة جلب.
 

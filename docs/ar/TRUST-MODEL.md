@@ -107,7 +107,7 @@
 
 ## ضمانات fail-closed
 
-- **`validate_plan` يجري قبل أيّ جلب أو تطبيق.** في `do_diff`، بنمط fail-closed، يرفض المانيفست
+- **‏`validate_plan` يجري قبل أيّ جلب أو تطبيق.** في `do_diff`، بنمط fail-closed، يرفض المانيفست
   **كلّه** إن كان أيّ `path` مطلقًا، أو احتوى مقطع `..` أو `.`، أو انتهى بـ `/`، أو حمل محرف
   تحكّم، أو إن كان أيّ `sha256` ليس `^[0-9a-f]{64}$`، أو إن كان أيّ `mode`/`class`/`enc` غير
   صالح. لا يصل حقل عدائي إلى shell، و`cmd_check` لا يحمل أيّ استيفاء `system()`.
@@ -140,7 +140,7 @@
 
 ## انظر أيضًا
 
-- [`INTERFACES.md`](INTERFACES.md): عقد التقارب الثابت (§5 config، §6 التوقيع، §11 toolchain).
+- ‏[`INTERFACES.md`](INTERFACES.md): عقد التقارب الثابت (§5 config، §6 التوقيع، §11 toolchain).
 - [`ENGINE.md`](ENGINE.md): المحرّك جهة الجهاز وآلة حالته.
 - [`PRODUCER.md`](PRODUCER.md): الحزم والتوقيع والتقنين وتدوير المفاتيح.
 - الويكي: **Security-and-Trust-Model**.

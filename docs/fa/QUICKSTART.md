@@ -87,7 +87,7 @@ PC-side) و `<id>.pub.raw` (RAWِ ۳۲ بایتی، برای keyringِ دستگ�
 
 ## ۳. تعبیه‌ی کلیدِ عمومیِ raw
 
-keyringِ دستگاه کلیدِ **RAWِ ۳۲ بایتی** را نگه می‌دارد، هرگز PEM را (`ed25519-mini` نمی‌تواند یک
+‏keyringِ دستگاه کلیدِ **RAWِ ۳۲ بایتی** را نگه می‌دارد، هرگز PEM را (`ed25519-mini` نمی‌تواند یک
 PEM را بخواند):
 
 ```sh
@@ -95,12 +95,12 @@ mkdir -p <module>/vdlu/keyring
 cp ./keys/<id>.pub.raw <module>/vdlu/keyring/<id>.pub
 ```
 
-keyring در طولِ release‌ها پایدار است (تنها چرخشِ کلید آن را تغییر می‌دهد): در یک re-vendor،
+‏keyring در طولِ release‌ها پایدار است (تنها چرخشِ کلید آن را تغییر می‌دهد): در یک re-vendor،
 **تایید کن، بازنویسی نکن**.
 
 ## ۴. نوشتنِ config
 
-`config.default` را در `<module>/vdlu/` عرضه کن (در نخستین اجرا `config`ِ Tier-2 را بذر می‌کند):
+‏`config.default` را در `<module>/vdlu/` عرضه کن (در نخستین اجرا `config`ِ Tier-2 را بذر می‌کند):
 
 ```
 auto_on_reboot=1
@@ -114,7 +114,7 @@ pubkey_dir=keyring
 # apply_busy_file=/data/adb/<modid>/.busy   # OPT-IN: defer APPLY while this path exists (e.g. a running backup)
 ```
 
-`profile=trusted` را تنها برای یک منبعِ خصوصیِ `file://`/SSH به کار ببر (verify best-effort، اما
+‏`profile=trusted` را تنها برای یک منبعِ خصوصیِ `file://`/SSH به کار ببر (verify best-effort، اما
 sha256ِ هر blob همچنان بررسی می‌شود). هر مقداری جز `trusted`ِ تحت‌اللفظی به‌عنوانِ `hardened`
 تلقی می‌شود (fail-closed).
 
@@ -161,7 +161,7 @@ fi
 </script>
 ```
 
-(`vdlu.js` / `vdlu.css` از `webui/` vendor می‌شوند، و یک ترجمه را می‌توان با
+‏(`vdlu.js` / `vdlu.css` از `webui/` vendor می‌شوند، و یک ترجمه را می‌توان با
 `i18n: window.VDLU_I18N_<LANG>` افزود.)
 
 ## ۶. امضای feed در workflowِ releaseِ خود
@@ -178,7 +178,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 
 ## ۷. عرضه‌ی baseline
 
-`baseline.json` را روی درختِ عرضه‌شده تولید کن و در `<module>/vdlu/baseline.json` قرار بده. در یک
+‏`baseline.json` را روی درختِ عرضه‌شده تولید کن و در `<module>/vdlu/baseline.json` قرار بده. در یک
 نصبِ تازه `current.json` را بذر می‌کند تا دستگاه «به‌روز» متولد شود (بدونِ re-fetch). این یک **بذرِ
 محلیِ موردِ اعتماد** است: بدون امضا و بدون کلید، پس CI می‌تواند آن را بدونِ هیچ‌گاه دست‌زدن به کلیدِ
 امضا بسازد:
@@ -209,7 +209,7 @@ case "${VDLU_DIR:-}" in
 esac
 ```
 
-`config` انتخاب‌های کاربر را نگه می‌دارد، پس تنها چیزی است که می‌ماند.
+‏`config` انتخاب‌های کاربر را نگه می‌دارد، پس تنها چیزی است که می‌ماند.
 
 ---
 
@@ -220,4 +220,4 @@ esac
 
 ---
 
-> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. اصلاحات و بهبودها خوش‌آمد است، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._
+> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. از اصلاحات و بهبودها استقبال می‌شود، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._

@@ -66,7 +66,7 @@
 
 ### آنچه میزبان باید تعریف کند
 
-- **`moduleDir`** = `$MODULE_DIR` (`/data/adb/modules/<modid>`)، جایی که موتور vendor شده (`vdlu/update.sh`).
+- **‏`moduleDir`** = `$MODULE_DIR` (`/data/adb/modules/<modid>`)، جایی که موتور vendor شده (`vdlu/update.sh`).
 - **`vdluDir`** = `$VDLU_DIR` (`/data/adb/<modid>/vdlu`)، وضعیتِ Tier-2 (`journal.json`، `config`، `cancel`).
 - **`modid`** = idِ ماژول.
 
@@ -98,12 +98,12 @@
 | `resume()` | `update.sh resume` + toast (فاز جاری را ازسر می‌گیرد). |
 | `refreshBanner()` | بنرِ ماندگارِ pending-reboot را دوباره ارزیابی می‌کند. |
 
-toast (اوورلیِ گوشه، غیرمسدودکننده) و بنر (بالا، ماندگار) توسط ویجت در `document.body` تزریق می‌شوند. میزبان برای آن‌ها به
+‏toast (اوورلیِ گوشه، غیرمسدودکننده) و بنر (بالا، ماندگار) توسط ویجت در `document.body` تزریق می‌شوند. میزبان برای آن‌ها به
 هیچ HTMLی نیاز ندارد. زبانه‌ی "Updates" تنها نقطه‌ای است که میزبان تخصیص می‌دهد (یک `<div>`ِ خالی).
 
 ### جریانِ وضعیتی که toast بازتاب می‌دهد (journal.json، §4)
 
-`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`، با `ERROR` در هر لحظه. toast **یک نوار +
+‏`DIFFING → PLANNED → FETCHING → FETCHED → APPLYING → APPLIED_LIVE → (PENDING_REBOOT | DONE)`، با `ERROR` در هر لحظه. toast **یک نوار +
 `phase done/total · current · bytes`** نشان می‌دهد. پایانی‌ها:
 - **`DONE`** → toast سبز "v&lt;target&gt; اعمال شد · همه تأیید شد".
 - **`PENDING_REBOOT`** → toast سبز + **بنرِ ماندگار** "⚠️ Reboot to
@@ -115,7 +115,7 @@ toast (اوورلیِ گوشه، غیرمسدودکننده) و بنر (بالا
 
 ## اجرای demo
 
-`demo.html` را در یک مرورگر باز کن (`xdg-open webui/demo.html`). `ksu.exec`ِ mock‌شده، `update.sh` و `journal.json`ِ در حال
+‏`demo.html` را در یک مرورگر باز کن (`xdg-open webui/demo.html`). `ksu.exec`ِ mock‌شده، `update.sh` و `journal.json`ِ در حال
 تحول را شبیه‌سازی می‌کند، و دکمه‌ها میان سناریوهای **LIVE→DONE**، **reboot_pending**، **خطا در میانه** و **قابل‌لغو** جابه‌جا
 می‌شوند. همان `vdlu.js`/`vdlu.css`ِ روی دستگاه است.
 
@@ -150,11 +150,11 @@ tools/widget-parity.sh         # report; exits 1 if there is drift
 tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
-> 🪤 keyring (`keyring/<id>.pub` RAW 32B) و موتور (`vdlu/update.sh`) آهنگِ re-vendor خودشان را دارند، و این نگهبان **تنها
+> ‏🪤 keyring (`keyring/<id>.pub` RAW 32B) و موتور (`vdlu/update.sh`) آهنگِ re-vendor خودشان را دارند، و این نگهبان **تنها
 > ویجتِ WebUI** را پوشش می‌دهد.
 
 <!-- doc-footer -->
 
 ---
 
-> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. اصلاحات و بهبودها خوش‌آمد است، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._
+> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. از اصلاحات و بهبودها استقبال می‌شود، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._

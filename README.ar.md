@@ -46,7 +46,7 @@
   <a href="docs/TRUST-MODEL.md">Trust model</a>
 </p>
 
-**VDLU** هو محرك تحديث ذاتي تزايدي بلا فلاش لوحدات **KernelSU / APatch / Magisk**. تُحدِّث الوحدة المثبّتة نفسها بجلب **الملفات التي تغيّرت فقط** (كتل معنونة بالمحتوى + ملف بيان موقَّع)، وتطبِّق الملفات الحية **دون إعادة تشغيل**، وتُجهِّز وتُؤشِّر القليل منها الذي يحتاج فعلًا إلى إعادة تشغيل (ملف `.so`، أو تراكب على `/system`، أو `sepolicy.rule`). بلا مدير جذر، وبلا إعادة تنزيل ملف `.zip` بالكامل، وبلا إعادة تشغيل إلا لتلك الملفات المُجهَّزة.
+**‏VDLU** هو محرك تحديث ذاتي تزايدي بلا فلاش لوحدات **KernelSU / APatch / Magisk**. تُحدِّث الوحدة المثبّتة نفسها بجلب **الملفات التي تغيّرت فقط** (كتل معنونة بالمحتوى + ملف بيان موقَّع)، وتطبِّق الملفات الحية **دون إعادة تشغيل**، وتُجهِّز وتُؤشِّر القليل منها الذي يحتاج فعلًا إلى إعادة تشغيل (ملف `.so`، أو تراكب على `/system`، أو `sepolicy.rule`). بلا مدير جذر، وبلا إعادة تنزيل ملف `.zip` بالكامل، وبلا إعادة تشغيل إلا لتلك الملفات المُجهَّزة.
 
 وهو مصمَّم ليُدمَج **بالاحتواء (vendored)** داخل وحدة (يُسقَط في `<module>/vdlu/`)، لا ليعمل كوحدة بذاته.
 
@@ -62,7 +62,7 @@
 
 ## الملفات التعريفية (Profiles)
 
-- `trusted`: استخدام خاص، مصدر `file://` أو SSH، تحقّق بأفضل جهد (التجزئة دائمًا).
+- ‏`trusted`: استخدام خاص، مصدر `file://` أو SSH، تحقّق بأفضل جهد (التجزئة دائمًا).
 - `hardened`: استخدام عام، **التوقيع إلزامي**، والرجوع إلى إصدار أقدم محظور. البيان **مربوط بمعرِّف الوحدة**، وكل حقل يُتحقَّق منه fail-closed قبل تنزيل أي شيء.
 
 ## اعتمدْه في وحدتك
@@ -87,7 +87,7 @@ producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
 
-`sh -n engine/*.sh`، و`node --check webui/vdlu.js`، وافتح `webui/demo.html` في متصفّح (يُحاكي جسر الجهاز).
+‏`sh -n engine/*.sh`، و`node --check webui/vdlu.js`، وافتح `webui/demo.html` في متصفّح (يُحاكي جسر الجهاز).
 
 ## وكلاء الذكاء الاصطناعي
 
@@ -95,7 +95,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## التوثيق
 
-- [`INTERFACES.md`](docs/ar/INTERFACES.md): عقد الوصل بين المكوّنات (قانون التقارب، عامِله كأنه غير قابل للتغيير).
+- ‏[`INTERFACES.md`](docs/ar/INTERFACES.md): عقد الوصل بين المكوّنات (قانون التقارب، عامِله كأنه غير قابل للتغيير).
 - [`ENGINE.md`](docs/ar/ENGINE.md): محرّك جهة الجهاز (`update.sh`): معاملة DIFF -> FETCH -> APPLY -> COMMIT القابلة للاستئناف.
 - [`PRODUCER.md`](docs/ar/PRODUCER.md): جهة الحاسوب/الإصدار: بناء وتوقيع الخلاصة المعنونة بالمحتوى (`vdlu-pack`، `vdlu-sign`).
 - [`WEBUI.md`](docs/ar/WEBUI.md): أداة لوحة التحديثات الجاهزة (إشعار التقدّم، الإلغاء، شريط إعادة التشغيل).
@@ -103,7 +103,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## انظر أيضًا
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: انتحال شامل لبصمة الجهاز، للجهاز بأكمله مع نطاق لكل تطبيق و WebUI.
+- **‏[COPG-VD](https://github.com/VD171/COPG-VD)**: انتحال شامل لبصمة الجهاز، للجهاز بأكمله مع نطاق لكل تطبيق و WebUI.
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: نسخ احتياطي واستعادة كاملان للتطبيقات والبيانات بصلاحية root، يُدار بالكامل من WebUI.
 - **[VDdropbear](https://github.com/VD171/VD-dropbear)**: خادم SSH مستقل يعمل بصلاحية root (Dropbear).
 - **[VDGoogle](https://github.com/VD171/VD-Google)**: خدمات Google الخاصة بك (RCS وWallet وشهادات Play Integrity)، تُقرأ على جهازك بصلاحية root.
@@ -133,7 +133,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## العلامات التجارية
 
-VDLiveUpdate مشروع مستقل وغير رسمي، غير مرتبط بأي طرف ثالث ولا معتمَد منه.
+‏VDLiveUpdate مشروع مستقل وغير رسمي، غير مرتبط بأي طرف ثالث ولا معتمَد منه.
 "Android" علامة تجارية لـ Google LLC، و"KernelSU" و"Magisk" و"APatch" علامات أصحابها
 المعنيّين. يعمل VDLU بالكامل على جهازك وعلى مضيف الإصدار الخاص بك.
 

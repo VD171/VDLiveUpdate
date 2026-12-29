@@ -29,7 +29,7 @@
 
 # سیاستِ امنیت و مدلِ اعتماد
 
-VDLiveUpdate (VDLU) **به‌روزرسانی‌های root flashless** را روی یک ماژولِ زنده اعمال می‌کند: در
+‏VDLiveUpdate (VDLU) **به‌روزرسانی‌های root flashless** را روی یک ماژولِ زنده اعمال می‌کند: در
 `/data/adb/modules/<mod>` می‌نویسد و یک `.so`ِ Zygisk را هنگام boot swap می‌کند. هر فیلدِ یک
 مانیفستِ واکشی‌شده (`path`، `sha256`، `delete[]`، `mode`، ...) یک **ورودیِ خصمانه** است. یک
 feedِ مسموم یا یک MITM آن را تحویل می‌دهد. این صفحه مدلِ اعتماد و سیاستِ افشای مسئولانه است.
@@ -108,7 +108,7 @@ feedِ مسموم یا یک MITM آن را تحویل می‌دهد. این صف
 
 ## تضمین‌های fail-closed
 
-- **`validate_plan` پیش از هر fetch یا apply اجرا می‌شود.** در `do_diff`، به‌صورتِ fail-closed،
+- **‏`validate_plan` پیش از هر fetch یا apply اجرا می‌شود.** در `do_diff`، به‌صورتِ fail-closed،
   **کلِ** مانیفست را رد می‌کند اگر هر `path` مطلق باشد، شاملِ یک segmentِ `..` یا `.` باشد، به
   `/` ختم شود، یا یک کاراکترِ کنترلی داشته باشد، اگر هر `sha256` برابرِ `^[0-9a-f]{64}$` نباشد،
   یا اگر هر `mode`/`class`/`enc` نامعتبر باشد. هیچ فیلدِ خصمانه‌ای به یک shell نمی‌رسد، و
@@ -145,7 +145,7 @@ feedِ مسموم یا یک MITM آن را تحویل می‌دهد. این صف
 
 ## همچنین نگاه کنید
 
-- [`INTERFACES.md`](INTERFACES.md): قراردادِ تغییرناپذیرِ درز (§5 config، §6 امضا، §11 toolchain).
+- ‏[`INTERFACES.md`](INTERFACES.md): قراردادِ تغییرناپذیرِ درز (§5 config، §6 امضا، §11 toolchain).
 - [`ENGINE.md`](ENGINE.md): موتورِ سمتِ دستگاه و ماشینِ وضعیتش.
 - [`PRODUCER.md`](PRODUCER.md): packing، امضا، canonicalization، و چرخشِ کلید.
 - ویکی: **Security-and-Trust-Model**.
@@ -154,4 +154,4 @@ feedِ مسموم یا یک MITM آن را تحویل می‌دهد. این صف
 
 ---
 
-> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. اصلاحات و بهبودها خوش‌آمد است، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._
+> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. از اصلاحات و بهبودها استقبال می‌شود، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._

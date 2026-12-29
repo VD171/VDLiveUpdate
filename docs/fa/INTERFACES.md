@@ -56,14 +56,14 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   prop.kept            # published + installed hash of module.prop, when vdlu/omit keeps its updateJson
   target.bak  plan.settled  repair   # target copy, 'live files verified' mark, version to finish after both copies are lost
 ```
-`cancelled:true` در journal = موتور بر اثر یک درخواست لغو ایستاد (یک وضعیت غیرپایانی و ازسرگیری‌پذیر، و `error` null می‌ماند).
+‏`cancelled:true` در journal = موتور بر اثر یک درخواست لغو ایستاد (یک وضعیت غیرپایانی و ازسرگیری‌پذیر، و `error` null می‌ماند).
 
 موتور vendor‌شده در ماژول: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$MODULE_DIR = /data/adb/modules/<module>`.
 موتور از طریق env دریافت می‌کند: `VDLU_DIR`، `MODULE_DIR`، `MODID`.
 
 ## ۲. CLI موتور (مولفه‌ی ENGINE)
 
-`sh update.sh <cmd>`، rc 0 = ok، !=0 = خطا (stderr دلیل را دارد). `check` همیشه 0 برمی‌گرداند، و بررسی‌ای که انجامش ممکن نبوده `{"ok":false,"error":"busy|offline|check_failed"}` را چاپ می‌کند:
+‏`sh update.sh <cmd>`، rc 0 = ok، !=0 = خطا (stderr دلیل را دارد). `check` همیشه 0 برمی‌گرداند، و بررسی‌ای که انجامش ممکن نبوده `{"ok":false,"error":"busy|offline|check_failed"}` را چاپ می‌کند:
 
 | cmd | چه می‌کند |
 |---|---|
@@ -86,7 +86,7 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   "delete":["<path>"], "sig":"<base64>" }
 ```
 
-- `files[]` = درختِ هدفِ کامل. `class`: `live` (webroot/bin/lib/confs/scripts-on-demand/module.prop) ·
+- ‏`files[]` = درختِ هدفِ کامل. `class`: `live` (webroot/bin/lib/confs/scripts-on-demand/module.prop) ·
   `soft` (service.sh/post-fs-data.sh/boot-completed.sh) · `reboot` (`zygisk/**/*.so`، `system/**`، `*.rule`).
   پیش‌فرض بر پایه‌ی path، و هرگز `reboot`→`live` را تنزل نمی‌دهد.
 - `enc`: `gz` (gzip با `-9 -n`، قطعی، toybox gunzip روی دستگاه) تنها زمانی که خوب فشرده شود و اندازه قابل‌توجه باشد،
@@ -96,7 +96,7 @@ $VDLU_DIR = /data/adb/<module>/vdlu
 - **کاهشِ plan بر پایه‌ی ABI (سمتِ موتور، VDLU#3):** feed از zipِ جهانیِ کامل بسته‌بندی می‌شود (هر ۴ ABI یعنی `arm64-v8a`/`armeabi-v7a`/`x86`/`x86_64`)، اما `customize.sh` هر نصب را تا **تنها** ABIِ مورد استفاده‌ی دستگاه هرس می‌کند. موتور همان یک ABIِ روی دستگاه را تشخیص می‌دهد (آن که `bin/<abi>`، `vdlu/verify/<abi>`، `verify/<abi>`، `lib/<abi>` یا `zygisk/<abi>.so` آن زیرِ `MODULE_DIR` موجود است، وگرنه `getprop ro.product.cpu.abi`) و هر pathی را که بخشی از یک ABIِ شناخته‌شده‌ی غیر از ABIِ دستگاه دارد از plan **دور می‌اندازد**، پس نصبِ هرس‌شده برای یک ABI دوباره به سمتِ درختِ جهانیِ کامل (~255 MiB) رانده نمی‌شود. ⛔ **سخت: این تنها کاهشِ plan است (هرگز pathی را اضافه یا دستکاری نمی‌کند) و پس از `validate_plan` اجرا می‌شود، پس بررسی‌های امنیتی همیشه مانیفستِ کامل را می‌بینند.** نمی‌تواند به‌روزرسانیِ مخربِ فایل‌های ABIِ خودِ دستگاه یا فایل‌های مستقل از ABI را پنهان کند. **ایمن در هنگام شکست:** اگر ABI قابل تشخیص نباشد چیزی را دور نمی‌اندازد (مانند گذشته رفتار می‌کند). feed همچنان به‌صورتِ جهانیِ کامل بسته‌بندی می‌ماند (بدون تغییر در `vdlu-pack`).
   ABI دومی که دستگاه آن را هم اجرا می‌کند (`ro.product.cpu.abilist`) فقط زیر `zygisk/` در طرح می‌ماند، جایی که سیستم کتابخانه را در هر برنامه بارگذاری می‌کند، بنابراین کتابخانهٔ ۳۲ بیتی Zygisk در کنار نسخهٔ ۶۴ بیتی هم به‌روز می‌شود.
 
-**`.zip`های lite و تک‌ABI (`vdlu/omit`).** feed از درخت کامل بسته‌بندی می‌شود. یک `.zip` که عمداً فایل‌هایی را کنار می‌گذارد `vdlu/omit` را همراه دارد، با یک path یا الگوی shell در هر خط (`#` یک توضیح را آغاز می‌کند). به‌روزرسانی از راه feed از فایل‌های فهرست‌شده‌ای که روی دستگاه نیستند می‌گذرد، آن‌هایی را که هستند به‌روز می‌کند و `updateJson` نصب‌شده را در `module.prop` نگه می‌دارد. فهرست خالی یا فهرستی که تنها توضیح دارد فقط `updateJson` را نگه می‌دارد. مانند هر چیز دیگر زیر `vdlu/`، تنها با فلش تغییر می‌کند و `vdlu-pack` هرگز آن را در feed نمی‌گذارد.
+**‏`.zip`های lite و تک‌ABI (`vdlu/omit`).** feed از درخت کامل بسته‌بندی می‌شود. یک `.zip` که عمداً فایل‌هایی را کنار می‌گذارد `vdlu/omit` را همراه دارد، با یک path یا الگوی shell در هر خط (`#` یک توضیح را آغاز می‌کند). به‌روزرسانی از راه feed از فایل‌های فهرست‌شده‌ای که روی دستگاه نیستند می‌گذرد، آن‌هایی را که هستند به‌روز می‌کند و `updateJson` نصب‌شده را در `module.prop` نگه می‌دارد. فهرست خالی یا فهرستی که تنها توضیح دارد فقط `updateJson` را نگه می‌دارد. مانند هر چیز دیگر زیر `vdlu/`، تنها با فلش تغییر می‌کند و `vdlu-pack` هرگز آن را در feed نمی‌گذارد.
 
 ## ۴. journal.json (ENGINE می‌نویسد، WEBUI می‌خواند، قرارداد پیشرفت)
 
@@ -169,7 +169,7 @@ boot_retry_minutes=0
 - ⛔ **سخت: روشن‌کردن `boot_retry_minutes>0` موتورِ صبور را لازم دارد** (همان که `net_allowed`+`acquire_lock_try` دارد). تلاش مجدد boot پیشین (قفل را کل پنجره نگه می‌دارد + curlِ کورِ آفلاین را تکرار می‌کند) **باتری را تخلیه
   می‌کند/رادیو را بیدار می‌کند**. روشن‌کردن تلاش مجدد در موتور قدیمی یک footgun است. هنگام فعال‌سازی، موتور جاری را vendor کن.
 
-**`net_policy` (any|wifi|mobile):** **دانلود** را بر پایه‌ی نوع شبکه دروازه‌بانی می‌کند. `net_type()` خروجیِ `ip route get` را
+**‏`net_policy` (any|wifi|mobile):** **دانلود** را بر پایه‌ی نوع شبکه دروازه‌بانی می‌کند. `net_type()` خروجیِ `ip route get` را
 دسته‌بندی می‌کند (iface سلولی `rmnet`/`ccmni` = mobile، هر چیز دیگر = wifi، و یک clat به شکلِ `v4-<iface>` همان iface پایه‌اش به شمار می‌آید، جست‌وجوی هسته، بدون بسته). `net_allowed()`
 با `net_policy` مقایسه می‌کند و `do_fetch` (بلاب‌ها) + probeی تلاش مجدد boot صبور را دروازه‌بانی می‌کند. **چکِ مانیفست آزاد می‌ماند**
 (ریز ← UI روی هر شبکه‌ای یک به‌روزرسانی را گزارش می‌دهد)، و تنها دانلود منتظر شبکه‌ی مجاز می‌ماند. دانلود روی شبکه‌ی غیرمجاز = وضعیت
@@ -179,7 +179,7 @@ check/boot بعدی روی شبکه‌ی درست ازسر گرفته می‌ش�
 
 ## ۶. امضا (PRODUCER روی PC با openssl امضا می‌کند، و ENGINE روی دستگاه با ed25519-mini تایید می‌کند)
 
-- Canonicalization: مانیفست بدون `sig`، کلیدها مرتب‌شده، JSON فشرده (بدون فاصله‌های زائد)، UTF-8.
+- ‏Canonicalization: مانیفست بدون `sig`، کلیدها مرتب‌شده، JSON فشرده (بدون فاصله‌های زائد)، UTF-8.
   آنچه امضا/تایید می‌شود = `sha256` هگزِ آن شکل canonical (قطعیت بین‌ابزاری می‌دهد).
 - `producer/vdlu-sign <manifest.json> <privkey.pem> <key_id>` → `key_id` + `sig` (base64 امضای ed25519 از sha256 canonical) را درجا به مانیفست تزریق می‌کند.
 - `engine/vdlu-verify <manifest.json> <keyring_dir>` → rc 0 اگر `sig` با pubkeyِ `<key_id>.pub` در keyring مطابقت کند
@@ -193,13 +193,13 @@ check/boot بعدی روی شبکه‌ی درست ازسر گرفته می‌ش�
 
 ## ۷. تاییدِ بلاب (ENGINE)
 
-`<source>/blobs/<sha>` را دانلود می‌کند (یا `.gz` اگر `enc=gz`)، `.part` را می‌نویسد، اگر `gz` باشد از حالت فشرده خارج می‌کند
+‏`<source>/blobs/<sha>` را دانلود می‌کند (یا `.gz` اگر `enc=gz`)، `.part` را می‌نویسد، اگر `gz` باشد از حالت فشرده خارج می‌کند
 (`gunzip`)، بررسی می‌کند `sha256sum` == همان `sha256` مانیفست، و در صورتِ مطابقت ← `mv` اتمی به `$VDLU_DIR/blobs/<sha>`. ۳ شکست روی یک
 بلاب = فاز را abort می‌کند (هیچ‌چیز اعمال نمی‌شود). بلابی که پیشاپیش در `$VDLU_DIR/blobs/<sha>` با هش درست هست = دانلود را رد می‌کند.
 
 ## ۸. APPLY بر پایه‌ی class (ENGINE)
 
-- `live`/`soft`: پشتیبان `rollback/<v>/<path>` → `$MODULE_DIR/<path>.vdlu-tmp` را از بلاب می‌نویسد ← `chmod mode` →
+- ‏`live`/`soft`: پشتیبان `rollback/<v>/<path>` → `$MODULE_DIR/<path>.vdlu-tmp` را از بلاب می‌نویسد ← `chmod mode` →
   `rename` اتمی روی هدف. پیشاپیش در هشِ هدف = skip. (در گونه‌ی Zygisk نوشتن به دایرکتوری mount‌شده می‌رود = ادغام فایل‌به‌فایل،
   هرگز `rm -rf` دایرکتوری.)
 - `reboot`: در `$VDLU_DIR/staged/<path>.vdlu-new` تحقق می‌یابد (به نسخه‌ی زنده دست نمی‌زند). swap در `boot` است.
@@ -221,7 +221,7 @@ check/boot بعدی روی شبکه‌ی درست ازسر گرفته می‌ش�
 
 ## ۱۰. پذیرش در یک ماژولِ میزبان (ADOPTION): سیم‌کشی‌ای که پذیرنده اعمال می‌کند
 
-vendor‌کردنِ VDLU در یک ماژول مجموعه‌ای از snippetهای کپی‌وچسباندنی است، نه یک مولفه‌ی در حال اجرا.
+‏vendor‌کردنِ VDLU در یک ماژول مجموعه‌ای از snippetهای کپی‌وچسباندنی است، نه یک مولفه‌ی در حال اجرا.
 فایل [`docs/QUICKSTART.md`](QUICKSTART.md) چک‌لیستِ گام‌به‌گام است و این‌ها را پوشش می‌دهد:
 - هوکِ `auto_on_reboot` در `post-fs-data`/`service.sh` (pre-zygote → `update.sh boot`) و `auto_on_webui_open`.
 - پیش‌فرض‌های `config` + keyring تعبیه‌شده + vendor‌سازی (`<module>/vdlu/`).
@@ -233,31 +233,31 @@ vendor‌کردنِ VDLU در یک ماژول مجموعه‌ای از snippetه
 verify/<abi>/ed25519-mini, baseline.json}`. **بدون** `bin/` (openssl/curl/zstd). `customize.sh` می‌تواند `verify/` را
 تا ABI دستگاه هرس کند (`vdlu-verify` مینی را در `<dir>/ed25519-mini` یا `<dir>/verify/<abi>/ed25519-mini` پیدا می‌کند).
 
-**ed25519-mini** (باینری تعبیه‌شده، تنها verify): `ed25519-mini <pubkey32> <msg> <sig64>` → rc 0=معتبر، 1=نامعتبر،
+**‏ed25519-mini** (باینری تعبیه‌شده، تنها verify): `ed25519-mini <pubkey32> <msg> <sig64>` → rc 0=معتبر، 1=نامعتبر،
 2=usage/IO. msg = همان بایت‌های امضاشده‌ی دقیق (دوباره هش نمی‌کند). TweetNaCl PD، یک باینری برای هر ABI که تنها به bionic لینک شده، PROVENANCE.
 
-**tools-feed** (تنها پروفایل عمومی/https): در `<tools_source>` سرو می‌شود (پیش‌فرضِ مشتق‌شده: آخرین segment از `source` را
+**‏tools-feed** (تنها پروفایل عمومی/https): در `<tools_source>` سرو می‌شود (پیش‌فرضِ مشتق‌شده: آخرین segment از `source` را
 با `vdlu-tools` عوض می‌کند، مثلاً `https://<user>.github.io/<repo>/vdlu-tools`). شامل:
 - `tools-manifest.json`: یک مانیفستِ امضاشده‌ی `vdlu-pack` روی درختِ `<abi>/curl`، که `sha256` هر curl را پین می‌کند (همان کلید `release-2026`).
 - `<abi>/curl`: همان curlِ **استاتیکِ** خام (خودبسنده، ~۱٫۵MB، curl 8.24.0 + mbedTLS، API 26). 🪤 mbedTLS یک CA bundle حمل نمی‌کند:
   `fetch_url` با `--capath` (شناساییِ خودکارِ trust store اندروید: `/system/etc/security/cacerts` → APEX conscrypt،
   `ca_path` بازنویسی می‌کند) عبور می‌دهد. بدون capath = خطای 60. یکپارچگی همان ed25519 است، و بررسی گواهی defense-in-depth است.
 
-**install-tool** (ENGINE): `update.sh install-tool <abi>` فایل `$VDLU_DIR/.work/{tools-manifest.json, tool.<abi>}` را می‌خواند
+**‏install-tool** (ENGINE): `update.sh install-tool <abi>` فایل `$VDLU_DIR/.work/{tools-manifest.json, tool.<abi>}` را می‌خواند
 (WEBUI آن را از طریق `fetch()` دانلود و آنجا می‌نویسد)، **امضای tools-manifest را تایید می‌کند (ed25519-mini، در هر پروفایلی الزامی)**
 + هشِ curl == مانیفست + اینکه روی این دستگاه اجرا می‌شود، و تنها آنگاه آن را در `$VDLU_DIR/tools/<abi>/curl` (0755) نصب می‌کند. curl به‌عنوان root اجرا می‌شود ←
 sig+hash پیش از exec، RCE را می‌بندد. در Tier-2 باقی می‌ماند: هرگز دوباره دانلود نمی‌شود (جز هنگام حذف نصب).
 
-**fetch-bootstrap** (WEBUI، `ensureToolchain()`): پیش از check/run/resume اجرا می‌شود. `file://` = no-op، و curlِ از پیش
+**‏fetch-bootstrap** (WEBUI، `ensureToolchain()`): پیش از check/run/resume اجرا می‌شود. `file://` = no-op، و curlِ از پیش
 در دسترس (Tier-2، یا `module/bin/<abi>/curl` از یک ماژولِ **خود‌بسته‌بندی‌شده**، یا سیستم) = no-op (VDLU از curl موجود دوباره
 استفاده می‌کند)، و تنها `https` **بدون هیچ curlی** curl + tools-manifest را از طریق webview دانلود می‌کند، آن‌ها را در `.work`
 می‌نویسد (base64 تکه‌تکه از طریق `ksu.exec`)، `install-tool` را صدا می‌زند. اعتماد = بررسی روی دستگاه، نه خودِ دانلود.
 
-> 🪤 **Slim (fetch-bootstrap) ≠ الزامی.** ماژولی که `bin/` آن برای ویژگی‌های خودش وجود دارد (مثلاً restic/rclone/age/tar/curl…
+> ‏🪤 **Slim (fetch-bootstrap) ≠ الزامی.** ماژولی که `bin/` آن برای ویژگی‌های خودش وجود دارد (مثلاً restic/rclone/age/tar/curl…
 > را بسته‌بندی می‌کند) **نه** به ~۲MB لاغر می‌شود و **نه** curl دانلود می‌کند. VDLU موتورِ slim را می‌پذیرد (gz، mini، baseline،
 > fixes) و از زنجیره‌ابزار تعبیه‌شده **دوباره استفاده می‌کند**. تنها ماژول‌های بدون زنجیره‌ابزار خودشان ~۲MB می‌گیرند.
 
-**baseline.json** (fix برای from:0): release نسخه‌ی بدون امضای `manifest.json` نسخه‌ی عرضه‌شده را به `vdlu/baseline.json` کپی می‌کند (درون `.zip` فلش‌شده می‌رسد، پس به کلید نیاز ندارد)،
+**‏baseline.json** (fix برای from:0): release نسخه‌ی بدون امضای `manifest.json` نسخه‌ی عرضه‌شده را به `vdlu/baseline.json` کپی می‌کند (درون `.zip` فلش‌شده می‌رسد، پس به کلید نیاز ندارد)،
 در نصب تازه موتور `current.json` را از آن بذر می‌کند (`init_paths`، تنها اگر غایب باشد) ← دستگاه «به‌روز» متولد می‌شود، بدون
 به‌روزرسانیِ خودکارِ خودش و بدون واکشیِ دوباره.
 
@@ -265,4 +265,4 @@ sig+hash پیش از exec، RCE را می‌بندد. در Tier-2 باقی می�
 
 ---
 
-> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. اصلاحات و بهبودها خوش‌آمد است، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._
+> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. از اصلاحات و بهبودها استقبال می‌شود، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._

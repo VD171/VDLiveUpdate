@@ -46,7 +46,7 @@
   <a href="docs/TRUST-MODEL.md">Trust model</a>
 </p>
 
-**VDLU** یک موتور خودبه‌روزرسانی افزایشی و بدون فلش برای ماژول‌های **KernelSU / APatch / Magisk** است. یک ماژول نصب‌شده خودش را با گرفتن **فقط فایل‌هایی که تغییر کرده‌اند** (بلاب‌های آدرس‌دهی‌شده بر پایهٔ محتوا + یک مانیفست امضاشده) به‌روز می‌کند، آن‌هایی را که می‌تواند **بدون راه‌اندازی مجدد** به‌صورت زنده اعمال می‌کند، و آن چند موردی را که واقعاً به راه‌اندازی مجدد نیاز دارند (یک `.so`، یک پوشانندهٔ `/system`، یک `sepolicy.rule`) آماده و نشانه‌گذاری می‌کند. بدون مدیر روت، بدون دانلود دوبارهٔ کل `.zip`، و بدون راه‌اندازی مجدد جز برای همان فایل‌های آماده‌شده.
+**‏VDLU** یک موتور خودبه‌روزرسانی افزایشی و بدون فلش برای ماژول‌های **KernelSU / APatch / Magisk** است. یک ماژول نصب‌شده خودش را با گرفتن **فقط فایل‌هایی که تغییر کرده‌اند** (بلاب‌های آدرس‌دهی‌شده بر پایهٔ محتوا + یک مانیفست امضاشده) به‌روز می‌کند، آن‌هایی را که می‌تواند **بدون راه‌اندازی مجدد** به‌صورت زنده اعمال می‌کند، و آن چند موردی را که واقعاً به راه‌اندازی مجدد نیاز دارند (یک `.so`، یک پوشانندهٔ `/system`، یک `sepolicy.rule`) آماده و نشانه‌گذاری می‌کند. بدون مدیر روت، بدون دانلود دوبارهٔ کل `.zip`، و بدون راه‌اندازی مجدد جز برای همان فایل‌های آماده‌شده.
 
 این ابزار طوری طراحی شده که درون یک ماژول **وندور (vendored)** شود (در `<module>/vdlu/` قرار بگیرد)، نه اینکه خودش به‌عنوان یک ماژول اجرا شود.
 
@@ -62,12 +62,12 @@
 
 ## پروفایل‌ها
 
-- `trusted`: استفادهٔ خصوصی، منبع `file://` یا SSH، راستی‌آزمایی best-effort (هش همیشه).
+- ‏`trusted`: استفادهٔ خصوصی، منبع `file://` یا SSH، راستی‌آزمایی best-effort (هش همیشه).
 - `hardened`: استفادهٔ عمومی، **امضا الزامی**، downgrade مسدود. مانیفست **به شناسهٔ ماژول گره خورده** است، و پیش از دانلود هر چیزی هر فیلد به‌صورت fail-closed اعتبارسنجی می‌شود.
 
 ## در ماژول خود به‌کارش بگیرید
 
-`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` را در `<module>/vdlu/` وندور کنید، **کلید عمومی خام ۳۲ بایتی** خود را به‌عنوان `vdlu/keyring/<id>.pub` جاسازی کنید، یک `config` (پروفایل + منبع) بیفزایید، تریگرها را سیم‌کشی کنید (`post-fs-data.sh` پیش از zygote برای خودبه‌روزرسانی هنگام بوت، و یک تریگر باز شدن WebUI)، و `vdlu-pack` + `vdlu-sign` را به فرایند انتشار خود اضافه کنید. برای یک قالب کامل به [`docs/QUICKSTART.md`](docs/fa/QUICKSTART.md) مراجعه کنید.
+‏`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` را در `<module>/vdlu/` وندور کنید، **کلید عمومی خام ۳۲ بایتی** خود را به‌عنوان `vdlu/keyring/<id>.pub` جاسازی کنید، یک `config` (پروفایل + منبع) بیفزایید، تریگرها را سیم‌کشی کنید (`post-fs-data.sh` پیش از zygote برای خودبه‌روزرسانی هنگام بوت، و یک تریگر باز شدن WebUI)، و `vdlu-pack` + `vdlu-sign` را به فرایند انتشار خود اضافه کنید. برای یک قالب کامل به [`docs/QUICKSTART.md`](docs/fa/QUICKSTART.md) مراجعه کنید.
 
 ## امنیت
 
@@ -87,7 +87,7 @@ producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
 
-`sh -n engine/*.sh`، `node --check webui/vdlu.js`، و `webui/demo.html` را در یک مرورگر باز کنید (پل دستگاه را شبیه‌سازی می‌کند).
+‏`sh -n engine/*.sh`، `node --check webui/vdlu.js`، و `webui/demo.html` را در یک مرورگر باز کنید (پل دستگاه را شبیه‌سازی می‌کند).
 
 ## عامل‌های هوش مصنوعی
 
@@ -95,7 +95,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## مستندات
 
-- [`INTERFACES.md`](docs/fa/INTERFACES.md): قرارداد درز میان مؤلفه‌ها (قانون هم‌گرایی، آن را تغییرناپذیر در نظر بگیرید).
+- ‏[`INTERFACES.md`](docs/fa/INTERFACES.md): قرارداد درز میان مؤلفه‌ها (قانون هم‌گرایی، آن را تغییرناپذیر در نظر بگیرید).
 - [`ENGINE.md`](docs/fa/ENGINE.md): موتور سمت دستگاه (`update.sh`): تراکنش قابل‌ازسرگیری DIFF -> FETCH -> APPLY -> COMMIT.
 - [`PRODUCER.md`](docs/fa/PRODUCER.md): سمت رایانه/انتشار: ساخت و امضای فید نشانی‌دهی‌شده با محتوا (`vdlu-pack`، `vdlu-sign`).
 - [`WEBUI.md`](docs/fa/WEBUI.md): ویجت آمادهٔ پنل به‌روزرسانی‌ها (نوتیف پیشرفت، لغو، نوار راه‌اندازی مجدد).
@@ -103,12 +103,12 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## همچنین ببینید
 
-- **[COPG-VD](https://github.com/VD171/COPG-VD)**: جعل سراسری اثرانگشت دستگاه، برای کل دستگاه با دامنهٔ هر اپ و یک WebUI.
+- **‏[COPG-VD](https://github.com/VD171/COPG-VD)**: جعل سراسری اثرانگشت دستگاه، برای کل دستگاه با دامنهٔ جداگانه برای هر اپ و یک WebUI.
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: پشتیبان‌گیری و بازیابی کامل اپ و داده با root، که به‌طور کامل از یک WebUI اداره می‌شود.
 - **[VDdropbear](https://github.com/VD171/VD-dropbear)**: یک دیمون SSH مستقل با root (Dropbear).
 - **[VDGoogle](https://github.com/VD171/VD-Google)**: سرویس‌های Google شما (RCS، Wallet، گواهی‌های Play Integrity)، روی دستگاه‌تان با root خوانده می‌شوند.
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: نصب‌کنندهٔ نصب جانبی روان با root برای APKهای تکی، دسته‌ای و تکه‌تکه، با کلید فعال‌سازی بررسی‌کنندهٔ Play Protect و جعل منبع نصب.
-- **[VDInfos](https://github.com/VD171/VD-Infos)**: دیباگر روش‌های دستگاه که هر مورد را از طریق هر روشی که می‌تواند آن را بخواند می‌خواند و آن‌ها را کنار هم مقایسه می‌کند.
+- **[VDInfos](https://github.com/VD171/VD-Infos)**: دیباگر روش‌های دستگاه که هر مورد را با همه‌ی روش‌های ممکن می‌خواند و نتایج را کنار هم مقایسه می‌کند.
 - **[VDModules](https://github.com/VD171/VD-Modules)**: خانه و فهرست اکوسیستم اندروید VD171.
 - **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: مجموعه‌داده‌ای از اثرانگشت‌های `build.prop` دستگاه‌های Pixel (فورک از [@T3SL4](https://github.com/0x11DFE)).
 - **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: از Telegram به‌عنوان یک انباره اشیا از طریق یک Go CLI کوچک استفاده کنید.
@@ -133,7 +133,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## نشان‌های تجاری
 
-VDLiveUpdate یک پروژهٔ مستقل و غیررسمی است که به هیچ شخص ثالثی وابسته نیست و از سوی آن تأیید نشده است.
+‏VDLiveUpdate یک پروژهٔ مستقل و غیررسمی است که به هیچ شخص ثالثی وابسته نیست و از سوی آن تأیید نشده است.
 «Android» یک نشان تجاری Google LLC است، و «KernelSU»، «Magisk» و «APatch» نشان‌های نویسندگان مربوط به خودشان
 هستند. VDLU به‌طور کامل روی دستگاه شما و روی هاست انتشار خودتان اجرا می‌شود.
 

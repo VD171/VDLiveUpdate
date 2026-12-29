@@ -63,7 +63,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 
 ‏`sha256` هو **دائمًا** للمحتوى الأصلي (غير المضغوط)، و`enc` يسمّي فقط كيفية تخزين الـ blob.
 
-- `gz` حين `size >= 4096` **و** يوفّر gzip (`-9 -n`، حتمي) 10% على الأقل (`comp <= raw*0.90`).
+- ‏`gz` حين `size >= 4096` **و** يوفّر gzip (`-9 -n`، حتمي) 10% على الأقل (`comp <= raw*0.90`).
 - `raw` خلاف ذلك (نصّ صغير يغطّيه HTTP gzip أصلًا، أو بيانات غير قابلة للضغط أصلًا).
 - gzip مفقود على مضيف البناء ← كل شيء `raw` (لا يفشل أبدًا).
 
@@ -107,7 +107,7 @@ umask الخاص بجهاز البناء إلى الأجهزة.
 تشغيل مختلفتين (حاسوب openssl مقابل جهاز toybox). القاعدة عمدًا تحويلٌ على البايتات،
 لا إعادة تسلسل لـ JSON، كيلا تحتاج مكتبة JSON على الجهاز:
 
-1. `vdlu-pack` يكتب `manifest.json` **مضغوطًا، المفاتيح مرتّبة، UTF-8**
+1. ‏`vdlu-pack` يكتب `manifest.json` **مضغوطًا، المفاتيح مرتّبة، UTF-8**
    (`json.dumps(obj, sort_keys=True, separators=(",",":"), ensure_ascii=False)`)، مع تضمين
    الحقلين `key_id` و`sig` دائمًا (نائبان نصّيّان فارغان حتى التوقيع). هذه هي صورة التخزين
    القانونية.
@@ -135,12 +135,12 @@ _sig=${_rest%%\"*}; _tail=${_rest#"$_sig"}; _tail=${_tail#'",'}   # the base64 v
 التجزئة. نائب القيمة سواء كان فارغًا (`"sig":""`، وقت التوقيع) أو ممتلئًا (وقت التحقّق) ينتج البايتات
 القانونية نفسها، فيتّفق التوقيع والتحقّق بحكم البناء.
 
-Python يعيد إنتاجه كـ `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` ثم sha256، يُستخدَم
+‏Python يعيد إنتاجه كـ `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\n"), count=1)` ثم sha256، يُستخدَم
 فقط للتحقّق المتقاطع. المنتِجان الموثوقان هما أداتا الـ sh.
 
 ## التوقيع (ed25519)
 
-- `vdlu-keygen` (الحاسوب): `openssl genpkey -algorithm ed25519` (priv `0600`) + `openssl pkey -pubout` (pub **PEM**،
+- ‏`vdlu-keygen` (الحاسوب): `openssl genpkey -algorithm ed25519` (priv `0600`) + `openssl pkey -pubout` (pub **PEM**،
   للتوقيع/openssl) + `openssl pkey -pubout -outform DER | tail -c 32` ← **`.pub.raw` (RAW 32B)** (الـ ed25519
   SPKI DER بادئته 12 بايت + المفتاح 32 بايت، فالـ `tail -c 32` **هو** المفتاح). يُصدِر كليهما.
 - `vdlu-sign` (الحاسوب): `openssl pkeyutl -sign -rawin` فوق sha256 القانوني بالست عشري، والتوقيع يُخزَّن base64.

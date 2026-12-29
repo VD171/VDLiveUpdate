@@ -29,7 +29,7 @@
 
 # مشارکت در VDLiveUpdate
 
-VDLU یک موتورِ خودبه‌روزرسانیِ flashless و تدریجی است که در ماژول‌های KernelSU/APatch/Magisk تعبیه (vendor) می‌شود.
+‏VDLU یک موتورِ خودبه‌روزرسانیِ flashless و تدریجی است که در ماژول‌های KernelSU/APatch/Magisk تعبیه (vendor) می‌شود.
 مشارکت‌ها خوش‌آمدند.
 
 - ابتدا [INTERFACES.md](INTERFACES.md) را بخوان: این قراردادِ درزِ میان مولفه‌هاست (قانون همگرایی). آن را تغییرناپذیر تلقی
@@ -57,4 +57,4 @@ VDLU یک موتورِ خودبه‌روزرسانیِ flashless و تدریجی
 
 ---
 
-> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. اصلاحات و بهبودها خوش‌آمد است، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._
+> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. از اصلاحات و بهبودها استقبال می‌شود، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._

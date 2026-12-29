@@ -29,7 +29,7 @@
 
 # المساهمة في VDLiveUpdate
 
-VDLU محرّك تحديث ذاتي تزايدي بلا فلاش (flashless)، مُضمَّن في وحدات KernelSU/APatch/Magisk.
+‏VDLU محرّك تحديث ذاتي تزايدي بلا فلاش (flashless)، مُضمَّن في وحدات KernelSU/APatch/Magisk.
 المساهمات مرحَّب بها.
 
 - اقرأ [INTERFACES.md](INTERFACES.md) أولًا: إنه عقد الوصلة بين المكوّنات (قانون

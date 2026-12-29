@@ -29,7 +29,7 @@
 
 # راندن VDLU از یک عامل هوش مصنوعی
 
-VDLiveUpdate (VDLU) به‌روزرسانی افزایشیِ بدون فلش است که ماژول‌های KSU/Magisk آن را در `vdlu/` جاسازی می‌کنند. کل موتور از پوسته رانده می‌شود، بنابراین یک دستیار یا عامل هوش مصنوعی می‌تواند یک به‌روزرسانی را بدون رابط بررسی، اعمال، از سر‌گیری و تکمیل کند، همان چرخه‌ای که WebUI اجرا می‌کند، بدون رابط کاربری و بدون انسان در حلقه. JSON که چاپ می‌کند را تجزیه کنید، هرگز متن را اسکرپ نکنید.
+‏VDLiveUpdate (VDLU) به‌روزرسانی افزایشیِ بدون فلش است که ماژول‌های KSU/Magisk آن را در `vdlu/` جاسازی می‌کنند. کل موتور از پوسته رانده می‌شود، بنابراین یک دستیار یا عامل هوش مصنوعی می‌تواند یک به‌روزرسانی را بدون رابط بررسی، اعمال، از سر‌گیری و تکمیل کند، همان چرخه‌ای که WebUI اجرا می‌کند، بدون رابط کاربری و بدون انسان در حلقه. JSON که چاپ می‌کند را تجزیه کنید، هرگز متن را اسکرپ نکنید.
 
 ## قرارداد
 
@@ -40,7 +40,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   sh "$MODULE_DIR/vdlu/update.sh" <verb>
 ```
 
-- `VDLU_DIR` دایرکتوری وضعیت Tier-2 است (بیرون از ماژول، از یک ری‌فلش جان سالم به در می‌برد)، `MODULE_DIR` درخت زندهٔ ماژول است، `MODID` شناسهٔ ماژول است.
+- ‏`VDLU_DIR` دایرکتوری وضعیت Tier-2 است (بیرون از ماژول، از یک ری‌فلش جان سالم به در می‌برد)، `MODULE_DIR` درخت زندهٔ ماژول است، `MODID` شناسهٔ ماژول است.
 - `rc 0` = درست، `rc != 0` = خطا، با دلیل روی stderr.
 - افعال خواندن (`check`، `status`) **یک شیء JSON** را روی stdout چاپ می‌کنند. آن را تجزیه کنید، هرگز متن را اسکرپ نکنید.
 - موتور تنها به toybox (`sha256sum`/`gzip`/`base64`) به‌علاوهٔ یک `ed25519-mini` جاسازی‌شده به‌علاوهٔ یک `curl` ایستا که در نخستین به‌روزرسانی https دریافت می‌شود وابسته است، صفر `jq`.
@@ -62,7 +62,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 
 ## JSON وضعیت
 
-`status` (و فایل زنده در `$VDLU_DIR/journal.json`) قرارداد پیشرفتی است که هم WebUI و هم عامل آن را می‌خوانند:
+‏`status` (و فایل زنده در `$VDLU_DIR/journal.json`) قرارداد پیشرفتی است که هم WebUI و هم عامل آن را می‌خوانند:
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -74,7 +74,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` در ترتیبی ثابت حرکت می‌کند: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- ‏`state` در ترتیبی ثابت حرکت می‌کند: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
 - `DONE` تنها پس از آنکه هش دوبارهٔ همه‌چیز مطابقت کند حاصل می‌شود. یک فایل REBOOT-hard آماده‌شده `PENDING_REBOOT` می‌دهد، هرگز `DONE` ساختگی نه، `boot` را اجرا کنید تا آن را تمام کند.
 - `DEFERRED` یعنی `net_policy` دانلود را مسدود کرده است، حالتی بی‌خطر و قابل‌ازسرگیری و نه یک خطا، طرح باقی می‌ماند و `check`/`boot` بعدی ادامه می‌دهد.
 - `ERROR` دلیل را در `error` حمل می‌کند، فایل‌های LIVE اعمال‌شده از `rollback/` بازگردانده می‌شوند، ماژول هرگز نیمه‌اعمال‌شده رها نمی‌شود.
@@ -94,4 +94,4 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 
 ---
 
-> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. اصلاحات و بهبودها خوش‌آمد است، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._
+> _این مستندات با Claude (Anthropic) تولید شده و توسط VD171 نگهداری می‌شود. از اصلاحات و بهبودها استقبال می‌شود، به [CONTRIBUTING.md](CONTRIBUTING.md) مراجعه کنید._

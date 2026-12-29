@@ -33,7 +33,7 @@
 ‏`DIFF -> FETCH -> APPLY -> COMMIT` كمعاملة قابلة للاستئناف. يمتثل لـ `INTERFACES.md` (قانون
 التقارب).
 
-POSIX sh خالص (mksh/busybox/toybox). **نحيف:** يعتمد فقط على toybox (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) +
+‏POSIX sh خالص (mksh/busybox/toybox). **نحيف:** يعتمد فقط على toybox (`sha256sum`/`gzip`/`base64`/`date`/`awk`/`sed`/`grep -o`/`find`/`head -c`/`tail -c`/`wc -c`) +
 الـ `ed25519-mini` المضمّن (تحقّق ed25519، **بلا openssl على الجهاز**) + `curl` ثابت **يُجلَب** عند أول
 تحديث https (الـ WebUI يجري الـ `fetch()`، ويبقيه في Tier-2، و`install-tool` يتحقّق من
 توقيعه+تجزئته **قبل** الاستخدام). `file://` لا يحتاج curl. صفر اعتماد على `jq`.
@@ -72,7 +72,7 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 
 ## ضمانات الصرامة
 
-- **FETCH:** مبوَّب بـ `net_policy` (any/wifi/mobile، http/https فقط، ولا يشمل `file://` أبدًا). شبكة غير مسموح بها ⇐
+- **‏FETCH:** مبوَّب بـ `net_policy` (any/wifi/mobile، http/https فقط، ولا يشمل `file://` أبدًا). شبكة غير مسموح بها ⇐
   ‏`DEFERRED` (قابل للاستئناف)، دون إنفاق بيانات. ينزّل فقط ما هو مفقود إلى `<sha>.part` (curl مع
   ‏`--connect-timeout` + `--speed-time`، لا يعلق أبدًا)، يفكّ ضغط `gz` (toybox `gunzip`)، يفحص `sha256sum` ==
   المانيفست، `mv` ذرّي إلى `blobs/<sha>`. يُتخطّى الـ blob المخبّأ+السليم. يمكنه بذر الـ blob من ملف محلي

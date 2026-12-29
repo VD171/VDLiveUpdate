@@ -29,7 +29,7 @@
 
 # تشغيل VDLU من وكيل ذكاء اصطناعي
 
-VDLiveUpdate (VDLU) هو المُحدِّث التزايدي بلا فلاش الذي تُضمّنه وحدات KSU/Magisk في `vdlu/`. المحرّك بأكمله يُشغَّل من الصدفة، لذا يمكن لمساعد أو وكيل ذكاء اصطناعي أن يفحص ويُطبّق ويستأنف ويُنهي تحديثاً بلا واجهة، نفس الدورة التي تُشغّلها WebUI، دون واجهة ودون إنسان في الحلقة. حلّل JSON الذي يطبعه، ولا تكشط النص أبداً.
+‏VDLiveUpdate (VDLU) هو المُحدِّث التزايدي بلا فلاش الذي تُضمّنه وحدات KSU/Magisk في `vdlu/`. المحرّك بأكمله يُشغَّل من الصدفة، لذا يمكن لمساعد أو وكيل ذكاء اصطناعي أن يفحص ويُطبّق ويستأنف ويُنهي تحديثاً بلا واجهة، نفس الدورة التي تُشغّلها WebUI، دون واجهة ودون إنسان في الحلقة. حلّل JSON الذي يطبعه، ولا تكشط النص أبداً.
 
 ## العقد
 
@@ -40,7 +40,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   sh "$MODULE_DIR/vdlu/update.sh" <verb>
 ```
 
-- `VDLU_DIR` هو دليل الحالة Tier-2 (خارج الوحدة، ينجو من إعادة الفلاش)، و`MODULE_DIR` هو شجرة الوحدة الحيّة، و`MODID` هو معرّف الوحدة.
+- ‏`VDLU_DIR` هو دليل الحالة Tier-2 (خارج الوحدة، ينجو من إعادة الفلاش)، و`MODULE_DIR` هو شجرة الوحدة الحيّة، و`MODID` هو معرّف الوحدة.
 - `rc 0` = حسناً، `rc != 0` = خطأ، مع السبب على stderr.
 - أفعال القراءة (`check`، `status`) تطبع **كائن JSON واحداً** على stdout. حلّله، ولا تكشط النص أبداً.
 - يعتمد المحرّك على toybox فقط (`sha256sum`/`gzip`/`base64`) زائد `ed25519-mini` مُضمَّن زائد `curl` ساكن يُجلب عند أول تحديث https، صفر `jq`.
@@ -62,7 +62,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 
 ## JSON الحالة
 
-`status` (والملف الحيّ في `$VDLU_DIR/journal.json`) هو عقد التقدّم الذي تقرأه كل من WebUI والوكيل:
+‏`status` (والملف الحيّ في `$VDLU_DIR/journal.json`) هو عقد التقدّم الذي تقرأه كل من WebUI والوكيل:
 
 ```json
 { "schema":1, "module":"<id>", "target":<version>, "from":<version>,
@@ -74,7 +74,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
   "items":[ {"path":"<p>","sha256":"<h>","class":"<c>","st":"pending|fetched|applied|staged|skipped"} ] }
 ```
 
-- `state` يتحرّك بترتيب ثابت: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
+- ‏`state` يتحرّك بترتيب ثابت: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
 - `DONE` لا يُبلَغ إلا بعد أن يتطابق إعادة تجزئة كل شيء. ملف REBOOT-hard مُجهّز يُنتج `PENDING_REBOOT`، لا `DONE` زائفاً أبداً، شغّل `boot` لإنهائه.
 - `DEFERRED` يعني أن `net_policy` منعت التنزيل، حالة حميدة وقابلة للاستئناف وليست خطأً، تبقى الخطة قائمة ويُكمل `check`/`boot` التالي.
 - `ERROR` يحمل السبب في `error`، وتُستعاد ملفات LIVE المُطبَّقة من `rollback/`، ولا تُترك الوحدة مُطبَّقة نصفياً أبداً.

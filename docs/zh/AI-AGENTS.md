@@ -29,7 +29,7 @@
 
 # 从 AI 智能体驱动 VDLU
 
-VDLiveUpdate（VDLU）是 KSU/Magisk 模块随附于 `vdlu/` 的免刷机增量更新器。整个引擎都从 shell 驱动，因此 AI 助手或智能体可以无界面地检查、应用、恢复并完成一次更新，与 WebUI 运行的循环相同，没有 UI，也没有人在回路中。解析它打印的 JSON，绝不抓取文本。
+VDLiveUpdate（VDLU）是 KSU/Magisk 模块随附于 `vdlu/`、无需刷入的增量更新器。整个引擎都从 shell 驱动，因此 AI 助手或智能体可以无界面地检查、应用、恢复并完成一次更新，与 WebUI 运行的循环相同，没有 UI，也没有人在回路中。解析它打印的 JSON，绝不抓取文本。
 
 ## 契约
 
