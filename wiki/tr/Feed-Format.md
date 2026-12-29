@@ -47,7 +47,7 @@ Manifesto, bir yayının tam açıklamasıdır: hedef ağaçtaki her dosya, neyi
   "schema": 1,
   "module": "demo",
   "version": 106,
-  "version_name": "v106",
+  "version_name": "v1.0.6",
   "built": "2026-11-19T12:00:00Z",
   "engine_min": 5,
   "channel": "stable",
@@ -74,7 +74,7 @@ Manifesto, bir yayının tam açıklamasıdır: hedef ağaçtaki her dosya, neyi
 | `schema` | Manifestonun kendisinin biçim sürümü (şu anda `1`). |
 | `module` | Modül id'si. Cihaz kendi modül id'siyle eşleşmezse manifestoyu reddeder, böylece farklı bir modül için geçerli olarak imzalanmış bir feed onun yerine sunulamaz. |
 | `version` | Tam sayı sürüm. Motor yalnızca ileri günceller, cihazdan daha eski bir feed bir hata değil, zararsız bir "ahead" (ileride) durumudur. |
-| `version_name` | İnsan tarafından okunabilir sürüm dizesi (örneğin `v106`). |
+| `version_name` | İnsan tarafından okunabilir sürüm dizesi (örneğin `v1.0.6`). |
 | `built` | ISO 8601 yapı zaman damgası. Yeniden üretilebilirlik için `SOURCE_DATE_EPOCH`'a uyar. |
 | `engine_min` | Bu manifestoyu uygulamak için gereken minimum motor sürümü. |
 | `channel` | Yayın kanalı (örneğin `stable`). |
@@ -158,7 +158,8 @@ Feed **yalnızca modülün kendi içeriğini** taşır. Sabit bir yol kümesi ka
 | Hariç tutulan | Neden |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (güven kökü: ham açık anahtarlar + doğrulayıcı ikilisi) | **Bu temel güvenlik nedenidir.** Güven çıpası (trust anchor) **yalnızca-flash**'tır. Keyring veya doğrulayıcı feed ile teslim edilebilir olsaydı, bir manifesto onu doğrulayan şeyin ta kendisinin üzerine yazabilirdi. Onları hattan uzak tutmak, bir manifestonun cihaz üstü güven çıpasını asla yeniden yazamayacağı anlamına gelir. İkinci, bağımsız bir koruma olarak (`ENGINE_VERSION` 5), engine ayrıca getirilen bir plandaki her `vdlu/` yolunu **yok sayar**, bu yüzden onları taşıyan bir feed bile çıpaya dokunamaz. |
-| `vdlu/baseline.json` | İmzalı manifestonun bir kopyasıdır (kurulum tohumu), onu paketlemek bir kendine referans döngüsü olurdu. |
+| `vdlu/omit` | Lite veya ABI başına bir `.zip`'in dışarıda bıraktıkları. Yalnızca o `.zip`'e aittir. |
+| `vdlu/baseline.json` | Kendi sürümünün manifestosunun bir kopyasıdır (kurulum tohumu), onu paketlemek bir kendine referans döngüsü olurdu. |
 | `.vd/` flash altyapısı | Zip'te gönderilen, asla canlı uygulanmayan flash-kapısı iskelesi. |
 | `update.json`, `update-mmrl.json` | Boyutları/sha'ları CI tarafından zip'ler oluşturulduktan *sonra* doldurulur, bu yüzden gönderilen kopya herhangi bir feed kopyasından farklıdır. Onları beslemek, her kurulumun ilk kendini güncellemesinde hayalet (phantom) bir tek dosya alışına neden olur ve zaten cihaz üstünde köreltidirler (yönetici uzaktaki ham güncelleme JSON'unu okur). |
 | `META-INF/`, `customize.sh` (kurulum iskelesi) | Yönetici tarafından **flash** zamanında tüketilir ve kurulu modülde tutulmaz. Bunlar VDLU içeriği değildir, onları sunmak blob israf eder ve biri sürümler arasında değişirse, canlı modül dizinine bir kurulum dosyası olarak yazılır. |

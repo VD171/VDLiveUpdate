@@ -67,7 +67,7 @@ Eine normale Modulaktualisierung liefert die gesamte `.zip` erneut aus. Bei eine
 
 ## In dein Modul übernehmen
 
-Bette `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` in `<module>/vdlu/` ein, lege deinen **rohen 32-Byte-Public-Key** als `vdlu/keyring/<id>.pub` bei, füge eine `config` hinzu (Profil + Quelle), verdrahte die Trigger (`post-fs-data.sh` vor Zygote für die automatische Aktualisierung beim Boot, einen Trigger beim Öffnen der WebUI) und nimm `vdlu-pack` + `vdlu-sign` in deinen Release auf. Eine ausgearbeitete Vorlage findest du unter [`docs/QUICKSTART.md`](docs/QUICKSTART.md).
+Bette `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` in `<module>/vdlu/` ein, lege deinen **rohen 32-Byte-Public-Key** als `vdlu/keyring/<id>.pub` bei, füge eine `config` hinzu (Profil + Quelle), verdrahte die Trigger (`post-fs-data.sh` vor Zygote für die automatische Aktualisierung beim Boot, einen Trigger beim Öffnen der WebUI) und nimm `vdlu-pack` + `vdlu-sign` in deinen Release auf. Eine ausgearbeitete Vorlage findest du unter [`docs/QUICKSTART.md`](docs/de/QUICKSTART.md).
 
 ## Sicherheit
 
@@ -82,7 +82,7 @@ Es sind Skripte, nichts zu kompilieren. Durchgängig (Producer + Engine zusammen
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## KI-Agenten
 
-Die Engine wird vollständig über die Shell gesteuert (`sh engine/update.sh <check|run|resume|boot|status|cancel>` gibt einen maschinenlesbaren Status aus), sodass ein KI-Agent ein Update ohne Oberfläche prüfen, anwenden und fortsetzen kann. Der Nahtstellenvertrag zwischen den Komponenten steht in [`docs/INTERFACES.md`](docs/INTERFACES.md), und Patches von KI unterliegen demselben Prüfmaßstab wie alle anderen.
+Die Engine wird vollständig über die Shell gesteuert (`sh engine/update.sh <check|run|resume|boot|status|cancel>` gibt einen maschinenlesbaren Status aus), sodass ein KI-Agent ein Update ohne Oberfläche prüfen, anwenden und fortsetzen kann. Der Nahtstellenvertrag zwischen den Komponenten steht in [`docs/INTERFACES.md`](docs/de/INTERFACES.md), und Patches von KI unterliegen demselben Prüfmaßstab wie alle anderen.
 
 ## Dokumentation
 
-- [`INTERFACES.md`](docs/INTERFACES.md): der Schnittstellenvertrag zwischen den Komponenten (das Gesetz der Konvergenz, behandle ihn als unveränderlich).
-- [`ENGINE.md`](docs/ENGINE.md): die geräteseitige Engine (`update.sh`): die fortsetzbare Transaktion DIFF -> FETCH -> APPLY -> COMMIT.
-- [`PRODUCER.md`](docs/PRODUCER.md): die PC-/Release-Seite: Bau und Signierung des inhaltsadressierten Feeds (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): das einbindbare Updates-Panel-Widget (Fortschritts-Toast, Abbrechen, Neustart-Banner).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): eine Schritt-für-Schritt-Anleitung zur Übernahme und Verdrahtungs-Snippets.
+- [`INTERFACES.md`](docs/de/INTERFACES.md): der Schnittstellenvertrag zwischen den Komponenten (das Gesetz der Konvergenz, behandle ihn als unveränderlich).
+- [`ENGINE.md`](docs/de/ENGINE.md): die geräteseitige Engine (`update.sh`): die fortsetzbare Transaktion DIFF -> FETCH -> APPLY -> COMMIT.
+- [`PRODUCER.md`](docs/de/PRODUCER.md): die PC-/Release-Seite: Bau und Signierung des inhaltsadressierten Feeds (`vdlu-pack`, `vdlu-sign`).
+- [`WEBUI.md`](docs/de/WEBUI.md): das einbindbare Updates-Panel-Widget (Fortschritts-Toast, Abbrechen, Neustart-Banner).
+- [`docs/QUICKSTART.md`](docs/de/QUICKSTART.md): eine Schritt-für-Schritt-Anleitung zur Übernahme und Verdrahtungs-Snippets.
 
 ## Siehe auch
 

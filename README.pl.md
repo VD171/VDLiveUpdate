@@ -67,7 +67,7 @@ Zwykła aktualizacja modułu dostarcza cały `.zip` jeszcze raz. Dla dużego mod
 
 ## Wdróż go w swoim module
 
-Wbuduj `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` do `<module>/vdlu/`, osadź swój **surowy 32-bajtowy klucz publiczny** jako `vdlu/keyring/<id>.pub`, dodaj `config` (profil + źródło), podepnij wyzwalacze (`post-fs-data.sh` przed zygote dla autoaktualizacji przy starcie, wyzwalacz otwarcia WebUI) i dodaj `vdlu-pack` + `vdlu-sign` do swojego wydania. Zobacz [`docs/QUICKSTART.md`](docs/QUICKSTART.md) dla gotowego szablonu.
+Wbuduj `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` do `<module>/vdlu/`, osadź swój **surowy 32-bajtowy klucz publiczny** jako `vdlu/keyring/<id>.pub`, dodaj `config` (profil + źródło), podepnij wyzwalacze (`post-fs-data.sh` przed zygote dla autoaktualizacji przy starcie, wyzwalacz otwarcia WebUI) i dodaj `vdlu-pack` + `vdlu-sign` do swojego wydania. Zobacz [`docs/QUICKSTART.md`](docs/pl/QUICKSTART.md) dla gotowego szablonu.
 
 ## Bezpieczeństwo
 
@@ -82,7 +82,7 @@ To skrypty, nie ma czego kompilować. Od końca do końca (producent + silnik ra
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # potem run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # potem run /
 
 ## Agenci AI
 
-Silnik jest sterowany w całości z powłoki (`sh engine/update.sh <check|run|resume|boot|status|cancel>` wypisuje status czytelny maszynowo), więc agent AI może sprawdzić, zastosować i wznowić aktualizację bez interfejsu. Kontrakt styku między komponentami znajduje się w [`docs/INTERFACES.md`](docs/INTERFACES.md), a łatki od AI podlegają tej samej ocenie co wszystkie inne.
+Silnik jest sterowany w całości z powłoki (`sh engine/update.sh <check|run|resume|boot|status|cancel>` wypisuje status czytelny maszynowo), więc agent AI może sprawdzić, zastosować i wznowić aktualizację bez interfejsu. Kontrakt styku między komponentami znajduje się w [`docs/INTERFACES.md`](docs/pl/INTERFACES.md), a łatki od AI podlegają tej samej ocenie co wszystkie inne.
 
 ## Dokumentacja
 
-- [`INTERFACES.md`](docs/INTERFACES.md): kontrakt szwu między komponentami (prawo konwergencji, traktuj je jako niezmienne).
-- [`ENGINE.md`](docs/ENGINE.md): silnik po stronie urządzenia (`update.sh`): wznawialna transakcja DIFF -> FETCH -> APPLY -> COMMIT.
-- [`PRODUCER.md`](docs/PRODUCER.md): strona PC/wydania: budowanie i podpisywanie adresowanego treścią feedu (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): gotowy widget panelu Updates (toast postępu, anulowanie, baner restartu).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): przewodnik wdrożenia krok po kroku i fragmenty podpięć.
+- [`INTERFACES.md`](docs/pl/INTERFACES.md): kontrakt szwu między komponentami (prawo konwergencji, traktuj je jako niezmienne).
+- [`ENGINE.md`](docs/pl/ENGINE.md): silnik po stronie urządzenia (`update.sh`): wznawialna transakcja DIFF -> FETCH -> APPLY -> COMMIT.
+- [`PRODUCER.md`](docs/pl/PRODUCER.md): strona PC/wydania: budowanie i podpisywanie adresowanego treścią feedu (`vdlu-pack`, `vdlu-sign`).
+- [`WEBUI.md`](docs/pl/WEBUI.md): gotowy widget panelu Updates (toast postępu, anulowanie, baner restartu).
+- [`docs/QUICKSTART.md`](docs/pl/QUICKSTART.md): przewodnik wdrożenia krok po kroku i fragmenty podpięć.
 
 ## Zobacz również
 

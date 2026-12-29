@@ -46,7 +46,7 @@ Sestavuje obsahově adresovanou dodávku (manifest + bloby) pro modul a podepisu
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -57,7 +57,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 ```
 
 `vdlu-pack` je obsahově adresovaný a deduplikující: blob, jehož `<sha256>` už existuje, se
-nepřepisuje, takže publikování je inkrementální a nezměněný / vrácený obsah se nikdy znovu nepushuje.
+nepřepisuje, pokud není poškozený, takže publikování je inkrementální a nezměněný / vrácený obsah se nikdy znovu nepushuje.
 
 ### Rozhodnutí `enc` (vdlu-pack)
 
@@ -82,7 +82,12 @@ Odvozeno z cesty (INTERFACES §3). Jen výchozí, pravidlo cesty nikdy nesnižuj
 
 Symlinky se **nenásledují** (nikdy neleakují obsah zvenčí stromu, např. odkaz na
 `/etc/shadow`) a přeskakují se s varováním, protože schéma manifestu nemá symlink typ.
-Neregulární soubory (adresáře, fify, zařízení) se přeskakují. `built` respektuje `SOURCE_DATE_EPOCH` pro
+Neregulární soubory (adresáře, fify, zařízení) se přeskakují. Bit zápisu pro skupinu a ostatní se z `mode` odstraní, takže
+umask sestavovacího stroje se na zařízení nedostane.
+Skript (`#!`) nebo program ELF dostane bit spuštění vždy, ať má na disku jakýkoli režim: po aktualizaci neběží žádný instalátor, který by ho nastavil.
+
+`vdlu-pack` odmítne to, co by žádné zařízení nedokázalo aplikovat: soubor nad 128 MiB (varuje od 90 %) a s `--prev` také
+soubor, ze kterého se stal adresář, adresář, ze kterého se stal soubor, nebo soubor, ze kterého se stal odkaz. `built` respektuje `SOURCE_DATE_EPOCH` pro
 reprodukovatelné manifesty.
 
 ### Baseline (seed instalace): nepodepsané, bez klíče
@@ -158,7 +163,7 @@ nepřepsat PC-side `.pub` PEM.
 
 **Víceklíčové keyringy MUSÍ připnout klíč modulu.** Engine omezuje, který `key_id` smí podepsat MODULE-UPDATE, na `key_id` allowlist z configu (INTERFACES §5/§6), kontrolovaný fail-closed před výběrem pubkey. Keyring s jedním klíčem je bezpečný ve výchozím stavu (ten jeden klíč je přijat). Ale modul, jehož keyring NESE i klíč nižší důvěry (např. klíč fingerprint-feedu vedle release klíče) je odmítnut, dokud jeho `config` nedeklaruje klíč modulu, např. `key_id=vd-2026` (oddělené čárkou pro rotaci, např. `key_id=vd-2026,vd-2027`). To zabrání, aby uniklý klíč nižší důvěry podepsal flashless root aktualizaci.
 
-`vdlu-pack` **vylučuje keyring a `verify/` binárky z feedu** (kořen důvěry je flash-only, nikdy se neservíruje po síti), vedle `baseline.json`, lešení instalátoru (`META-INF/`, `customize.sh`), `.vd/` flash brány, CI-vyplněných `update.json`/`update-mmrl.json` a per-file `.sha256` společníků. Feedem aktualizovatelný je jen vlastní obsah modulu, takže manifest nikdy nemůže přepsat kotvu důvěry na zařízení.
+`vdlu-pack` **vylučuje keyring a `verify/` binárky z feedu** (kořen důvěry je flash-only, nikdy se neservíruje po síti), vedle `baseline.json`, lešení instalátoru (`META-INF/`, `customize.sh`), `vdlu/omit`, `.vd/` flash brány, CI-vyplněných `update.json`/`update-mmrl.json` a per-file `.sha256` společníků. Feedem aktualizovatelný je jen vlastní obsah modulu, takže manifest nikdy nemůže přepsat kotvu důvěry na zařízení.
 
 <!-- doc-footer -->
 

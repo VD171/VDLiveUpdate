@@ -67,7 +67,7 @@ Una actualización de módulo normal vuelve a enviar el `.zip` completo. Para un
 
 ## Adóptalo en tu módulo
 
-Vendoriza `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` en `<module>/vdlu/`, embarca tu **clave pública cruda de 32 bytes** como `vdlu/keyring/<id>.pub`, añade un `config` (perfil + fuente), conecta los disparadores (`post-fs-data.sh` pre-zygote para autoactualización en el arranque, un disparador al abrir la WebUI), y añade `vdlu-pack` + `vdlu-sign` a tu release. Consulta [`docs/QUICKSTART.md`](docs/QUICKSTART.md) para una plantilla trabajada.
+Vendoriza `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` en `<module>/vdlu/`, embarca tu **clave pública cruda de 32 bytes** como `vdlu/keyring/<id>.pub`, añade un `config` (perfil + fuente), conecta los disparadores (`post-fs-data.sh` pre-zygote para autoactualización en el arranque, un disparador al abrir la WebUI), y añade `vdlu-pack` + `vdlu-sign` a tu release. Consulta [`docs/QUICKSTART.md`](docs/es/QUICKSTART.md) para una plantilla trabajada.
 
 ## Seguridad
 
@@ -82,7 +82,7 @@ Son scripts, no hay nada que compilar. De extremo a extremo (productor + motor j
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
@@ -91,20 +91,20 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## Agentes de IA
 
-El motor se controla por completo desde la shell (`sh engine/update.sh <check|run|resume|boot|status|cancel>` imprime un estado legible por máquina), así que un agente de IA puede comprobar, aplicar y reanudar una actualización sin interfaz. El contrato de unión entre los componentes está en [`docs/INTERFACES.md`](docs/INTERFACES.md), y los parches de IA pasan por el mismo nivel de revisión que cualquier otro.
+El motor se controla por completo desde la shell (`sh engine/update.sh <check|run|resume|boot|status|cancel>` imprime un estado legible por máquina), así que un agente de IA puede comprobar, aplicar y reanudar una actualización sin interfaz. El contrato de unión entre los componentes está en [`docs/INTERFACES.md`](docs/es/INTERFACES.md), y los parches de IA pasan por el mismo nivel de revisión que cualquier otro.
 
 ## Documentación
 
-- [`INTERFACES.md`](docs/INTERFACES.md): el contrato de costura entre los componentes (la ley de convergencia, trátalo como inmutable).
-- [`ENGINE.md`](docs/ENGINE.md): el motor del lado del dispositivo (`update.sh`): la transacción reanudable DIFF -> FETCH -> APPLY -> COMMIT.
-- [`PRODUCER.md`](docs/PRODUCER.md): el lado de PC/release: construir y firmar el feed direccionado por contenido (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): el widget integrable del panel de actualizaciones (toast de progreso, cancelar, banner de reinicio).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): una guía de adopción paso a paso y fragmentos de cableado.
+- [`INTERFACES.md`](docs/es/INTERFACES.md): el contrato de costura entre los componentes (la ley de convergencia, trátalo como inmutable).
+- [`ENGINE.md`](docs/es/ENGINE.md): el motor del lado del dispositivo (`update.sh`): la transacción reanudable DIFF -> FETCH -> APPLY -> COMMIT.
+- [`PRODUCER.md`](docs/es/PRODUCER.md): el lado de PC/release: construir y firmar el feed direccionado por contenido (`vdlu-pack`, `vdlu-sign`).
+- [`WEBUI.md`](docs/es/WEBUI.md): el widget integrable del panel de actualizaciones (toast de progreso, cancelar, banner de reinicio).
+- [`docs/QUICKSTART.md`](docs/es/QUICKSTART.md): una guía de adopción paso a paso y fragmentos de cableado.
 
 ## Véase también
 
 - **[COPG-VD](https://github.com/VD171/COPG-VD)**: falsificación global de la huella del dispositivo, en todo el dispositivo con alcance por app y una WebUI.
-- **[VDBackup](https://github.com/VD171/VD-Backup)**: copia de seguridad y restauración completa de apps y datos con root, controlada por completo desde una WebUI.
+- **[VDBackup](https://github.com/VD171/VD-Backup)**: copia de seguridad y restauración completas de apps y datos con root, controladas por completo desde una WebUI.
 - **[VDdropbear](https://github.com/VD171/VD-dropbear)**: un demonio SSH con root independiente (Dropbear).
 - **[VDGoogle](https://github.com/VD171/VD-Google)**: tus servicios de Google (RCS, Wallet, atestaciones de Play Integrity), leídos en tu dispositivo mediante root.
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: un instalador de carga lateral con root sin fricciones para APKs únicos, por lotes y divididos, con un interruptor del verificador de Play Protect y falsificación del origen de instalación.

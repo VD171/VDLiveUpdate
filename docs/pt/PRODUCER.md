@@ -46,7 +46,7 @@ Conforma-se a [`INTERFACES.md`](INTERFACES.md) §3/§6/§7.
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -57,7 +57,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 ```
 
 O `vdlu-pack` é endereçado por conteúdo e deduplicante: um blob cujo `<sha256>` já existe não é
-reescrito, então a publicação é incremental e o conteúdo inalterado / revertido nunca é re-enviado.
+reescrito, a menos que esteja danificado, então a publicação é incremental e o conteúdo inalterado / revertido nunca é re-enviado.
 
 ### Decisão de `enc` (vdlu-pack)
 
@@ -82,7 +82,12 @@ Derivada do path (INTERFACES §3). Só defaults, uma regra de path nunca rebaixa
 
 Symlinks **não são seguidos** (nunca vaza conteúdo de fora da árvore, ex. um link para
 `/etc/shadow`) e são pulados com um aviso, já que o schema do manifesto não tem tipo symlink.
-Arquivos não-regulares (dirs, fifos, devices) são pulados. `built` honra `SOURCE_DATE_EPOCH` para
+Arquivos não-regulares (dirs, fifos, devices) são pulados. Um bit de escrita para grupo ou outros é retirado do `mode`,
+então o umask da máquina de build não chega aos devices.
+Um script (`#!`) ou um programa ELF recebe sempre o bit de execução, seja qual for o modo em disco: depois de uma atualização não roda nenhum instalador que o coloque.
+
+O `vdlu-pack` recusa o que nenhum device conseguiria aplicar: um arquivo acima de 128 MiB (ele avisa a partir de 90%) e, com
+`--prev`, um arquivo que virou pasta, uma pasta que virou arquivo ou um arquivo que virou link. `built` honra `SOURCE_DATE_EPOCH` para
 manifestos reprodutíveis.
 
 ### Baseline (a semente de instalação): não-assinada, sem chave
@@ -158,7 +163,7 @@ sobrescrevê-lo com o `.pub` PEM do PC.
 
 **Keyrings multi-chave PRECISAM fixar a chave do módulo.** O engine restringe qual `key_id` pode assinar um MODULE-UPDATE à allowlist `key_id` da config (INTERFACES §5/§6), conferida fail-closed antes de a pubkey ser selecionada. Um keyring de chave única é seguro por padrão (aquela única chave é aceita). Mas um módulo cujo keyring TAMBÉM carrega uma chave de menor confiança (ex.: uma chave de fingerprint-feed ao lado da chave de release) é rejeitado até seu `config` declarar a chave do módulo, ex.: `key_id=vd-2026` (separado por vírgula para rotação, ex.: `key_id=vd-2026,vd-2027`). Isso impede que uma chave de menor confiança vazada assine uma atualização root flashless.
 
-O `vdlu-pack` **exclui o keyring e os binários `verify/` do feed** (a raiz de confiança é só-flash, nunca servida pela rede), junto com `baseline.json`, o scaffolding do instalador (`META-INF/`, `customize.sh`), o portão de flash `.vd/`, os `update.json`/`update-mmrl.json` preenchidos pelo CI, e os companheiros `.sha256` por arquivo. Só o conteúdo do próprio módulo é atualizável pelo feed, então um manifesto nunca pode reescrever a âncora de confiança no device.
+O `vdlu-pack` **exclui o keyring e os binários `verify/` do feed** (a raiz de confiança é só-flash, nunca servida pela rede), junto com `baseline.json`, o scaffolding do instalador (`META-INF/`, `customize.sh`), `vdlu/omit`, o portão de flash `.vd/`, os `update.json`/`update-mmrl.json` preenchidos pelo CI, e os companheiros `.sha256` por arquivo. Só o conteúdo do próprio módulo é atualizável pelo feed, então um manifesto nunca pode reescrever a âncora de confiança no device.
 
 <!-- doc-footer -->
 

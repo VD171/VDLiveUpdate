@@ -47,7 +47,8 @@ VDLiveUpdate (VDLU) एक लाइव मॉड्यूल पर **flashless
 
 | ENGINE_VERSION | स्थिति |
 |---|---|
-| 13 (वर्तमान) | समर्थित: हर `run`/`resume` जर्नल की अंतिम स्थिति में समाप्त होता है (कारण सहित `ERROR`, `DONE` या `DEFERRED`), रद्द करने का अनुरोध अपने ही ट्रांज़ैक्शन के साथ समाप्त हो जाता है, और समान संस्करण तथा downgrade की सुरक्षा `current.json` के बिना भी लागू रहती है |
+| 14 (वर्तमान) | समर्थित: नए संस्करण के साथ आई फ़ाइल पुराने `.zip` पर वापस जाने के बाद फिर से इंस्टॉल होती है, reboot की प्रतीक्षा कर रहे `.zip` का सम्मान किया जाता है और जो पहले से live है वह अपडेट को पूर्ववत नहीं कर सकता, डिस्क भरने या बिजली जाने से न तो लंबित अपडेट खोता है और न ही कोई फ़ाइल अधूरी रह जाती है, `delete[]` कभी कोई directory नहीं हटाता, और lite इंस्टॉल lite ही रहता है (`vdlu/omit`) |
+| 13 | प्रतिस्थापित: हर `run`/`resume` जर्नल की अंतिम स्थिति में समाप्त होता है (कारण सहित `ERROR`, `DONE` या `DEFERRED`), रद्द करने का अनुरोध अपने ही ट्रांज़ैक्शन के साथ समाप्त हो जाता है, और समान संस्करण तथा downgrade की सुरक्षा `current.json` के बिना भी लागू रहती है |
 | 12 | प्रतिस्थापित: जिस `run` या `boot` में लागू करने को कुछ न हो, वह अब जर्नल को `DIFFING` में नहीं छोड़ता, और जो लॉक कोई दूसरी प्रक्रिया अभी ले रही हो उसे कभी पुराना नहीं माना जाता |
 | 11 | प्रतिस्थापित: ऐसा feed जिसकी `version` स्थापित `versionCode` के बराबर है, live tree पर कभी दोबारा लागू नहीं किया जाता (`validate_meta`, trusted और hardened दोनों profiles के लिए, up to date लौटाता है), इसलिए समान-version वाला feed on-device बदलाव को दोबारा hash करके overwrite नहीं कर सकता, releases अपरिवर्तनीय हैं और हमेशा versionCode बढ़ाते हैं, इसलिए समान-version वाला feed कभी वैध forward update नहीं होता |
 | 10 | प्रतिस्थापित: `clear_stale_journal` अब run/resume की शुरुआत में भी चलता है (केवल boot पर नहीं), ताकि ऊँचे `versionCode` पर reflash किया गया module reboot से पहले पुराने downgrade plan को resume न करे (reboot से पहले feed से आगे revert की window बंद करता है) |
@@ -82,7 +83,7 @@ engine verification या apply logic में कोई भी परिव�
   verify डिवाइस पर किसी JSON लाइब्रेरी के बिना दो रनटाइम पर समान बाइट्स व्युत्पन्न करते हैं।
 - **Keyring = RAW 32-बाइट pubkeys**, केवल-flash। डिवाइस keyring `<key_id>.pub` को raw 32-बाइट कुंजी के रूप में
   भेजता है (कभी PEM नहीं), `vdlu-pack` keyring और `verify/` binaries को feed से **बाहर** करता है, इसलिए एक
-  manifest कभी भी तार पर on-device trust anchor को पुनः नहीं लिख सकता।
+  manifest कभी भी नेटवर्क के ज़रिए on-device trust anchor को पुनः नहीं लिख सकता।
 - **Engine-side trust-anchor exclusion (VDLU#2)।** ऊपर दिए गए producer-side exclusion से स्वतंत्र रूप से, on-device engine एक fetch किए गए plan में हर `vdlu/` path (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) को **अनदेखा** करता है। यह उन्हें कभी fetch, apply, या delete नहीं करता, भले ही एक feed उन्हें ढोए। एक प्रकाशित feed पूरे module tree को भेजता है, `vdlu/` समेत, तो engine manifest को अस्वीकार करने के बजाय उन paths को चुपचाप गिरा देता है: module फिर भी update होता है, और trust anchor सिर्फ एक पूर्ण signed re-flash के ज़रिए बदलता है। एक अकेली leak हुई signing key अब verifier या signing key को wire पर swap करके root बनाए नहीं रख सकती।
 - **Module-update `key_id` allowlist (fail-closed, pubkey चयन से पहले)।** एक keyring वैध रूप से एक से अधिक
   कुंजी ले जा सकता है (उदाहरण के लिए release कुंजी के बगल में एक कम-भरोसे वाली fingerprint-feed कुंजी)।

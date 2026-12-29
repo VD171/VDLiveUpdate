@@ -53,9 +53,9 @@ Le code de sortie `0` signifie succès. Tout autre code signifie une erreur, ave
 | Commande | Ce qu'elle fait |
 |---|---|
 | `check` | Diff en lecture seule. Télécharge le manifeste, le compare à l'installé, et imprime un résumé JSON sur une ligne : `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`. Ne change rien sur le disque. Si l'appareil est plus récent que le feed (un downgrade bloqué) il rapporte `{"update":false,"ahead":true,...}` avec sortie `0`, pas une erreur. |
-| `run` | Le cycle en direct complet : DIFF, FETCH, APPLY, COMMIT. Applique chaque fichier en direct immédiatement et échelonne les rares fichiers de classe reboot. Respecte `cancel`. Écrit la progression dans `journal.json`. |
-| `resume` | Continue une transaction interrompue, en partant de la phase où elle se trouvait. Idempotent. Il **n'**échange **pas** un `.so` échelonné (cela est réservé à `boot`). |
-| `boot` | Le chemin pré-zygote. Effectue un `resume` puis échange tout fichier `*.vdlu-new` échelonné en place, fermant `PENDING_REBOOT` vers `DONE`. S'il n'y a aucune transaction en attente, il exécute un cycle neuf et applique tout, y compris le `.so`, lors de ce seul démarrage. |
+| `run` | Le cycle en direct complet : DIFF, FETCH, APPLY, COMMIT. Applique chaque fichier en direct immédiatement et prépare les rares fichiers de classe reboot. Respecte `cancel`. Écrit la progression dans `journal.json`. |
+| `resume` | Continue une transaction interrompue, en partant de la phase où elle se trouvait. Idempotent. Il **n'**échange **pas** un `.so` préparé (cela est réservé à `boot`). |
+| `boot` | Le chemin pré-zygote. Effectue un `resume` puis échange tout fichier `*.vdlu-new` préparé en place, fermant `PENDING_REBOOT` vers `DONE`. S'il n'y a aucune transaction en attente, il exécute un cycle neuf et applique tout, y compris le `.so`, lors de ce seul démarrage. |
 | `status` | Imprime `journal.json`, ou `{"state":"idle"}` lorsqu'il n'y a rien en cours. |
 | `cancel` | Crée un marqueur `cancel`. Un `run` en cours s'arrête proprement au prochain point sûr. |
 
@@ -77,17 +77,17 @@ Le fetch est géré par la politique réseau : un feed peut être restreint au W
 
 **APPLY.** N'est jamais atteint que depuis `FETCHED`. Pour chaque fichier le moteur agit selon la classe :
 
-- Fichiers `live` et `soft` : sauvegarder le fichier courant vers `rollback/<version>/<path>`, écrire le nouveau contenu dans un frère `.vdlu-tmp`, lui faire un `chmod`, vérifier son hachage, puis le `rename` de manière atomique par-dessus la cible. Un fichier déjà au hachage cible est sauté.
+- Fichiers `live` et `soft` : sauvegarder le fichier courant vers `rollback/<version>/<path>`, écrire le nouveau contenu dans un frère `.vdlu-tmp`, lui faire un `chmod`, vérifier son hachage, puis le `rename` de manière atomique par-dessus la cible. Un fichier déjà au hachage cible est sauté, seul son mode est ajusté quand la version l'a changé.
 - Fichiers `reboot` (un `.so`, un overlay `/system`, un `sepolicy.rule`) : matérialiser dans `staged/<path>.vdlu-new`. L'inode en direct n'est jamais touché ici. Voir [[Reboot Handling]].
-- suppressions : sauvegarder, puis supprimer. Les suppressions ne sont appliquées qu'à la toute fin, sur un `DONE` propre, jamais tant qu'un redémarrage est encore en attente.
+- suppressions : sauvegarder, puis supprimer. Fichiers et liens seulement : un répertoire est conservé, il peut contenir des fichiers de l'utilisateur. Les suppressions ne sont appliquées qu'à la toute fin, sur un `DONE` propre, jamais tant qu'un redémarrage est encore en attente.
 
-**COMMIT.** Le moteur re-hache chaque fichier `live` et `soft` qu'il a touché. Ce n'est que lorsque tous correspondent qu'il écrit `current.json`, faisant de la nouvelle version la base du diff. Si un fichier de classe reboot a été échelonné, l'état devient `PENDING_REBOOT` au lieu de `DONE`, et l'échange et la re-vérification finale ont lieu plus tard sous la commande `boot`.
+**COMMIT.** Le moteur re-hache chaque fichier `live` et `soft` qu'il a touché. Ce n'est que lorsque tous correspondent qu'il écrit `current.json`, faisant de la nouvelle version la base du diff. Si un fichier de classe reboot a été préparé, l'état devient `PENDING_REBOOT` au lieu de `DONE`, et l'échange et la re-vérification finale ont lieu plus tard sous la commande `boot`.
 
 ## Fail-safe par construction
 
 Les garanties qui le rendent sûr à exécuter sans surveillance :
 
-- **Rien n'est marqué `DONE` sans un re-hachage concordant.** `DONE` n'est atteint qu'après que chaque fichier appliqué a été relu et son SHA-256 comparé au manifeste. Un fichier reboot échelonné force `PENDING_REBOOT`, jamais un `DONE` factice.
+- **Rien n'est marqué `DONE` sans un re-hachage concordant.** `DONE` n'est atteint qu'après que chaque fichier appliqué a été relu et son SHA-256 comparé au manifeste. Un fichier reboot préparé force `PENDING_REBOOT`, jamais un `DONE` factice.
 - **Rien n'est perdu.** Chaque fichier est sauvegardé vers `rollback/<version>/` avant d'être écrasé, et les trois dernières versions sont conservées. Si un apply échoue, les fichiers en direct sont revenus depuis la sauvegarde, et le module n'est jamais laissé appliqué à moitié en mentant à ce sujet. `apply_live` interrompt purement et simplement si l'étape de sauvegarde échoue, plutôt que d'écraser sans retour possible.
 - **Tout est atomique.** Le nouveau contenu atterrit via `rename`/`mv` par-dessus la cible, de sorte qu'un lecteur voit toujours soit l'ancien fichier soit le nouveau, jamais une écriture tronquée.
 - **Reprenable après une panne ou un kill.** Une panne, une coupure réseau ou un redémarrage à mi-chemin laisse un journal valide, et `resume` (ou `boot`) continue depuis la phase enregistrée. La conception suppose qu'elle sera interrompue.
@@ -95,6 +95,9 @@ Les garanties qui le rendent sûr à exécuter sans surveillance :
 - **Se dégrade proprement.** Un binaire manquant, un réseau coupé ou un disque plein produit une erreur claire sur stderr et `state:ERROR` dans le journal, sans corrompre le module.
 - **L'ancre de confiance est exclue (`ENGINE_VERSION` 5).** Le moteur ignore chaque chemin `vdlu/` dans un plan récupéré (ses propres `update.sh`, `vdlu-verify`, les binaires `verify/`, le keyring et la config), de sorte qu'un feed ne peut jamais échanger le vérificateur ou la clé de signature par le réseau. L'ancre ne change que par un re-flash signé complet. Voir [[Security and Trust Model]].
 - **Une mise à jour est différée pendant que le module est occupé.** Avec l'option `apply_busy_file` définie à un chemin absolu que le module hôte touche pendant ses propres opérations (par exemple une sauvegarde en cours), APPLY attend tant que ce chemin existe, de sorte que les fichiers ne sont jamais échangés en pleine opération. Les blobs sont déjà récupérés, donc le prochain trigger applique sans re-téléchargement.
+- **Un `.zip` en attente du redémarrage est respecté (`ENGINE_VERSION` 14).** Le gestionnaire met un `.zip` installé à la place du module au prochain démarrage, sans comparer les versions. S'il est identique au module en direct, il est supprimé, sinon il annulerait la mise à jour. S'il ne l'est pas, le run se termine en `DEFERRED` et la mise à jour se poursuit après le redémarrage.
+- **Revenir à un `.zip` plus ancien ne perd rien (`ENGINE_VERSION` 14).** Un fichier que seule la version plus récente possède est récupéré à nouveau à la prochaine mise à jour.
+- **Une installation allégée (lite) reste lite (`ENGINE_VERSION` 14).** Un `.zip` qui laisse volontairement des fichiers de côté les liste dans `vdlu/omit`. Une mise à jour saute ceux qui ne sont pas sur l'appareil et conserve l'`updateJson` installé.
 - **Plafonds de taille.** Un fichier est plafonné à **128 MiB** et le manifeste à **2 MiB**, imposés avant que l'un ou l'autre ne soit lu, dans `update.sh` comme dans `vdlu-verify` (anti decompression-bomb / anti-OOM).
 - **Un module en avance sur le feed n'est jamais rétabli (`ENGINE_VERSION` 7).** Le `versionCode` installé en direct, lu depuis le propre `module.prop` du module, sert de plancher à la version "from", donc un appareil mis à jour manuellement au-delà d'un feed obsolète est lu comme *en avance* : la garde de downgrade renvoie bénin, sans plan ni retour arrière. `boot` auto-répare aussi une installation existante : un plan persisté dont le target est sous la version installée, ou un journal obsolète avec `target <= 0` (`ENGINE_VERSION` 6), est effacé avant tout resume.
 
@@ -129,20 +132,20 @@ Tout l'état du moteur vit dans `$VDLU_DIR` (hors du répertoire du module), de 
 | Chemin | Rôle |
 |---|---|
 | `config` | paramètres clé=valeur (source, profile, channel, politique réseau, nouvel essai au boot) |
-| `current.json` | manifeste de la version active , c'est la base du diff. Absent signifie jamais mis à jour |
-| `target.json` | le manifeste épinglé de la transaction en cours. Sa présence marque une transaction active , il devient `current.json` sur `DONE` |
+| `current.json` | manifeste de la version active, c'est la base du diff. Absent signifie jamais mis à jour |
+| `target.json` | le manifeste épinglé de la transaction en cours. Sa présence marque une transaction active, il devient `current.json` sur `DONE` |
 | `plan.tsv` / `plan.del` | le plan fichier par fichier et la progression, et la liste des chemins à supprimer |
 | `journal.json` | progression pour la WebUI, réécrit à chaque changement d'état |
 | `blobs/<sha256>` | cache de contenu original vérifié et décompressé, vidé une fois la transaction terminée |
-| `rollback/<version>/<path>` | sauvegardes des fichiers écrasés , les trois dernières versions sont conservées |
+| `rollback/<version>/<path>` | sauvegardes des fichiers écrasés, les trois dernières versions sont conservées |
 | `staged/<path>.vdlu-new` | un fichier de classe reboot en attente de l'échange au démarrage |
 | `lock.d/` | le verrou mkdir |
-| `tools/<abi>/curl` | le curl statique récupéré et vérifié , persiste d'une mise à jour à l'autre |
+| `tools/<abi>/curl` | le curl statique récupéré et vérifié, persiste d'une mise à jour à l'autre |
 | `cancel` | une demande d'annulation |
 
 ## Voir aussi
 
-- [[Reboot Handling]] : comment le système de classes garde la plupart des mises à jour sans redémarrage, et comment un `.so` échelonné est échangé pré-zygote.
+- [[Reboot Handling]] : comment le système de classes garde la plupart des mises à jour sans redémarrage, et comment un `.so` préparé est échangé pré-zygote.
 - [[Security and Trust Model]] : les deux profils, la validation fail-closed et la chaîne ed25519 à clé brute.
 - [[Feed Format]] : le manifeste et les blobs adressés par contenu que le moteur consomme.
 - [[Architecture]] : comment le moteur, le producteur et la WebUI s'imbriquent.

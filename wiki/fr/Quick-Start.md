@@ -72,7 +72,7 @@ Copiez le moteur, le shim de vérification et le binaire vérificateur par ABI d
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh   <module>/vdlu/update.sh
 cp engine/vdlu-verify <module>/vdlu/vdlu-verify
-cp -r verify/<abi>    <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
 ```
 
 Ne livrez que les ABI que vous supportez. Votre `customize.sh` peut élaguer `verify/` jusqu'à
@@ -116,7 +116,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 ```
@@ -129,14 +130,14 @@ que le littéral `trusted` est traitée comme `hardened`, fail-closed. Voir
 ## 5. Brancher les déclencheurs
 
 **Au redémarrage** (`auto_on_reboot`) : appelez le moteur en pré-zygote depuis
-`post-fs-data.sh`, de sorte que les fichiers de classe reboot échelonnés (un `.so`, un overlay `/system`,
+`post-fs-data.sh`, de sorte que les fichiers de classe reboot préparés (un `.so`, un overlay `/system`,
 un `sepolicy.rule`) soient échangés sans redémarrage supplémentaire :
 
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -179,7 +180,7 @@ sur la machine de l'opérateur, jamais en CI :
 
 ```sh
 producer/vdlu-pack  <module>  ./out  <module> <versionCode> \
-                    --version-name v<versionCode> --channel stable \
+                    --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -197,7 +198,7 @@ l'appareil naît "à jour" et ne retélécharge pas sa propre version livrée. C
 toucher la clé de signature :
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 

@@ -69,7 +69,7 @@
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh      <module>/vdlu/update.sh
 cp engine/vdlu-verify    <module>/vdlu/vdlu-verify
-cp -r verify/<abi>       <module>/vdlu/verify/<abi>      # ABI ごとの ed25519-mini
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>      # ABI ごとの ed25519-mini
 ```
 
 サポートする ABI だけを出荷する。`customize.sh` はインストール時に `verify/` をデバイスの ABI に刈り込む
@@ -105,7 +105,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # 公開フィード: 署名必須、ダウングレードブロック
+# 公開フィード: 署名必須、ダウングレードブロック
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 # apply_busy_file=/data/adb/<modid>/.busy   # オプトイン: このパスが存在する間は APPLY を延期 (例: 実行中のバックアップ)
@@ -123,7 +124,7 @@ sha256 は依然としてチェックされる)。リテラルの `trusted` 以�
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -165,7 +166,7 @@ fi
 CI には置かない:
 
 ```sh
-producer/vdlu-pack  <module>  ./out  <module> <versionCode> --version-name v<versionCode> --channel stable \
+producer/vdlu-pack  <module>  ./out  <module> <versionCode> --channel stable \
                     [--prev ./prev/manifest.json]        # delete[] = prev 以降に消えたパス
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # ./out/{manifest.json,blobs/} を <source> に公開する
@@ -179,11 +180,13 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 できる:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 不在でも致命的ではない (デバイスは最初の更新で単に `0` から始まるだけである)。
+
+lite または ABI ごとの `.zip` も公開する場合は、省いているパスを 1 行に 1 つずつ書いた `vdlu/omit` をその `.zip` に追加する。そうすればフィード経由で更新しても lite のまま保たれる。[`INTERFACES.md`](INTERFACES.md) のセクション 3 を参照。
 
 ## 8. アンインストール時にクリーンアップする
 

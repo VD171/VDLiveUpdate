@@ -35,9 +35,11 @@ VDLiveUpdate (VDLU) 는 실행 중인 모듈에 flashless root 업데이트를 �
 
 ## 취약점 신고
 
+비공개로 보고한다. 보안 버그에 대해 공개 issue를 열지 않는다.
+
 - **Site:** https://vd171.ru
 - **Site:** https://vd.priv8.ru
-- **Issues:** https://github.com/VD171/VDLiveUpdate/issues
+- **Site:** https://vd171.github.io/VD-Modules/
 - **GitHub:** [@VD171](https://github.com/VD171)
 - **XDA-Developers:** [@VD171](https://xdaforums.com/m/vd171.4699873/)
 - **Telegram:** [@VD_Priv8](https://t.me/VD_Priv8)

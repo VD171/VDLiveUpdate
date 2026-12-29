@@ -46,7 +46,7 @@
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 Він пише дві речі у `<out_dir>`:
@@ -87,7 +87,7 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 ### Список `delete[]`
 
-Передайте `--prev <previous manifest.json>`, і `vdlu-pack` обчислить `delete[]`: шляхи, що існували в попередньому випуску, але зникли в цьому, тож пристрій видаляє їх, замість лишати сироти позаду. Виключені шляхи ніколи не видаються як видалення, навіть коли вони з'являються в попередньому маніфесті (точну семантику див. у [[Feed Format]]).
+Передайте `--prev <previous manifest.json>`, і `vdlu-pack` обчислить `delete[]`: шляхи, що існували в попередньому випуску, але зникли в цьому, тож пристрій видаляє їх, замість лишати сироти позаду. Файл, що став каталогом, каталог, що став файлом, і файл, що став посиланням, відхиляються, бо жоден пристрій не зміг би їх застосувати. Виключені шляхи ніколи не видаються як видалення, навіть коли вони з'являються в попередньому маніфесті (точну семантику див. у [[Feed Format]]).
 
 ---
 
@@ -103,7 +103,7 @@ vdlu-keygen <id> <out_dir>
 
 | Файл | Що це | Куди йде |
 |---|---|---|
-| `<id>.pem` | **Приватний** ключ підпису (mode `0600`) | Лишається на вашій машині випусків. Ніколи. |
+| `<id>.pem` | **Приватний** ключ підпису (mode `0600`) | Лишається на вашій машині випусків. І ніде більше. |
 | `<id>.pub` | Публічний ключ як PEM | Лише інструментарій на боці ПК |
 | `<id>.pub.raw` | Публічний ключ як **сирі 32 байти** | Відвантажується як запис keyring модуля на пристрої |
 
@@ -162,7 +162,7 @@ vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

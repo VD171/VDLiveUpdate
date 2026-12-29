@@ -46,7 +46,7 @@
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 تكتب شيئين في `<out_dir>`:
@@ -87,7 +87,7 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 ### قائمة `delete[]`
 
-مرّر `--prev <previous manifest.json>` فتحسب `vdlu-pack` قيمة `delete[]`: المسارات التي كانت موجودة في الإصدار السابق وغابت في هذا، كي يزيلها الجهاز بدل ترك يتامى خلفه. المسارات المستثناة لا تُخرَج أبدًا كحذوفات، حتى إن ظهرت في البيان السابق (انظر [[Feed Format]] للدلالة الدقيقة).
+مرّر `--prev <previous manifest.json>` فتحسب `vdlu-pack` قيمة `delete[]`: المسارات التي كانت موجودة في الإصدار السابق وغابت في هذا، كي يزيلها الجهاز بدل ترك يتامى خلفه. الملف الذي صار دليلًا، والدليل الذي صار ملفًا، والملف الذي صار رابطًا تُرفض كلها، لأن أي جهاز لا يستطيع تطبيقها. المسارات المستثناة لا تُخرَج أبدًا كحذوفات، حتى إن ظهرت في البيان السابق (انظر [[Feed Format]] للدلالة الدقيقة).
 
 ---
 
@@ -103,7 +103,7 @@ vdlu-keygen <id> <out_dir>
 
 | الملف | ما هو | إلى أين يذهب |
 |---|---|---|
-| `<id>.pem` | مفتاح التوقيع **الخاص** (الوضع `0600`) | يبقى على جهاز الإصدار لديك. أبدًا. |
+| `<id>.pem` | مفتاح التوقيع **الخاص** (الوضع `0600`) | يبقى على جهاز الإصدار لديك. ولا يوضع في أي مكان آخر أبدًا. |
 | `<id>.pub` | المفتاح العام بصيغة PEM | أدوات جانب الحاسوب فقط |
 | `<id>.pub.raw` | المفتاح العام بصيغة **32 بايت خام** | يُرسل كمُدخل keyring للوحدة على الجهاز |
 
@@ -162,7 +162,7 @@ vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

@@ -21,7 +21,7 @@
 #
 # Asserts, fail-closed:
 #   1. engine/update.sh ENGINE_VERSION == the "(current)" row in TRUST-MODEL.md
-#      == the top CHANGELOG.md entry.
+#      == the top CHANGELOG.md entry == ENGINE in webui/vdlu.js.
 #   2. Every `cfg <key>` the engine reads is documented in docs/INTERFACES.md §5.
 #
 # No drift -> "OK" + exit 0. Any drift -> the mismatch on stderr + exit 1.
@@ -57,6 +57,8 @@ if [ "$fail" = 0 ] && { [ "$ev" != "$sv" ] || [ "$ev" != "$cv" ]; }; then
 	echo "DRIFT: ENGINE_VERSION mismatch, engine=$ev TRUST-MODEL.md=$sv CHANGELOG.md=$cv" >&2
 	fail=1
 fi
+wv=$(sed -n 's/^ *var ENGINE = \([0-9]*\).*/\1/p' "$here/webui/vdlu.js" 2>/dev/null)
+[ "$wv" = "$ev" ] || { echo "DRIFT: webui/vdlu.js has ENGINE = ${wv:-none}, the engine is $ev" >&2; fail=1; }
 [ "$fail" = 0 ] && echo "version: ENGINE_VERSION=$ev (engine == TRUST-MODEL.md == CHANGELOG.md)"
 
 # 2. every cfg <key> the engine reads is documented in INTERFACES.md §5 ------

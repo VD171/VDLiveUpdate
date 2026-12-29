@@ -66,8 +66,8 @@ tolkar JSON med en gron-liknande utplattare skriven i `awk`. Se [[Engine]].
 ## Krävs openssl på enheten?
 
 Nej. `openssl` används bara på PC-/releasesidan (`vdlu-keygen`, `vdlu-sign`).
-På enheten använder signaturverifiering den slimmade inbäddade `ed25519-mini`-
-binären, som läser en RÅ 32-byte publik nyckel. Se [[Producer]] och
+På enheten använder signaturverifiering den slimmade inbäddade
+`ed25519-mini`-binären, som läser en RÅ 32-byte publik nyckel. Se [[Producer]] och
 [[Security and Trust Model]].
 
 ## Hur roterar jag signeringsnyckeln?
@@ -76,7 +76,7 @@ Generera ett nytt nyckelpar med `vdlu-keygen`, lägg till den nya RÅA 32-byte p
 enhetens nyckelring vid sidan av den föregående, och börja signera med det nya
 `key_id`. Enheten väljer `<keyring>/<key_id>.pub` efter manifestets `key_id`,
 så ingen motorändring behövs. Att leverera både den aktuella och föregående publika nyckeln
-betyder att en roterad nyckel aldrig tegelstenar äldre installationer. Eftersom en rotation lämnar mer än en nyckel i nyckelringen måste du också nåla fast vilken nyckel som får signera en moduluppdatering: sätt `key_id`-konfigurationen (kommaseparerad under rotationsfönstret). En nyckelring med en enda nyckel nålar fast automatiskt och behöver ingen konfiguration. Se [[Security and Trust Model]].
+betyder att en roterad nyckel aldrig gör äldre installationer obrukbara. Eftersom en rotation lämnar mer än en nyckel i nyckelringen måste du också nåla fast vilken nyckel som får signera en moduluppdatering: sätt `key_id`-konfigurationen (kommaseparerad under rotationsfönstret). En nyckelring med en enda nyckel nålar fast automatiskt och behöver ingen konfiguration. Se [[Security and Trust Model]].
 
 ## hardened vs trusted: vilken använder jag?
 
@@ -95,7 +95,7 @@ manifestet förkastas. Tre misslyckanden på samma blob avbryter fetch-fasen med
 inget tillämpat. Vid vilket hårt fel som helst registrerar journalen `ERROR` och modulen
 lämnas intakt. Se [[Engine]].
 
-## Kan en uppdatering ta bort mina filer eller tegelstena enheten?
+## Kan en uppdatering ta bort mina filer eller göra enheten obrukbar?
 
 Risken är innesluten genom design. Överskrivna och borttagna filer säkerhetskopieras först
 till `rollback/<version>/`, och `apply` avbryter i stället för att skriva över utan en
@@ -114,8 +114,8 @@ KernelSU, APatch och Magisk lika. Det använder root-hanterarens WebUI-brygga
 
 ## Hur stort är fotavtrycket på enheten?
 
-Litet. Motorn är skript. De enda binärerna är per-ABI-`ed25519-mini`-
-verifieraren (pytteliten) och, för en `https`-källa, en statisk `curl` (~1MB) som
+Litet. Motorn är skript. De enda binärerna är
+per-ABI-`ed25519-mini`-verifieraren (pytteliten) och, för en `https`-källa, en statisk `curl` (~1.5MB) som
 hämtas en gång och cachas. En modul som redan paketerar sin egen `curl` återanvänder den
-och lägger till ingen nedladdning alls. Tier-2-blob-cachen håller verifierat innehåll plus
-de senaste 3 rollback-versionerna. Se [[Engine]] och [[Architecture]].
+och lägger till ingen nedladdning alls. Tier-2-blob-cachen töms när en uppdatering
+är klar, och säkerhetskopiorna av de senaste 3 versionerna finns kvar. Se [[Engine]] och [[Architecture]].

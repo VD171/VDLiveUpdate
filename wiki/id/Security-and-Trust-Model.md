@@ -44,7 +44,8 @@ diharapkan untuk **re-vendor** guna mengambil sebuah perbaikan, bukan di-back-pa
 
 | ENGINE_VERSION | status |
 |---|---|
-| 13 (saat ini) | didukung: setiap `run`/`resume` berakhir pada status akhir jurnal (`ERROR` beserta alasannya, `DONE`, atau `DEFERRED`), permintaan pembatalan kedaluwarsa bersama transaksinya sendiri, dan perlindungan versi sama serta downgrade tetap berlaku tanpa `current.json` |
+| 14 (saat ini) | didukung: file yang dibawa versi lebih baru dipasang lagi setelah kembali ke `.zip` yang lebih lama, `.zip` yang menunggu reboot dihormati dan yang sudah live tidak dapat membatalkan pembaruan, disk penuh atau listrik padam tidak menghilangkan pembaruan yang tertunda maupun meninggalkan file terpotong, `delete[]` tidak pernah menghapus direktori, dan instalasi lite tetap lite (`vdlu/omit`) |
+| 13 | digantikan: setiap `run`/`resume` berakhir pada status akhir jurnal (`ERROR` beserta alasannya, `DONE`, atau `DEFERRED`), permintaan pembatalan kedaluwarsa bersama transaksinya sendiri, dan perlindungan versi sama serta downgrade tetap berlaku tanpa `current.json` |
 | 12 | digantikan: `run` atau `boot` yang tidak punya apa pun untuk diterapkan tidak lagi meninggalkan jurnal di `DIFFING`, dan lock yang sedang diambil proses lain tidak pernah dianggap usang |
 | 11 | digantikan: sebuah feed yang `version`-nya sama dengan `versionCode` yang terpasang tidak pernah diterapkan ulang di atas pohon live (`validate_meta` mengembalikan terkini, untuk kedua profile trusted dan hardened), sehingga feed berversi sama tidak dapat me-rehash dan menimpa perubahan di perangkat, rilis bersifat tidak dapat diubah dan selalu menaikkan versionCode, sehingga feed berversi sama tidak pernah merupakan pembaruan maju yang sah |
 | 10 | digantikan: `clear_stale_journal` kini juga berjalan di awal run/resume (bukan hanya saat boot), sehingga modul yang di-reflash ke `versionCode` lebih tinggi tidak melanjutkan plan downgrade usang sebelum reboot (menutup jendela revert mendahului feed sebelum reboot) |
@@ -74,7 +75,7 @@ Sebuah manifest diterima hanya jika **semua** hal ini berlaku untuk **setiap** e
 | `size` | digit saja, dan `<=` plafon ukuran engine | membatasi download dan dekompresi |
 | `class` | persis `live`, `soft` atau `reboot` | class memutuskan apakah file diterapkan live atau di-stage untuk reboot |
 | `enc` | persis `raw` atau `gz` | encoding memutuskan apakah blob di-gunzip |
-| entri `delete[]` | aturan path yang sama seperti di atas | entri `delete[]` menggerakkan sebuah penghapusan; `..` yang tidak diperiksa akan menjadi `rm` di luar tree |
+| entri `delete[]` | aturan path yang sama seperti di atas | entri `delete[]` menggerakkan sebuah penghapusan, `..` yang tidak diperiksa akan menjadi `rm` di luar tree |
 
 Karena ini berjalan lebih dulu, manifest yang diracuni tidak pernah dapat menulis di luar modul, tidak pernah menghapus di luar modul, dan tidak pernah menyuntikkan token non-hex ke dalam command line.
 
@@ -147,7 +148,7 @@ Verifikasi di perangkat memakai **ed25519-mini**, pemeriksa verify-only mungil y
 
 - Entri keyring adalah **raw 32-byte public key**, disimpan sebagai `keyring/<key_id>.pub`. (PEM public key adalah artifact sisi PC saja. Menyalin PEM ke keyring perangkat merusak verifikasi, karena verifier mengharapkan tepat 32 raw byte.)
 - `vdlu-verify <manifest.json> <keyring_dir>` merekonstruksi bentuk kanonik (teks manifest dengan field `sig` dihilangkan, compact, key terurut), meng-hash-nya ke message hex 64-karakter yang dicakup signature, mendekode signature base64, memeriksa ia 64 byte, dan menanyakan `ed25519-mini <pub32> <msg> <sig64>` untuk sebuah verdict. rc 0 = valid, selain itu = tolak.
-- Biner bersifat static per ABI (arm64-v8a, armeabi-v7a, x86, x86_64), dengan sebuah `PROVENANCE.json` yang memaku source TweetNaCl persis, hash wrapper dan build flag, sehingga hal yang berjalan sebagai root dapat diaudit.
+- Ada satu biner per ABI (arm64-v8a, armeabi-v7a, x86, x86_64), yang hanya di-link ke bionic, dengan sebuah `PROVENANCE.json` yang memaku source TweetNaCl persis, hash wrapper dan build flag, sehingga hal yang berjalan sebagai root dapat diaudit.
 - `key_id` dari manifest itu sendiri disanitasi (tanpa `/`, tanpa `..`, tanpa quote) sebelum ia dipakai untuk memilih file keyring, sehingga ia tidak dapat melarikan diri dari direktori keyring.
 
 ### Keyring bersifat flash-only, verify-not-copy, stabil

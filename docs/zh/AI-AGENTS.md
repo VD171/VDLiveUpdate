@@ -54,11 +54,11 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 | `check` | 针对 feed 的只读 DIFF，不改变任何东西 | `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`，或当设备领先于 feed 时为 `{"update":false,"ahead":true,"from":N,"to":M}`（降级被阻止，良性，rc 0） |
 | `run` | 完整 LIVE 循环 DIFF -> FETCH -> APPLY -> COMMIT，应用 LIVE 文件并编排 REBOOT-hard，尊重 `cancel` | 进度在 `journal.json` 中 |
 | `resume` | 从当前阶段恢复待处理事务，幂等，绝不替换 `.so` | 更新后的 `journal.json` |
-| `boot` | pre-zygote 模式，`resume` 加上已编排 `.so` 的替换，将 `PENDING_REBOOT` 收尾为 `DONE` | 更新后的 `journal.json` |
+| `boot` | pre-zygote 模式，`resume` 加上已暂存 `.so` 的替换，将 `PENDING_REBOOT` 收尾为 `DONE` | 更新后的 `journal.json` |
 | `status` | 只读快照，不改变任何东西 | `journal.json`，或当没有事务活动时为 `{"state":"idle"}` |
 | `cancel` | 请求停止，进行中的 `run` 在下一个安全点停下 | 创建 `$VDLU_DIR/cancel` |
 
-一次无界面更新是用 `check` 看是否有待处理，用 `run` 应用一切可以上线的内容，然后在下次开机时用 `boot` 替换任何已编排的 `.so`（或用 `resume` 重试被推迟的下载）。每个动词都可安全地再次调用，循环中途崩溃或掉网会留下一个可恢复的 journal，绝不会留下半应用的模块。
+一次无界面更新是用 `check` 看是否有待处理，用 `run` 应用一切可以上线的内容，然后在下次开机时用 `boot` 替换任何已暂存的 `.so`（或用 `resume` 重试被推迟的下载）。每个动词都可安全地再次调用，循环中途崩溃或掉网会留下一个可恢复的 journal，绝不会留下半应用的模块。
 
 ## 状态 JSON
 
@@ -75,7 +75,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 ```
 
 - `state` 按固定顺序移动：`DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`。
-- `DONE` 只有在对一切重新哈希都匹配后才达到。一个已编排的 REBOOT-hard 文件产生 `PENDING_REBOOT`，绝不是假的 `DONE`，运行 `boot` 来完成它。
+- `DONE` 只有在对一切重新哈希都匹配后才达到。一个已暂存的 REBOOT-hard 文件产生 `PENDING_REBOOT`，绝不是假的 `DONE`，运行 `boot` 来完成它。
 - `DEFERRED` 表示 `net_policy` 阻止了下载，是一个良性且可恢复的状态而非错误，计划持续存在，下一次 `check`/`boot` 继续。
 - `ERROR` 在 `error` 中携带原因，已应用的 LIVE 文件从 `rollback/` 回退，模块绝不会被留在半应用状态。
 - `cancelled:true` 带 `error:null` 是一次干净的停止，journal 仍可恢复。

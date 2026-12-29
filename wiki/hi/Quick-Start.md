@@ -72,7 +72,7 @@ engine, verify shim और per-ABI verifier binary को
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh   <module>/vdlu/update.sh
 cp engine/vdlu-verify <module>/vdlu/vdlu-verify
-cp -r verify/<abi>    <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
 ```
 
 सिर्फ वही ABIs भेजें जिन्हें आप support करते हैं। आपका `customize.sh` install time पर `verify/` को
@@ -116,7 +116,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 ```
@@ -128,7 +129,7 @@ best-effort है, पर हर blob का sha256 फिर भी जाँ�
 
 ## 5. triggers wire करें
 
-**On reboot** (`auto_on_reboot`): engine को pre-zygote
+**रीबूट पर** (`auto_on_reboot`): engine को pre-zygote
 `post-fs-data.sh` से call करें, ताकि staged reboot-class files (एक `.so`, एक `/system` overlay,
 एक `sepolicy.rule`) बिना किसी अतिरिक्त reboot के swap हो जाएँ:
 
@@ -136,7 +137,7 @@ best-effort है, पर हर blob का sha256 फिर भी जाँ�
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -151,7 +152,7 @@ if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/n
 fi
 ```
 
-**On WebUI open** (`auto_on_webui_open`): अपने
+**WebUI खुलने पर** (`auto_on_webui_open`): अपने
 `webroot/index.html` में drop-in Updates panel wire करें:
 
 ```html
@@ -179,7 +180,7 @@ key को operator machine पर रखें, कभी CI में नह�
 
 ```sh
 producer/vdlu-pack  <module>  ./out  <module> <versionCode> \
-                    --version-name v<versionCode> --channel stable \
+                    --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -197,7 +198,7 @@ device जन्म से "current" हो और अपने खुद के
 बिना बना सकता है:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 

@@ -46,7 +46,7 @@
   <a href="docs/TRUST-MODEL.md">Trust model</a>
 </p>
 
-**VDLU** är en flashlös, inkrementell självuppdateringsmotor för **KernelSU / APatch / Magisk**-moduler. En installerad modul uppdaterar sig själv genom att bara hämta **de filer som har ändrats** (innehållsadresserade blobbar + ett signerat manifest), tillämpar de live-tillämpbara **utan en omstart**, och köar och flaggar de få som verkligen kräver en (en `.so`, ett `/system`-overlay, en `sepolicy.rule`). Ingen root-hanterare, ingen ny nedladdning av hela `.zip`-filen, ingen omstart utom för de köade filerna.
+**VDLU** är en flashlös, inkrementell självuppdateringsmotor för **KernelSU / APatch / Magisk**-moduler. En installerad modul uppdaterar sig själv genom att bara hämta **de filer som har ändrats** (innehållsadresserade blobbar + ett signerat manifest), tillämpar de live-tillämpbara **utan en omstart**, och förbereder och flaggar de få som verkligen kräver en (en `.so`, ett `/system`-overlay, en `sepolicy.rule`). Ingen root-hanterare, ingen ny nedladdning av hela `.zip`-filen, ingen omstart utom för de förberedda filerna.
 
 Den är utformad för att **vendoriseras** in i en modul (släppas in i `<module>/vdlu/`), inte köras som en egen modul.
 
@@ -67,14 +67,14 @@ En vanlig moduluppdatering levererar hela `.zip`-filen igen. För en stor modul 
 
 ## Anamma den i din modul
 
-Vendorisera `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` i `<module>/vdlu/`, bädda in din **råa 32-byte publika nyckel** som `vdlu/keyring/<id>.pub`, lägg till en `config` (profil + källa), koppla in triggrarna (`post-fs-data.sh` pre-zygote för automatisk uppdatering vid start, en trigger när WebUI öppnas), och lägg till `vdlu-pack` + `vdlu-sign` i din release. Se [`docs/QUICKSTART.md`](docs/QUICKSTART.md) för en genomarbetad mall.
+Vendorisera `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` i `<module>/vdlu/`, bädda in din **råa 32-byte publika nyckel** som `vdlu/keyring/<id>.pub`, lägg till en `config` (profil + källa), koppla in triggrarna (`post-fs-data.sh` pre-zygote för automatisk uppdatering vid start, en trigger när WebUI öppnas), och lägg till `vdlu-pack` + `vdlu-sign` i din release. Se [`docs/QUICKSTART.md`](docs/sv/QUICKSTART.md) för en genomarbetad mall.
 
 ## Säkerhet
 
 - **Varje manifestfält är fientlig indata.** `validate_plan()` avvisar hela manifestet fail-closed vid en absolut eller `..`-sökväg, en `sha256` som inte är 64 hex-tecken, eller ett ogiltigt mode / class / encoding, **innan** någon hämtning eller tillämpning.
 - Den **privata signeringsnyckeln rör aldrig CI eller en enhet**, endast den råa publika nyckeln bäddas in, och verifiering använder `ed25519-mini`, inte `openssl`.
 - `hardened` är fail-closed genom inversion: allt annat än det bokstavliga `trusted` behandlas som `hardened`, så ett korrupt profilvärde kan aldrig tyst acceptera ett osignerat manifest.
-- Omstartsklassade filer (`.so`, `/system`-overlay, `sepolicy.rule`) **köas, skrivs aldrig över en levande inod**, allt annat tillämpas live. En misslyckad tillämpning avbryter i stället för att skriva över utan en säkerhetskopia.
+- Omstartsklassade filer (`.so`, `/system`-overlay, `sepolicy.rule`) **förbereds, skrivs aldrig över en levande inod**, allt annat tillämpas live. En misslyckad tillämpning avbryter i stället för att skriva över utan en säkerhetskopia.
 
 ## Bygga / testa
 
@@ -82,7 +82,7 @@ Det är skript, inget att kompilera. Ände till ände (producent + motor tillsam
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## AI-agenter
 
-Motorn styrs helt från skalet (`sh engine/update.sh <check|run|resume|boot|status|cancel>` skriver ut en maskinläsbar status), så en AI-agent kan kontrollera, tillämpa och återuppta en uppdatering utan gränssnitt. Fogkontraktet mellan komponenterna finns i [`docs/INTERFACES.md`](docs/INTERFACES.md), och patchar från AI håller samma granskningsnivå som alla andra.
+Motorn styrs helt från skalet (`sh engine/update.sh <check|run|resume|boot|status|cancel>` skriver ut en maskinläsbar status), så en AI-agent kan kontrollera, tillämpa och återuppta en uppdatering utan gränssnitt. Fogkontraktet mellan komponenterna finns i [`docs/INTERFACES.md`](docs/sv/INTERFACES.md), och patchar från AI håller samma granskningsnivå som alla andra.
 
 ## Dokumentation
 
-- [`INTERFACES.md`](docs/INTERFACES.md): sömkontraktet mellan komponenterna (konvergensens lag, behandla det som oföränderligt).
-- [`ENGINE.md`](docs/ENGINE.md): motorn på enhetssidan (`update.sh`): den återupptagbara transaktionen DIFF -> FETCH -> APPLY -> COMMIT.
-- [`PRODUCER.md`](docs/PRODUCER.md): PC-/releasesidan: bygga och signera det innehållsadresserade flödet (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): den inbäddningsbara Updates-panelwidgeten (förloppstoast, avbryt, omstartsbanner).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): en steg-för-steg-guide för anammande och kopplingssnuttar.
+- [`INTERFACES.md`](docs/sv/INTERFACES.md): sömkontraktet mellan komponenterna (konvergensens lag, behandla det som oföränderligt).
+- [`ENGINE.md`](docs/sv/ENGINE.md): motorn på enhetssidan (`update.sh`): den återupptagbara transaktionen DIFF -> FETCH -> APPLY -> COMMIT.
+- [`PRODUCER.md`](docs/sv/PRODUCER.md): PC-/releasesidan: bygga och signera det innehållsadresserade flödet (`vdlu-pack`, `vdlu-sign`).
+- [`WEBUI.md`](docs/sv/WEBUI.md): den inbäddningsbara Updates-panelwidgeten (förloppstoast, avbryt, omstartsbanner).
+- [`docs/QUICKSTART.md`](docs/sv/QUICKSTART.md): en steg-för-steg-guide för anammande och kopplingssnuttar.
 
 ## Se även
 

@@ -48,7 +48,8 @@ worden teruggepatcht.
 
 | ENGINE_VERSION | status |
 |---|---|
-| 13 (huidig) | ondersteund: elke `run`/`resume` eindigt in een eindtoestand van het journal (`ERROR` met de reden, `DONE` of `DEFERRED`), een annuleringsverzoek vervalt samen met zijn eigen transactie, en de bescherming tegen dezelfde versie en downgrades geldt ook zonder `current.json` |
+| 14 (huidig) | ondersteund: een bestand dat een nieuwere versie meebracht wordt opnieuw geïnstalleerd na de terugkeer naar een oudere `.zip`, een `.zip` die op de herstart wacht wordt gerespecteerd en een die al actief is kan geen update ongedaan maken, een volle schijf of een stroomuitval kan geen wachtende update verliezen en geen afgekapt bestand achterlaten, `delete[]` verwijdert nooit een map, en een uitgeklede installatie (lite) blijft lite (`vdlu/omit`) |
+| 13 | vervangen: elke `run`/`resume` eindigt in een eindtoestand van het journal (`ERROR` met de reden, `DONE` of `DEFERRED`), een annuleringsverzoek vervalt samen met zijn eigen transactie, en de bescherming tegen dezelfde versie en downgrades geldt ook zonder `current.json` |
 | 12 | vervangen: een `run` of `boot` zonder iets om toe te passen laat het journal niet meer in `DIFFING` staan, en een lock die een ander proces net aan het nemen is wordt nooit voor een verouderde aangezien |
 | 11 | vervangen: een feed waarvan de `version` gelijk is aan de geïnstalleerde `versionCode` wordt nooit opnieuw toegepast over de live boom (`validate_meta` geeft bijgewerkt terug, voor zowel het trusted- als het hardened-profile), zodat een feed met dezelfde versie een wijziging op het toestel niet opnieuw kan hashen en overschrijven, releases zijn onveranderlijk en verhogen altijd de versionCode, zodat een feed met dezelfde versie nooit een legitieme voorwaartse update is |
 | 10 | vervangen: `clear_stale_journal` draait nu ook aan het begin van run/resume (niet alleen bij boot), zodat een naar een hogere `versionCode` geherflashte module vóór een herstart geen verouderd downgrade-plan hervat (sluit het venster van terugdraaien vóór de feed vóór de herstart) |
@@ -79,8 +80,8 @@ die het probleem reproduceert. Fixes worden geleverd als een nieuwe `ENGINE_VERS
 
 - **Losgekoppelde ed25519-handtekeningen.** De producer tekent het canonieke manifest op de
   PC (openssl), het toestel verifieert met de ingebedde `ed25519-mini`, **geen openssl op
-  het toestel**. Het getekende bericht is de sha256-hex van het manifest zonder zijn `sig`-
-  veld (sleutels gesorteerd, compact, UTF-8), zodat signeren en verifiëren dezelfde bytes
+  het toestel**. Het getekende bericht is de sha256-hex van het manifest zonder zijn
+  `sig`-veld (sleutels gesorteerd, compact, UTF-8), zodat signeren en verifiëren dezelfde bytes
   afleiden op twee runtimes zonder een JSON-bibliotheek op het toestel.
 - **Keyring = RAW 32-byte pubkeys**, alleen-flash. De keyring van het toestel levert
   `<key_id>.pub` als de raw 32-byte sleutel (nooit de PEM), `vdlu-pack` **sluit** de keyring
@@ -90,7 +91,7 @@ die het probleem reproduceert. Fixes worden geleverd als een nieuwe `ENGINE_VERS
   uitsluiting hierboven **negeert** de engine op het toestel elk `vdlu/`-pad (`update.sh`, `vdlu-verify`,
   `verify/*`, `keyring/*`, config) in een opgehaald plan. Het haalt ze nooit op, past ze nooit toe en
   verwijdert ze nooit, zelfs als een feed ze meedraagt. Een gepubliceerde feed levert de hele moduleboom mee,
-  `vdlu/` inbegrepen, dus de engine laat die paden stil vallen in plaats van het manifest te weigeren: de module
+  `vdlu/` inbegrepen, dus de engine negeert die paden stilzwijgend in plaats van het manifest te weigeren: de module
   wordt nog steeds geüpdatet, en het vertrouwensanker verandert alleen door een volledige getekende re-flash. Een
   enkele gelekte signeersleutel kan de verifier of de signeersleutel niet langer over de draad omwisselen en root
   laten voortbestaan.
@@ -101,7 +102,7 @@ die het probleem reproduceert. Fixes worden geleverd als een nieuwe `ENGINE_VERS
   in **beide** profiles, en spiegelt het de opgeloste set naar `vdlu-verify` via
   `VDLU_KEYID_ALLOW`. Dit sluit een bypass waar een gelekte sleutel van lager vertrouwen anders
   een volledige flashless root-update zou kunnen tekenen. Standaardveilig wanneer `key_id` niet
-  is ingesteld: een keyring met **één sleutel** pint zich automatisch vast op die ene sleutel;
+  is ingesteld: een keyring met **één sleutel** pint zich automatisch vast op die ene sleutel,
   een keyring met **meerdere sleutels** wordt geweigerd tot `key_id` is vastgepind
   (kommagescheiden voor rotatie).
 - **De vertrouwenswortel van de fingerprint-feed is een afzonderlijk, vastgepind pad** met zijn
@@ -123,7 +124,7 @@ die het probleem reproduceert. Fixes worden geleverd als een nieuwe `ENGINE_VERS
   Symlinks in de boom worden door de producer overgeslagen (lekken nooit inhoud van erbuiten).
 - **Twee profiles, fail-closed door inversie.** `trusted` (privé, SSH-gestagede bron) is de
   **enige** opt-in naar best-effort-verify, **elke** andere waarde (inclusief een typefout, een
-  afsluitende spatie/CR, of een ander lettergeval) wordt behandeld als `hardened`, waar een
+  afsluitende spatie/CR, of ander hoofdlettergebruik) wordt behandeld als `hardened`, waar een
   geldige handtekening **verplicht** is en een mislukking afbreekt. De `sha256` van elke blob
   wordt in beide profiles gecontroleerd.
 - **Handtekening + hash vóór elke tool-exec.** De opgehaalde statische `curl` draait als root,
@@ -132,15 +133,15 @@ die het probleem reproduceert. Fixes worden geleverd als een nieuwe `ENGINE_VERS
   Sig+hash vóór exec sluit de RCE.
 - **Hervatbare, pin-veilige transactie.** Het lopende manifest wordt vastgepind in
   `target.json`, een crash, netwerkverlies, of reboot hervat vanuit het journal zonder het plan
-  opnieuw te beslissen. Downgrade is geblokkeerd (monotone `version`), het getekende `module`-
-  veld moet gelijk zijn aan `MODID`, en `delete[]` draait alleen bij `finalize_done` (een
+  opnieuw te beslissen. Downgrade is geblokkeerd (monotone `version`), het getekende
+  `module`-veld moet gelijk zijn aan `MODID`, en `delete[]` draait alleen bij `finalize_done` (een
   `PENDING_REBOOT` verwijdert niets). Niets is ooit "klaar" zonder een volledige her-hash, niets
   wordt overschreven zonder eerst een `rollback/<v>/`-backup.
 
 ## Hardening (verdediging in de diepte)
 
-- **Groottelimieten.** Het manifest, het tools-manifest, en het curl-loze `wget`/`head -c`-
-  downloadpad zijn allemaal begrensd voordat ze worden gelezen (anti-OOM / anti-flood). Een blob
+- **Groottelimieten.** Het manifest, het tools-manifest, en het curl-loze
+  `wget`/`head -c`-downloadpad zijn allemaal begrensd voordat ze worden gelezen (anti-OOM / anti-flood). Een blob
   faalt zijn fase na 3 pogingen. De plafonds zijn **128 MiB per bestand** (`MAX_FILE_BYTES`) en **2 MiB voor
   het manifest** (`MAX_MANIFEST_BYTES`), afgedwongen in `update.sh` en gespiegeld in `vdlu-verify`.
 - **Lock bij check-tijd.** `check` neemt de mkdir-lock voordat het zijn work-dir herbouwt, zodat

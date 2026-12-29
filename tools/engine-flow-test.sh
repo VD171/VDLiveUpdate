@@ -236,6 +236,15 @@ n=0; r=0; while [ "$r" -lt 12 ]; do r=$((r + 1))
 	for k in 1 2 3; do (VDLU_DIR=$V MODULE_DIR=$M MODID=m $run_sh "$M/vdlu/update.sh" run >"$W/o$k" 2>"$W/e$k"; echo $? >"$W/rc$k") & done; wait
 	[ "$(state)/$(cat "$M/a.txt")/$(there "$V/lock.d")/$(ls -d "$V"/lock.d.stale.* 2>/dev/null | wc -l | tr -d ' ')" = "DONE/new/no/0" ] && n=$((n + 1))
 done; ck "lock: three runs racing for a dead holder's lock, every round ends applied and unlocked" "$n" 12
+# a stale lock is taken where it stands: `taken` inside it lets one caller in
+setup 1 2; mkdir -p "$V/lock.d/taken.$(cat /proc/sys/kernel/random/boot_id)"; echo "$other" >"$V/lock.d/pid"; run run
+ck "lock: one being taken over by another caller is busy" "$(grep -c busy "$W/err")/$(cat "$M/a.txt")/$(cat "$V/lock.d/pid")" "1/old/$other"
+touch -d "@$(( $(date +%s) - 600 ))" "$V/lock.d/taken.$(cat /proc/sys/kernel/random/boot_id)"; run run
+ck "lock: a takeover cut short is finished by the next run" "$(state)/$(cat "$M/a.txt")/$(there "$V/lock.d")" DONE/new/no
+setup 1 2; mkdir "$V/lock.d"; echo $$ >"$V/lock.d/pid"; echo earlier-boot >"$V/lock.d/boot"; run run
+ck "lock: from an earlier boot, its pid now another process" "$(state)/$(there "$V/lock.d")" DONE/no
+setup 1 2; mkdir "$V/lock.d"; run run; ck "lock: no pid yet, somebody is taking it" "$(grep -c busy "$W/err")/$(cat "$M/a.txt")" 1/old
+touch -d "@$(( $(date +%s) - 600 ))" "$V/lock.d"; run run; ck "lock: no pid and old, taken" "$(state)/$(there "$V/lock.d")" DONE/no
 
 # the boot log is appended to by the hook on every boot
 setup 2 2; head -c 200000 /dev/zero | tr '\000' 'x' >"$V/boot.log"; echo last-line >>"$V/boot.log"

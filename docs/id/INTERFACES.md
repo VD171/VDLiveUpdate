@@ -29,7 +29,7 @@
 
 # VDLU: Kontrak antarmuka (sambungan antar komponen)
 
-**Hukum konvergensi:** setiap komponen menyesuaikan diri dengan file ini. Bagian-bagian dari 4 agen harus **cocok
+**Hukum konvergensi:** setiap komponen menyesuaikan diri dengan file ini. Bagian-bagian harus **cocok
 satu sama lain**. Tanda tangan CLI, nama file, dan kunci JSON di bawah ini bersifat **immutable** (sebuah perubahan berarti
 menyelaraskannya di sini terlebih dahulu).
 
@@ -54,6 +54,7 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   staged/<path>.vdlu-new      # REBOOT-hard awaiting swap at boot
   target.json          # PINNED manifest of the in-flight transaction (presence = active transaction; becomes current.json on DONE)
   plan.tsv  plan.del   # engine's internal plan (progress); the WebUI IGNORES it (reads only journal/config/current)
+  prop.kept            # published + installed hash of module.prop, when vdlu/omit keeps its updateJson
   target.bak  plan.settled  repair   # target copy, 'live files verified' mark, version to finish after both copies are lost
 ```
 `cancelled:true` di journal = engine berhenti karena pembatalan (state non-terminal yang dapat dilanjutkan, `error`
@@ -64,11 +65,11 @@ Engine di-vendor dalam modul: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$
 
 ## 2. CLI engine (komponen ENGINE)
 
-`sh update.sh <cmd>` mengembalikan rc 0 = ok, !=0 = error (stderr berisi alasannya):
+`sh update.sh <cmd>` mengembalikan rc 0 = ok, !=0 = error (stderr berisi alasannya). `check` selalu mengembalikan 0, dan check yang tidak dapat dilakukan mencetak `{"ok":false,"error":"busy|offline|check_failed"}`:
 
 | cmd | melakukan |
 |---|---|
-| `check` | DIFF: mengunduh manifest, membandingkan, mencetak JSON 1 baris `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, tidak mengubah apa pun. Perangkat LEBIH MAJU dari feed (downgrade diblokir) = state BENIGN: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (tidak pernah "check failed"). rc do_diff: 2 fetch/parse, 3 verify/meta, 4 ahead |
+| `check` | DIFF: mengunduh manifest, membandingkan, mencetak JSON 1 baris `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, tidak mengubah apa pun. Perangkat LEBIH MAJU dari feed (downgrade diblokir) = state BENIGN: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (tidak pernah "check failed"). rc do_diff: 2 fetch/parse, 3 verify/meta, 4 ahead, 5 versi sama, 6 plan tidak tertulis, 7 versi terpasang tidak terbaca |
 | `run` | siklus penuh: DIFF->FETCH->APPLY->COMMIT, menghormati `cancel`, menulis progres ke `journal.json`, menerapkan LIVE, men-stage REBOOT-hard |
 | `resume` | melanjutkan transaksi `journal.json` dari fase saat ini (idempoten) |
 | `boot` | mode pre-zygote: `resume` + melakukan SWAP dari `staged/*.vdlu-new` (menerapkan `.so`), menutup `PENDING_REBOOT`->`DONE` |
@@ -97,6 +98,8 @@ Sumber blob/manifest: `source` dari config. `<source>` + `/manifest.json`, `/blo
 - **Pengurangan plan per-ABI (sisi-engine, VDLU#3):** feed dikemas dari zip universal-full (keempat ABI, `arm64-v8a`/`armeabi-v7a`/`x86`/`x86_64`), tetapi `customize.sh` memangkas setiap instalasi hingga hanya tersisa SATU ABI yang dipakai perangkat. Engine mendeteksi satu ABI di perangkat itu (yang memiliki `bin/<abi>`, `vdlu/verify/<abi>`, `verify/<abi>`, `lib/<abi>`, atau `zygisk/<abi>.so` di bawah `MODULE_DIR`, jika tidak ada maka `getprop ro.product.cpu.abi`) dan MEMBUANG dari plan setiap path yang memuat segmen ABI dikenal yang BUKAN milik perangkat, sehingga instalasi yang sudah dipangkas per-ABI tidak didorong kembali ke pohon universal-full (~255 MiB). ⛔ **HARD: ini hanya PENGURANGAN plan (tidak pernah menambah atau mengubah path) dan berjalan SETELAH `validate_plan`, sehingga pemeriksaan keamanan selalu melihat manifest LENGKAP**. Mekanisme ini tidak dapat menyembunyikan pembaruan berbahaya atas file ABI milik perangkat maupun file non-ABI. **Fail-SAFE:** jika ABI tidak dapat dideteksi, tidak ada yang dibuang (berperilaku seperti sebelumnya). Feed tetap dikemas sebagai universal-full (tanpa perubahan pada `vdlu-pack`).
   ABI kedua yang juga dijalankan perangkat (`ro.product.cpu.abilist`) tetap ada dalam rencana hanya di bawah `zygisk/`, tempat sistem memuat pustaka ke setiap aplikasi, sehingga pustaka Zygisk 32-bit di samping yang 64-bit ikut diperbarui.
 
+**`.zip` lite dan per-ABI (`vdlu/omit`).** Feed dipaketkan dari pohon lengkap. `.zip` yang sengaja tidak menyertakan sebagian file membawa `vdlu/omit`, satu path atau pola shell per baris (`#` memulai komentar). Pembaruan lewat feed melewati file tercantum yang tidak ada di perangkat, memperbarui yang ada, dan mempertahankan `updateJson` terpasang di `module.prop`. Daftar kosong, atau yang hanya berisi komentar, hanya mempertahankan `updateJson`. Seperti semua yang ada di bawah `vdlu/`, ia hanya berubah lewat flash, dan `vdlu-pack` tidak pernah memasukkannya ke feed.
+
 ## 4. journal.json (ENGINE menulis, WEBUI membaca, kontrak progres)
 
 ```json
@@ -110,7 +113,8 @@ Sumber blob/manifest: `source` dari config. `<source>` + `/manifest.json`, `/blo
 Mesin state (urutan tetap): `DIFFING→PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE` hanya setelah re-hash SEGALANYA cocok. Sebuah REBOOT-hard yang di-stage ⇒ `PENDING_REBOOT` (bukan `DONE`). Jalan keluar
 dari fase `fetch`: `ERROR` (kegagalan keras) atau `DEFERRED` (net_policy memblokir unduhan, benign/dapat dilanjutkan,
-bukan error).
+bukan error). `DEFERRED` juga mengakhiri run yang modulnya sibuk (`current` = `module busy`) atau yang punya `.zip`
+menunggu reboot (`current` = `zip waiting for the reboot`).
 
 Setiap `run`/`resume` berakhir pada status akhir, bahkan jika berhenti di tahap diff: `ERROR` (`error` berisi `offline` atau alasannya), atau `DONE` dengan `phase:"diff"` bila tidak ada yang perlu diterapkan. Modul yang sibuk (`apply_busy_file`) berakhir di `DEFERRED`.
 
@@ -121,25 +125,37 @@ auto_on_webui_open=0
 auto_on_reboot=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=trusted        # trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed, 9a9a824)
-net_policy=any         # any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
-allow_metered=0        # ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
-silent_update=0        # WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
-                       # the update still applies in the background. The bar's per-version "x" dismissal is
-                       # persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
-pubkey_dir=keyring     # relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
-key_id=                # ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
-                       # UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
-                       # keyring (one that also ships a fingerprint-feed key) MUST pin its module key here.
-ca_path=               # empty = auto-detect of the Android trust store; set a path to override
-ca_cert=               # empty = auto-build a CA bundle from the trust store; set a path to a bundle to override
-tools_source=          # empty = derived from source (.../vdlu-tools); feed of the static curl
-apply_busy_file=       # OPT-IN: absolute path the host module touches during its own operations (e.g. a
-                       # backup). While it EXISTS, APPLY is deferred to the next trigger (blobs already
-                       # fetched, no re-download) so an update never swaps module files mid-operation. UNSET = off.
-boot_retry_interval=30 # seconds between probes when BOOT finds the device offline (floor 5s)
-boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot; 0 = off. Battery-safe (no wakelock,
-                       # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
+# trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed)
+profile=trusted
+# any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
+net_policy=any
+# ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
+allow_metered=0
+# WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
+# the update still applies in the background. The bar's per-version "x" dismissal is
+# persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
+silent_update=0
+# relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
+pubkey_dir=keyring
+# ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
+# UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
+# keyring (one that also ships a fingerprint-feed key) MUST pin its module key here.
+key_id=
+# empty = auto-detect of the Android trust store; set a path to override
+ca_path=
+# empty = auto-build a CA bundle from the trust store; set a path to a bundle to override
+ca_cert=
+# empty = derived from source (.../vdlu-tools); feed of the static curl
+tools_source=
+# OPT-IN: absolute path the host module touches during its own operations (e.g. a
+# backup). While it EXISTS, APPLY is deferred to the next trigger (blobs already
+# fetched, no re-download) so an update never swaps module files mid-operation. UNSET = off.
+apply_busy_file=
+# seconds between probes when BOOT finds the device offline (floor 5s)
+boot_retry_interval=30
+# ceiling of the PATIENT retry (AWAKE-time) only at boot; 0 = off. Battery-safe (no wakelock,
+# no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
+boot_retry_minutes=0
 ```
 
 **Boot retry (offline), SABAR, hemat baterai:** hanya saat `boot` (tidak pernah pada check/auto-open). Jika fetch manifest
@@ -153,11 +169,11 @@ berhasil ATAU `boot_retry_minutes` waktu AWAKE habis. Sebuah desain yang **tidak
   yang menghormati policy-routing Android, tanpa paket) mengatur setiap percobaan, ia hanya menghabiskan sebuah fetch setelah
   jaringan muncul.
 - TIDAK PERNAH mencoba lagi kegagalan deterministik (manifest/sig/downgrade). `--connect-timeout 15` pada fetch (tidak
-  menggantung pada captive portal). `boot` sendiri sinkron di post-fs-data (swap `.so` membutuhkannya), jadi dengan
-  `boot_retry_minutes>0`, sumber http, dan tanpa jaringan, proses boot MENUNGGU hingga batas itu. Biarkan 0 kecuali
-  waktu tunggu tersebut dapat diterima.
+  menggantung pada captive portal). `boot` menyelesaikan swap `.so` sebelum zygote (hook menunggunya hingga 6 detik), jadi dengan
+  `boot_retry_minutes>0`, sumber http, dan tanpa jaringan, engine terus mencoba di latar belakang hingga selama waktu itu, dan
+  proses boot perangkat tidak menunggunya.
 - ⛔ **HARD: mengaktifkan `boot_retry_minutes>0` membutuhkan engine SABAR** (yang dengan
-  `net_allowed`+`acquire_lock_try`, kanonik `da7115f4`+). Boot-retry SEBELUMNYA (menahan lock sepanjang
+  `net_allowed`+`acquire_lock_try`). Boot-retry SEBELUMNYA (menahan lock sepanjang
   jendela + mencoba lagi curl buta offline) **MENGURAS baterai/membangunkan radio**. Mengaktifkan retry pada engine lama
   adalah bumerang. Saat mengaktifkannya, vendor engine saat ini.
 
@@ -168,7 +184,7 @@ sabar. **Check manifest tetap bebas** (kecil -> UI melaporkan pembaruan pada jar
 menunggu jaringan yang diizinkan. Sebuah unduhan pada jaringan yang tidak diizinkan = state **`DEFERRED`** di journal
 (BUKAN ERROR, sebuah toast INFO biru yang lembut "menunggu jaringan X", plan/target tetap ada, dilanjutkan pada
 check/boot berikutnya di jaringan yang benar). `net_policy` **menggantikan** `allow_metered` (yang tidak pernah dikonsumsi).
-Engine `97baf887`+ (`file://` tidak pernah diatur).
+(`file://` tidak pernah diatur).
 
 ## 6. Tanda tangan (PRODUCER menandatangani di PC via openssl, ENGINE memverifikasi di perangkat via ed25519-mini)
 
@@ -197,7 +213,7 @@ melewati unduhan.
   `rename` atomik di atas target. Sudah pada hash target = lewati. (Dalam varian Zygisk penulisan menuju
   direktori yang di-mount = merge per-file, tidak pernah `rm -rf` direktori.)
 - `reboot`: mematerialisasikan ke `$VDLU_DIR/staged/<path>.vdlu-new` (TIDAK menyentuh yang live). Swap dilakukan saat `boot`.
-- `delete[]`: backup -> menghapus.
+- `delete[]`: backup -> menghapus. Hanya file dan link: direktori dipertahankan, karena mungkin berisi file pengguna.
 
 ## 9. WEBUI ↔ ENGINE (komponen WEBUI)
 
@@ -225,19 +241,19 @@ verify/<abi>/ed25519-mini, baseline.json}`. **TANPA** `bin/` (openssl/curl/zstd)
 `verify/` hingga ke ABI perangkat (`vdlu-verify` menemukan mini di `<dir>/ed25519-mini` ATAU `<dir>/verify/<abi>/ed25519-mini`).
 
 **ed25519-mini** (biner tertanam, hanya-verify): `ed25519-mini <pubkey32> <msg> <sig64>` -> rc 0=valid,
-1=invalid, 2=penggunaan/IO. msg = byte yang ditandatangani persis (TIDAK me-rehash). TweetNaCl PD, statis per-ABI, PROVENANCE.
+1=invalid, 2=penggunaan/IO. msg = byte yang ditandatangani persis (TIDAK me-rehash). TweetNaCl PD, satu biner per ABI yang hanya di-link ke bionic, PROVENANCE.
 
 **tools-feed** (hanya profil publik/https): disajikan di `<tools_source>` (default diturunkan: menukar segmen terakhir
 dari `source` dengan `vdlu-tools`, mis. `https://<user>.github.io/<repo>/vdlu-tools`). Berisi:
 - `tools-manifest.json`: sebuah manifest `vdlu-pack` DITANDATANGANI atas pohon `<abi>/curl`, memaku `sha256` dari
   setiap curl (kunci `release-2026` yang sama).
-- `<abi>/curl`: curl **statis** MENTAH (mandiri, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS TIDAK
+- `<abi>/curl`: curl **statis** MENTAH (mandiri, ~1.5MB, curl 8.24.0 + mbedTLS, API 26). 🪤 mbedTLS TIDAK
   membawa CA bundle: `fetch_url` meneruskan `--capath` (auto-deteksi trust store Android: `/system/etc/security/cacerts`
   -> conscrypt APEX, `ca_path` menimpa). Tanpa capath = error 60. Integritasnya adalah ed25519, cert-check adalah pertahanan berlapis.
 
 **install-tool** (ENGINE): `update.sh install-tool <abi>` membaca `$VDLU_DIR/.work/{tools-manifest.json, tool.<abi>}`
 (WEBUI mengunduhnya via `fetch()` dan menulisnya di sana), **memverifikasi tanda tangan tools-manifest (ed25519-mini,
-WAJIB di profil mana pun)** + hash curl == manifest, dan baru kemudian memasangnya ke `$VDLU_DIR/tools/<abi>/curl` (0755).
+WAJIB di profil mana pun)** + hash curl == manifest + bahwa ia berjalan di perangkat ini, dan baru kemudian memasangnya ke `$VDLU_DIR/tools/<abi>/curl` (0755).
 curl berjalan sebagai root -> sig+hash sebelum exec menutup RCE. Bertahan di Tier-2: tidak pernah diunduh ulang (kecuali saat uninstall).
 
 **fetch-bootstrap** (WEBUI, `ensureToolchain()`): berjalan sebelum check/run/resume. `file://` = no-op, curl SUDAH
@@ -250,8 +266,8 @@ ke `.work` (base64 ter-chunk via `ksu.exec`), memanggil `install-tool`. Kepercay
 > (gz, mini, baseline, perbaikan) dan **menggunakan kembali** toolchain yang tertanam. Hanya modul tanpa toolchain sendiri
 > yang mendapat ~2MB.
 
-**baseline.json** (perbaikan from:0): release menyalin `manifest.json` DITANDATANGANI dari versi yang dikirim ke
-`vdlu/baseline.json`, pada instalasi segar engine menyemai `current.json` darinya (`init_paths`, hanya jika tidak ada) -> 
+**baseline.json** (perbaikan from:0): release menyalin `manifest.json` TANPA TANDA TANGAN dari versi yang dikirim ke
+`vdlu/baseline.json` (ia tiba di dalam `.zip` yang di-flash, jadi tidak memerlukan kunci), pada instalasi segar engine menyemai `current.json` darinya (`init_paths`, hanya jika tidak ada) -> 
 perangkat lahir "terkini", tanpa auto-update dirinya sendiri dan tanpa re-fetch.
 
 <!-- doc-footer -->

@@ -78,7 +78,7 @@ Vykreslí progress bar plus řádek `phase done/total · current file · bytes` 
 - **DONE** -> zelený toast, "vX použito · vše ověřeno".
 - **PENDING_REBOOT** -> zelený toast plus trvalý banner restartu (níže).
 - **ERROR** -> červený toast s důvodem z `journal.error` nebo stderr, nabízející Retry. Nikdy nepředstírá úspěch.
-- **Cancelled** -> jantarový toast, "Zrušeno · N/M použito · lze obnovit", nabízející **Resume**.
+- **Cancelled** -> jantarový toast, "Zrušeno · N/M použito · lze obnovit", nabízející **Obnovit**.
 - **DEFERRED** -> jemný modrý informační toast, "Stahování odloženo · čeká na povolenou síť, obnoví se při příští kontrole". To je neškodné čekání na síťovou politiku, ne chyba. Obnoví se při příští kontrole nebo bootu na správné síti.
 
 Polling je defenzivní. Napůl zapsaný žurnál (engine zapisuje souběžně) se pro ten tick ignoruje místo špatného parsování. Dokončená aktualizace po sobě vždy zanechá žurnál DONE, takže pokud žurnál zmizí poté, co byl viděn postup, engine transakci zahodil: widget spustí `check` a nahlásí, co platí teď, nikdy ne úspěch, který nemůže doložit. Pokud je žurnál nepřítomný od začátku po 8 ticků, nahlásí "no response", ledaže engine stále drží svůj zámek. A pokud žurnál zamrzne na stejných hodnotách po 20 ticků, widget zkontroluje `lock.d` enginu a jeho pid: pokud engine žije, je to jen pomalé stahování jednoho blobu a toast dále čeká. Pokud je mrtvý, běh zemřel v půlce, takže widget vynoří chybu s tlačítkem Resume místo donekonečna točit na "updating".
@@ -87,7 +87,7 @@ Polling je defenzivní. Napůl zapsaný žurnál (engine zapisuje souběžně) s
 
 ## Banner restartu
 
-Některé soubory nelze vyměnit na živém systému: `.so`, overlay `/system`, `sepolicy.rule`. Engine je připravuje a označí transakci `PENDING_REBOOT`. Widget pak zobrazí **trvalý horní banner**: "Reboot to activate the new `.so` (vX)". Zůstává, dokud se připravené soubory při příštím bootu nevymění, pokud ho uživatel nezavře tlačítkem "x" (pro danou verzi se to zapamatuje) nebo nezapne **Silent update**. Při otevření WebUI se banner znovu vyhodnotí ze žurnálu, takže uživatel, který UI zavře a znovu otevře, ho stále vidí. Viz [[Reboot Handling]] pro to, co se stane při bootu.
+Některé soubory nelze vyměnit na živém systému: `.so`, overlay `/system`, `sepolicy.rule`. Engine je připravuje a označí transakci `PENDING_REBOOT`. Widget pak zobrazí **trvalý horní banner**: "Reboot to activate the new `.so` (vX)". Zůstává, dokud se připravené soubory při příštím bootu nevymění, pokud ho uživatel nezavře tlačítkem "x" (pro danou verzi se to zapamatuje) nebo nezapne **Tichá aktualizace**. Při otevření WebUI se banner znovu vyhodnotí ze žurnálu, takže uživatel, který UI zavře a znovu otevře, ho stále vidí. Viz [[Reboot Handling]] pro to, co se stane při bootu.
 
 Všimněte si, že banner se řídí koncovým stavem `PENDING_REBOOT`, ne příznakem `reboot_pending` (který se stane pravdivým, jakmile jakékoli `.so` vstoupí do plánu). To brání banneru objevit se uprostřed běhu dříve, než se něco skutečně připravuje.
 
@@ -98,19 +98,21 @@ Všimněte si, že banner se řídí koncovým stavem `PENDING_REBOOT`, ne pří
 `mountUpdatesPanel(el)` vykreslí panel nastavení do prázdného `<div>`, který hostitel poskytne. Má tři sekce a každé ovládání je nezávislé a ukládá se samo:
 
 **Actions**
-- **Check for updates** -> spustí `check`, zobrazí výsledek inline (aktuální / novější než feed / aktualizace k dispozici s počtem souborů a tagem restartu).
-- **Update now** -> spustí `run` plus toast postupu.
+- **Zkontrolovat aktualizace** -> spustí `check`, zobrazí výsledek inline (aktuální / novější než feed / aktualizace k dispozici s počtem souborů a tagem restartu).
+- **Aktualizovat** -> spustí `run` plus toast postupu.
 
 **Automation** (nezávislé přepínače, každý zapsán do `config` v okamžiku přepnutí)
-- **On WebUI open** (`auto_on_webui_open`) -> spustit tichou aktualizaci, když se UI otevře.
-- **On reboot** (`auto_on_reboot`) -> aplikovat v pre-zygote při bootu.
-- **Silent update** (`silent_update`) -> aplikovat na pozadí bez zobrazení lišty restartu.
-- **Boot retry every (s)** a **Boot retry up to (min)** -> číselná pole pro opakování fetche manifestu, když zařízení bootuje offline.
+- **Při otevření WebUI** (`auto_on_webui_open`) -> spustit tichou aktualizaci, když se UI otevře.
+- **Při restartu** (`auto_on_reboot`) -> aplikovat v pre-zygote při bootu.
+- **Tichá aktualizace** (`silent_update`) -> aplikovat na pozadí bez zobrazení lišty restartu.
+- **Opakování při startu každých (s)** a **Opakování při startu až (min)** -> číselná pole pro opakování fetche manifestu, když zařízení bootuje offline.
 
 **Source**
-- `source` (URL feedu), `channel` (stable / canary), `profile` (trusted / hardened) a výběr **Network** mapující na `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
+- `source` (URL feedu), `channel` (stable / canary), `profile` (trusted / hardened) a výběr **Síť** mapující na `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
 
 Přepínače a číselná pole se ukládají okamžitě a vizuálně se vrátí, pokud zápis selže. Textová a výběrová pole v sekci Source se označí jako změněná a ukládají se společně při explicitním tlačítku Save. Panel vždy přepisuje jen klíče, kterých se uživatel dotkl, takže jakékoli neznámé nebo budoucí konfigurační klíče jsou zachovány.
+
+Panel také upozorní, když je nainstalovaný engine starší než obrazovka. Obrazovka může přijít přes feed, ale engine a vše ostatní ve `vdlu/` přichází jen v `.zip`, takže je uživatel vyzván, aby jednou nainstaloval aktuální `.zip`.
 
 ### Chování auto-open
 

@@ -31,7 +31,7 @@ C'est du **JavaScript vanilla** : pas de framework, pas d'étape de build, pas d
 
 | Fichier | Ce que c'est |
 |---|---|
-| `vdlu.js` | le widget , expose `window.VDLU` |
+| `vdlu.js` | le widget, expose `window.VDLU` |
 | `vdlu.css` | les styles pour le toast, la bannière et le panneau (thème sombre, hérite des variables CSS de l'hôte) |
 | `demo.html` | une page autonome qui simule le pont de l'appareil, de sorte que toute l'UI tourne dans un navigateur ordinaire |
 
@@ -78,7 +78,7 @@ Il rend une barre de progression plus une ligne `phase done/total · current fil
 - **DONE** -> un toast vert, "vX appliqué · tout vérifié".
 - **PENDING_REBOOT** -> un toast vert plus une bannière de redémarrage persistante (ci-dessous).
 - **ERROR** -> un toast rouge avec la raison issue de `journal.error` ou stderr, proposant Retry. Il ne simule jamais un succès.
-- **Cancelled** -> un toast ambre, "Annulé · N/M appliqués · reprenable", proposant **Resume**.
+- **Cancelled** -> un toast ambre, "Annulé · N/M appliqués · reprenable", proposant **Reprendre**.
 - **DEFERRED** -> un toast d'information bleu doux, "Téléchargement différé · en attente du réseau autorisé, reprend à la prochaine vérification". C'est une attente bénigne de politique réseau, pas une erreur. Elle reprend au prochain check ou démarrage sur le bon réseau.
 
 Le sondage est défensif. Un journal à moitié écrit (le moteur écrit de manière concurrente) est ignoré pour ce tick plutôt que mal analysé. Une mise à jour terminée laisse toujours un journal DONE, donc si le journal disparaît après qu'une progression a été vue, c'est que le moteur a abandonné la transaction : le widget lance `check` et rapporte ce qui est vrai maintenant, jamais un succès qu'il ne peut pas prouver. Si le journal est absent dès le départ pendant 8 ticks, il rapporte "no response", sauf si le moteur tient encore son verrou. Et si le journal se fige sur les mêmes valeurs pendant 20 ticks, le widget vérifie le `lock.d` du moteur et son pid : si le moteur est vivant, c'est juste un fetch lent d'un unique blob et le toast continue d'attendre. S'il est mort, l'exécution s'est arrêtée à mi-chemin, aussi le widget fait remonter une erreur avec un bouton Resume au lieu de tourner sur "updating" indéfiniment.
@@ -87,9 +87,9 @@ Le sondage est défensif. Un journal à moitié écrit (le moteur écrit de mani
 
 ## La bannière de redémarrage
 
-Certains fichiers ne peuvent pas être échangés sur un système en direct : un `.so`, un overlay `/system`, un `sepolicy.rule`. Le moteur échelonne ceux-là et marque la transaction `PENDING_REBOOT`. Le widget affiche alors une **bannière supérieure persistante** : "Reboot to activate the new `.so` (vX)". Elle reste jusqu'à ce que les fichiers échelonnés soient échangés au prochain démarrage, sauf si l'utilisateur la ferme avec le "x" (mémorisé pour cette version) ou active **Silent update**. À l'ouverture de la WebUI la bannière est réévaluée depuis le journal, de sorte qu'un utilisateur qui ferme et rouvre l'UI la voit encore. Voir [[Reboot Handling]] pour ce qui se passe au démarrage.
+Certains fichiers ne peuvent pas être échangés sur un système en direct : un `.so`, un overlay `/system`, un `sepolicy.rule`. Le moteur prépare ceux-là et marque la transaction `PENDING_REBOOT`. Le widget affiche alors une **bannière supérieure persistante** : "Reboot to activate the new `.so` (vX)". Elle reste jusqu'à ce que les fichiers préparés soient échangés au prochain démarrage, sauf si l'utilisateur la ferme avec le "x" (mémorisé pour cette version) ou active **Mise à jour silencieuse**. À l'ouverture de la WebUI la bannière est réévaluée depuis le journal, de sorte qu'un utilisateur qui ferme et rouvre l'UI la voit encore. Voir [[Reboot Handling]] pour ce qui se passe au démarrage.
 
-Notez que la bannière se déclenche sur l'état terminal `PENDING_REBOOT`, pas sur le drapeau `reboot_pending` (qui passe à true dès qu'un `.so` entre dans le plan). Cela empêche la bannière d'apparaître en cours d'exécution avant que quoi que ce soit ne soit réellement échelonné.
+Notez que la bannière se déclenche sur l'état terminal `PENDING_REBOOT`, pas sur le drapeau `reboot_pending` (qui passe à true dès qu'un `.so` entre dans le plan). Cela empêche la bannière d'apparaître en cours d'exécution avant que quoi que ce soit ne soit réellement préparé.
 
 ---
 
@@ -98,19 +98,21 @@ Notez que la bannière se déclenche sur l'état terminal `PENDING_REBOOT`, pas 
 `mountUpdatesPanel(el)` rend le panneau de paramètres dans un `<div>` vide fourni par l'hôte. Il comporte trois sections, et chaque contrôle est indépendant et s'enregistre de lui-même :
 
 **Actions**
-- **Check for updates** -> exécute `check`, affiche le résultat en ligne (à jour / plus récent que le feed / mise à jour disponible avec le nombre de fichiers et une étiquette de redémarrage).
-- **Update now** -> déclenche `run` plus le toast de progression.
+- **Rechercher des mises à jour** -> exécute `check`, affiche le résultat en ligne (à jour / plus récent que le feed / mise à jour disponible avec le nombre de fichiers et une étiquette de redémarrage).
+- **Mettre à jour** -> déclenche `run` plus le toast de progression.
 
 **Automation** (bascules indépendantes, chacune écrite dans `config` au moment où elle est basculée)
-- **On WebUI open** (`auto_on_webui_open`) -> exécuter une mise à jour silencieuse à l'ouverture de l'UI.
-- **On reboot** (`auto_on_reboot`) -> appliquer en pré-zygote au démarrage.
-- **Silent update** (`silent_update`) -> appliquer en arrière-plan sans afficher la barre de redémarrage.
-- **Boot retry every (s)** et **Boot retry up to (min)** -> champs numériques pour réessayer un fetch de manifeste lorsque l'appareil démarre hors ligne.
+- **À l'ouverture de la WebUI** (`auto_on_webui_open`) -> exécuter une mise à jour silencieuse à l'ouverture de l'UI.
+- **Au redémarrage** (`auto_on_reboot`) -> appliquer en pré-zygote au démarrage.
+- **Mise à jour silencieuse** (`silent_update`) -> appliquer en arrière-plan sans afficher la barre de redémarrage.
+- **Réessai au démarrage toutes les (s)** et **Réessai au démarrage jusqu'à (min)** -> champs numériques pour réessayer un fetch de manifeste lorsque l'appareil démarre hors ligne.
 
 **Source**
-- `source` (l'URL du feed), `channel` (stable / canary), `profile` (trusted / hardened), et un sélecteur **Network** correspondant à `net_policy` (Wi-Fi + mobile / Wi-Fi seul / mobile seul).
+- `source` (l'URL du feed), `channel` (stable / canary), `profile` (trusted / hardened), et un sélecteur **Réseau** correspondant à `net_policy` (Wi-Fi + mobile / Wi-Fi seul / mobile seul).
 
 Les bascules et les champs numériques s'enregistrent immédiatement et reviennent visuellement en arrière si l'écriture échoue. Les champs texte et sélection de la section Source se marquent comme modifiés et s'enregistrent ensemble via un bouton Save explicite. Le panneau ne réécrit que les clés que l'utilisateur a touchées, de sorte que toute clé de config inconnue ou future est préservée.
+
+Le panneau avertit aussi quand l'engine installé est plus ancien que l'écran. L'écran peut arriver par le feed, mais l'engine et tout le reste sous `vdlu/` ne viennent que dans le `.zip`, l'utilisateur est donc invité à installer une fois le `.zip` actuel.
 
 ### Comportement d'ouverture automatique
 
@@ -183,7 +185,7 @@ L'hôte n'a qu'à fournir les chemins Tier-2 et allouer un `<div>` vide pour le 
 
 | Fonction | Fait |
 |---|---|
-| `init(opts)` | configure le widget , renvoie `window.VDLU` |
+| `init(opts)` | configure le widget, renvoie `window.VDLU` |
 | `onWebUIOpen()` | appeler au chargement : bannière, proposition de Resume et mise à jour automatique silencieuse |
 | `mountUpdatesPanel(el)` | rend le panneau Updates dans `el` (chaîne id ou élément) |
 | `check()` | exécute `update.sh check` ; `Promise<{update, from, to, fetch, reboot}>` |

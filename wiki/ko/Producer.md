@@ -46,7 +46,7 @@
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 `<out_dir>`에 두 가지를 씁니다:
@@ -87,7 +87,7 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 ### `delete[]` 목록
 
-`--prev <previous manifest.json>`을 전달하면 `vdlu-pack`이 `delete[]`를 계산합니다: 이전 릴리스에 있었지만 이번 릴리스에서 사라진 경로로, 기기가 고아를 뒤에 남기는 대신 제거하도록 합니다. 제외된 경로는 이전 매니페스트에 나타나더라도 절대 삭제로 내보내지지 않습니다(정확한 의미론은 [[Feed Format]] 참조).
+`--prev <previous manifest.json>`을 전달하면 `vdlu-pack`이 `delete[]`를 계산합니다: 이전 릴리스에 있었지만 이번 릴리스에서 사라진 경로로, 기기가 고아를 뒤에 남기는 대신 제거하도록 합니다. 폴더가 된 파일, 파일이 된 폴더, 링크가 된 파일은 어떤 기기도 적용할 수 없으므로 거부됩니다. 제외된 경로는 이전 매니페스트에 나타나더라도 절대 삭제로 내보내지지 않습니다(정확한 의미론은 [[Feed Format]] 참조).
 
 ---
 
@@ -103,7 +103,7 @@ vdlu-keygen <id> <out_dir>
 
 | 파일 | 무엇인지 | 어디로 가는지 |
 |---|---|---|
-| `<id>.pem` | **개인** 서명 키(모드 `0600`) | 여러분의 릴리스 머신에 머묾. 절대로. |
+| `<id>.pem` | **개인** 서명 키(모드 `0600`) | 여러분의 릴리스 머신에 머묾. 절대 다른 곳에 두지 않음. |
 | `<id>.pub` | PEM 형식의 공개 키 | PC 측 도구 전용 |
 | `<id>.pub.raw` | **원시 32바이트** 형식의 공개 키 | 모듈의 기기 내 keyring 항목으로 배포됨 |
 
@@ -162,7 +162,7 @@ vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

@@ -112,6 +112,8 @@ Note the banner keys off the terminal state `PENDING_REBOOT`, not off the `reboo
 
 Toggles and numeric fields save immediately and revert visually if the write fails. The text and select fields in the Source section mark themselves dirty and save together on an explicit Save button. The panel only ever rewrites the keys the user touched, so any unknown or future config keys are preserved.
 
+The panel also warns when the installed engine is older than the screen. The screen can arrive over the feed, but the engine and everything else under `vdlu/` come only in the `.zip`, so the user is asked to install the current `.zip` once.
+
 ### Auto-open behaviour
 
 `onWebUIOpen()` is called on host load. It evaluates the journal (showing the reboot banner or offering Resume for a non-terminal transaction left by a previous session), then, if `auto_on_webui_open=1`, it runs a **quiet** `check()` first. The persistent progress toast and the actual `run` only fire when there is a real download to do (`update && fetch > 0`). If the device is up to date or ahead of the feed, the result shows inline in the panel and no toast is left on screen, so the auto-update is as non-intrusive as the manual button.

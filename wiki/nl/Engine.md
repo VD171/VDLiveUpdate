@@ -52,10 +52,10 @@ Exitcode `0` betekent succes. Elke andere code betekent een fout, met de reden n
 
 | Commando | Wat het doet |
 |---|---|
-| `check` | Alleen-lezen diff. Downloadt het manifest, vergelijkt het met wat er is geinstalleerd, en print een JSON-samenvatting van één regel: `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`. Verandert niets op schijf. Als het apparaat nieuwer is dan de feed (een geblokkeerde downgrade) meldt het `{"update":false,"ahead":true,...}` met exit `0`, geen fout. |
+| `check` | Alleen-lezen diff. Downloadt het manifest, vergelijkt het met wat er is geïnstalleerd, en print een JSON-samenvatting van één regel: `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`. Verandert niets op schijf. Als het apparaat nieuwer is dan de feed (een geblokkeerde downgrade) meldt het `{"update":false,"ahead":true,...}` met exit `0`, geen fout. |
 | `run` | De volledige live-cyclus: DIFF, FETCH, APPLY, COMMIT. Past elk live bestand direct toe en faseert de enkele bestanden van de herstartklasse. Respecteert `cancel`. Schrijft voortgang naar `journal.json`. |
-| `resume` | Vervolgt een transactie die werd onderbroken, beginnend vanaf de fase waarin die zich bevond. Idempotent. Het wisselt **geen** gefaseerde `.so` om (dat is voorbehouden aan `boot`). |
-| `boot` | Het pre-zygote-pad. Doet een `resume` en wisselt vervolgens alle gefaseerde `*.vdlu-new`-bestanden op hun plaats, waarmee `PENDING_REBOOT` sluit tot `DONE`. Als er geen openstaande transactie is, draait het een verse cyclus en past het alles toe, inclusief de `.so`, in die ene boot. |
+| `resume` | Vervolgt een transactie die werd onderbroken, beginnend vanaf de fase waarin die zich bevond. Idempotent. Het wisselt **geen** klaargezette `.so` om (dat is voorbehouden aan `boot`). |
+| `boot` | Het pre-zygote-pad. Doet een `resume` en wisselt vervolgens alle klaargezette `*.vdlu-new`-bestanden op hun plaats, waarmee `PENDING_REBOOT` sluit tot `DONE`. Als er geen openstaande transactie is, draait het een verse cyclus en past het alles toe, inclusief de `.so`, in die ene boot. |
 | `status` | Print `journal.json`, of `{"state":"idle"}` wanneer er niets gaande is. |
 | `cancel` | Maakt een `cancel`-marker. Een lopende `run` stopt netjes bij het volgende veilige punt. |
 
@@ -69,7 +69,7 @@ Elke `run` beweegt door een vaste toestandsmachine, vastgelegd in `journal.json`
 DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)
 ```
 
-**DIFF.** De engine haalt `manifest.json` op, valideert elk veld (zie hieronder en [[Security and Trust Model]]), en diffet de gesigneerde doelboom tegen `current.json`, het manifest van de reeds geinstalleerde versie. Het resultaat is een plan per bestand geschreven naar `plan.tsv`: één rij per bestand, met zijn class, doelhash, mode en voortgangstoestand. Bestanden die al op de doelhash staan worden gemarkeerd om over te slaan.
+**DIFF.** De engine haalt `manifest.json` op, valideert elk veld (zie hieronder en [[Security and Trust Model]]), en diffet de gesigneerde doelboom tegen `current.json`, het manifest van de reeds geïnstalleerde versie. Het resultaat is een plan per bestand geschreven naar `plan.tsv`: één rij per bestand, met zijn class, doelhash, mode en voortgangstoestand. Bestanden die al op de doelhash staan worden gemarkeerd om over te slaan.
 
 **FETCH.** Voor elk nog benodigd bestand downloadt de engine zijn inhoudsgeadresseerde blob van `<source>/blobs/<sha>` (of `<sha>.gz` indien gecomprimeerd), naar een `.part`-bestand. Als de blob gzipped is wordt die gedecomprimeerd, waarna zijn SHA-256 tegen het manifest wordt gecontroleerd. Alleen bij een match wordt die atomair naar `blobs/<sha>` ge-`mv`-d. Een blob die al gecachet is met een correcte hash wordt volledig overgeslagen, en een ongewijzigd lokaal bestand kan de cache seeden zonder enige download. Drie fouten op dezelfde blob breken de fase af met niets toegepast. De fase bereikt `FETCHED` pas zodra elke blob in het plan aanwezig en geverifieerd is. Voor de [[Feed Format]] waaruit deze blobs komen, zie die pagina. Bij het opzetten van de toolchain logt de engine de opgeloste TLS-trust (het CA-pad en of het leesbaar is, plus de grootte van de bundel en het aantal certificaten) zodat een boot-tijd curl `rc 77` zelfverklarend is in `boot.log` (het onderscheidt een lege trust-store van een onleesbare, het boot-SELinux-context-geval).
 
@@ -77,17 +77,17 @@ De fetch wordt door netwerkbeleid gestuurd: een feed kan beperkt zijn tot alleen
 
 **APPLY.** Alleen ooit ingegaan vanuit `FETCHED`. Voor elk bestand handelt de engine naar class:
 
-- `live`- en `soft`-bestanden: back-up het huidige bestand naar `rollback/<version>/<path>`, schrijf de nieuwe inhoud naar een `.vdlu-tmp`-broer, `chmod` het, verifieer zijn hash, dan atomair `rename` over het doel. Een bestand dat al op de doelhash staat wordt overgeslagen.
+- `live`- en `soft`-bestanden: back-up het huidige bestand naar `rollback/<version>/<path>`, schrijf de nieuwe inhoud naar een `.vdlu-tmp`-broer, `chmod` het, verifieer zijn hash, dan atomair `rename` over het doel. Een bestand dat al op de doelhash staat wordt overgeslagen, alleen de modus wordt gezet als de versie die heeft gewijzigd.
 - `reboot`-bestanden (een `.so`, een `/system`-overlay, een `sepolicy.rule`): materialiseer in `staged/<path>.vdlu-new`. De live inode wordt hier nooit aangeraakt. Zie [[Reboot Handling]].
-- verwijderingen: back-up, dan verwijderen. Verwijderingen worden pas helemaal aan het eind toegepast, op een schone `DONE`, nooit terwijl er nog een herstart in afwachting is.
+- verwijderingen: back-up, dan verwijderen. Alleen bestanden en links: een map blijft staan, die kan bestanden van de gebruiker bevatten. Verwijderingen worden pas helemaal aan het eind toegepast, op een schone `DONE`, nooit terwijl er nog een herstart in afwachting is.
 
-**COMMIT.** De engine herhasht elk live- en soft-bestand dat het aanraakte. Alleen wanneer die allemaal overeenkomen schrijft het `current.json`, waarmee de nieuwe versie de diff-basis wordt. Als er een bestand van de herstartklasse is gefaseerd, wordt de toestand `PENDING_REBOOT` in plaats van `DONE`, en de swap en de laatste herverificatie gebeuren later onder het `boot`-commando.
+**COMMIT.** De engine herhasht elk live- en soft-bestand dat het aanraakte. Alleen wanneer die allemaal overeenkomen schrijft het `current.json`, waarmee de nieuwe versie de diff-basis wordt. Als er een bestand van de herstartklasse is klaargezet, wordt de toestand `PENDING_REBOOT` in plaats van `DONE`, en de swap en de laatste herverificatie gebeuren later onder het `boot`-commando.
 
 ## Fail-safe door constructie
 
 De garanties die dit veilig maken om onbeheerd te draaien:
 
-- **Niets wordt als `DONE` gemarkeerd zonder een overeenkomende herhash.** `DONE` wordt pas bereikt nadat elk toegepast bestand is teruggelezen en zijn SHA-256 is vergeleken met het manifest. Een gefaseerd herstartbestand dwingt `PENDING_REBOOT` af, nooit een valse `DONE`.
+- **Niets wordt als `DONE` gemarkeerd zonder een overeenkomende herhash.** `DONE` wordt pas bereikt nadat elk toegepast bestand is teruggelezen en zijn SHA-256 is vergeleken met het manifest. Een klaargezet herstartbestand dwingt `PENDING_REBOOT` af, nooit een valse `DONE`.
 - **Niets gaat verloren.** Elk bestand wordt geback-upt naar `rollback/<version>/` voordat het wordt overschreven, en de laatste drie versies worden bewaard. Als een apply mislukt, worden de live bestanden teruggezet vanuit de back-up, en de module wordt nooit half toegepast achtergelaten terwijl die daarover liegt. `apply_live` breekt regelrecht af als de back-upstap mislukt, in plaats van te overschrijven zonder weg terug.
 - **Alles is atomair.** Nieuwe inhoud landt via `rename`/`mv` over het doel, zodat een lezer ooit ofwel het oude bestand of het nieuwe ziet, nooit een afgekapte schrijfbewerking.
 - **Hervatbaar na een crash of kill.** Een crash, een verloren netwerk of een herstart halverwege laat een geldig journal achter, en `resume` (of `boot`) vervolgt vanaf de vastgelegde fase. Het ontwerp gaat ervan uit dat het onderbroken zal worden.
@@ -95,6 +95,9 @@ De garanties die dit veilig maken om onbeheerd te draaien:
 - **Degradeert netjes.** Een ontbrekend binary, een down netwerk of een volle schijf levert een duidelijke fout op stderr op en `state:ERROR` in het journal, zonder de module te beschadigen.
 - **Het vertrouwensanker is uitgesloten (`ENGINE_VERSION` 5).** De engine negeert elk `vdlu/`-pad in een opgehaald plan (zijn eigen `update.sh`, `vdlu-verify`, de `verify/`-binaries, de keyring en de config) zodat een feed de verifier of de signeersleutel nooit over de draad kan omwisselen. Het anker verandert alleen door een volledige getekende re-flash. Zie [[Security and Trust Model]].
 - **Een update stelt uit terwijl de module bezig is.** Met de opt-in `apply_busy_file` gezet op een absoluut pad dat de host-module aanraakt tijdens zijn eigen operaties (bijvoorbeeld een lopende back-up), wacht APPLY zolang dat pad bestaat, zodat bestanden nooit midden in een operatie worden omgewisseld. De blobs zijn al opgehaald, dus de volgende trigger past toe zonder opnieuw te downloaden.
+- **Een `.zip` die op de herstart wacht wordt gerespecteerd (`ENGINE_VERSION` 14).** De manager zet een geïnstalleerde `.zip` bij de volgende boot op de plaats van de module, zonder versies te vergelijken. Is hij identiek aan de live module, dan wordt hij verwijderd, anders zou hij de update ongedaan maken. Is hij dat niet, dan eindigt de run in `DEFERRED` en gaat de update na de herstart verder.
+- **Teruggaan naar een oudere `.zip` verliest niets (`ENGINE_VERSION` 14).** Een bestand dat alleen de nieuwere versie heeft, wordt bij de volgende update opnieuw opgehaald.
+- **Een uitgeklede installatie (lite) blijft lite (`ENGINE_VERSION` 14).** Een `.zip` die bewust bestanden weglaat, somt ze op in `vdlu/omit`. Een update slaat de bestanden over die niet op het apparaat staan en behoudt de geïnstalleerde `updateJson`.
 - **Groottelimieten.** Een bestand is begrensd op **128 MiB** en het manifest op **2 MiB**, afgedwongen voordat beide worden gelezen in zowel `update.sh` als `vdlu-verify` (anti decompressie-bom / anti-OOM).
 - **Een module die voorloopt op de feed wordt nooit teruggezet (`ENGINE_VERSION` 7).** De live geïnstalleerde `versionCode`, gelezen uit de eigen `module.prop` van de module, vormt de ondergrens van de "from"-versie, dus een apparaat dat handmatig voorbij een verouderde feed is bijgewerkt, wordt als *vooruit* gelezen: de downgrade-guard geeft benign terug, zonder plan en zonder terugdraaien. `boot` self-healt ook een bestaande installatie: een opgeslagen plan waarvan de target onder de geïnstalleerde versie ligt, of een verouderd `target <= 0`-journal (`ENGINE_VERSION` 6), wordt vóór elke resume gewist.
 
@@ -142,7 +145,7 @@ Alle toestand van de engine leeft in `$VDLU_DIR` (buiten de moduledirectory), zo
 
 ## Zie ook
 
-- [[Reboot Handling]]: hoe het class-systeem de meeste updates herstartvrij houdt, en hoe een gefaseerde `.so` pre-zygote wordt omgewisseld.
+- [[Reboot Handling]]: hoe het class-systeem de meeste updates herstartvrij houdt, en hoe een klaargezette `.so` pre-zygote wordt omgewisseld.
 - [[Security and Trust Model]]: de twee profielen, fail-closed-validatie, en de ed25519-keten met rauwe sleutel.
 - [[Feed Format]]: het manifest en de inhoudsgeadresseerde blobs die de engine verbruikt.
 - [[Architecture]]: hoe de engine, producer en WebUI in elkaar passen.

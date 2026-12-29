@@ -48,7 +48,8 @@ sie an Ort und Stelle nachgepatcht werden.
 
 | ENGINE_VERSION | Status |
 |---|---|
-| 13 (aktuell) | unterstützt: jeder `run`/`resume` endet in einem Endzustand des Journals (`ERROR` mit dem Grund, `DONE` oder `DEFERRED`), eine Abbruchanforderung verfällt mit ihrer eigenen Transaktion, und der Schutz vor gleicher Version und Downgrade greift auch ohne `current.json` |
+| 14 (aktuell) | unterstützt: eine Datei, die eine neuere Version mitgebracht hat, wird nach der Rückkehr zu einem älteren `.zip` erneut installiert, ein `.zip`, das auf den Neustart wartet, wird respektiert, und ein bereits aktives kann kein Update rückgängig machen, ein voller Speicher oder ein Stromausfall kann weder ein ausstehendes Update verlieren noch eine abgeschnittene Datei hinterlassen, `delete[]` entfernt nie ein Verzeichnis, und eine schlanke Installation (Lite) bleibt Lite (`vdlu/omit`) |
+| 13 | abgelöst: jeder `run`/`resume` endet in einem Endzustand des Journals (`ERROR` mit dem Grund, `DONE` oder `DEFERRED`), eine Abbruchanforderung verfällt mit ihrer eigenen Transaktion, und der Schutz vor gleicher Version und Downgrade greift auch ohne `current.json` |
 | 12 | abgelöst: ein `run` oder `boot` ohne anzuwendende Änderungen lässt das Journal nicht mehr in `DIFFING` stehen, und ein Lock, das ein anderer Prozess gerade erst anlegt, gilt nie als veraltet |
 | 11 | abgelöst: ein Feed, dessen `version` dem installierten `versionCode` entspricht, wird nie erneut über den Live-Baum angewendet (`validate_meta` liefert aktuell, für beide Profile trusted und hardened), sodass ein Feed mit derselben Version eine Änderung auf dem Gerät nicht neu hashen und überschreiben kann, Releases sind unveränderlich und erhöhen immer den versionCode, sodass ein Feed mit derselben Version nie ein legitimes Vorwärts-Update ist |
 | 10 | abgelöst: `clear_stale_journal` läuft jetzt auch am Anfang von run/resume (nicht nur beim boot), sodass ein auf einen höheren `versionCode` neu geflashtes Modul vor einem Neustart keinen veralteten Downgrade-Plan fortsetzt (schließt das Fenster des Zurücksetzens vor dem Feed vor dem Neustart) |
@@ -90,7 +91,7 @@ Melde-Thread.
 - **Engine-seitiger Trust-Anchor-Ausschluss (VDLU#2).** Unabhängig vom obigen
   producer-seitigen Ausschluss **ignoriert** die On-Device-Engine jeden `vdlu/`-Pfad
   (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) in einem geholten Plan. Sie
-  holt, wendet oder löscht sie nie, selbst wenn ein Feed sie trägt. Ein publizierter Feed
+  holt sie nie, wendet sie nie an und löscht sie nie, selbst wenn ein Feed sie trägt. Ein publizierter Feed
   liefert den gesamten Modulbaum aus, `vdlu/` inbegriffen, sodass die Engine diese Pfade
   stillschweigend verwirft, statt das Manifest abzulehnen: das Modul aktualisiert dennoch, und
   der Trust-Anchor ändert sich nur durch ein vollständiges signiertes Re-Flash. Ein einzelner
@@ -142,7 +143,7 @@ Melde-Thread.
 ## Härtung (Defense in Depth)
 
 - **Größen-Caps.** Das Manifest, das tools-manifest und der curl-lose `wget`/`head -c`-Download-
-  Pfad sind alle gebunden, bevor sie gelesen werden (Anti-OOM / Anti-Flood). Ein Blob scheitert
+  Pfad sind alle begrenzt, bevor sie gelesen werden (Anti-OOM / Anti-Flood). Ein Blob scheitert
   in seiner Phase nach 3 Versuchen. Die Obergrenzen sind **128 MiB pro Datei**
   (`MAX_FILE_BYTES`) und **2 MiB für das Manifest** (`MAX_MANIFEST_BYTES`), durchgesetzt in
   `update.sh` und in `vdlu-verify` gespiegelt.

@@ -47,7 +47,7 @@ Il manifest è la descrizione completa di una release: ogni file nell'albero tar
   "schema": 1,
   "module": "demo",
   "version": 106,
-  "version_name": "v106",
+  "version_name": "v1.0.6",
   "built": "2026-11-19T12:00:00Z",
   "engine_min": 5,
   "channel": "stable",
@@ -74,7 +74,7 @@ Il manifest è la descrizione completa di una release: ogni file nell'albero tar
 | `schema` | Versione di formato del manifest stesso (attualmente `1`). |
 | `module` | L'id del modulo. Il dispositivo rifiuta il manifest se non corrisponde al proprio id di modulo, così un feed validamente firmato per un modulo diverso non può essere servito al suo posto. |
 | `version` | Versione intera. L'engine aggiorna solo in avanti, un feed più vecchio del dispositivo è un benigno stato "ahead", non un errore. |
-| `version_name` | Stringa di versione leggibile dall'uomo (per esempio `v106`). |
+| `version_name` | Stringa di versione leggibile dall'uomo (per esempio `v1.0.6`). |
 | `built` | Timestamp di build ISO 8601. Rispetta `SOURCE_DATE_EPOCH` per la riproducibilità. |
 | `engine_min` | La versione minima dell'engine richiesta per applicare questo manifest. |
 | `channel` | Canale di release (per esempio `stable`). |
@@ -158,7 +158,8 @@ Il feed porta **solo il contenuto proprio del modulo**. Un insieme fisso di path
 | Escluso | Perché |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (il trust root: chiavi pubbliche raw + il binario verificatore) | **Questa è la ragione di sicurezza centrale.** L'ancora di fiducia è **flash-only**. Se il keyring o il verificatore fossero consegnabili dal feed, un manifest potrebbe sovrascrivere proprio la cosa che lo valida. Tenerli fuori dal filo significa che un manifest non può mai riscrivere l'ancora di fiducia sul dispositivo. Come secondo guard indipendente (`ENGINE_VERSION` 5), l'engine **ignora** anche ogni path `vdlu/` in un piano recuperato, così nemmeno un feed che li porta può toccare l'ancora. |
-| `vdlu/baseline.json` | È una copia del manifest firmato (il seme di installazione), impacchettarlo sarebbe un loop di auto-riferimento. |
+| `vdlu/omit` | Ciò che uno `.zip` ridotto (lite) o per-ABI lascia fuori. Appartiene solo a quello `.zip`. |
+| `vdlu/baseline.json` | È una copia del manifest della propria versione (il seme di installazione), impacchettarlo sarebbe un loop di auto-riferimento. |
 | `.vd/` infrastruttura di flash | Impalcatura del flash-gate che viene spedita nello zip, mai applicata dal vivo. |
 | `update.json`, `update-mmrl.json` | La loro size/sha vengono riempite dalla CI *dopo* che gli zip sono costruiti, quindi la copia spedita differisce da qualsiasi copia del feed. Darli in pasto causerebbe un fetch fantasma di un singolo file al primo self-update di ogni installazione, e sono comunque vestigiali sul dispositivo (il manager legge il JSON di aggiornamento raw remoto). |
 | `META-INF/`, `customize.sh` (impalcatura dell'installer) | Consumati dal manager in fase di **flash** e non mantenuti nel modulo installato. Non sono contenuto VDLU, servirli spreca blob e, se uno dovesse mai cambiare fra versioni, verrebbe scritto come file di installer nella directory live del modulo. |

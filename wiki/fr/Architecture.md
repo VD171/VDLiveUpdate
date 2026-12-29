@@ -70,7 +70,7 @@ Chaque mise à jour est une transaction, exécutée dans un ordre fixe :
 - **DIFF** (`update.sh check` correspond à cette phase, en lecture seule). Le moteur ne télécharge que le manifeste, exécute `validate_plan()` sur chaque champ **avant** de toucher à quoi que ce soit, puis compare le feed à `current.json` pour construire un plan fichier par fichier. Il ne change rien sur le disque. Un appareil en avance sur le feed est un résultat bénin "ahead", pas une erreur.
 - **FETCH.** Télécharge uniquement les blobs manquants au plan, vers `<sha>.part`, décompresse `gz`, vérifie `sha256sum` par rapport au manifeste, et déplace de manière atomique (`mv`) chaque blob vérifié dans le cache. Un blob déjà en cache (ou amorcé depuis un fichier local inchangé) est sauté, de sorte qu'un retour en arrière ou un fichier partagé ne coûte rien. Trois échecs sur un même blob interrompent la phase sans rien appliquer. Un téléchargement bloqué par la politique réseau se termine en `DEFERRED` (reprenable), pas en erreur.
 - **APPLY.** Les fichiers ordinaires (`live` / `soft`) sont écrits maintenant : sauvegarde vers `rollback/<v>/`, écriture d'un `.vdlu-tmp`, `chmod`, vérification, puis `rename` atomique par-dessus la cible. Les fichiers de classe reboot sont matérialisés dans `staged/<path>.vdlu-new` et l'inode en direct est laissé intact. Une entrée `delete[]` est sauvegardée, puis supprimée. Chaque étape est idempotente : un fichier déjà au hachage cible est sauté.
-- **COMMIT.** Re-hacher chaque fichier en direct. Ce n'est que si tout correspond que le moteur promeut `target.json` en `current.json`. Si quelque chose a été échelonné, la transaction se termine en `PENDING_REBOOT`, sinon `DONE`.
+- **COMMIT.** Re-hacher chaque fichier en direct. Ce n'est que si tout correspond que le moteur promeut `target.json` en `current.json`. Si quelque chose a été préparé, la transaction se termine en `PENDING_REBOOT`, sinon `DONE`.
 
 ## Manifeste et blobs adressés par contenu
 
@@ -96,10 +96,10 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDI
 | `PLANNED` | Plan construit, rien de récupéré encore |
 | `FETCHING` / `FETCHED` | Téléchargement des blobs / tous les blobs présents et vérifiés |
 | `APPLYING` / `APPLIED_LIVE` | Écriture des fichiers / tous les fichiers en direct écrits |
-| `PENDING_REBOOT` | Un fichier de classe reboot est échelonné, en attente de l'échange au démarrage |
+| `PENDING_REBOOT` | Un fichier de classe reboot est préparé, en attente de l'échange au démarrage |
 | `DONE` | Le re-hachage de tout a correspondu ; `current.json` promu |
-| `ERROR` | Échec dur , le module reste non corrompu, les fichiers en direct revenus depuis `rollback/` |
-| `DEFERRED` | Téléchargement retenu par la politique réseau , le plan persiste, reprend plus tard |
+| `ERROR` | Échec dur, le module reste non corrompu, les fichiers en direct revenus depuis `rollback/` |
+| `DEFERRED` | Téléchargement retenu par la politique réseau, le plan persiste, reprend plus tard |
 
 `DONE` n'est atteint **que** lorsqu'un re-hachage de tout correspond, de sorte que le journal ne prétend jamais qu'une mise à jour appliquée à moitié est complète. Une panne, une coupure réseau ou un redémarrage à mi-chemin laisse un journal reprenable, et `update.sh resume` (ou `boot`) reprend à partir de la phase courante. Voir [[Engine]] pour le jeu de commandes et les fichiers d'état sur l'appareil.
 
@@ -113,7 +113,7 @@ Rien n'est jamais écrasé sur place et rien n'est perdu :
 
 ## Le principe sans redémarrage
 
-La plupart des fichiers peuvent être échangés pendant que le module est en direct, aussi VDLU les applique immédiatement. Seules trois classes nécessitent un redémarrage, parce qu'un processus en direct les a déjà mappés : un `.so` (chargé par Zygisk), un overlay `/system` et un `sepolicy.rule`. Ceux-là sont **échelonnés, jamais écrits par-dessus un inode en direct**, et échangés en une seule étape pré-zygote au prochain démarrage. La taxonomie complète et le flux de démarrage figurent dans [[Reboot Handling]].
+La plupart des fichiers peuvent être échangés pendant que le module est en direct, aussi VDLU les applique immédiatement. Seules trois classes nécessitent un redémarrage, parce qu'un processus en direct les a déjà mappés : un `.so` (chargé par Zygisk), un overlay `/system` et un `sepolicy.rule`. Ceux-là sont **préparés, jamais écrits par-dessus un inode en direct**, et échangés en une seule étape pré-zygote au prochain démarrage. La taxonomie complète et le flux de démarrage figurent dans [[Reboot Handling]].
 
 ## La posture de confiance fail-closed
 

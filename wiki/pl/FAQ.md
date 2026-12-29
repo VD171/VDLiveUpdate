@@ -100,7 +100,7 @@ jest pozostawiony nienaruszony. Zobacz [[Engine]].
 Ryzyko jest ograniczone z założenia. Nadpisane i usunięte pliki są najpierw kopiowane
 do `rollback/<version>/`, a `apply` przerywa, zamiast nadpisać bez
 udanej kopii zapasowej. Usunięcia uruchamiają się dopiero, gdy transakcja osiąga `DONE`, nigdy
-gdy restart jest wciąż w toku. Nieudane zastosowanie przywraca żywe pliki, które już
+gdy restart wciąż oczekuje. Nieudane zastosowanie przywraca żywe pliki, które już
 zapisało. Ścieżki są walidowane pod kątem zawierania wewnątrz katalogu modułu przed użyciem,
 więc manifest nie może zapisać ani usunąć poza drzewem. Zobacz [[Engine]] i
 [[Security and Trust Model]].
@@ -115,7 +115,7 @@ KernelSU, APatch i Magisk jednakowo. Używa mostka WebUI menedżera roota
 ## Jak duży jest ślad na urządzeniu?
 
 Mały. Silnik to skrypty. Jedyne pliki binarne to weryfikator per-ABI `ed25519-mini`
-(maleńki) oraz, dla źródła `https`, statyczny `curl` (~1MB), który jest
+(maleńki) oraz, dla źródła `https`, statyczny `curl` (~1.5MB), który jest
 pobierany raz i buforowany. Moduł, który już dołącza własny `curl`, używa go ponownie
-i nie dodaje żadnego pobierania w ogóle. Pamięć podręczna blobów Tier-2 trzyma zweryfikowaną treść plus
-ostatnie 3 wersje wycofania. Zobacz [[Engine]] i [[Architecture]].
+i nie dodaje żadnego pobierania w ogóle. Pamięć podręczna blobów Tier-2 jest opróżniana po zakończeniu
+aktualizacji, a kopie zapasowe ostatnich 3 wersji pozostają. Zobacz [[Engine]] i [[Architecture]].

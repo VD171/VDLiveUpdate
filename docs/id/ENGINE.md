@@ -67,7 +67,8 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 `DONE` palsu). `ERROR` pada kegagalan apa pun, tanpa merusak modul (file LIVE yang diterapkan dikembalikan
 dari `rollback/<v>/`, tidak ada yang "setengah-diterapkan sambil berbohong tentangnya"). Fase `fetch` juga memiliki jalan keluar benign, **`DEFERRED`**:
 unduhan ditunda oleh `net_policy` (jaringan tidak diizinkan), plan/target tetap ada dan dilanjutkan pada
-check/boot berikutnya (WebUI menampilkan toast info biru "menunggu jaringan X", bukan error).
+check/boot berikutnya (WebUI menampilkan toast info biru "menunggu jaringan X", bukan error). `.zip` modul yang menunggu
+reboot, atau modul yang sibuk, juga berakhir di `DEFERRED`.
 
 ## Jaminan ketat
 
@@ -82,7 +83,8 @@ check/boot berikutnya (WebUI menampilkan toast info biru "menunggu jaringan X", 
   tidak terbaca (kasus konteks-SELinux boot).
 - **APPLY** (hanya dari `FETCHED`): `live`/`soft` -> backup ke `rollback/<v>/` -> `.vdlu-tmp` -> `chmod` -> verify ->
   `rename` atomik. `reboot` -> mematerialisasikan ke `staged/<path>.vdlu-new` (TIDAK menyentuh inode live).
-  `delete[]` -> backup -> menghapus. Idempoten (sebuah file yang sudah pada hash target dilewati).
+  `delete[]` -> backup -> menghapus (file dan link, tidak pernah direktori). Idempoten (sebuah file yang sudah pada hash target dilewati,
+  hanya mode-nya yang disetel bila versi itu mengubahnya). Kegagalan mengembalikan apa yang sudah diterapkan, tiap file dengan salin dan rename.
 - **COMMIT:** re-hash setiap `live`/`soft`, baru kemudian menulis `current.json`. Dengan file yang di-stage ⇒
   `PENDING_REBOOT`. `boot` melakukan `mv -f staged/....vdlu-new $MODULE_DIR/<path>` (pre-zygote) + memverifikasi ulang +
   `DONE`.
@@ -91,15 +93,18 @@ check/boot berikutnya (WebUI menampilkan toast info biru "menunggu jaringan X", 
 - **mkdir-lock `$VDLU_DIR/lock.d`** menserialisasi (flock tidak praktis di toybox, pemulihan stale berdasarkan PID). 
   boot-retry SABAR tidak menahan lock selama menunggu (`acquire_lock_try`+release di antara percobaan) maupun
   wakelock, sehingga hemat baterai. Sebuah crash/jaringan/reboot di tengah jalan -> `resume`/`boot` melanjutkan.
-- `boot` berjalan secara **sinkron** di post-fs-data (pre-zygote, wajib agar swap `.so` selesai sebelum ada proses
-  yang memetakannya). Boot-retry yang sabar hanya aktif dengan sumber non-file (http) DAN `boot_retry_minutes>0`.
-  Potensi boot tersendat hanya ada pada konfigurasi itu.
+- `boot` dimulai oleh post-fs-data, pre-zygote. Bila ada file yang di-stage, hook menunggunya hingga 6 detik, sehingga swap `.so`
+  selesai sebelum ada proses yang memetakannya. Bila tidak ada yang di-stage, ia berjalan di latar belakang. Boot-retry yang sabar hanya aktif
+  dengan sumber non-file (http) DAN `boot_retry_minutes>0`, dan berjalan di latar belakang.
 - **profile=hardened** ⇒ `vdlu-verify` wajib atas manifest SEBELUM digunakan, kegagalan = abort, downgrade diblokir
   (versi monotonik). **trusted** ⇒ verify bersifat best-effort, tetapi hash setiap blob SELALU diperiksa.
   Downgrade juga diblokir di sini: untuk kembali, pasang `.zip` yang lebih lama.
 - **allowlist kunci module-update (kedua profiles):** `verify_manifest` menolak, fail-closed, setiap manifest yang `key_id`-nya tidak ada dalam allowlist `key_id` yang dikonfigurasi (lihat INTERFACES §5/§6) SEBELUM pubkey dipilih, sehingga kunci kepercayaan lebih rendah yang hanya berada di keyring (mis. kunci fingerprint-feed) tidak pernah dapat menandatangani pembaruan flashless root. Aman-secara-default saat tidak disetel: keyring kunci tunggal = hanya satu kunci itu, keyring multi-kunci = ditolak sampai `key_id` dipin.
 - **Pengecualian jangkar-kepercayaan (VDLU#2):** engine MENGABAIKAN setiap path `vdlu/` dalam sebuah plan yang diambil (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Path-path itu tidak pernah diambil, diterapkan, atau dihapus, bahkan jika sebuah feed bertanda tangan membawanya. Sebuah feed tidak pernah dapat menukar verifier atau kunci penandatanganan di perangkat, jangkar kepercayaan hanya berubah melalui re-flash bertanda tangan penuh, sehingga sebuah kunci penandatanganan tunggal yang bocor tidak dapat mempertahankan root lewat kabel.
 - **Busy-defer (opt-in `apply_busy_file`):** dengan `apply_busy_file` disetel (sebuah path absolut yang disentuh modul host selama operasinya sendiri, mis. sebuah backup yang berjalan), APPLY ditunda selama path itu ada, sehingga sebuah pembaruan tidak pernah menukar file modul di tengah operasi. Blob sudah diambil, sehingga trigger berikutnya menerapkan tanpa unduh ulang.
+- **`.zip` yang menunggu reboot:** manajer menyimpan `.zip` yang dipasang di `modules_update/<id>` dan menaruhnya menggantikan modul pada boot berikutnya, tanpa membandingkan versi. `run` memeriksanya lebih dulu. Identik dengan modul live (installer langsung mengaktifkannya) ⇒ dihapus, karena kalau tidak ia akan membatalkan pembaruan. Berbeda ⇒ `DEFERRED`, dan pembaruan berlanjut setelah reboot.
+- **Kembali ke `.zip` yang lebih lama:** file yang tidak ada, tidak berubah sejak `current.json`, dan tidak tercantum di `vdlu/baseline.json` datang lewat feed dan hilang saat flash, jadi ia diambil lagi. File yang tercantum di baseline telah dihapus oleh installer dan tetap tidak dipasang.
+- **Instalasi lite:** `vdlu/omit` mencantumkan apa yang tidak disertakan `.zip` ini, lihat INTERFACES §3.
 - **Batas ukuran:** 128 MiB per file (`MAX_FILE_BYTES`) dan 2 MiB per manifest (`MAX_MANIFEST_BYTES`), ditegakkan sebelum dibaca di `update.sh` dan `vdlu-verify` (anti decompression-bomb / anti-OOM).
 - Menurun secara anggun: biner hilang / jaringan mati / disk penuh -> error jelas di stderr + `state:ERROR` di
   journal, tanpa merusak modul.
@@ -121,10 +126,11 @@ parameter) men-tokenisasi manifest karakter-demi-karakter dan memancarkan satu b
 | `target.json` | manifest yang dipatok dari transaksi berjalan (keberadaan = transaksi aktif), menjadi `current.json` saat `DONE` |
 | `plan.tsv` / `plan.del` | plan + progres per-file (st) / path untuk dihapus |
 | `journal.json` | progres untuk WebUI (diregenerasi pada setiap transisi) |
-| `blobs/<sha256>` | cache konten asli yang terverifikasi |
+| `blobs/<sha256>` | cache konten asli yang terverifikasi, dikosongkan ketika transaksi `DONE` |
 | `rollback/<version>/<path>` | backup file yang ditimpa (undo, menyimpan 3 terakhir) |
 | `staged/<path>.vdlu-new` | REBOOT-hard menunggu swap saat boot |
 | `lock.d/` | mkdir-lock (flock tidak praktis di toybox, pemulihan stale berdasarkan PID) |
+| `prop.kept` | `module.prop` terbitan mana yang diwakili oleh yang terpasang, ketika `vdlu/omit` mempertahankan `updateJson`-nya |
 | `tools/<abi>/curl` | curl statis yang diambil (bootstrap ramping), bertahan lintas pembaruan |
 | `cancel` | permintaan pembatalan |
 

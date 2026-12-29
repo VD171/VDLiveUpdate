@@ -46,7 +46,8 @@ that asks for more than it implements. Older vendored engines are expected to
 
 | ENGINE_VERSION | status |
 |---|---|
-| 13 (current) | supported: every `run`/`resume` ends in a terminal journal state (`ERROR` with the reason, `DONE` or `DEFERRED`), a cancel request expires with its own transaction, and the same-version and downgrade guards hold even without a `current.json` |
+| 14 (current) | supported: a file that a newer version brought is installed again after going back to an older `.zip`, a `.zip` waiting for the reboot is respected and one already live cannot undo an update, a full disk or a power cut can neither lose a pending update nor leave a file cut short, `delete[]` never removes a directory, and a lite install stays lite (`vdlu/omit`) |
+| 13 | superseded: every `run`/`resume` ends in a terminal journal state (`ERROR` with the reason, `DONE` or `DEFERRED`), a cancel request expires with its own transaction, and the same-version and downgrade guards hold even without a `current.json` |
 | 12 | superseded: a `run` or `boot` with nothing to apply no longer leaves the journal in `DIFFING`, and a lock another process is just taking is never mistaken for a stale one |
 | 11 | superseded: a feed whose `version` equals the installed `versionCode` is never re-applied over the live tree (`validate_meta` returns "up to date", both profiles), so a same-version feed cannot re-hash and overwrite an on-device change. Releases are immutable and always bump the versionCode, so same-version is never a legitimate forward update |
 | 10 | superseded: `clear_stale_journal` also runs at the start of `run`/`resume` (not only `boot`), so a module reflashed to a higher `versionCode` cannot resume a stale downgrade plan when run or resume fires before a reboot (closes the pre-reboot revert-ahead-of-feed window) |

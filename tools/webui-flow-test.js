@@ -57,10 +57,11 @@ function world(opt) {
     st.execs++; await sleep(st.delay);
     if (st.loseNext) { st.loseNext = false; return new Promise(() => {}); }   // the bridge never answers
     let m;
+    if (/ENGINE_VERSION/.test(cmd)) return (st.engine || '') + '\n';
     if (/^getprop /.test(cmd)) return (opt.abi || '') + '\n';
     if (/update\.sh' (run|resume) /.test(cmd)) { const w = /update\.sh' (run|resume) /.exec(cmd)[1]; st.launches.push(w); const old = 'journal' in fsx ? fsx.journal : '__VDLU_ABSENT__\n'; if (/^rm -f '[^']*\/cancel'/.test(cmd)) delete fsx.cancel; if (st.onLaunch) st.onLaunch(w, st.launches.length); if (st.loseLaunch) return new Promise(() => {}); return old; }
-    if (/update\.sh' check /.test(cmd)) { st.checks = (st.checks || 0) + 1; delete fsx['check.json']; setTimeout(() => { fsx['check.json'] = st.checkOut; }, 5); return 'started'; }
-    if (/lock\.d/.test(cmd)) { st.lastLock = cmd; const usesPid = /kill -0/.test(cmd); return (st.lock && (!usesPid || st.pidAlive)) ? 'R\n' : 'G\n'; }
+    if (/update\.sh' check /.test(cmd)) { st.checks = (st.checks || 0) + 1; delete fsx['check.json']; if (st.onCheck) { st.onCheck(); return 'started'; } setTimeout(() => { fsx['check.json'] = st.checkOut; }, 5); return 'started'; }
+    if (/lock\.d/.test(cmd)) { st.lastLock = cmd; if (st.onLock) st.onLock(); const usesPid = /kill -0/.test(cmd); return (st.lock && (!usesPid || st.pidAlive)) ? 'R\n' : 'G\n'; }
     if (/journal\.json/.test(cmd)) return 'journal' in fsx ? fsx.journal : '__VDLU_ABSENT__\n';
     if (/^umask 022; touch .*cancel/.test(cmd)) { fsx.cancel = ''; return ''; }
     if (/^rm -f .*cancel/.test(cmd)) { delete fsx.cancel; return ''; }
@@ -114,6 +115,27 @@ const cases = {
     await w.V.startUpdate();
     if (!await until(() => /Up to date/.test(w.line() || ''))) return 'user saw: ' + w.line();
     return !w.states.some((o) => typeof (o || {}).line === 'function' && /verified/.test(o.line())) || 'claimed verified';
+  },
+  'an update asked for during a check waits for the lock of the check': async () => {
+    const w = world(); w.fsx.journal = J({ state: 'ERROR', error: 'offline' });
+    w.st.onCheck = () => { w.st.lock = true; setTimeout(() => { w.st.lock = false; w.fsx['check.json'] = w.st.checkOut; }, 120); };
+    w.st.onLaunch = () => { if (w.st.lock) return; w.fsx.journal = J({ state: 'DONE', phase: 'done', updated: 't9' }); };   // busy: the run leaves with the journal untouched
+    w.V.check(); await sleep(20); await w.V.startUpdate();
+    return await until(() => /verified/.test(w.line() || ''), 3000) || 'user saw: ' + w.line();
+  },
+  'a verdict that lands between the last read and the lock is the one shown': async () => {
+    const w = world(); w.st.onLaunch = () => { w.st.lock = true; w.fsx.journal = J({ updated: 't1', state: 'DIFFING', phase: 'diff', total: 0, done: 0 }); };
+    w.st.onLock = () => { if (w.st.launches.length && w.st.lock) { w.st.lock = false; w.fsx.journal = J({ state: 'DONE', phase: 'done', updated: 't2' }); } };
+    await w.V.startUpdate(); await until(() => /verified|Up to date|Error/.test(w.line() || ''), 3000);
+    return /verified/.test(w.line() || '') || 'user saw: ' + w.line();
+  },
+  'the panel says when the engine is older than the screen, and only then': async () => {
+    const seen = []; for (const v of ['13', '14', '15', '']) { const w = world(), p = new El('div'); w.st.engine = v; await w.V.mountUpdatesPanel(p); await sleep(20); seen.push(p.querySelector('[data-a=old]').textContent ? 1 : 0); }
+    return seen.join('') === '1000' || 'shown for: ' + seen.join('');
+  },
+  'a .zip waiting for the reboot says so in the user\'s language': async () => {
+    const w = world({ i18n: { deferredZip: 'reinicie primeiro' } }); w.st.onLaunch = () => { w.fsx.journal = J({ state: 'DEFERRED', phase: 'apply', current: 'zip waiting for the reboot', updated: 't1' }); };
+    await w.V.startUpdate(); return await until(() => /reinicie primeiro/.test(w.line() || '')) || 'user saw: ' + w.line();
   },
   'an engine killed with its lock left behind is surfaced': async () => {
     const w = world(); w.st.onLaunch = () => { w.st.lock = true; w.st.pidAlive = false; w.fsx.journal = J({ updated: 't1' }); };

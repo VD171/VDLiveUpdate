@@ -44,7 +44,8 @@ chỗ.
 
 | ENGINE_VERSION | trạng thái |
 |---|---|
-| 13 (hiện tại) | được hỗ trợ: mọi `run`/`resume` đều kết thúc ở một trạng thái cuối của nhật ký (`ERROR` kèm lý do, `DONE` hoặc `DEFERRED`), yêu cầu hủy hết hiệu lực cùng với giao dịch của chính nó, và các lớp bảo vệ chống cùng phiên bản và hạ cấp vẫn hoạt động khi không có `current.json` |
+| 14 (hiện tại) | được hỗ trợ: một tệp do phiên bản mới hơn mang đến được cài lại sau khi quay về `.zip` cũ hơn, một `.zip` đang chờ khởi động lại được tôn trọng và một `.zip` đã live không thể hoàn tác bản cập nhật, đĩa đầy hay mất điện không làm mất bản cập nhật đang chờ và cũng không để lại tệp bị cắt cụt, `delete[]` không bao giờ xóa thư mục, và bản cài lite vẫn là lite (`vdlu/omit`) |
+| 13 | đã bị thay thế: mọi `run`/`resume` đều kết thúc ở một trạng thái cuối của nhật ký (`ERROR` kèm lý do, `DONE` hoặc `DEFERRED`), yêu cầu hủy hết hiệu lực cùng với giao dịch của chính nó, và các lớp bảo vệ chống cùng phiên bản và hạ cấp vẫn hoạt động khi không có `current.json` |
 | 12 | đã bị thay thế: một `run` hoặc `boot` không có gì để áp dụng không còn để nhật ký kẹt ở `DIFFING`, và một khóa mà tiến trình khác đang chiếm lấy không bao giờ bị nhầm là khóa cũ |
 | 11 | đã bị thay thế: một feed có `version` bằng `versionCode` đã cài đặt không bao giờ được áp dụng lại lên cây đang chạy (`validate_meta` trả về "đã cập nhật" cho cả profile trusted và hardened), nên một feed cùng phiên bản không thể băm lại và ghi đè một thay đổi trên thiết bị, các bản phát hành là bất biến và luôn tăng `versionCode`, nên một feed cùng phiên bản không bao giờ là một bản cập nhật tiến tới hợp lệ |
 | 10 | đã bị thay thế: `clear_stale_journal` giờ cũng chạy ở đầu run/resume (không chỉ khi boot), nên một module được reflash lên `versionCode` cao hơn không tiếp tục một plan downgrade cũ trước khi reboot (đóng cửa sổ hoàn nguyên đi trước feed trước khi reboot) |
@@ -119,7 +120,7 @@ if [ "$prof" != trusted ]; then
 fi
 ```
 
-Nên **bất cứ thứ gì** khác với `trusted` theo nghĩa đen đều phân giải thành hành vi hardened:
+Nên **bất cứ thứ gì** khác với đúng chuỗi `trusted` đều phân giải thành hành vi hardened:
 
 - dòng bị thiếu hoàn toàn -> hardened
 - một lỗi gõ như `hardend` -> hardened
@@ -147,7 +148,7 @@ Việc xác minh trên thiết bị dùng **ed25519-mini**, một bộ kiểm tr
 
 - Mục keyring là **khóa công khai thô 32 byte**, lưu dưới dạng `keyring/<key_id>.pub`. (Khóa công khai PEM chỉ là một artifact phía PC. Sao chép một PEM vào keyring thiết bị sẽ phá việc xác minh, vì bộ xác minh mong đợi đúng 32 byte thô.)
 - `vdlu-verify <manifest.json> <keyring_dir>` tái dựng dạng chuẩn tắc (văn bản manifest với trường `sig` đã bị gỡ bỏ, dạng gọn, khóa đã sắp xếp), băm nó thành thông điệp hex 64 ký tự mà chữ ký bao phủ, giải mã chữ ký base64, kiểm tra nó là 64 byte, và hỏi `ed25519-mini <pub32> <msg> <sig64>` cho một phán quyết. rc 0 = hợp lệ, bất cứ thứ gì khác = từ chối.
-- Nhị phân là tĩnh theo từng ABI (arm64-v8a, armeabi-v7a, x86, x86_64), với một `PROVENANCE.json` ghim chính xác các nguồn TweetNaCl, hash của wrapper và các cờ build, nên thứ đang chạy như root là có thể kiểm toán.
+- Mỗi ABI có một nhị phân (arm64-v8a, armeabi-v7a, x86, x86_64), chỉ liên kết với bionic, với một `PROVENANCE.json` ghim chính xác các nguồn TweetNaCl, hash của wrapper và các cờ build, nên thứ đang chạy như root là có thể kiểm toán.
 - `key_id` từ manifest tự nó được làm sạch (không `/`, không `..`, không dấu nháy) trước khi nó được dùng để chọn một tệp keyring, nên nó không thể thoát khỏi thư mục keyring.
 
 ### Keyring là flash-only, verify-not-copy, ổn định

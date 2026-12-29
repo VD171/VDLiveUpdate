@@ -46,7 +46,7 @@
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -57,7 +57,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 ```
 
 `vdlu-pack` เป็น content-addressed และ deduplicating: blob ที่ `<sha256>` ของมันมีอยู่แล้วจะไม่ถูก
-เขียนใหม่, ดังนั้นการ publish จึงเป็น incremental และเนื้อหาที่ไม่เปลี่ยนแปลง / ที่ revert แล้วไม่เคยถูก push ซ้ำ
+เขียนใหม่เว้นแต่จะเสียหาย, ดังนั้นการ publish จึงเป็น incremental และเนื้อหาที่ไม่เปลี่ยนแปลง / ที่ revert แล้วไม่เคยถูก push ซ้ำ
 
 ### การตัดสินใจ `enc` (vdlu-pack)
 
@@ -82,7 +82,12 @@ Derive มาจาก path (INTERFACES §3) เป็นค่าดีฟอ�
 
 Symlink **ไม่ถูกตาม** (ไม่เคยรั่วเนื้อหาจากนอกต้นไม้, เช่น link ไปยัง
 `/etc/shadow`) และถูกข้ามพร้อมคำเตือน, เนื่องจาก schema ของ manifest ไม่มี symlink type
-ไฟล์ที่ไม่ใช่ regular (dirs, fifos, devices) ถูกข้าม `built` เคารพ `SOURCE_DATE_EPOCH` สำหรับ
+ไฟล์ที่ไม่ใช่ regular (dirs, fifos, devices) ถูกข้าม บิตเขียนของ group หรือผู้ใช้อื่นจะถูกตัดออกจาก `mode` ดังนั้น
+umask ของเครื่อง build จึงไม่ไปถึงอุปกรณ์
+สคริปต์ (`#!`) หรือโปรแกรม ELF จะได้รับบิตเรียกใช้งานเสมอ ไม่ว่าโหมดบนดิสก์จะเป็นอะไร เพราะหลังการอัปเดตไม่มีตัวติดตั้งทำงานเพื่อตั้งค่าให้
+
+`vdlu-pack` ปฏิเสธสิ่งที่ไม่มีอุปกรณ์ใด apply ได้: ไฟล์ที่เกิน 128 MiB (เตือนตั้งแต่ 90%) และเมื่อใช้ `--prev`
+ไฟล์ที่กลายเป็นโฟลเดอร์ โฟลเดอร์ที่กลายเป็นไฟล์ หรือไฟล์ที่กลายเป็นลิงก์ `built` เคารพ `SOURCE_DATE_EPOCH` สำหรับ
 manifest ที่ reproducible
 
 ### Baseline (seed สำหรับการติดตั้ง): ไม่มีลายเซ็น, ไม่มีคีย์
@@ -157,7 +162,7 @@ Keyring คือไดเรกทอรีของไฟล์ `<key_id>.pub`
 
 **keyring หลายคีย์ต้องปักหมุดคีย์ของโมดูล** engine จำกัดว่า `key_id` ใดสามารถเซ็น MODULE-UPDATE ได้ ให้อยู่ใน allowlist `key_id` ของ config (INTERFACES §5/§6) ซึ่งตรวจแบบ fail-closed ก่อนที่จะเลือก pubkey keyring คีย์เดียวปลอดภัยโดยปริยาย (คีย์เดียวนั้นถูกยอมรับ) แต่โมดูลที่ keyring พกคีย์ที่ความเชื่อถือต่ำกว่าด้วย (เช่น คีย์ fingerprint-feed เคียงข้างคีย์ release) จะถูกปฏิเสธจนกว่า `config` ของมันจะประกาศคีย์ของโมดูล เช่น `key_id=vd-2026` (คั่นด้วยจุลภาคสำหรับการ rotate เช่น `key_id=vd-2026,vd-2027`) สิ่งนี้หยุดไม่ให้คีย์ที่ความเชื่อถือต่ำกว่าที่รั่วไหลเซ็นการอัปเดต flashless root ได้
 
-`vdlu-pack` **กัน keyring และไบนารี `verify/` ออกจากฟีด** (รากความเชื่อถืออยู่ใน flash เท่านั้น, ไม่เคยถูกเสิร์ฟผ่านเครือข่าย), เคียงข้างกับ `baseline.json`, โครงนั่งร้านของ installer (`META-INF/`, `customize.sh`), flash gate `.vd/`, `update.json`/`update-mmrl.json` ที่ CI เติม, และไฟล์คู่ `.sha256` ต่อไฟล์ มีเพียงเนื้อหาของโมดูลเองที่อัปเดตผ่านฟีดได้, ดังนั้น manifest จึงไม่มีทางเขียนทับ trust anchor บนอุปกรณ์ได้
+`vdlu-pack` **กัน keyring และไบนารี `verify/` ออกจากฟีด** (รากความเชื่อถืออยู่ใน flash เท่านั้น, ไม่เคยถูกเสิร์ฟผ่านเครือข่าย), เคียงข้างกับ `baseline.json`, โครงนั่งร้านของ installer (`META-INF/`, `customize.sh`), `vdlu/omit`, flash gate `.vd/`, `update.json`/`update-mmrl.json` ที่ CI เติม, และไฟล์คู่ `.sha256` ต่อไฟล์ มีเพียงเนื้อหาของโมดูลเองที่อัปเดตผ่านฟีดได้, ดังนั้น manifest จึงไม่มีทางเขียนทับ trust anchor บนอุปกรณ์ได้
 
 <!-- doc-footer -->
 

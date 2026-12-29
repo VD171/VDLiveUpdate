@@ -46,7 +46,7 @@ El flujo de publicación es de tres pasos, hecho una vez por release: **empaquet
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 Escribe dos cosas en `<out_dir>`:
@@ -76,7 +76,7 @@ El `sha256` en el manifiesto es **siempre** del contenido original. `enc` solo n
 
 ### Clase de reinicio y seguridad
 
-`vdlu-pack` también etiqueta cada archivo con una `class` de reinicio (`live`, `soft`, `reboot`) derivada de su ruta, para que el motor sepa qué se puede aplicar sin un reinicio y qué debe prepararse por etapas. Las reglas y lo que el dispositivo hace con cada clase se cubren en [[Reboot Handling]].
+`vdlu-pack` también etiqueta cada archivo con una `class` de reinicio (`live`, `soft`, `reboot`) derivada de su ruta, para que el motor sepa qué se puede aplicar sin un reinicio y qué debe prepararse. Las reglas y lo que el dispositivo hace con cada clase se cubren en [[Reboot Handling]].
 
 Unas pocas cosas que `vdlu-pack` deliberadamente **no** hace:
 
@@ -87,7 +87,7 @@ Unas pocas cosas que `vdlu-pack` deliberadamente **no** hace:
 
 ### La lista `delete[]`
 
-Pasa `--prev <manifest.json previo>` y `vdlu-pack` calcula `delete[]`: las rutas que existían en la release anterior pero ya no están en esta, para que el dispositivo las elimine en vez de dejar huérfanos detrás. Las rutas excluidas nunca se emiten como eliminaciones, aun cuando aparezcan en el manifiesto anterior (ver [[Feed Format]] para la semántica exacta).
+Pasa `--prev <manifest.json previo>` y `vdlu-pack` calcula `delete[]`: las rutas que existían en la release anterior pero ya no están en esta, para que el dispositivo las elimine en vez de dejar huérfanos detrás. Un archivo que pasó a ser carpeta, una carpeta que pasó a ser archivo y un archivo que pasó a ser enlace se rechazan, porque ningún dispositivo podría aplicarlos. Las rutas excluidas nunca se emiten como eliminaciones, aun cuando aparezcan en el manifiesto anterior (ver [[Feed Format]] para la semántica exacta).
 
 ---
 
@@ -103,7 +103,7 @@ Escribe tres archivos:
 
 | Archivo | Qué es | A dónde va |
 |---|---|---|
-| `<id>.pem` | La clave de firma **privada** (mode `0600`) | Se queda en tu máquina de publicación. Nunca. |
+| `<id>.pem` | La clave de firma **privada** (mode `0600`) | Se queda en tu máquina de publicación. Nunca en otro sitio. |
 | `<id>.pub` | La clave pública como PEM | Solo herramientas del lado PC |
 | `<id>.pub.raw` | La clave pública como **32 bytes en crudo** | Enviada como la entrada del keyring en el dispositivo del módulo |
 
@@ -162,7 +162,7 @@ Una release típica, de principio a fin:
 vdlu-keygen release-2026 ./keys
 
 # cada release: empaquetar el arbol final enviado (post-lista-blanca, el mismo arbol que envia el .zip)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # firmar el manifiesto en su sitio (local, la clave privada nunca abandona tu maquina)

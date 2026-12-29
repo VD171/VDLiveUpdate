@@ -46,7 +46,7 @@
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -56,7 +56,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 #    The slim device keyring holds ./keys/release-2026.pub.raw as keyring/release-2026.pub (RAW 32B).
 ```
 
-`vdlu-pack`은 콘텐츠 주소형이며 중복을 제거한다: `<sha256>`이 이미 존재하는 blob은 다시 쓰이지 않으므로,
+`vdlu-pack`은 콘텐츠 주소형이며 중복을 제거한다: `<sha256>`이 이미 존재하는 blob은 손상되지 않은 한 다시 쓰이지 않으므로,
 퍼블리싱은 증분적이며 변경되지 않은 / 되돌려진 내용은 결코 다시 푸시되지 않는다.
 
 ### `enc` 결정 (vdlu-pack)
@@ -82,7 +82,12 @@ toybox `gunzip` (항상 존재함)으로 압축 해제하므로, zstd는 번들�
 
 심볼릭 링크는 **따라가지 않는다** (트리 밖의 내용, 예를 들어 `/etc/shadow`로의 링크를 결코 유출하지 않음) 며
 경고와 함께 건너뛴다. manifest 스키마에 symlink 타입이 없기 때문이다. 정규 파일이 아닌 것 (디렉터리, fifo,
-디바이스)은 건너뛴다. `built`는 재현 가능한 manifest를 위해 `SOURCE_DATE_EPOCH`를 존중한다.
+디바이스)은 건너뛴다. 그룹이나 기타 사용자의 쓰기 비트는 `mode`에서 제거되므로, 빌드 머신의 umask가
+기기에 영향을 주지 않는다.
+스크립트(`#!`)와 ELF 프로그램은 디스크의 모드와 관계없이 항상 실행 비트를 받는다. 업데이트 뒤에는 이를 설정할 설치 프로그램이 실행되지 않기 때문이다.
+
+`vdlu-pack`은 어떤 기기도 적용할 수 없는 것을 거부한다: 128 MiB를 넘는 파일 (90%부터 경고함), 그리고 `--prev` 사용 시
+폴더가 된 파일, 파일이 된 폴더, 링크가 된 파일. `built`는 재현 가능한 manifest를 위해 `SOURCE_DATE_EPOCH`를 존중한다.
 
 ### 베이스라인 (설치 seed): 서명 없음, 키 없음
 
@@ -156,7 +161,7 @@ keyring은 `<key_id>.pub` 파일들의 디렉터리이며, 각각 **RAW 32B** ed
 
 **다중 키 keyring은 모듈 키를 반드시 고정해야 한다.** 엔진은 어떤 `key_id`가 MODULE-UPDATE에 서명할 수 있는지를 config의 `key_id` allowlist (INTERFACES §5/§6)로 제한하며, pubkey가 선택되기 전에 fail-closed로 확인한다. 단일 키 keyring은 기본 안전하다 (그 하나의 키가 수락됨). 그러나 keyring이 신뢰도가 낮은 키도 담는 모듈 (예: release 키와 나란히 있는 fingerprint-feed 키)은 그 `config`가 모듈 키를 선언할 때까지 거부된다, 예: `key_id=vd-2026` (로테이션을 위해 쉼표로 구분, 예: `key_id=vd-2026,vd-2027`). 이는 유출된 신뢰도가 낮은 키가 flashless root 업데이트에 서명하는 것을 막는다.
 
-`vdlu-pack`은 **keyring과 `verify/` 바이너리를 피드에서 제외한다** (신뢰 루트는 플래시 전용이며, 결코 유선으로 제공되지 않는다). `baseline.json`, 인스톨러 스캐폴딩 (`META-INF/`, `customize.sh`), `.vd/` 플래시 게이트, CI가 채우는 `update.json`/`update-mmrl.json`, 그리고 파일별 `.sha256` 동반 파일도 마찬가지다. 피드로 업데이트할 수 있는 것은 모듈 자신의 내용뿐이므로, manifest가 기기의 신뢰 앵커를 다시 쓸 수는 결코 없다.
+`vdlu-pack`은 **keyring과 `verify/` 바이너리를 피드에서 제외한다** (신뢰 루트는 플래시 전용이며, 결코 네트워크를 통해 제공되지 않는다). `baseline.json`, 인스톨러 스캐폴딩 (`META-INF/`, `customize.sh`), `vdlu/omit`, `.vd/` 플래시 게이트, CI가 채우는 `update.json`/`update-mmrl.json`, 그리고 파일별 `.sha256` 동반 파일도 마찬가지다. 피드로 업데이트할 수 있는 것은 모듈 자신의 내용뿐이므로, manifest가 기기의 신뢰 앵커를 다시 쓸 수는 결코 없다.
 
 <!-- doc-footer -->
 

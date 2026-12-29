@@ -46,7 +46,7 @@ The release flow is three steps, done once per release: **pack, then sign, then 
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 It writes two things into `<out_dir>`:
@@ -87,7 +87,7 @@ A few things `vdlu-pack` deliberately does **not** do:
 
 ### The `delete[]` list
 
-Pass `--prev <previous manifest.json>` and `vdlu-pack` computes `delete[]`: the paths that existed in the previous release but are gone in this one, so the device removes them instead of leaving orphans behind. Excluded paths are never emitted as deletes, even when they appear in the previous manifest (see [[Feed Format]] for the exact semantics).
+Pass `--prev <previous manifest.json>` and `vdlu-pack` computes `delete[]`: the paths that existed in the previous release but are gone in this one, so the device removes them instead of leaving orphans behind. A file that became a folder, a folder that became a file and a file that became a link are refused, because no device could apply them. Excluded paths are never emitted as deletes, even when they appear in the previous manifest (see [[Feed Format]] for the exact semantics).
 
 ---
 
@@ -103,7 +103,7 @@ It writes three files:
 
 | File | What it is | Where it goes |
 |---|---|---|
-| `<id>.pem` | The **private** signing key (mode `0600`) | Stays on your release machine. Never. |
+| `<id>.pem` | The **private** signing key (mode `0600`) | Stays on your release machine. It never goes anywhere else. |
 | `<id>.pub` | The public key as PEM | PC-side tooling only |
 | `<id>.pub.raw` | The public key as **raw 32 bytes** | Shipped as the module's on-device keyring entry |
 
@@ -162,7 +162,7 @@ A typical release, end to end:
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

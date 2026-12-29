@@ -69,7 +69,7 @@
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh      <module>/vdlu/update.sh
 cp engine/vdlu-verify    <module>/vdlu/vdlu-verify
-cp -r verify/<abi>       <module>/vdlu/verify/<abi>      # ABI별 ed25519-mini
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>      # ABI별 ed25519-mini
 ```
 
 당신이 지원하는 ABI만 출시하라. `customize.sh`가 설치 시점에 `verify/`를 기기의 ABI로 가지치기할 수 있다.
@@ -103,7 +103,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # 공개 피드: 서명 필수, 다운그레이드 차단
+# 공개 피드: 서명 필수, 다운그레이드 차단
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 # apply_busy_file=/data/adb/<modid>/.busy   # 옵트인: 이 경로가 존재하는 동안 APPLY 지연 (예: 실행 중인 백업)
@@ -121,7 +122,7 @@ pubkey_dir=keyring
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -160,7 +161,7 @@ fi
 릴리스마다 최종 모듈 트리를 패킹하고 manifest에 서명하라. 개인 키는 운영자 머신에 두고, 결코 CI에 두지 말 것:
 
 ```sh
-producer/vdlu-pack  <module>  ./out  <module> <versionCode> --version-name v<versionCode> --channel stable \
+producer/vdlu-pack  <module>  ./out  <module> <versionCode> --channel stable \
                     [--prev ./prev/manifest.json]        # delete[] = prev 이후 사라진 경로
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # ./out/{manifest.json,blobs/}를 <source>에 퍼블리시
@@ -173,11 +174,13 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 **로컬의 신뢰된 seed**다: 서명도 키도 없으므로, CI는 서명 키를 결코 건드리지 않고도 그것을 빌드할 수 있다:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 없어도 치명적이지 않다 (기기는 첫 업데이트에서 단지 `0`부터 시작할 뿐이다).
+
+lite 또는 ABI별 `.zip`도 게시한다면, 빼놓은 경로를 한 줄에 하나씩 적은 `vdlu/omit`을 그 `.zip`에 추가하라. 그러면 피드를 통한 업데이트 후에도 lite로 유지된다. [`INTERFACES.md`](INTERFACES.md) 섹션 3 참조.
 
 ## 8. 제거 시 정리하기
 

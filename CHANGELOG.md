@@ -28,6 +28,29 @@
 Notable changes to the VDLU engine. Entries track ENGINE_VERSION, the on-device compatibility gate a
 signed manifest declares via `engine_min`.
 
+## ENGINE_VERSION 14 (2026-12-29)
+- Engine (older `.zip`, then forward again): a file that only the newer version has was taken as "removed by the
+  installer" and never came back, while the update ended in `DONE`. Absent files are now compared with
+  `vdlu/baseline.json`, the list of what the `.zip` shipped, and the ones an earlier engine lost are recovered.
+- Engine (`.zip` waiting for the reboot): the manager puts `modules_update/<id>` in place of the module at the next
+  boot. When it is identical to the live module it is removed before the update, or it would undo it. When it is not,
+  the run ends in `DEFERRED` ("zip waiting for the reboot").
+- Engine (full disk, power cut): a plan is written whole beside the old one before anything is replaced, a file is
+  restored by rename and never cut short, a swap interrupted halfway is finished at the next boot, and an empty
+  `config` is seeded again.
+- Engine (lock): a lock is taken over where it stands, by one caller, and a takeover cut by a power loss or a clock
+  set back does not hold the next boot.
+- Engine: `delete[]` removes files and links, never a directory. A version that only changes the mode of a file applies it.
+- Engine (`vdlu/omit`): a lite or per-ABI `.zip` lists what it leaves out, and an update over the feed neither
+  brings it in nor changes its `updateJson`.
+- Engine (`install-tool`): the fetched curl is adopted only if it runs on the device. The curl of the tools-feed is
+  now 8.24.0 with Mbed TLS 3.6.8, built for API 26, so it also starts on Android 8.
+- Producer: `vdlu-pack` refuses a file over 128 MiB and a file that became a folder, a folder that became a file or a
+  file that became a link, no longer copies the umask of the build machine into `mode`, and writes a damaged blob
+  again. `vdlu-gc` archives the manifest of a version packed again. `vdlu-keygen` never overwrites a public key.
+- Widget: an update asked for during a check waits for it, a verdict that lands late is the one shown, the panel says
+  when the engine is older than the screen, and spacing, contrast and right-to-left order were fixed on old WebViews.
+
 ## ENGINE_VERSION 13 (2026-12-24)
 - Engine (every run answers): a `run` that ended at the diff left the journal in DIFFING or removed it, so the
   WebUI had nothing to show. It now ends in `ERROR` with the reason (`offline`, download failed, manifest

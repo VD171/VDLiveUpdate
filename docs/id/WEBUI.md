@@ -116,6 +116,8 @@ menampilkan **sebuah bar + `phase done/total · current · bytes`**. Terminal:
 - **`ERROR`** → toast merah dengan alasan (`journal.error`/stderr). Tidak pernah memalsukan keberhasilan.
 - **Cancelled** → "Dibatalkan · N/M diterapkan · dapat dilanjutkan" + sebuah tombol **Resume**.
 
+Panel juga memperingatkan ketika engine yang terpasang lebih lama daripada layarnya. Layar dapat datang lewat feed, tetapi engine dan semua hal lain di bawah `vdlu/` hanya datang di dalam `.zip`, jadi pengguna diminta memasang `.zip` terkini satu kali.
+
 ## Menjalankan demo
 
 Buka `demo.html` di browser (`xdg-open webui/demo.html`). `ksu.exec` yang di-mock menyimulasikan `update.sh` dan

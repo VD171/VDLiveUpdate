@@ -46,7 +46,7 @@ Rättar sig efter [`INTERFACES.md`](INTERFACES.md) §3/§6/§7.
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -57,7 +57,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 ```
 
 `vdlu-pack` är innehållsadresserad och deduplicerande: en blob vars `<sha256>` redan finns skrivs inte
-om, så publiceringen är inkrementell och det oförändrade / återställda innehållet pushas aldrig på nytt.
+om såvida den inte är skadad, så publiceringen är inkrementell och det oförändrade / återställda innehållet pushas aldrig på nytt.
 
 ### `enc`-beslutet (vdlu-pack)
 
@@ -76,13 +76,18 @@ Härlett från sökväg (INTERFACES §3). Endast standardvärden, en sökvägsre
 
 | class | matchas av | tillämpas |
 |---|---|---|
-| `reboot` | `system/**`, `zygisk/**/*.so`, `*.rule` | scenlagd `.vdlu-new`, byte vid boot |
+| `reboot` | `system/**`, `zygisk/**/*.so`, `*.rule` | förberedd `.vdlu-new`, byte vid boot |
 | `soft` | rot-`service.sh` / `post-fs-data.sh` / `boot-completed.sh` | skriven live, körs nästa boot |
 | `live` | allt annat (webroot, bin, lib, confs, module.prop, ...) | skriven live, atomisk |
 
 Symlänkar **följs inte** (läcker aldrig innehåll utanför trädet, t.ex. en länk till
 `/etc/shadow`) och hoppas över med en varning, eftersom manifestschemat inte har någon symlänktyp.
-Icke-reguljära filer (kataloger, fifos, enheter) hoppas över. `built` respekterar `SOURCE_DATE_EPOCH` för
+Icke-reguljära filer (kataloger, fifos, enheter) hoppas över. En skrivbit för grupp eller övriga tas bort från `mode`, så
+byggmaskinens umask når inte enheterna.
+Ett skript (`#!`) eller ett ELF-program får alltid körbiten, oavsett läget på disken: efter en uppdatering körs ingen installerare som sätter den.
+
+`vdlu-pack` vägrar det som ingen enhet skulle kunna tillämpa: en fil över 128 MiB (den varnar från 90%) och, med `--prev`, en fil
+som blev en mapp, en mapp som blev en fil eller en fil som blev en länk. `built` respekterar `SOURCE_DATE_EPOCH` för
 reproducerbara manifest.
 
 ### Baseline (installationsseeden): osignerad, nyckellös
@@ -144,21 +149,21 @@ bara för att dubbelkolla, de auktoritativa producenterna är de två sh-verktyg
   **`.pub.raw` (32B)**, aldrig `.pub` PEM (113B): PEM:en är endast PC-sidig och `ed25519-mini` kan inte läsa den.
 
 Tillitsmodell (INTERFACES §6): `profile=hardened` (public) gör verify obligatoriskt. En
-misslyckad eller saknad signatur avbryter uppdateringen. `profile=trusted` (private, SSH-scenlagd källa) behandlar
+misslyckad eller saknad signatur avbryter uppdateringen. `profile=trusted` (private, SSH-förberedd källa) behandlar
 verify som best-effort, men varje blobs sha256 kontrolleras oavsett.
 
 ## Keyring + rotation
 
 Keyringen är en katalog med `<key_id>.pub`-filer, var och en den **RAW 32B** ed25519-pubnyckeln (från `keygen`:s
 `.pub.raw`), INTE PEM, eftersom `ed25519-mini` läser råa 32 byte. Leverera den aktuella **och** den föregående råa pubnyckeln
-så att en roterad nyckel inte tegelstenar äldre installationer. `vdlu-sign` med det nya `key_id` och enheten
+så att en roterad nyckel inte gör äldre installationer obrukbara. `vdlu-sign` med det nya `key_id` och enheten
 som väljer `<keyring>/<key_id>.pub` (rå) är hela rotationsmekanismen, utan någon motorändring. Keyringen är
 **stabil** över releaser (bara nyckelrotation ändrar den): en om-vendoring måste **verifiera-inte-kopiera** den, och aldrig
 skriva över den med den PC-sidiga `.pub` PEM:en.
 
 **Keyringar med flera nycklar MÅSTE nåla fast modulnyckeln.** Engine begränsar vilken `key_id` som får signera en MODULE-UPDATE till configens `key_id`-allowlist (INTERFACES §5/§6), kontrollerad fail-closed innan pubnyckeln väljs. En keyring med en nyckel är standardsäker (den enda nyckeln accepteras). Men en modul vars keyring OCKSÅ bär en nyckel med lägre tillit (t.ex. en fingerprint-feed-nyckel vid sidan av release-nyckeln) avvisas tills dess `config` deklarerar modulnyckeln, t.ex. `key_id=vd-2026` (kommaseparerade för rotation, t.ex. `key_id=vd-2026,vd-2027`). Detta hindrar en läckt nyckel med lägre tillit från att signera en flashless root-uppdatering.
 
-`vdlu-pack` **exkluderar keyringen och `verify/`-binärerna från flödet** (tillitsroten är endast flash, serveras aldrig över nätet), vid sidan av `baseline.json`, installerarställningen (`META-INF/`, `customize.sh`), `.vd/`-flashgrinden, de CI-fyllda `update.json`/`update-mmrl.json` och de per-fil `.sha256`-följeslagarna. Endast modulens eget innehåll är flödesuppdaterbart, så ett manifest kan aldrig skriva om tillitsankaret på enheten.
+`vdlu-pack` **exkluderar keyringen och `verify/`-binärerna från flödet** (tillitsroten är endast flash, serveras aldrig över nätet), vid sidan av `baseline.json`, installerarställningen (`META-INF/`, `customize.sh`), `vdlu/omit`, `.vd/`-flashgrinden, de CI-fyllda `update.json`/`update-mmrl.json` och de per-fil `.sha256`-följeslagarna. Endast modulens eget innehåll är flödesuppdaterbart, så ett manifest kan aldrig skriva om tillitsankaret på enheten.
 
 <!-- doc-footer -->
 

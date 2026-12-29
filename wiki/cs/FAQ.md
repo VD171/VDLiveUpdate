@@ -115,7 +115,7 @@ KernelSU, APatch i Magisk stejně. Používá WebUI most root manageru
 ## Jak velká je stopa na zařízení?
 
 Malá. Engine jsou skripty. Jediné binární soubory jsou per-ABI ověřovač `ed25519-mini`
-(nepatrný) a, pro `https` zdroj, statické `curl` (~1MB), které se
-jednou stáhne a uloží do cache. Modul, který již svazuje vlastní `curl`, ho znovu použije
-a nepřidá žádné stažení vůbec. Tier-2 cache blobů drží ověřený obsah plus
-posledních 3 verzí rollbacku. Viz [[Engine]] a [[Architecture]].
+(nepatrný) a, pro `https` zdroj, statické `curl` (~1.5MB), které se
+jednou stáhne a uloží do cache. Modul, který již přibaluje vlastní `curl`, ho znovu použije
+a nepřidá žádné stažení vůbec. Tier-2 cache blobů se po dokončení aktualizace
+vyprázdní a zálohy posledních 3 verzí zůstávají. Viz [[Engine]] a [[Architecture]].

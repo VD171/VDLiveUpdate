@@ -37,7 +37,7 @@ Se conforme à [`INTERFACES.md`](INTERFACES.md) §3/§6/§7.
 | `producer/vdlu-pack` | PC / CI | python3 | parcourt l'arbre final du module -> `manifest.json` + `blobs/` |
 | `producer/vdlu-keygen` | PC | sh + openssl | paire de clés ed25519 (`<id>.pem` priv, `<id>.pub` PEM, `<id>.pub.raw` RAW 32B pour le keyring slim) |
 | `producer/vdlu-sign` | PC | sh + openssl | injecte `key_id` + `sig` dans un manifeste, in place |
-| `engine/vdlu-verify` | **appareil** | sh + ed25519-mini | vérifie `sig` via l'ed25519-mini embarqué , keyring = pubkey RAW 32B (PAS d'openssl sur l'appareil) |
+| `engine/vdlu-verify` | **appareil** | sh + ed25519-mini | vérifie `sig` via l'ed25519-mini embarqué, keyring = pubkey RAW 32B (PAS d'openssl sur l'appareil) |
 
 ## Pipeline
 
@@ -46,7 +46,7 @@ Se conforme à [`INTERFACES.md`](INTERFACES.md) §3/§6/§7.
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -57,7 +57,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 ```
 
 `vdlu-pack` est adressé par contenu et déduplicant : un blob dont le `<sha256>` existe déjà n'est pas
-réécrit, donc la publication est incrémentale et le contenu inchangé / reverti n'est jamais re-poussé.
+réécrit, sauf s'il est endommagé, donc la publication est incrémentale et le contenu inchangé / reverti n'est jamais re-poussé.
 
 ### Décision de `enc` (vdlu-pack)
 
@@ -82,7 +82,12 @@ Dérivée du path (INTERFACES §3). Défauts seulement, une règle de path ne d�
 
 Les symlinks ne sont **pas suivis** (ne fuient jamais de contenu hors de l'arbre, p. ex. un lien vers
 `/etc/shadow`) et sont sautés avec un avertissement, puisque le schéma du manifeste n'a pas de type symlink.
-Les fichiers non réguliers (dirs, fifos, devices) sont sautés. `built` respecte `SOURCE_DATE_EPOCH` pour des
+Les fichiers non réguliers (dirs, fifos, devices) sont sautés. Un bit d'écriture pour le groupe ou les autres est
+retiré de `mode`, donc l'umask de la machine de build n'atteint pas les appareils.
+Un script (`#!`) ou un programme ELF reçoit toujours le bit d'exécution, quel que soit son mode sur le disque : aucun installateur ne s'exécute après une mise à jour pour le poser.
+
+`vdlu-pack` refuse ce qu'aucun appareil ne pourrait appliquer : un fichier de plus de 128 MiB (il avertit à partir de 90%) et,
+avec `--prev`, un fichier devenu dossier, un dossier devenu fichier ou un fichier devenu lien. `built` respecte `SOURCE_DATE_EPOCH` pour des
 manifestes reproductibles.
 
 ### Baseline (la graine d'installation) : non signée, sans clé
@@ -161,7 +166,7 @@ doit le **vérifier-pas-copier** et ne jamais l'écraser avec le `.pub` PEM du P
 
 **Les keyrings multiclés DOIVENT épingler la clé du module.** L'engine restreint quel `key_id` peut signer un MODULE-UPDATE à l'allowlist `key_id` de la config (INTERFACES §5/§6), vérifiée fail-closed avant que la pubkey soit sélectionnée. Un keyring à une clé est sûr par défaut (cette unique clé est acceptée). Mais un module dont le keyring porte AUSSI une clé de moindre confiance (p. ex. une clé de fingerprint-feed à côté de la clé de release) est rejeté tant que son `config` ne déclare pas la clé du module, p. ex. `key_id=vd-2026` (séparées par des virgules pour la rotation, p. ex. `key_id=vd-2026,vd-2027`). Cela empêche une clé de moindre confiance ayant fuité de signer une mise à jour root flashless.
 
-`vdlu-pack` **exclut le keyring et les binaires `verify/` du feed** (la racine de confiance est flash uniquement, jamais servie sur le réseau), aux côtés de `baseline.json`, de l'échafaudage de l'installeur (`META-INF/`, `customize.sh`), de la porte de flash `.vd/`, des `update.json`/`update-mmrl.json` remplis par la CI, et des compagnons `.sha256` par fichier. Seul le contenu propre du module est actualisable par le feed, donc un manifeste ne peut jamais réécrire l'ancre de confiance sur l'appareil.
+`vdlu-pack` **exclut le keyring et les binaires `verify/` du feed** (la racine de confiance est flash uniquement, jamais servie sur le réseau), aux côtés de `baseline.json`, de l'échafaudage de l'installeur (`META-INF/`, `customize.sh`), de `vdlu/omit`, de la porte de flash `.vd/`, des `update.json`/`update-mmrl.json` remplis par la CI, et des compagnons `.sha256` par fichier. Seul le contenu propre du module est actualisable par le feed, donc un manifeste ne peut jamais réécrire l'ancre de confiance sur l'appareil.
 
 <!-- doc-footer -->
 

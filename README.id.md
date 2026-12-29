@@ -67,7 +67,7 @@ Pembaruan modul biasa mengirim ulang seluruh `.zip`. Untuk modul besar, itu bera
 
 ## Adopsi di modul Anda
 
-Vendor `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` ke dalam `<module>/vdlu/`, sertakan **public key mentah 32-byte** Anda sebagai `vdlu/keyring/<id>.pub`, tambahkan sebuah `config` (profil + sumber), sambungkan pemicu-pemicunya (`post-fs-data.sh` pre-zygote untuk auto-update saat boot, sebuah pemicu WebUI-open), dan tambahkan `vdlu-pack` + `vdlu-sign` ke rilis Anda. Lihat [`docs/QUICKSTART.md`](docs/QUICKSTART.md) untuk templat yang sudah jadi.
+Vendor `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` ke dalam `<module>/vdlu/`, sertakan **public key mentah 32-byte** Anda sebagai `vdlu/keyring/<id>.pub`, tambahkan sebuah `config` (profil + sumber), sambungkan pemicu-pemicunya (`post-fs-data.sh` pre-zygote untuk auto-update saat boot, sebuah pemicu WebUI-open), dan tambahkan `vdlu-pack` + `vdlu-sign` ke rilis Anda. Lihat [`docs/QUICKSTART.md`](docs/id/QUICKSTART.md) untuk templat yang sudah jadi.
 
 ## Keamanan
 
@@ -82,7 +82,7 @@ Ini adalah skrip, tidak ada yang perlu dikompilasi. End-to-end (producer + engin
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## Agen AI
 
-Engine dikendalikan sepenuhnya dari shell (`sh engine/update.sh <check|run|resume|boot|status|cancel>` mencetak status yang terbaca mesin), sehingga agen AI dapat memeriksa, menerapkan, dan melanjutkan pembaruan tanpa antarmuka. Kontrak sambungan antar komponen ada di [`docs/INTERFACES.md`](docs/INTERFACES.md), dan patch dari AI tunduk pada standar tinjauan yang sama seperti lainnya.
+Engine dikendalikan sepenuhnya dari shell (`sh engine/update.sh <check|run|resume|boot|status|cancel>` mencetak status yang terbaca mesin), sehingga agen AI dapat memeriksa, menerapkan, dan melanjutkan pembaruan tanpa antarmuka. Kontrak sambungan antar komponen ada di [`docs/INTERFACES.md`](docs/id/INTERFACES.md), dan patch dari AI tunduk pada standar tinjauan yang sama seperti lainnya.
 
 ## Dokumentasi
 
-- [`INTERFACES.md`](docs/INTERFACES.md): kontrak sambungan (seam contract) antar komponen (hukum konvergensi, perlakukan sebagai tak-berubah).
-- [`ENGINE.md`](docs/ENGINE.md): engine sisi perangkat (`update.sh`): transaksi DIFF -> FETCH -> APPLY -> COMMIT yang dapat dilanjutkan.
-- [`PRODUCER.md`](docs/PRODUCER.md): sisi PC/rilis: membangun dan menandatangani feed ber-alamat konten (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): widget panel Pembaruan siap pakai (toast progres, batal, banner reboot).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): panduan adopsi langkah-demi-langkah dan potongan kode wiring.
+- [`INTERFACES.md`](docs/id/INTERFACES.md): kontrak sambungan (seam contract) antar komponen (hukum konvergensi, perlakukan sebagai tak-berubah).
+- [`ENGINE.md`](docs/id/ENGINE.md): engine sisi perangkat (`update.sh`): transaksi DIFF -> FETCH -> APPLY -> COMMIT yang dapat dilanjutkan.
+- [`PRODUCER.md`](docs/id/PRODUCER.md): sisi PC/rilis: membangun dan menandatangani feed ber-alamat konten (`vdlu-pack`, `vdlu-sign`).
+- [`WEBUI.md`](docs/id/WEBUI.md): widget panel Pembaruan siap pakai (toast progres, batal, banner reboot).
+- [`docs/QUICKSTART.md`](docs/id/QUICKSTART.md): panduan adopsi langkah-demi-langkah dan potongan kode wiring.
 
 ## Lihat juga
 

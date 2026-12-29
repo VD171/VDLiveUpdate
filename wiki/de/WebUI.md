@@ -78,7 +78,7 @@ Er rendert einen Fortschrittsbalken plus eine Zeile `phase done/total · current
 - **DONE** -> ein grüner Toast, "vX angewendet · alles überprüft".
 - **PENDING_REBOOT** -> ein grüner Toast plus ein persistentes Neustart-Banner (unten).
 - **ERROR** -> ein roter Toast mit dem Grund aus `journal.error` oder stderr, der Retry anbietet. Er täuscht nie Erfolg vor.
-- **Cancelled** -> ein bernsteinfarbener Toast, "Abgebrochen · N/M angewendet · fortsetzbar", der **Resume** anbietet.
+- **Cancelled** -> ein bernsteinfarbener Toast, "Abgebrochen · N/M angewendet · fortsetzbar", der **Fortsetzen** anbietet.
 - **DEFERRED** -> ein sanfter blauer Info-Toast, "Download verschoben · wartet auf das erlaubte Netzwerk, wird bei der nächsten Prüfung fortgesetzt". Dies ist ein harmloses Warten auf die Netzwerkrichtlinie, kein Fehler. Es wird beim nächsten Check oder Boot im richtigen Netzwerk fortgesetzt.
 
 Das Polling ist defensiv. Ein halb geschriebenes Journal (die Engine schreibt nebenläufig) wird für diesen Tick ignoriert, statt falsch geparst. Ein abgeschlossenes Update hinterlässt immer ein DONE-Journal. Verschwindet das Journal, nachdem Fortschritt gesehen wurde, hat die Engine die Transaktion also verworfen: das Widget führt `check` aus und meldet, was jetzt gilt, nie einen Erfolg, den es nicht belegen kann. Ist das Journal von Anfang an für 8 Ticks abwesend, meldet es "no response", es sei denn, die Engine hält ihren Lock noch. Und friert das Journal für 20 Ticks auf denselben Werten ein, prüft das Widget den `lock.d` der Engine und dessen pid: lebt die Engine, ist es nur ein langsames Einzel-Blob-Fetch und der Toast wartet weiter. Ist sie tot, ist der Lauf auf halbem Weg gestorben, sodass das Widget einen Fehler mit einem Resume-Button auftauchen lässt, statt ewig auf "updating" zu drehen.
@@ -87,7 +87,7 @@ Das Polling ist defensiv. Ein halb geschriebenes Journal (die Engine schreibt ne
 
 ## Das Neustart-Banner
 
-Manche Dateien können auf einem Live-System nicht getauscht werden: eine `.so`, ein `/system`-Overlay, eine `sepolicy.rule`. Die Engine legt diese bereit und markiert die Transaktion `PENDING_REBOOT`. Das Widget zeigt dann ein **persistentes oberes Banner**: "Reboot to activate the new `.so` (vX)". Es bleibt, bis die bereitgestellten Dateien beim nächsten Boot getauscht werden, es sei denn, der Nutzer schließt es mit dem "x" (das wird für diese Version gemerkt) oder schaltet **Silent update** ein. Beim Öffnen der WebUI wird das Banner aus dem Journal neu bewertet, sodass ein Nutzer, der die UI schließt und wieder öffnet, es dennoch sieht. Siehe [[Reboot Handling]] für das, was beim Boot geschieht.
+Manche Dateien können auf einem Live-System nicht getauscht werden: eine `.so`, ein `/system`-Overlay, eine `sepolicy.rule`. Die Engine legt diese bereit und markiert die Transaktion `PENDING_REBOOT`. Das Widget zeigt dann ein **persistentes oberes Banner**: "Reboot to activate the new `.so` (vX)". Es bleibt, bis die bereitgestellten Dateien beim nächsten Boot getauscht werden, es sei denn, der Nutzer schließt es mit dem "x" (das wird für diese Version gemerkt) oder schaltet **Stilles Update** ein. Beim Öffnen der WebUI wird das Banner aus dem Journal neu bewertet, sodass ein Nutzer, der die UI schließt und wieder öffnet, es dennoch sieht. Siehe [[Reboot Handling]] für das, was beim Boot geschieht.
 
 Beachte, dass das Banner sich am Endzustand `PENDING_REBOOT` orientiert, nicht am `reboot_pending`-Flag (das wahr wird, sobald irgendeine `.so` in den Plan eintritt). Das verhindert, dass das Banner mitten im Lauf erscheint, bevor tatsächlich etwas bereitgestellt ist.
 
@@ -98,19 +98,21 @@ Beachte, dass das Banner sich am Endzustand `PENDING_REBOOT` orientiert, nicht a
 `mountUpdatesPanel(el)` rendert das Einstellungs-Panel in ein leeres `<div>`, das der Host bereitstellt. Es hat drei Abschnitte, und jedes Steuerelement ist unabhängig und speichert für sich selbst:
 
 **Actions**
-- **Check for updates** -> führt `check` aus, zeigt das Ergebnis inline (aktuell / neuer als der Feed / Update verfügbar mit Dateianzahl und einem Reboot-Tag).
-- **Update now** -> feuert `run` plus den Fortschritts-Toast.
+- **Nach Updates suchen** -> führt `check` aus, zeigt das Ergebnis inline (aktuell / neuer als der Feed / Update verfügbar mit Dateianzahl und einem Reboot-Tag).
+- **Jetzt aktualisieren** -> feuert `run` plus den Fortschritts-Toast.
 
 **Automation** (unabhängige Umschalter, jeder in `config` geschrieben, sobald er umgelegt wird)
-- **On WebUI open** (`auto_on_webui_open`) -> ein stilles Update ausführen, wenn die UI öffnet.
-- **On reboot** (`auto_on_reboot`) -> in pre-zygote beim Boot anwenden.
-- **Silent update** (`silent_update`) -> im Hintergrund anwenden, ohne die Neustart-Leiste anzuzeigen.
-- **Boot retry every (s)** und **Boot retry up to (min)** -> numerische Felder für das erneute Versuchen eines Manifest-Fetches, wenn das Gerät offline bootet.
+- **Beim Öffnen der WebUI** (`auto_on_webui_open`) -> ein stilles Update ausführen, wenn die UI öffnet.
+- **Beim Neustart** (`auto_on_reboot`) -> in pre-zygote beim Boot anwenden.
+- **Stilles Update** (`silent_update`) -> im Hintergrund anwenden, ohne die Neustart-Leiste anzuzeigen.
+- **Boot-Wiederholung alle (s)** und **Boot-Wiederholung bis zu (Min.)** -> numerische Felder für das erneute Versuchen eines Manifest-Fetches, wenn das Gerät offline bootet.
 
 **Source**
-- `source` (die Feed-URL), `channel` (stable / canary), `profile` (trusted / hardened) und ein **Network**-Select, das auf `net_policy` abbildet (Wi-Fi + mobile / Wi-Fi only / mobile only).
+- `source` (die Feed-URL), `channel` (stable / canary), `profile` (trusted / hardened) und ein **Netzwerk**-Select, das auf `net_policy` abbildet (Wi-Fi + mobile / Wi-Fi only / mobile only).
 
 Umschalter und numerische Felder speichern sofort und setzen sich visuell zurück, wenn der Schreibvorgang fehlschlägt. Die Text- und Select-Felder im Source-Abschnitt markieren sich selbst als dirty und speichern gemeinsam bei einem expliziten Save-Button. Das Panel schreibt nur je die vom Nutzer berührten Schlüssel neu, sodass alle unbekannten oder zukünftigen Konfig-Schlüssel erhalten bleiben.
+
+Das Panel warnt auch, wenn die installierte Engine älter ist als die Oberfläche. Die Oberfläche kann über den Feed kommen, aber die Engine und alles andere unter `vdlu/` kommen nur im `.zip`, daher wird der Nutzer gebeten, das aktuelle `.zip` einmal zu installieren.
 
 ### Auto-Open-Verhalten
 

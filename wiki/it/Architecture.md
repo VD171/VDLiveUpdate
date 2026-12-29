@@ -25,7 +25,7 @@
 
 # Architettura
 
-VDLU ha due lati uniti da una sola cosa nel mezzo. Sul PC, il [[Producer]] trasforma un albero di modulo in un feed firmato e content-addressed. Sul dispositivo, l'[[Engine]] legge quel feed, capisce cosa è cambiato e lo applica. La cucitura fra i due è il **manifest firmato più il blob store** (il [[Feed Format]]). Nient'altro attraversa il divario.
+VDLU ha due lati uniti da una sola cosa nel mezzo. Sul PC, il [[Producer]] trasforma un albero di modulo in un feed firmato e content-addressed. Sul dispositivo, l'[[Engine]] legge quel feed, capisce cosa è cambiato e lo applica. La giunzione fra i due è il **manifest firmato più il blob store** (il [[Feed Format]]). Nient'altro attraversa il divario.
 
 ```
         PC / release host                                device

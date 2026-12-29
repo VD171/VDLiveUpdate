@@ -116,6 +116,8 @@ visar **en stapel + `phase done/total · current · bytes`**. Terminaler:
 - **`ERROR`** → röd toast med orsaken (`journal.error`/stderr). Fejkar aldrig framgång.
 - **Cancelled** → `Avbruten · N/M tillämpade · kan återupptas` + en **Resume**-knapp.
 
+Panelen varnar också när den installerade motorn är äldre än skärmen. Skärmen kan komma via flödet, men motorn och allt annat under `vdlu/` kommer bara i `.zip`-filen, så användaren ombeds att installera den aktuella `.zip`-filen en gång.
+
 ## Köra demon
 
 Öppna `demo.html` i en webbläsare (`xdg-open webui/demo.html`). Den mockade `ksu.exec` simulerar `update.sh` och
@@ -143,8 +145,8 @@ valfri nyckel genom att skicka en map i `init`:
 Dessa `vdlu.js`/`vdlu.css` är den **kanoniska kopian**. Varje modul som bäddar in widgeten
 **om-vendorar** den här kopian byte för byte till sin `webroot/` och redigerar **aldrig**
 sin egen på plats. En ny widgetfunktion föds här och flödar nedåt genom om-vendoring, det omvända producerar tyst
-drift (det har hänt i praktiken: en vendorad kopia hamnade på efterkälken och saknade `net_policy`, `DEFERRED`-
-toasten och `boot_retry`-fälten).
+drift (det har hänt i praktiken: en vendorad kopia hamnade på efterkälken och saknade `net_policy`,
+`DEFERRED`-toasten och `boot_retry`-fälten).
 
 Väktare: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) hittar varje kopia i källträdet och flaggar
 dem som avviker från den kanoniska (endast `vdlu.js`/`vdlu.css`, keyringen är "verifiera, inte kopiera").

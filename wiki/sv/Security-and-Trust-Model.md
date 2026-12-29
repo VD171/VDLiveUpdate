@@ -44,7 +44,8 @@ plocka upp en fix, inte efterlappade på plats.
 
 | ENGINE_VERSION | status |
 |---|---|
-| 13 (aktuell) | stöds: varje `run`/`resume` slutar i ett sluttillstånd i journalen (`ERROR` med orsaken, `DONE` eller `DEFERRED`), en avbrottsbegäran upphör med sin egen transaktion, och skydden mot samma version och nedgradering gäller även utan `current.json` |
+| 14 (aktuell) | stöds: en fil som en nyare version förde med sig installeras igen efter återgång till en äldre `.zip`, en `.zip` som väntar på omstarten respekteras och en som redan är aktiv kan inte ångra en uppdatering, en full disk eller ett strömavbrott kan varken förlora en väntande uppdatering eller lämna en avklippt fil, `delete[]` tar aldrig bort en katalog, och en avskalad installation (lite) förblir lite (`vdlu/omit`) |
+| 13 | ersatt: varje `run`/`resume` slutar i ett sluttillstånd i journalen (`ERROR` med orsaken, `DONE` eller `DEFERRED`), en avbrottsbegäran upphör med sin egen transaktion, och skydden mot samma version och nedgradering gäller även utan `current.json` |
 | 12 | ersatt: en `run` eller `boot` utan något att tillämpa lämnar inte längre journalen i `DIFFING`, och ett lås som en annan process just håller på att ta misstas aldrig för ett inaktuellt |
 | 11 | ersatt: ett flöde vars `version` är lika med det installerade `versionCode` återappliceras aldrig över det levande trädet (`validate_meta` returnerar "aktuell" för både profilen trusted och hardened), så ett flöde med samma version kan inte omhasha och skriva över en ändring på enheten, releaser är oföränderliga och höjer alltid `versionCode`, så ett flöde med samma version är aldrig en legitim framåtuppdatering |
 | 10 | ersatt: `clear_stale_journal` körs nu även i början av run/resume (inte bara vid boot), så att en modul omflashad till ett högre `versionCode` inte återupptar en inaktuell downgrade-plan före en omstart (stänger fönstret för att återställa före flödet före omstarten) |
@@ -147,14 +148,14 @@ Verifiering på enheten använder **ed25519-mini**, en pytteliten enbart-verifie
 
 - Nyckelringsposten är den **råa 32-byte publika nyckeln**, lagrad som `keyring/<key_id>.pub`. (Den publika PEM-nyckeln är endast en PC-sidans artefakt. Att kopiera en PEM in i enhetens nyckelring bryter verifieringen, eftersom verifieraren förväntar sig exakt 32 råa byte.)
 - `vdlu-verify <manifest.json> <keyring_dir>` rekonstruerar den kanoniska formen (manifesttexten med `sig`-fältet borttaget, kompakt, sorterade nycklar), hashar den till det 64-tecken-hex-meddelande signaturen täcker, avkodar base64-signaturen, kontrollerar att den är 64 byte, och frågar `ed25519-mini <pub32> <msg> <sig64>` om ett utlåtande. rc 0 = giltig, allt annat = avslag.
-- Binären är statisk per ABI (arm64-v8a, armeabi-v7a, x86, x86_64), med en `PROVENANCE.json` som fastställer de exakta TweetNaCl-källorna, wrapper-hashen och byggflaggorna, så att det som körs som root är granskningsbart.
+- Det finns en binär per ABI (arm64-v8a, armeabi-v7a, x86, x86_64), bara länkad mot bionic, med en `PROVENANCE.json` som fastställer de exakta TweetNaCl-källorna, wrapper-hashen och byggflaggorna, så att det som körs som root är granskningsbart.
 - `key_id` från manifestet saneras självt (inget `/`, inget `..`, inget citattecken) innan det används för att välja en nyckelringsfil, så det kan inte ta sig ut ur nyckelringskatalogen.
 
 ### Nyckelringen är flash-only, verifiera-inte-kopiera, stabil
 
 Nyckelringen levereras inuti modulen vid flashtid och skrivs inte om av uppdateringsmotorn. Vid återinbäddning är regeln **verifiera, kopiera inte**: nyckelringen ändras bara vid en avsiktlig nyckelrotation, aldrig som en bieffekt av en uppdatering.
 
-### Nyckelrotation tegelstenar inte äldre installationer
+### Nyckelrotation gör inte äldre installationer obrukbara
 
 När en signeringsnyckel roteras levererar nyckelringen **både den aktuella och den föregående råa publika nyckeln**. Verifieraren väljer nyckelfilen efter manifestets `key_id`, så ett flöde som fortfarande är signerat av den gamla nyckeln verifieras mot den gamla pubnyckeln, och ett flöde signerat av den nya nyckeln verifieras mot den nya. En enhet som inte har uppdaterat förbi rotationen fortsätter fungera. Inget blir strandat.
 

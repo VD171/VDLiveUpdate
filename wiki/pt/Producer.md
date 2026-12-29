@@ -46,7 +46,7 @@ O fluxo de release tem três passos, feitos uma vez por release: **pack, depois 
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 Ele grava duas coisas em `<out_dir>`:
@@ -76,7 +76,7 @@ O `sha256` no manifesto é **sempre** do conteúdo original. `enc` apenas nomeia
 
 ### Classe de reboot e segurança
 
-`vdlu-pack` também marca cada arquivo com uma `class` de reboot (`live`, `soft`, `reboot`) derivada do seu caminho, para que o motor saiba o que pode ser aplicado sem um reinício e o que deve ser estagiado. As regras e o que o dispositivo faz com cada classe são cobertas em [[Reboot Handling]].
+`vdlu-pack` também marca cada arquivo com uma `class` de reboot (`live`, `soft`, `reboot`) derivada do seu caminho, para que o motor saiba o que pode ser aplicado sem um reinício e o que deve ser preparado. As regras e o que o dispositivo faz com cada classe são cobertas em [[Reboot Handling]].
 
 Algumas coisas que `vdlu-pack` deliberadamente **não** faz:
 
@@ -87,7 +87,7 @@ Algumas coisas que `vdlu-pack` deliberadamente **não** faz:
 
 ### A lista `delete[]`
 
-Passe `--prev <previous manifest.json>` e `vdlu-pack` computa `delete[]`: os caminhos que existiam no release anterior mas sumiram neste, de modo que o dispositivo os remove em vez de deixar órfãos para trás. Caminhos excluídos nunca são emitidos como deletes, mesmo quando aparecem no manifesto anterior (veja [[Feed Format]] para a semântica exata).
+Passe `--prev <previous manifest.json>` e `vdlu-pack` computa `delete[]`: os caminhos que existiam no release anterior mas sumiram neste, de modo que o dispositivo os remove em vez de deixar órfãos para trás. Um arquivo que virou pasta, uma pasta que virou arquivo e um arquivo que virou link são recusados, porque nenhum dispositivo conseguiria aplicá-los. Caminhos excluídos nunca são emitidos como deletes, mesmo quando aparecem no manifesto anterior (veja [[Feed Format]] para a semântica exata).
 
 ---
 
@@ -103,7 +103,7 @@ Ele grava três arquivos:
 
 | Arquivo | O que é | Para onde vai |
 |---|---|---|
-| `<id>.pem` | A chave de assinatura **privada** (mode `0600`) | Fica na sua máquina de release. Nunca. |
+| `<id>.pem` | A chave de assinatura **privada** (mode `0600`) | Fica na sua máquina de release. Nunca em outro lugar. |
 | `<id>.pub` | A chave pública como PEM | Apenas para tooling do lado do PC |
 | `<id>.pub.raw` | A chave pública como **32 bytes brutos** | Enviada como a entrada de keyring do módulo no dispositivo |
 
@@ -162,7 +162,7 @@ Um release típico, de ponta a ponta:
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

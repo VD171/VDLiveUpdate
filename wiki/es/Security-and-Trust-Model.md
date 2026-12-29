@@ -44,7 +44,8 @@ que pida más de lo que implementa. Se espera que los engines vendorizados más 
 
 | ENGINE_VERSION | estado |
 |---|---|
-| 13 (actual) | soportado: todo `run`/`resume` termina en un estado final del journal (`ERROR` con el motivo, `DONE` o `DEFERRED`), una petición de cancelación caduca con su propia transacción, y las protecciones de misma versión y de downgrade valen incluso sin `current.json` |
+| 14 (actual) | soportado: un archivo que trajo una versión más nueva se instala de nuevo tras volver a un `.zip` anterior, un `.zip` a la espera del reinicio se respeta y uno que ya está activo no puede deshacer una actualización, un disco lleno o un corte de energía no puede perder una actualización pendiente ni dejar un archivo truncado, `delete[]` nunca elimina un directorio, y una instalación reducida (lite) sigue siendo lite (`vdlu/omit`) |
+| 13 | superado: todo `run`/`resume` termina en un estado final del journal (`ERROR` con el motivo, `DONE` o `DEFERRED`), una petición de cancelación caduca con su propia transacción, y las protecciones de misma versión y de downgrade valen incluso sin `current.json` |
 | 12 | superado: un `run` o `boot` sin nada que aplicar ya no deja el journal en `DIFFING`, y un lock que otro proceso está tomando en ese momento nunca se confunde con uno obsoleto |
 | 11 | superado: un feed cuya `version` es igual al `versionCode` instalado nunca se vuelve a aplicar sobre el árbol en vivo (`validate_meta` devuelve al día, para ambos perfiles trusted y hardened), así un feed de la misma versión no puede volver a hashear ni sobrescribir un cambio en el dispositivo, los releases son inmutables y siempre suben el versionCode, así un feed de la misma versión nunca es una actualización hacia delante legítima |
 | 10 | superado: `clear_stale_journal` ahora también se ejecuta al inicio de run/resume (no solo en el arranque), así un módulo reflasheado a un `versionCode` mayor no reanuda un plan de downgrade obsoleto antes de un reinicio (cierra la ventana de revertir por delante del feed antes del reinicio) |
@@ -60,7 +61,7 @@ Cualquier cambio en la verificación del engine o la lógica de apply sube `ENGI
 
 ---
 
-## La idea central: a prueba de fallos, antes de que pase nada
+## La idea central: fail-closed, antes de que pase nada
 
 `validate_plan()` corre dentro de la fase `check`/diff, **antes** de cualquier fetch y **antes** de cualquier apply. Recorre cada entrada en el árbol de archivos planeado y cada entrada en `delete[]`, y si una sola entrada está malformada **rechaza el manifiesto entero** y la transacción nunca empieza. No hay aceptación parcial, ni "omitir el malo y aplicar el resto". Un campo malo envenena el lote, a propósito.
 
@@ -147,7 +148,7 @@ La verificación en el dispositivo usa **ed25519-mini**, un diminuto comprobador
 
 - La entrada del keyring es la **clave pública de 32 bytes en crudo**, almacenada como `keyring/<key_id>.pub`. (La clave pública PEM es un artefacto solo del lado PC. Copiar un PEM en el keyring del dispositivo rompe la verificación, ya que el verificador espera exactamente 32 bytes en crudo.)
 - `vdlu-verify <manifest.json> <keyring_dir>` reconstruye la forma canónica (el texto del manifiesto con el campo `sig` eliminado, compacto, claves ordenadas), lo hashea al mensaje hex de 64 caracteres que la firma cubre, decodifica la firma base64, comprueba que sean 64 bytes, y pide a `ed25519-mini <pub32> <msg> <sig64>` un veredicto. rc 0 = válido, cualquier otra cosa = rechazar.
-- El binario es estático por ABI (arm64-v8a, armeabi-v7a, x86, x86_64), con un `PROVENANCE.json` que fija las fuentes exactas de TweetNaCl, el hash del wrapper y las banderas de build, de modo que lo que corre como root es auditable.
+- Hay un binario por ABI (arm64-v8a, armeabi-v7a, x86, x86_64), enlazado solo contra bionic, con un `PROVENANCE.json` que fija las fuentes exactas de TweetNaCl, el hash del wrapper y las banderas de build, de modo que lo que corre como root es auditable.
 - El `key_id` del manifiesto se sanea él mismo (sin `/`, sin `..`, sin comillas) antes de usarse para elegir un archivo de keyring, de modo que no puede escapar del directorio del keyring.
 
 ### El keyring es solo-flash, verificar-no-copiar, estable
@@ -166,10 +167,10 @@ La rotación de clave ya significa que el keyring puede legítimamente contener 
 
 Eso plantea una pregunta que la historia de la rotación por sí sola no responde: una vez que dos claves viven en el keyring, ¿*cuál* de ellas puede firmar una **actualización de módulo**? Una actualización de módulo es lo más poderoso que un manifiesto puede pedir, porque reescribe archivos que el dispositivo ejecuta como root. El verificador solía tomar la pubkey nombrada por el `key_id` del manifiesto y aceptar cualquier clave que resultara estar presente en el keyring. Así que la clave de feed de fingerprint, de menor confianza, si se filtrara, podría firmar un manifiesto de actualización de módulo y el dispositivo lo honraría. Eso es un bypass de la raíz de confianza: una clave pensada para un único trabajo acotado podría impulsar una actualización de root completa sin flasheo.
 
-La corrección fija el `key_id` de actualización de módulo aceptado a una **allowlist** a prueba de fallos, comprobada **antes** de que se seleccione la pubkey. La clave de configuración es `key_id`, y el motor la resuelve así:
+La corrección fija el `key_id` de actualización de módulo aceptado a una **allowlist** fail-closed, comprobada **antes** de que se seleccione la pubkey. La clave de configuración es `key_id`, y el motor la resuelve así:
 
 - **Un keyring de una sola clave fija automáticamente esa única clave.** El caso común no necesita ninguna configuración: si el keyring contiene exactamente una clave, esa clave *es* la allowlist, y nada más puede firmar una actualización de módulo.
-- **Un keyring de varias claves debe establecer `key_id`.** En el momento en que aparece una segunda clave, el motor se niega a adivinar. Falla a prueba de fallos con "multiple keys in keyring; config must pin key_id" hasta que la configuración nombra la clave (o las claves, separadas por comas durante una ventana de rotación) que puede firmar actualizaciones de módulo.
+- **Un keyring de varias claves debe establecer `key_id`.** En el momento en que aparece una segunda clave, el motor se niega a adivinar. Falla en modo cerrado (fail-closed) con "multiple keys in keyring; config must pin key_id" hasta que la configuración nombra la clave (o las claves, separadas por comas durante una ventana de rotación) que puede firmar actualizaciones de módulo.
 
 Como la comprobación se ejecuta antes de la selección de la pubkey, un manifiesto que nombra una clave que está presente pero no en la allowlist se rechaza sin que el verificador llegue a cargar esa clave. El conjunto resuelto se refleja en `vdlu-verify` a través de `VDLU_KEYID_ALLOW`, de modo que el comprobador delgado en el dispositivo aplica la misma fijación y los dos no pueden discrepar. Esto se cumple en **ambos** perfiles: `hardened` y `trusted` consultan ambos la allowlist, porque la allowlist decide *qué clave* es una raíz válida de actualización de módulo, no *si* se requiere una firma.
 
@@ -198,8 +199,8 @@ Incluso poseyendo el feed, o sentado en el cable como un MITM completo, un ataca
 - **Escribir fuera del módulo.** Las rutas absolutas, `..`, `.`, los caracteres de control y las barras finales se rechazan todos antes de cualquier apply, y la redirección de enlace simbólico se detecta de nuevo en el momento del apply.
 - **Eliminar fuera del módulo.** Las entradas de `delete[]` pasan la misma validación de ruta.
 - **Inyectar un comando.** Ningún valor del manifiesto se interpola en un shell o `awk system()`. `sha256` debe ser hex puro de 64 o el manifiesto entero se rechaza.
-- **Enviar código sin firmar a una instalación pública.** `hardened` hace la firma obligatoria, y el perfil es a prueba de fallos por inversión, de modo que ningún typo o valor mutilado degrada eso.
-- **Firmar una actualización de módulo con una clave de menor confianza.** El `key_id` de actualización de módulo está fijado a una allowlist a prueba de fallos, comprobada antes de que se seleccione la pubkey, de modo que una clave de feed de fingerprint filtrada que comparte el keyring no puede firmar una actualización de root completa.
+- **Enviar código sin firmar a una instalación pública.** `hardened` hace la firma obligatoria, y el perfil es fail-closed por inversión, de modo que ningún typo o valor mutilado degrada eso.
+- **Firmar una actualización de módulo con una clave de menor confianza.** El `key_id` de actualización de módulo está fijado a una allowlist fail-closed, comprobada antes de que se seleccione la pubkey, de modo que una clave de feed de fingerprint filtrada que comparte el keyring no puede firmar una actualización de root completa.
 - **Servir aquí el feed firmado de otro módulo.** El campo firmado `module` debe igualar este `MODID`.
 - **Hacerte retroceder.** El downgrade está bloqueado en todos los perfiles.
 - **Corromper un blob sin ser detectado.** Cada blob descargado se vuelve a hashear contra el `sha256` del manifiesto en ambos perfiles. Un desajuste tras tres intentos aborta la fase sin aplicar nada.

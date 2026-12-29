@@ -47,7 +47,7 @@
   "schema": 1,
   "module": "demo",
   "version": 106,
-  "version_name": "v106",
+  "version_name": "v1.0.6",
   "built": "2026-11-19T12:00:00Z",
   "engine_min": 5,
   "channel": "stable",
@@ -74,7 +74,7 @@
 | `schema` | 清单本身的格式版本（当前为 `1`）。 |
 | `module` | 模块 id。如果它与设备自己的模块 id 不匹配，设备就拒绝该清单，因此一个为不同模块有效签名的 feed 无法被用来替换它。 |
 | `version` | 整数版本。引擎只向前更新；一个比设备更旧的 feed 是一个良性的 "ahead" 状态，不是错误。 |
-| `version_name` | 人类可读的版本字符串（例如 `v106`）。 |
+| `version_name` | 人类可读的版本字符串（例如 `v1.0.6`）。 |
 | `built` | ISO 8601 构建时间戳。为可复现性尊重 `SOURCE_DATE_EPOCH`。 |
 | `engine_min` | 应用此清单所需的最低引擎版本。 |
 | `channel` | 发布通道（例如 `stable`）。 |
@@ -158,7 +158,8 @@ Feed 只承载**模块自己的内容**。一组固定的路径被刻意地排�
 | 被排除 | 为什么 |
 |---|---|
 | `vdlu/keyring/`、`vdlu/verify/`（信任根：原始公钥 + 校验器二进制） | **这是核心的安全理由。**信任锚（trust anchor）是**仅经刷入的**。如果 keyring 或校验器可经 feed 交付，一个清单就可能覆盖那个校验它自身的东西。把它们保持在网络之外意味着一个清单永远无法重写设备上的信任锚。作为第二道、独立的防护（`ENGINE_VERSION` 5），engine 还会**忽略**一个被抓取计划中的每一个 `vdlu/` path，因此即使一个携带它们的 feed 也无法触碰信任锚。 |
-| `vdlu/baseline.json` | 它是已签名清单的一份副本（安装种子）；打包它会是一个自引用环。 |
+| `vdlu/omit` | lite 或按 ABI 的 `.zip` 所省略的内容。它只属于那个 `.zip`。 |
+| `vdlu/baseline.json` | 它是自身版本清单的一份副本（安装种子），打包它会是一个自引用环。 |
 | `.vd/` 刷入基础设施 | 在 zip 中交付的 flash-gate 脚手架，从不实时应用。 |
 | `update.json`、`update-mmrl.json` | 它们的 size/sha 由 CI 在 zip 构建*之后*填入，因此所交付的副本与任何 feed 副本都不同。提供它们会在每次安装的首次自更新时导致一次幻影式的单文件拉取，而且它们在设备上无论如何都是残留的（管理器读取远端的原始 update JSON）。 |
 | `META-INF/`、`customize.sh`（安装器脚手架） | 在**刷入**时由管理器消费，不保留在已安装的模块中。它们不是 VDLU 内容；提供它们会浪费 blob，而且如果其中一个在版本间曾经变化，它就会被作为一个安装器文件写进在用的模块目录。 |

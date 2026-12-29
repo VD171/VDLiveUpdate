@@ -33,7 +33,7 @@ VDLiveUpdate (VDLU) applica **aggiornamenti root flashless** a un modulo vivo: s
 in `/data/adb/modules/<mod>` e fa lo swap di una `.so` Zygisk all'avvio. Ogni campo di
 un manifest recuperato (`path`, `sha256`, `delete[]`, `mode`, ...) è **input ostile**. Un
 feed avvelenato o un MITM lo consegna. Questa pagina è il modello di fiducia e la policy
-di responsible disclosure. Per il contratto di costura completo vedi
+di responsible disclosure. Per il contratto di giunzione completo vedi
 [`INTERFACES.md`](INTERFACES.md), e gli interni di engine/producer in
 [`ENGINE.md`](ENGINE.md) e [`PRODUCER.md`](PRODUCER.md), la pagina wiki
 **Security-and-Trust-Model** porta lo stesso modello per i lettori fuori dal repo.
@@ -48,7 +48,8 @@ in place.
 
 | ENGINE_VERSION | stato |
 |---|---|
-| 13 (corrente) | supportato: ogni `run`/`resume` termina in uno stato finale del journal (`ERROR` con il motivo, `DONE` o `DEFERRED`), una richiesta di annullamento scade con la propria transazione, e le protezioni da stessa versione e downgrade valgono anche senza `current.json` |
+| 14 (corrente) | supportato: un file portato da una versione più recente viene installato di nuovo dopo il ritorno a uno `.zip` più vecchio, uno `.zip` in attesa del riavvio viene rispettato e uno già attivo non può annullare un aggiornamento, un disco pieno o un'interruzione di corrente non può né perdere un aggiornamento in sospeso né lasciare un file troncato, `delete[]` non rimuove mai una directory, e un'installazione ridotta (lite) resta lite (`vdlu/omit`) |
+| 13 | superato: ogni `run`/`resume` termina in uno stato finale del journal (`ERROR` con il motivo, `DONE` o `DEFERRED`), una richiesta di annullamento scade con la propria transazione, e le protezioni da stessa versione e downgrade valgono anche senza `current.json` |
 | 12 | superato: un `run` o un `boot` senza nulla da applicare non lascia più il journal in `DIFFING`, e un lock che un altro processo sta acquisendo in quel momento non viene mai scambiato per uno obsoleto |
 | 11 | superato: un feed il cui `version` è uguale al `versionCode` installato non viene mai riapplicato sull'albero vivo (`validate_meta` restituisce aggiornato, per entrambi i profiles trusted e hardened), così un feed della stessa versione non può ri-hashare e sovrascrivere una modifica on-device, i release sono immutabili e fanno sempre il bump del versionCode, così un feed della stessa versione non è mai un aggiornamento in avanti legittimo |
 | 10 | superato: `clear_stale_journal` ora viene eseguito anche all'inizio di run/resume (non solo al boot), così un modulo riflashato a un `versionCode` superiore non riprende un plan di downgrade obsoleto prima di un riavvio (chiude la finestra di ripristino in anticipo sul feed prima del riavvio) |
@@ -86,7 +87,7 @@ nel `CHANGELOG.md`, coordina i tempi della disclosure sul thread della segnalazi
 - **Keyring = pubkey RAW da 32 byte**, solo-flash. Il keyring del dispositivo spedisce
   `<key_id>.pub` come la chiave grezza da 32 byte (mai il PEM), `vdlu-pack` **esclude** il
   keyring e i binari `verify/` dal feed, così un manifest non può mai riscrivere l'ancora
-  di fiducia on-device via cavo.
+  di fiducia on-device via rete.
 - **Esclusione dell'ancora di fiducia lato-engine (VDLU#2).** Indipendentemente
   dall'esclusione lato-producer qui sopra, l'engine on-device **ignora** ogni path `vdlu/`
   (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) in un piano recuperato. Non
@@ -94,7 +95,7 @@ nel `CHANGELOG.md`, coordina i tempi della disclosure sul thread della segnalazi
   l'intero albero del modulo, `vdlu/` incluso, quindi l'engine scarta silenziosamente quei
   path invece di rifiutare il manifest: il modulo si aggiorna comunque, e l'ancora di
   fiducia cambia solo tramite un re-flash firmato completo. Una singola chiave di firma
-  trapelata non può più scambiare il verificatore o la chiave di firma via cavo e persistere
+  trapelata non può più scambiare il verificatore o la chiave di firma via rete e persistere
   root.
 - **Allowlist `key_id` di module-update (fail-closed, prima della selezione della
   pubkey).** Un keyring può legittimamente portare più di una chiave (per esempio una
@@ -135,7 +136,7 @@ nel `CHANGELOG.md`, coordina i tempi della disclosure sul thread della segnalazi
   root, quindi `install-tool` verifica la firma del tools-manifest (ed25519-mini,
   obbligatoria in **qualsiasi** profile) e l'hash del curl **prima** che venga installato
   ed eseguito. Sig+hash prima dell'exec chiude la RCE.
-- **Transazione ripristinabile e pin-safe.** Il manifest in volo è fissato in
+- **Transazione riprendibile e pin-safe.** Il manifest in volo è fissato in
   `target.json`, un crash, una perdita di rete, o un reboot riprende dal journal senza
   ri-decidere il piano. Il downgrade è bloccato (`version` monotona), il campo `module`
   firmato deve essere uguale a `MODID`, e `delete[]` gira solo a `finalize_done` (un
@@ -160,7 +161,7 @@ nel `CHANGELOG.md`, coordina i tempi della disclosure sul thread della segnalazi
 
 ## Vedi anche
 
-- [`INTERFACES.md`](INTERFACES.md): il contratto di costura immutabile (§5 config, §6 firma, §11 toolchain).
+- [`INTERFACES.md`](INTERFACES.md): il contratto di giunzione immutabile (§5 config, §6 firma, §11 toolchain).
 - [`ENGINE.md`](ENGINE.md): l'engine device-side e la sua macchina a stati.
 - [`PRODUCER.md`](PRODUCER.md): packing, firma, canonicalizzazione, e rotazione delle chiavi.
 - Wiki: **Security-and-Trust-Model**.

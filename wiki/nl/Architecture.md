@@ -51,7 +51,7 @@ De twee kanten delen nooit een runtime. De Producer gebruikt `python3` en `opens
 | Kant | Draait op | Gebouwd uit | Taak |
 |---|---|---|---|
 | [[Producer]] | PC / CI | `python3` + `sh` + `openssl` | De moduleboom doorlopen tot `manifest.json` + `blobs/`, signeren, wezen opschonen |
-| [[Engine]] | device | POSIX `sh` + toybox + `ed25519-mini` | De geinstalleerde boom tegen de feed diffen, delta's ophalen, toepassen, committen |
+| [[Engine]] | device | POSIX `sh` + toybox + `ed25519-mini` | De geïnstalleerde boom tegen de feed diffen, delta's ophalen, toepassen, committen |
 | [[WebUI]] | device (webview) | vanilla JS/CSS | Updates triggeren, voortgang tonen, config bewerken, de herstartbanner tonen |
 
 ## De update-pijplijn
@@ -70,7 +70,7 @@ Elke update is één transactie, uitgevoerd in een vaste volgorde:
 - **DIFF** (`update.sh check` is deze fase, alleen-lezen). De engine downloadt alleen het manifest, draait `validate_plan()` over elk veld **voordat** er iets wordt aangeraakt, en vergelijkt de feed daarna met `current.json` om een plan per bestand te bouwen. Het verandert niets op schijf. Een apparaat dat voorloopt op de feed is een onschuldig "ahead"-resultaat, geen fout.
 - **FETCH.** Downloadt alleen de blobs die het plan mist, naar `<sha>.part`, decomprimeert `gz`, controleert `sha256sum` tegen het manifest, en `mv`t elke geverifieerde blob atomair naar de cache. Een reeds gecachete blob (of een blob geseed vanuit een ongewijzigd lokaal bestand) wordt overgeslagen, zodat een terugdraaiing of een gedeeld bestand niets kost. Drie fouten op één blob breken de fase af zonder iets toe te passen. Een download die door het netwerkbeleid wordt geblokkeerd eindigt als `DEFERRED` (hervatbaar), niet als fout.
 - **APPLY.** Gewone (`live` / `soft`) bestanden worden nu geschreven: back-up naar `rollback/<v>/`, een `.vdlu-tmp` schrijven, `chmod`, verifiëren, dan atomair `rename` over het doel. Bestanden van de herstartklasse worden gematerialiseerd in `staged/<path>.vdlu-new` en de live inode blijft ongemoeid. Een `delete[]`-entry wordt eerst geback-upt en dan verwijderd. Elke stap is idempotent: een bestand dat al op de doelhash staat wordt overgeslagen.
-- **COMMIT.** Herhash elk live bestand. Alleen als alles overeenkomt promoveert de engine `target.json` naar `current.json`. Als er iets is gefaseerd, eindigt de transactie in `PENDING_REBOOT`, anders `DONE`.
+- **COMMIT.** Herhash elk live bestand. Alleen als alles overeenkomt promoveert de engine `target.json` naar `current.json`. Als er iets is klaargezet, eindigt de transactie in `PENDING_REBOOT`, anders `DONE`.
 
 ## Inhoudsgeadresseerd manifest en blobs
 
@@ -78,7 +78,7 @@ De feed is inhoudsgeadresseerd: het manifest somt de **volledige** doelboom op, 
 
 - **Dedup.** Identieke inhoud waar dan ook in de boom, of tussen releases, is één blob. Publiceren is incrementeel: een blob waarvan de `sha256` al op de host bestaat wordt nooit opnieuw gepusht, en het apparaat haalt nooit inhoud opnieuw op die het al heeft.
 - **sha256 is van het origineel.** De hash benoemt altijd de ongecomprimeerde inhoud. `enc` (`raw` of `gz`) legt alleen vast hoe die ene blob toevallig wordt opgeslagen. Het apparaat decomprimeert `gz` met toybox `gunzip`, zodat er geen extra compressor wordt meegeleverd.
-- **Variant-stabiel.** Omdat het apparaat diffet tegen wat er daadwerkelijk is geinstalleerd, kan de feed een hele modulefamilie dragen. Elke installatie haalt alleen de blobs op die zijn eigen variant compleet maken.
+- **Variant-stabiel.** Omdat het apparaat diffet tegen wat er daadwerkelijk is geïnstalleerd, kan de feed een hele modulefamilie dragen. Elke installatie haalt alleen de blobs op die zijn eigen variant compleet maken.
 
 De volledige indeling veld voor veld staat in [[Feed Format]].
 
@@ -96,7 +96,7 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDI
 | `PLANNED` | Plan gebouwd, nog niets opgehaald |
 | `FETCHING` / `FETCHED` | Blobs downloaden / alle blobs aanwezig en geverifieerd |
 | `APPLYING` / `APPLIED_LIVE` | Bestanden schrijven / alle live bestanden geschreven |
-| `PENDING_REBOOT` | Een bestand van de herstartklasse is gefaseerd, wacht op de boot-swap |
+| `PENDING_REBOOT` | Een bestand van de herstartklasse is klaargezet, wacht op de boot-swap |
 | `DONE` | Herhash van alles kwam overeen; `current.json` gepromoveerd |
 | `ERROR` | Harde fout, module onbeschadigd gelaten, live bestanden teruggezet vanuit `rollback/` |
 | `DEFERRED` | Download tegengehouden door het netwerkbeleid, plan blijft bestaan, hervat later |
@@ -113,7 +113,7 @@ Niets wordt ooit ter plekke overschreven en niets gaat verloren:
 
 ## Het herstartvrije principe
 
-De meeste bestanden kunnen worden omgewisseld terwijl de module live is, dus VDLU past ze direct toe. Slechts drie klassen hebben een herstart nodig, omdat een live proces ze al heeft gemapt: een `.so` (geladen door Zygisk), een `/system`-overlay en een `sepolicy.rule`. Die worden **gefaseerd, nooit over een live inode geschreven**, en in één pre-zygote-stap bij de volgende boot ingewisseld. De volledige taxonomie en de boot-flow staan in [[Reboot Handling]].
+De meeste bestanden kunnen worden omgewisseld terwijl de module live is, dus VDLU past ze direct toe. Slechts drie klassen hebben een herstart nodig, omdat een live proces ze al heeft gemapt: een `.so` (geladen door Zygisk), een `/system`-overlay en een `sepolicy.rule`. Die worden **klaargezet, nooit over een live inode geschreven**, en in één pre-zygote-stap bij de volgende boot ingewisseld. De volledige taxonomie en de boot-flow staan in [[Reboot Handling]].
 
 ## De fail-closed-vertrouwenshouding
 

@@ -69,7 +69,7 @@ engine, verify shim और per-ABI verifier को `<module>/vdlu/` में �
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh      <module>/vdlu/update.sh
 cp engine/vdlu-verify    <module>/vdlu/vdlu-verify
-cp -r verify/<abi>       <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
 ```
 
 केवल उन ABIs को भेजें जिनका आप समर्थन करते हैं, `customize.sh` इंस्टॉल समय पर `verify/` को डिवाइस के ABI तक
@@ -105,7 +105,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 # apply_busy_file=/data/adb/<modid>/.busy   # OPT-IN: defer APPLY while this path exists (e.g. a running backup)
@@ -124,7 +125,7 @@ sha256 फिर भी जाँचा जाता है)। शाब्द�
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -165,7 +166,7 @@ fi
 पर रखें, कभी CI में नहीं:
 
 ```sh
-producer/vdlu-pack  <module>  ./out  <module> <versionCode> --version-name v<versionCode> --channel stable \
+producer/vdlu-pack  <module>  ./out  <module> <versionCode> --channel stable \
                     [--prev ./prev/manifest.json]        # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -178,11 +179,13 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 seed** है: अहस्ताक्षरित और keyless, इसलिए CI इसे signing key को कभी छुए बिना build कर सकता है:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 अनुपस्थित होने पर यह गैर-घातक है (डिवाइस बस पहले अपडेट पर `0` से शुरू होता है)।
+
+यदि आप lite या प्रति-ABI `.zip` भी प्रकाशित करते हैं, तो उसमें `vdlu/omit` जोड़ें, जिसमें छोड़े गए paths हों, प्रति पंक्ति एक, ताकि feed से होने वाला अपडेट उसे lite ही रखे। देखें [`INTERFACES.md`](INTERFACES.md) खंड 3।
 
 ## 8. अनइंस्टॉल पर सफ़ाई करें
 

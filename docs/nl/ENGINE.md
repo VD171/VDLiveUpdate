@@ -67,7 +67,8 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 bedrieglijke `DONE`). `ERROR` bij elke fout, zonder de module te corrumperen (de toegepaste LIVE-bestanden worden
 teruggedraaid vanuit `rollback/<v>/`, niets dat "half toegepast is en erover liegt"). De `fetch`-fase kent ook een goedaardige uitgang, **`DEFERRED`**:
 de download werd uitgesteld door `net_policy` (netwerk niet toegestaan), plan/target blijven behouden en het hervat bij de volgende
-check/boot (de WebUI toont een blauwe info-toast "waiting for X network", geen fout).
+check/boot (de WebUI toont een blauwe info-toast "waiting for X network", geen fout). Ook een `.zip` van de module die op de
+herstart wacht, of een bezette module, eindigt in `DEFERRED`.
 
 ## Strengheidsgaranties
 
@@ -82,7 +83,9 @@ check/boot (de WebUI toont een blauwe info-toast "waiting for X network", geen f
   boot-SELinux-context-geval).
 - **APPLY** (alleen vanuit `FETCHED`): `live`/`soft` → backup naar `rollback/<v>/` → `.vdlu-tmp` → `chmod` → verify →
   atomische `rename`. `reboot` → materialiseert naar `staged/<path>.vdlu-new` (raakt de live inode NIET aan).
-  `delete[]` → backup → verwijderen. Idempotent (een bestand dat al op de doelhash staat, wordt overgeslagen).
+  `delete[]` → backup → verwijderen (bestanden en links, nooit een map). Idempotent (een bestand dat al op de doelhash staat,
+  wordt overgeslagen, alleen de modus wordt gezet als de versie die heeft gewijzigd). Een fout draait terug wat is toegepast,
+  elk bestand via kopie en rename.
 - **COMMIT:** her-hash van elke `live`/`soft`, pas dan schrijft het `current.json`. Met gestagede bestanden ⇒
   `PENDING_REBOOT`. `boot` doet `mv -f staged/....vdlu-new $MODULE_DIR/<path>` (pre-zygote) + herverifieert +
   `DONE`.
@@ -91,15 +94,18 @@ check/boot (de WebUI toont een blauwe info-toast "waiting for X network", geen f
 - **mkdir-lock `$VDLU_DIR/lock.d`** serialiseert (flock is onwerkbaar op toybox, stale-recovery via PID). De
   GEDULDIGE boot-retry houdt de lock niet vast tijdens het wachten (`acquire_lock_try`+release tussen pogingen) noch een
   wakelock, dus batterijveilig. Een crash/netwerk/reboot halverwege → `resume`/`boot` gaat door.
-- `boot` draait **synchroon** in post-fs-data (pre-zygote, vereist zodat de swap van de `.so` klaar is voordat een
-  proces hem mapt). De geduldige boot-retry treedt alleen in werking met een niet-file-bron (http) EN
-  `boot_retry_minutes>0`. Alleen in die configuratie bestaat een latente kans dat de boot blijft hangen.
+- `boot` wordt gestart door post-fs-data, pre-zygote. Als er bestanden gestaged zijn, wacht de hook erop, tot 6 s, zodat de
+  swap van de `.so` klaar is voordat een proces hem mapt. Als er niets gestaged is, draait het op de achtergrond. De geduldige
+  boot-retry treedt alleen in werking met een niet-file-bron (http) EN `boot_retry_minutes>0`, en draait op de achtergrond.
 - **profile=hardened** ⇒ `vdlu-verify` verplicht op het manifest VÓÓR gebruik, falen = afbreken, downgrade geblokkeerd
   (monotone versie). **trusted** ⇒ verify is best-effort, maar de hash van elke blob wordt ALTIJD gecontroleerd.
   Downgrade is ook hier geblokkeerd: installeer de oudere `.zip` om terug te gaan.
 - **Allowlist voor module-update-sleutel (beide profiles):** `verify_manifest` weigert, fail-closed, elk manifest waarvan de `key_id` niet in de geconfigureerde `key_id`-allowlist staat (zie INTERFACES §5/§6) VOORDAT de pubkey wordt geselecteerd, zodat een sleutel van lager vertrouwen die slechts in de keyring zit (bijv. een fingerprint-feed-sleutel) nooit een flashless root-update kan tekenen. Standaardveilig wanneer niet ingesteld: keyring met één sleutel = alleen die ene sleutel, keyring met meerdere sleutels = geweigerd tot `key_id` is vastgepind.
 - **Uitsluiting van het vertrouwensanker (VDLU#2):** de engine NEGEERT elk `vdlu/`-pad in een opgehaald plan (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Ze worden nooit opgehaald, toegepast of verwijderd, zelfs als een getekende feed ze meedraagt. Een feed kan de verifier of signeersleutel op het toestel nooit omwisselen, het vertrouwensanker verandert alleen door een volledige getekende re-flash, dus een enkele gelekte signeersleutel kan root niet over de draad laten voortbestaan.
 - **Busy-uitstel (opt-in `apply_busy_file`):** met `apply_busy_file` gezet (een absoluut pad dat de host-module aanraakt tijdens zijn eigen operaties, bijv. een lopende backup) wordt APPLY uitgesteld zolang dat pad bestaat. Een update wisselt nooit modulebestanden om midden in een operatie. De blobs zijn al opgehaald, dus de volgende trigger past toe zonder opnieuw te downloaden.
+- **Een `.zip` die op de herstart wacht:** de manager bewaart een geïnstalleerde `.zip` in `modules_update/<id>` en zet die bij de volgende boot op de plaats van de module, zonder versies te vergelijken. `run` kijkt daar eerst naar. Identiek aan de live module (de installer activeerde hem meteen) ⇒ hij wordt verwijderd, anders zou hij de update ongedaan maken. Verschillend ⇒ `DEFERRED`, en de update gaat na de herstart verder.
+- **Terug naar een oudere `.zip`:** een bestand dat ontbreekt, ongewijzigd is sinds `current.json` en niet in `vdlu/baseline.json` staat, kwam via de feed en ging verloren bij de flash, dus het wordt opnieuw opgehaald. Een bestand dat wel in de baseline staat, is door de installer verwijderd en blijft weg.
+- **Uitgeklede installaties (lite):** `vdlu/omit` somt op wat deze `.zip` weglaat, zie INTERFACES §3.
 - **Groottelimieten:** 128 MiB per bestand (`MAX_FILE_BYTES`) en 2 MiB per manifest (`MAX_MANIFEST_BYTES`), afgedwongen vóór het lezen in zowel `update.sh` als `vdlu-verify` (anti decompressie-bom / anti-OOM).
 - Degradeert gracieus: ontbrekende binary / netwerk plat / schijf vol → een duidelijke fout op stderr + `state:ERROR` in
   het journal, zonder de module te corrumperen.
@@ -121,10 +127,11 @@ JSON. De `sh` consumeert het met `grep`/`cut`, het plan per bestand wordt heropg
 | `target.json` | vastgepind manifest van de lopende transactie (aanwezigheid = actieve transactie), wordt `current.json` bij `DONE` |
 | `plan.tsv` / `plan.del` | plan + voortgang per bestand (st) / te verwijderen paden |
 | `journal.json` | voortgang voor de WebUI (bij elke overgang opnieuw gegenereerd) |
-| `blobs/<sha256>` | cache van geverifieerde originele inhoud |
+| `blobs/<sha256>` | cache van geverifieerde originele inhoud, geleegd zodra de transactie `DONE` is |
 | `rollback/<version>/<path>` | backup van overschreven bestanden (undo, bewaart de laatste 3) |
 | `staged/<path>.vdlu-new` | REBOOT-hard die wacht op swap bij boot |
 | `lock.d/` | mkdir-lock (flock onwerkbaar op toybox, stale-recovery via PID) |
+| `prop.kept` | voor welke gepubliceerde `module.prop` de geïnstalleerde staat, wanneer `vdlu/omit` de `updateJson` ervan behoudt |
 | `tools/<abi>/curl` | opgehaalde statische curl (slanke bootstrap), blijft behouden over updates heen |
 | `cancel` | cancel-verzoek |
 

@@ -78,7 +78,7 @@ Nó vẽ một thanh tiến trình cộng với một dòng `phase done/total ·
 - **DONE** -> một toast xanh lá, "vX đã áp dụng · tất cả đã xác minh".
 - **PENDING_REBOOT** -> một toast xanh lá cộng với một biểu ngữ khởi động lại dai dẳng (bên dưới).
 - **ERROR** -> một toast đỏ kèm lý do từ `journal.error` hoặc stderr, kèm nút Retry. Nó không bao giờ giả vờ thành công.
-- **Cancelled** -> một toast hổ phách, "Đã hủy · N/M đã áp dụng · có thể tiếp tục", kèm nút **Resume**.
+- **Cancelled** -> một toast hổ phách, "Đã hủy · N/M đã áp dụng · có thể tiếp tục", kèm nút **Tiếp tục**.
 - **DEFERRED** -> một toast thông tin xanh dương nhẹ nhàng, "Đã hoãn tải xuống · đang chờ mạng được phép, tiếp tục ở lần kiểm tra sau". Đây là một lần chờ chính sách mạng lành tính, không phải lỗi. Nó tiếp tục ở lần check hoặc boot tiếp theo trên mạng đúng.
 
 Việc thăm dò mang tính phòng vệ. Một nhật ký ghi dở dang (engine ghi đồng thời) bị bỏ qua cho nhịp (tick) đó thay vì bị phân tích sai. Một bản cập nhật hoàn tất luôn để lại nhật ký DONE, nên một nhật ký biến mất sau khi đã thấy tiến trình nghĩa là engine đã bỏ giao dịch: widget chạy `check` và báo cáo điều đang đúng lúc này, không bao giờ báo một thành công mà nó không thể chứng minh. Nếu nhật ký vắng mặt ngay từ đầu trong 8 nhịp, nó báo cáo "no response", trừ khi engine vẫn đang giữ khóa. Và nếu nhật ký đóng băng ở cùng các giá trị trong 20 nhịp, widget kiểm tra `lock.d` của engine và pid của nó: nếu engine còn sống thì đó chỉ là một lần fetch một-blob chậm và toast tiếp tục chờ. Nếu engine đã chết thì lần chạy đã chết giữa chừng, nên widget nổi lên một lỗi kèm nút Resume thay vì quay mãi ở "updating".
@@ -87,7 +87,7 @@ Việc thăm dò mang tính phòng vệ. Một nhật ký ghi dở dang (engine 
 
 ## Biểu ngữ khởi động lại
 
-Một số tệp không thể được hoán đổi trên một hệ thống đang sống: một `.so`, một overlay `/system`, một `sepolicy.rule`. Engine staged những thứ đó và đánh dấu giao dịch `PENDING_REBOOT`. Widget khi đó hiển thị một **biểu ngữ trên cùng dai dẳng**: "Reboot to activate the new `.so` (vX)". Nó ở lại cho đến khi các tệp đã staged được hoán đổi ở lần khởi động tiếp theo, trừ khi người dùng đóng nó bằng "x" (được ghi nhớ cho phiên bản đó) hoặc bật **Silent update**. Khi mở WebUI, biểu ngữ được đánh giá lại từ nhật ký, nên một người dùng đóng và mở lại giao diện vẫn thấy nó. Xem [[Reboot Handling]] để biết điều gì xảy ra lúc boot.
+Một số tệp không thể được hoán đổi trên một hệ thống đang sống: một `.so`, một overlay `/system`, một `sepolicy.rule`. Engine staged những thứ đó và đánh dấu giao dịch `PENDING_REBOOT`. Widget khi đó hiển thị một **biểu ngữ trên cùng dai dẳng**: "Reboot to activate the new `.so` (vX)". Nó ở lại cho đến khi các tệp đã staged được hoán đổi ở lần khởi động tiếp theo, trừ khi người dùng đóng nó bằng "x" (được ghi nhớ cho phiên bản đó) hoặc bật **Cập nhật im lặng**. Khi mở WebUI, biểu ngữ được đánh giá lại từ nhật ký, nên một người dùng đóng và mở lại giao diện vẫn thấy nó. Xem [[Reboot Handling]] để biết điều gì xảy ra lúc boot.
 
 Lưu ý biểu ngữ dựa theo trạng thái kết thúc `PENDING_REBOOT`, không dựa theo cờ `reboot_pending` (cờ này thành true ngay khi bất kỳ `.so` nào vào kế hoạch). Điều đó giữ cho biểu ngữ không xuất hiện giữa lần chạy trước khi bất cứ thứ gì thực sự được staged.
 
@@ -98,19 +98,21 @@ Lưu ý biểu ngữ dựa theo trạng thái kết thúc `PENDING_REBOOT`, khô
 `mountUpdatesPanel(el)` vẽ bảng cài đặt vào một `<div>` rỗng mà host cung cấp. Nó có ba phần, và mỗi điều khiển độc lập và tự lưu riêng:
 
 **Actions**
-- **Check for updates** -> chạy `check`, hiển thị kết quả ngay tại chỗ (đã mới nhất / mới hơn feed / có bản cập nhật kèm số lượng tệp và một thẻ reboot).
-- **Update now** -> khai hỏa `run` cộng với toast tiến trình.
+- **Kiểm tra cập nhật** -> chạy `check`, hiển thị kết quả ngay tại chỗ (đã mới nhất / mới hơn feed / có bản cập nhật kèm số lượng tệp và một thẻ reboot).
+- **Cập nhật ngay** -> khai hỏa `run` cộng với toast tiến trình.
 
 **Automation** (các công tắc độc lập, mỗi cái được ghi vào `config` ngay khi nó được bật/tắt)
-- **On WebUI open** (`auto_on_webui_open`) -> chạy một bản cập nhật im lặng khi giao diện mở.
-- **On reboot** (`auto_on_reboot`) -> áp dụng trong pre-zygote lúc boot.
-- **Silent update** (`silent_update`) -> áp dụng ở chế độ nền mà không hiển thị thanh khởi động lại.
-- **Boot retry every (s)** và **Boot retry up to (min)** -> các ô số để thử lại lần fetch manifest khi thiết bị boot lên offline.
+- **Khi mở WebUI** (`auto_on_webui_open`) -> chạy một bản cập nhật im lặng khi giao diện mở.
+- **Khi khởi động lại** (`auto_on_reboot`) -> áp dụng trong pre-zygote lúc boot.
+- **Cập nhật im lặng** (`silent_update`) -> áp dụng ở chế độ nền mà không hiển thị thanh khởi động lại.
+- **Thử lại khi khởi động mỗi (giây)** và **Thử lại khi khởi động tối đa (phút)** -> các ô số để thử lại lần fetch manifest khi thiết bị boot lên offline.
 
 **Source**
-- `source` (URL feed), `channel` (stable / canary), `profile` (trusted / hardened), và một ô chọn **Network** ánh xạ tới `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
+- `source` (URL feed), `channel` (stable / canary), `profile` (trusted / hardened), và một ô chọn **Mạng** ánh xạ tới `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
 
 Các công tắc và ô số lưu ngay lập tức và quay lại về mặt hình ảnh nếu lần ghi thất bại. Các ô văn bản và ô chọn trong phần Source tự đánh dấu là dirty và lưu cùng nhau khi nhấn một nút Save tường minh. Bảng chỉ bao giờ ghi lại các khóa mà người dùng đã chạm vào, nên mọi khóa cấu hình chưa biết hay trong tương lai đều được bảo toàn.
+
+Bảng cũng cảnh báo khi engine đã cài cũ hơn màn hình. Màn hình có thể đến qua feed, nhưng engine và mọi thứ khác dưới `vdlu/` chỉ có trong `.zip`, nên người dùng được yêu cầu cài `.zip` hiện tại một lần.
 
 ### Hành vi tự mở
 

@@ -72,7 +72,7 @@ Kopiera motorn, verify-shimmen och per-ABI-verifierarbinären in i
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh   <module>/vdlu/update.sh
 cp engine/vdlu-verify <module>/vdlu/vdlu-verify
-cp -r verify/<abi>    <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
 ```
 
 Leverera bara de ABI:er du stöder. Din `customize.sh` kan rensa `verify/` ner till
@@ -116,7 +116,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 ```
@@ -136,7 +137,7 @@ en `sepolicy.rule`) byts in utan någon extra omstart:
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -179,7 +180,7 @@ nyckeln på operatörsmaskinen, aldrig i CI:
 
 ```sh
 producer/vdlu-pack  <module>  ./out  <module> <versionCode> \
-                    --version-name v<versionCode> --channel stable \
+                    --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -197,7 +198,7 @@ enheten föds "aktuell" och inte omhämtar sin egen levererade version. Det är 
 vidröra signeringsnyckeln:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 

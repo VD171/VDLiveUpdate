@@ -46,7 +46,7 @@ Le flux de publication tient en trois étapes, effectuées une fois par release 
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 Il écrit deux choses dans `<out_dir>` :
@@ -76,7 +76,7 @@ Le `sha256` dans le manifeste est **toujours** celui du contenu original. `enc` 
 
 ### Classe de redémarrage et sécurité
 
-`vdlu-pack` étiquette aussi chaque fichier avec une `class` de redémarrage (`live`, `soft`, `reboot`) dérivée de son chemin, afin que le moteur sache ce qui peut être appliqué sans redémarrage et ce qui doit être échelonné. Les règles et ce que l'appareil fait de chaque classe sont couverts dans [[Reboot Handling]].
+`vdlu-pack` étiquette aussi chaque fichier avec une `class` de redémarrage (`live`, `soft`, `reboot`) dérivée de son chemin, afin que le moteur sache ce qui peut être appliqué sans redémarrage et ce qui doit être préparé. Les règles et ce que l'appareil fait de chaque classe sont couverts dans [[Reboot Handling]].
 
 Quelques choses que `vdlu-pack` ne fait délibérément **pas** :
 
@@ -87,7 +87,7 @@ Quelques choses que `vdlu-pack` ne fait délibérément **pas** :
 
 ### La liste `delete[]`
 
-Passez `--prev <manifest.json précédent>` et `vdlu-pack` calcule `delete[]` : les chemins qui existaient dans la release précédente mais ont disparu dans celle-ci, afin que l'appareil les supprime au lieu de laisser des orphelins derrière. Les chemins exclus ne sont jamais émis comme suppressions, même lorsqu'ils apparaissent dans le manifeste précédent (voir [[Feed Format]] pour la sémantique exacte).
+Passez `--prev <manifest.json précédent>` et `vdlu-pack` calcule `delete[]` : les chemins qui existaient dans la release précédente mais ont disparu dans celle-ci, afin que l'appareil les supprime au lieu de laisser des orphelins derrière. Un fichier devenu dossier, un dossier devenu fichier et un fichier devenu lien sont refusés, car aucun appareil ne pourrait les appliquer. Les chemins exclus ne sont jamais émis comme suppressions, même lorsqu'ils apparaissent dans le manifeste précédent (voir [[Feed Format]] pour la sémantique exacte).
 
 ---
 
@@ -103,7 +103,7 @@ Il écrit trois fichiers :
 
 | Fichier | Ce que c'est | Où il va |
 |---|---|---|
-| `<id>.pem` | La clé de signature **privée** (mode `0600`) | Reste sur votre machine de publication. Jamais. |
+| `<id>.pem` | La clé de signature **privée** (mode `0600`) | Reste sur votre machine de publication. Jamais ailleurs. |
 | `<id>.pub` | La clé publique au format PEM | Outillage côté PC uniquement |
 | `<id>.pub.raw` | La clé publique en **32 octets bruts** | Livrée comme l'entrée du keyring sur l'appareil du module |
 
@@ -162,7 +162,7 @@ Une release typique, de bout en bout :
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

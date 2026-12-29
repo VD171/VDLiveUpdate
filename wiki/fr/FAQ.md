@@ -40,7 +40,7 @@ zip complet juste pour livrer quelques lignes modifiées. Voir [[Architecture]].
 Habituellement non. La plupart des fichiers (votre WebUI, binaires, bibliothèques, configs, `module.prop`)
 sont de classe **live** et s'appliquent de manière atomique sans redémarrage. Seuls les fichiers de classe reboot
 (un `.so` sous `zygisk/`, un overlay `/system/**`, un fichier sepolicy `*.rule`) sont
-**échelonnés** et échangés au prochain démarrage, parce qu'un processus en cours d'exécution a déjà
+**préparés** et échangés au prochain démarrage, parce qu'un processus en cours d'exécution a déjà
 mappé l'inode en direct. Lorsque cela arrive la WebUI affiche une bannière persistante "reboot to
 activate". Voir [[Reboot Handling]].
 
@@ -115,7 +115,7 @@ KernelSU, APatch et Magisk de la même façon. Il utilise le pont WebUI du gesti
 ## Quelle est la taille de l'empreinte sur l'appareil ?
 
 Petite. Le moteur, ce sont des scripts. Les seuls binaires sont le vérificateur `ed25519-mini` par ABI
-(minuscule) et, pour une source `https`, un `curl` statique (~1MB) qui est
+(minuscule) et, pour une source `https`, un `curl` statique (~1.5MB) qui est
 récupéré une fois et mis en cache. Un module qui empaquette déjà son propre `curl` le réutilise
-et n'ajoute aucun téléchargement. Le cache de blobs Tier-2 contient le contenu vérifié plus
-les 3 dernières versions de rollback. Voir [[Engine]] et [[Architecture]].
+et n'ajoute aucun téléchargement. Le cache de blobs Tier-2 est vidé quand une mise à jour
+se termine, et les sauvegardes des 3 dernières versions restent. Voir [[Engine]] et [[Architecture]].

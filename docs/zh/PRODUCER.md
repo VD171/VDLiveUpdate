@@ -46,7 +46,7 @@
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -57,7 +57,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 ```
 
 `vdlu-pack` 是内容寻址且去重的：`<sha256>` 已存在的 blob 不会被
-重写，因此发布是增量的，未改变 / 已回退的内容从不被重新 push。
+重写，除非它已损坏，因此发布是增量的，未改变 / 已回退的内容从不被重新 push。
 
 ### `enc` 决策（vdlu-pack）
 
@@ -82,7 +82,12 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 
 符号链接**不被跟随**（从不泄露树外的内容，例如一个指向
 `/etc/shadow` 的链接）并带一个警告被跳过，因为清单 schema 没有 symlink 类型。
-非常规文件（目录、fifo、设备）被跳过。`built` 尊重 `SOURCE_DATE_EPOCH` 以获得
+非常规文件（目录、fifo、设备）被跳过。组或其他用户的写入位会从 `mode` 中去除，因此构建机器的
+umask 不会影响到设备。
+脚本（`#!`）或 ELF 程序始终带有执行位，无论其在磁盘上的模式如何：更新之后不会再运行安装程序来设置它。
+
+`vdlu-pack` 拒绝任何设备都无法应用的内容：超过 128 MiB 的文件（从 90% 起发出警告），以及在使用 `--prev` 时，
+变成文件夹的文件、变成文件的文件夹，或变成链接的文件。`built` 尊重 `SOURCE_DATE_EPOCH` 以获得
 可复现的清单。
 
 ### Baseline（安装种子）：未签名、无密钥
@@ -158,7 +163,7 @@ release 是**稳定的**（只有密钥轮换才改变它）：重新 vendor 必
 
 **多密钥 keyring 必须固定模块密钥。** engine 将可签署 MODULE-UPDATE 的 `key_id` 限制在 config 的 `key_id` allowlist（INTERFACES §5/§6），并在 pubkey 选取之前 fail-closed 地检查。单密钥 keyring 默认安全（那一个密钥被接受）。但 keyring 还携带较低信任密钥的模块（例如在 release 密钥旁边有一个 fingerprint-feed 密钥）会被拒绝，直到其 `config` 声明模块密钥，例如 `key_id=vd-2026`（用逗号分隔以便轮换，例如 `key_id=vd-2026,vd-2027`）。这可阻止泄露的较低信任密钥签署 flashless root 更新。
 
-`vdlu-pack` **将 keyring 和 `verify/` 二进制从 feed 中排除**（信任根仅在刷入中，绝不通过网络传输），连同 `baseline.json`、安装器脚手架（`META-INF/`、`customize.sh`）、`.vd/` 刷入闸、由 CI 填充的 `update.json`/`update-mmrl.json`，以及每文件的 `.sha256` 伴随文件。只有模块自身的内容可经 feed 更新，因此清单绝不能重写设备上的信任锚。
+`vdlu-pack` **将 keyring 和 `verify/` 二进制从 feed 中排除**（信任根仅在刷入中，绝不通过网络传输），连同 `baseline.json`、安装器脚手架（`META-INF/`、`customize.sh`）、`vdlu/omit`、`.vd/` 刷入闸、由 CI 填充的 `update.json`/`update-mmrl.json`，以及每文件的 `.sha256` 伴随文件。只有模块自身的内容可经 feed 更新，因此清单绝无可能重写设备上的信任锚。
 
 <!-- doc-footer -->
 

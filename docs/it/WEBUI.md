@@ -116,6 +116,8 @@ toast mostra **una barra + `phase done/total · current · bytes`**. Terminali:
 - **`ERROR`** → toast rosso con il motivo (`journal.error`/stderr). Non finge mai il successo.
 - **Cancelled** → "Annullato · N/M applicati · riprendibile" + un pulsante **Resume**.
 
+Il pannello avvisa anche quando l'engine installato è più vecchio della schermata. La schermata può arrivare via feed, ma l'engine e tutto il resto sotto `vdlu/` arrivano solo nello `.zip`, quindi all'utente viene chiesto di installare una volta lo `.zip` attuale.
+
 ## Eseguire il demo
 
 Apri `demo.html` in un browser (`xdg-open webui/demo.html`). Il `ksu.exec` mockato simula `update.sh` e

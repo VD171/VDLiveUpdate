@@ -72,7 +72,7 @@ Salin engine, verify shim dan biner verifier per-ABI ke dalam
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh   <module>/vdlu/update.sh
 cp engine/vdlu-verify <module>/vdlu/vdlu-verify
-cp -r verify/<abi>    <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
 ```
 
 Kirim hanya ABI yang Anda dukung. `customize.sh` Anda dapat memangkas `verify/` menjadi
@@ -116,7 +116,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 ```
@@ -128,7 +129,7 @@ literal `trusted` diperlakukan sebagai `hardened`, fail-closed. Lihat
 
 ## 5. Sambungkan trigger
 
-**On reboot** (`auto_on_reboot`): panggil engine pre-zygote dari
+**Saat mulai ulang** (`auto_on_reboot`): panggil engine pre-zygote dari
 `post-fs-data.sh`, sehingga file kelas reboot yang di-stage (sebuah `.so`, sebuah overlay `/system`,
 sebuah `sepolicy.rule`) di-swap masuk tanpa reboot tambahan:
 
@@ -136,7 +137,7 @@ sebuah `sepolicy.rule`) di-swap masuk tanpa reboot tambahan:
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -151,7 +152,7 @@ if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/n
 fi
 ```
 
-**On WebUI open** (`auto_on_webui_open`): sambungkan panel Updates drop-in di
+**Saat WebUI dibuka** (`auto_on_webui_open`): sambungkan panel Updates drop-in di
 `webroot/index.html` Anda:
 
 ```html
@@ -179,7 +180,7 @@ key di mesin operator, tidak pernah di CI:
 
 ```sh
 producer/vdlu-pack  <module>  ./out  <module> <versionCode> \
-                    --version-name v<versionCode> --channel stable \
+                    --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -197,7 +198,7 @@ perangkat lahir "current" dan tidak me-re-fetch versi yang dikirimnya sendiri. I
 menyentuh signing key:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 

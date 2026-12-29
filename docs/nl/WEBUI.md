@@ -116,6 +116,8 @@ toast toont **een balk + `phase done/total · current · bytes`**. Terminalen:
 - **`ERROR`** → rode toast met de reden (`journal.error`/stderr). Veinst nooit succes.
 - **Cancelled** → "Geannuleerd · N/M toegepast · hervatbaar" + een **Resume**-knop.
 
+Het paneel waarschuwt ook wanneer de geïnstalleerde engine ouder is dan het scherm. Het scherm kan via de feed komen, maar de engine en al het andere onder `vdlu/` komen alleen in de `.zip`, dus de gebruiker wordt gevraagd de huidige `.zip` één keer te installeren.
+
 ## De demo draaien
 
 Open `demo.html` in een browser (`xdg-open webui/demo.html`). De gemockte `ksu.exec` simuleert `update.sh` en
@@ -143,11 +145,11 @@ elke sleutel door een map door te geven in `init`:
 Deze `vdlu.js`/`vdlu.css` zijn de **canonieke kopie**. Elke module die de widget inbedt
 **her-vendort** deze kopie byte-voor-byte in zijn `webroot/` en bewerkt zijn eigen exemplaar **nooit**
 ter plekke. Een nieuwe widget-feature wordt hier geboren en stroomt neerwaarts via her-vendoring, het omgekeerde produceert stille
-drift (het is in de praktijk gebeurd: een mee-geleverde kopie raakte achterop en miste `net_policy`, de `DEFERRED`-
-toast en de `boot_retry`-velden).
+drift (het is in de praktijk gebeurd: een mee-geleverde kopie raakte achterop en miste `net_policy`, de
+`DEFERRED`-toast en de `boot_retry`-velden).
 
 Bewaker: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) vindt elke kopie in de bronboom en markeert
-degene die afwijken van de canonieke (alleen `vdlu.js`/`vdlu.css`, de keyring is "verifieer, niet kopiëren").
+degene die afwijken van de canonieke (alleen `vdlu.js`/`vdlu.css`, de keyring is "verifiëren, niet kopiëren").
 
 ```sh
 tools/widget-parity.sh         # report; exits 1 if there is drift

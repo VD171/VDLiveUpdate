@@ -94,7 +94,7 @@ de la WebUI.
 | Fonction | Fait |
 |---|---|
 | `init(opts)` | configure (voir ci-dessus). Retourne `window.VDLU`. |
-| `onWebUIOpen()` | appelle-la au chargement : montre le bandeau si `reboot_pending` , offre **Resume** s'il y a une transaction non terminale , avec `auto_on_webui_open=1` elle lance une **auto-mise-à-jour SILENCIEUSE** (un `check()` silencieux d'abord , ne déclenche `run`+toast persistant que si `update && fetch>0`, sinon à jour/en avance = résultat inline dans le panneau, zéro toast). |
+| `onWebUIOpen()` | appelle-la au chargement : montre le bandeau si `reboot_pending`, offre **Resume** s'il y a une transaction non terminale, avec `auto_on_webui_open=1` elle lance une **auto-mise-à-jour SILENCIEUSE** (un `check()` silencieux d'abord, ne déclenche `run`+toast persistant que si `update && fetch>0`, sinon à jour/en avance = résultat inline dans le panneau, zéro toast). |
 | `mountUpdatesPanel(el)` | rend l'onglet "Updates" dans `el` (id string ou élément) : **Check for update**, **Update now**, les toggles `auto_on_webui_open`/`auto_on_reboot`/`silent_update`, les champs de boot-retry, le select **Network** (`net_policy` : Wi-Fi+mobile / Wi-Fi seul / mobile seul) et les champs `source`/`channel`/`profile`. |
 | `check()` | lance `update.sh check` ; `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | déclenche `run` en arrière-plan + un toast de progression avec **Cancel**. |
@@ -116,6 +116,8 @@ toast montre **une barre + `phase done/total · current · bytes`**. Terminaux :
 - **`ERROR`** → toast rouge avec la raison (`journal.error`/stderr). Ne feint jamais le succès.
 - **Annulé** → `Annulé · N/M appliqués · reprenable` + un bouton **Resume**.
 
+Le panneau avertit aussi quand l'engine installé est plus ancien que l'écran. L'écran peut arriver par le feed, mais l'engine et tout le reste sous `vdlu/` ne viennent que dans le `.zip`, l'utilisateur est donc invité à installer une fois le `.zip` actuel.
+
 ## Lancer la démo
 
 Ouvre `demo.html` dans un navigateur (`xdg-open webui/demo.html`). Le `ksu.exec` mocké simule `update.sh` et le
@@ -136,7 +138,7 @@ surcharge n'importe quelle clé en passant un map dans `init` :
 - Les clés de phase/state sont `ph_<phase>` / `st_<STATE>`, le reste est plat (`cancel`, `updateNow`, …).
 - Le map complet des clés = l'objet `DEFAULT_I18N` dans `vdlu.js` (aussi exposé comme `VDLU.i18n`).
 - Une traduction prête est fournie comme exemple travaillé : `i18n/pt-BR.js`. Nouvelles langues = un fichier
-  `i18n/<lang>.js` dans le même moule, où l'hôte construit le map depuis son propre système i18n.
+  `i18n/<lang>.js` dans le même moule, ou l'hôte construit le map depuis son propre système i18n.
 
 ## Source unique (parité entre modules)
 

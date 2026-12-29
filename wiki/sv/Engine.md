@@ -77,9 +77,9 @@ Hämtningen regleras av nätverkspolicyn: ett flöde kan begränsas till endast 
 
 **APPLY.** Nås bara någonsin från `FETCHED`. För varje fil agerar motorn efter klass:
 
-- `live`- och `soft`-filer: säkerhetskopiera den aktuella filen till `rollback/<version>/<path>`, skriv det nya innehållet till en `.vdlu-tmp`-syskonfil, `chmod` den, verifiera dess hash och gör sedan en atomär `rename` över målet. En fil som redan har målets hash hoppas över.
+- `live`- och `soft`-filer: säkerhetskopiera den aktuella filen till `rollback/<version>/<path>`, skriv det nya innehållet till en `.vdlu-tmp`-syskonfil, `chmod` den, verifiera dess hash och gör sedan en atomär `rename` över målet. En fil som redan har målets hash hoppas över, bara dess rättigheter sätts när versionen har ändrat dem.
 - `reboot`-filer (en `.so`, ett `/system`-överlägg, en `sepolicy.rule`): materialisera till `staged/<path>.vdlu-new`. Den aktiva inoden vidrörs aldrig här. Se [[Reboot Handling]].
-- borttagningar: säkerhetskopiera, ta sedan bort. Borttagningar tillämpas bara allra sist, vid ett rent `DONE`, aldrig medan en omstart fortfarande är väntande.
+- borttagningar: säkerhetskopiera, ta sedan bort. Endast filer och länkar: en katalog behålls, den kan innehålla användarens filer. Borttagningar tillämpas bara allra sist, vid ett rent `DONE`, aldrig medan en omstart fortfarande är väntande.
 
 **COMMIT.** Motorn omhashar varje `live`- och `soft`-fil den vidrörde. Bara när alla stämmer skriver den `current.json` och gör den nya versionen till diff-basen. Om någon omstartsklass-fil förbereddes blir tillståndet `PENDING_REBOOT` i stället för `DONE`, och bytet och den slutliga omverifieringen sker senare under `boot`-kommandot.
 
@@ -95,6 +95,9 @@ De garantier som gör detta säkert att köra utan övervakning:
 - **Degraderar rent.** En saknad binär, ett nedkopplat nätverk eller en full disk ger ett tydligt fel på stderr och `state:ERROR` i journalen, utan att korrumpera modulen.
 - **Förtroendeankaret är exkluderat (`ENGINE_VERSION` 5).** Engine ignorerar varje `vdlu/`-sökväg i en hämtad plan (dess egen `update.sh`, `vdlu-verify`, `verify/`-binärerna, nyckelringen och konfigurationen), så att ett flöde aldrig kan byta ut verifieraren eller signeringsnyckeln över nätet. Ankaret ändras bara genom en fullständig signerad om-flash. Se [[Security and Trust Model]].
 - **En uppdatering skjuts upp medan modulen är upptagen.** Med opt-in `apply_busy_file` satt till en absolut sökväg som värdmodulen rör vid under sina egna operationer (till exempel en pågående backup) väntar APPLY så länge den sökvägen finns, så filer byts aldrig mitt i en operation. Blobbarna är redan hämtade, så nästa trigger tillämpar utan någon om-nedladdning.
+- **En `.zip` som väntar på omstarten respekteras (`ENGINE_VERSION` 14).** Hanteraren sätter en installerad `.zip` i modulens ställe vid nästa boot, utan att jämföra versioner. Om den är identisk med den aktiva modulen tas den bort, annars skulle den ångra uppdateringen. Om den inte är det slutar körningen i `DEFERRED` och uppdateringen fortsätter efter omstarten.
+- **Att gå tillbaka till en äldre `.zip` förlorar ingenting (`ENGINE_VERSION` 14).** En fil som bara den nyare versionen har hämtas igen vid nästa uppdatering.
+- **En avskalad installation (lite) förblir lite (`ENGINE_VERSION` 14).** En `.zip` som utelämnar filer med avsikt listar dem i `vdlu/omit`. En uppdatering hoppar över dem som inte finns på enheten och behåller den installerade `updateJson`.
 - **Storlekstak.** En fil är begränsad till **128 MiB** och manifestet till **2 MiB**, upprätthållet innan någondera läses i både `update.sh` och `vdlu-verify` (anti dekompressionsbomb / anti-OOM).
 - **En modul som ligger före flödet återställs aldrig (`ENGINE_VERSION` 7).** Den live-installerade `versionCode`, läst från modulens egen `module.prop`, utgör golvet för "from"-versionen, så en enhet som manuellt uppdaterats förbi ett inaktuellt flöde läses som *före*: downgrade-vakten returnerar benignt, utan plan och utan återställning. `boot` självläker även en befintlig installation: en sparad plan vars target ligger under den installerade versionen, eller en inaktuell `target <= 0`-journal (`ENGINE_VERSION` 6), rensas före varje resume.
 

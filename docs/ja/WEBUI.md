@@ -115,6 +115,8 @@ KernelSU/APatch root マネージャ WebUI 向けの VDLU (VD Live Update) イ�
 - **`ERROR`** → 理由付きの赤いトースト (`journal.error`/stderr)。決して成功を偽らない。
 - **Cancelled** → 「キャンセル済み · N/M 適用 · 再開可能」+ **Resume** ボタン。
 
+インストール済みのエンジンが画面より古い場合も、パネルは警告を表示する。画面はフィード経由で届くことがあるが、エンジンと `vdlu/` 配下のその他すべては `.zip` でしか届かないため、ユーザーは現在の `.zip` を一度インストールするよう求められる。
+
 ## デモの実行
 
 `demo.html` をブラウザで開く (`xdg-open webui/demo.html`)。モックされた `ksu.exec` は `update.sh` と

@@ -67,7 +67,8 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 bogus `DONE`). `ERROR` on any failure, without corrupting the module (the applied LIVE files are reverted
 from `rollback/<v>/`, nothing "half-applied lying about it"). The `fetch` phase also has a benign exit, **`DEFERRED`**:
 the download was deferred by `net_policy` (network not allowed), plan/target persist and it resumes on the next
-check/boot (the WebUI shows a blue info toast "waiting for X network", not an error).
+check/boot (the WebUI shows a blue info toast "waiting for X network", not an error). A `.zip` of the module waiting for
+the reboot, or a busy module, ends in `DEFERRED` too.
 
 ## Rigor guarantees
 
@@ -81,7 +82,8 @@ check/boot (the WebUI shows a blue info toast "waiting for X network", not an er
   in `boot.log`, distinguishing an empty store from an unreadable one (the boot SELinux-context case).
 - **APPLY** (only from `FETCHED`): `live`/`soft` → backup to `rollback/<v>/` → `.vdlu-tmp` → `chmod` → verify →
   atomic `rename`. `reboot` → materializes into `staged/<path>.vdlu-new` (does NOT touch the live inode).
-  `delete[]` → backup → remove. Idempotent (a file already at the target hash is skipped).
+  `delete[]` → backup → remove (files and links, never a directory). Idempotent (a file already at the target hash is skipped, only its
+  mode is set when the version changed it). A failure reverts what was applied, each file by copy and rename.
 - **COMMIT:** re-hash of every `live`/`soft`, only then does it write `current.json`. With staged files ⇒
   `PENDING_REBOOT`. `boot` does `mv -f staged/....vdlu-new $MODULE_DIR/<path>` (pre-zygote) + re-verifies +
   `DONE`.
@@ -90,9 +92,9 @@ check/boot (the WebUI shows a blue info toast "waiting for X network", not an er
 - **mkdir-lock `$VDLU_DIR/lock.d`** serializes (flock is unworkable on toybox, stale-recovery by PID). The
   PATIENT boot-retry does not hold the lock while waiting (`acquire_lock_try`+release between tries) nor a
   wakelock, so it stays battery-safe. A crash/network/reboot mid-way → `resume`/`boot` continues.
-- `boot` runs **synchronously** in post-fs-data (pre-zygote, required so the `.so` swap lands before any
-  process maps it). The patient boot-retry only engages with a non-file (http) source AND
-  `boot_retry_minutes>0`. A latent boot stall exists only in that config.
+- `boot` is started by post-fs-data, pre-zygote. When files are staged the hook waits for it, up to 6 s, so the
+  `.so` swap lands before any process maps it. With nothing staged it runs in the background. The patient boot-retry only engages with a non-file (http) source AND
+  `boot_retry_minutes>0`, and runs in the background.
 - **profile=hardened** ⇒ `vdlu-verify` mandatory on the manifest BEFORE use, failure = abort, downgrade blocked
   (monotonic version). **trusted** ⇒ verify is best-effort, but every blob's hash is ALWAYS checked.
   Downgrade is blocked here too: to go back, install the older `.zip`.
@@ -109,6 +111,14 @@ check/boot (the WebUI shows a blue info toast "waiting for X network", not an er
   touches during its own operations, e.g. a running backup), APPLY is deferred while that path exists, so an
   update never swaps module files mid-operation. The blobs are already fetched, so the next trigger applies
   with no re-download.
+- **A `.zip` waiting for the reboot:** the manager keeps an installed `.zip` in `modules_update/<id>` and puts it in
+  place of the module at the next boot, without comparing versions. `run` looks at it first. Identical to the live
+  module (the installer activated it at once) ⇒ it is removed, or it would undo the update. Different ⇒ `DEFERRED`,
+  and the update goes on after the reboot.
+- **Back to an older `.zip`:** a file that is absent, unchanged since `current.json` and not listed in
+  `vdlu/baseline.json` came over the feed and was lost with the flash, so it is fetched again. One that the baseline
+  lists was removed by the installer and stays out.
+- **Lite installs:** `vdlu/omit` lists what this `.zip` leaves out, see INTERFACES §3.
 - **Size ceilings:** 128 MiB per file (`MAX_FILE_BYTES`) and 2 MiB per manifest (`MAX_MANIFEST_BYTES`),
   enforced before read in both `update.sh` and `vdlu-verify` (anti decompression-bomb / anti-OOM).
 - Degrades gracefully: missing binary / network down / disk full → a clear error on stderr + `state:ERROR` in
@@ -131,10 +141,11 @@ JSON. The `sh` consumes it with `grep`/`cut`, the per-file plan is reassembled i
 | `target.json` | pinned manifest of the in-flight transaction (presence = active transaction), becomes `current.json` on `DONE` |
 | `plan.tsv` / `plan.del` | plan + per-file progress (st) / paths to delete |
 | `journal.json` | progress for the WebUI (regenerated on each transition) |
-| `blobs/<sha256>` | cache of verified original content |
+| `blobs/<sha256>` | cache of verified original content, emptied when the transaction is `DONE` |
 | `rollback/<version>/<path>` | backup of overwritten files (undo, keeps the last 3) |
 | `staged/<path>.vdlu-new` | REBOOT-hard awaiting swap at boot |
 | `lock.d/` | mkdir-lock (flock unworkable on toybox, stale-recovery by PID) |
+| `prop.kept` | which published `module.prop` the installed one stands for, when `vdlu/omit` keeps its `updateJson` |
 | `tools/<abi>/curl` | fetched static curl (slim bootstrap), persists across updates |
 | `cancel` | cancel request |
 

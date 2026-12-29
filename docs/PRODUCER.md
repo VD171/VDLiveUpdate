@@ -46,7 +46,7 @@ Conforms to [`INTERFACES.md`](INTERFACES.md) §3/§6/§7.
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -57,7 +57,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 ```
 
 `vdlu-pack` is content-addressed and deduplicating: a blob whose `<sha256>` already exists is not
-rewritten, so publishing is incremental and the unchanged / reverted content is never re-pushed.
+rewritten unless it is damaged, so publishing is incremental and the unchanged / reverted content is never re-pushed.
 
 ### `enc` decision (vdlu-pack)
 
@@ -82,7 +82,12 @@ Derived from path (INTERFACES §3). Defaults only, a path rule never downgrades 
 
 Symlinks are **not followed** (never leaks content from outside the tree, e.g. a link to
 `/etc/shadow`) and are skipped with a warning, since the manifest schema has no symlink type.
-Non-regular files (dirs, fifos, devices) are skipped. `built` honors `SOURCE_DATE_EPOCH` for
+Non-regular files (dirs, fifos, devices) are skipped. A write bit for group or others is dropped from `mode`, so the
+umask of the build machine does not reach the devices.
+A script (`#!`) or an ELF program always gets the execute bit, whatever its mode on disk: no installer runs after an update to set it.
+
+`vdlu-pack` refuses what no device could apply: a file over 128 MiB (it warns from 90% on), and, with `--prev`, a file
+that became a folder, a folder that became a file, or a file that became a link. `built` honors `SOURCE_DATE_EPOCH` for
 reproducible manifests.
 
 ### Baseline (the install seed): unsigned, keyless
@@ -164,7 +169,7 @@ This stops a leaked lower-trust key from signing a flashless root update.
 
 `vdlu-pack` **excludes the keyring and the `verify/` binaries from the feed** (the trust root is flash-only,
 never served over the wire), alongside `baseline.json`, the installer scaffolding (`META-INF/`,
-`customize.sh`), the `.vd/` flash gate, the CI-filled `update.json`/`update-mmrl.json`, and the per-file
+`customize.sh`), `vdlu/omit`, the `.vd/` flash gate, the CI-filled `update.json`/`update-mmrl.json`, and the per-file
 `.sha256` companions. Only the module's own content is feed-updatable, so a manifest can never rewrite the
 on-device trust anchor.
 

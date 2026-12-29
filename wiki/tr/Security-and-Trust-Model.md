@@ -44,7 +44,8 @@ değil, **yeniden-vendor** edilmesi beklenir.
 
 | ENGINE_VERSION | durum |
 |---|---|
-| 13 (güncel) | destekleniyor: her `run`/`resume` günlüğün bir bitiş durumunda sona erer (nedeniyle birlikte `ERROR`, `DONE` veya `DEFERRED`), iptal isteği kendi işlemiyle birlikte geçerliliğini yitirir, aynı sürüm ve sürüm düşürme korumaları `current.json` olmadan da geçerlidir |
+| 14 (güncel) | destekleniyor: daha yeni bir sürümün getirdiği dosya, eski bir `.zip` dosyasına dönüldükten sonra yeniden kurulur, yeniden başlatmayı bekleyen `.zip` dikkate alınır ve zaten canlı olan bir `.zip` güncellemeyi geri alamaz, dolu disk veya elektrik kesintisi ne bekleyen bir güncellemeyi kaybettirir ne de yarım kalmış bir dosya bırakır, `delete[]` asla bir dizini kaldırmaz ve lite kurulum lite kalır (`vdlu/omit`) |
+| 13 | yerini aldı: her `run`/`resume` günlüğün bir bitiş durumunda sona erer (nedeniyle birlikte `ERROR`, `DONE` veya `DEFERRED`), iptal isteği kendi işlemiyle birlikte geçerliliğini yitirir, aynı sürüm ve sürüm düşürme korumaları `current.json` olmadan da geçerlidir |
 | 12 | yerini aldı: uygulanacak bir şeyi olmayan `run` veya `boot` artık günlüğü `DIFFING` durumunda bırakmaz ve başka bir sürecin o anda aldığı kilit asla eski kilit sanılmaz |
 | 11 | yerini aldı: `version`'ı yüklü `versionCode` ile eşit olan bir besleme, canlı ağacın üzerine asla yeniden uygulanmaz (`validate_meta` hem trusted hem hardened profili için "güncel" döndürür), bu yüzden aynı sürümlü bir besleme yeniden hash alıp cihazdaki bir değişikliğin üzerine yazamaz, sürümler değişmezdir ve her zaman `versionCode`'u artırır, bu yüzden aynı sürümlü bir besleme asla meşru bir ileri güncelleme değildir |
 | 10 | yerini aldı: `clear_stale_journal` artık yalnızca boot'ta değil run/resume başında da çalışır, böylece daha yüksek bir `versionCode`'a yeniden flashlanan bir modül yeniden başlatmadan önce eski bir downgrade planını sürdürmez (yeniden başlatma öncesi beslemenin önüne geçme penceresini kapatır) |
@@ -73,7 +74,7 @@ Bir manifesto yalnızca **her** girdi için şunların **hepsi** geçerliyse kab
 | `mode` | yalnızca sekizlik (octal) (`[0-7]`) | bir mod dizesi bir `chmod` argümanı olur |
 | `size` | yalnızca rakamlar ve motorun boyut tavanına `<=` | indirmeyi ve açmayı sınırlar |
 | `class` | tam olarak `live`, `soft` veya `reboot` | sınıf, bir dosyanın canlı mı uygulandığına yoksa yeniden başlatma için aşamalandığına mı karar verir |
-| `enc` | tam olarak `raw` veya `gz` | kodlama, blob'un gunzip'lenip lenmeyeceğine karar verir |
+| `enc` | tam olarak `raw` veya `gz` | kodlama, blob'un gunzip'lenip gunzip'lenmeyeceğine karar verir |
 | `delete[]` girdileri | yukarıdakiyle aynı yol kuralları | bir `delete[]` girdisi bir kaldırmayı yönlendirir, denetlenmemiş bir `..`, ağacın dışında bir `rm` olur |
 
 Bu önce çalıştığı için, zehirli bir manifesto asla modülün dışına yazamaz, asla modülün dışında silemez ve asla bir komut satırına hex olmayan bir belirteç enjekte edemez.
@@ -119,7 +120,7 @@ if [ "$prof" != trusted ]; then
 fi
 ```
 
-Yani sözlük anlamıyla `trusted` dışında **herhangi bir şey** hardened davranışına çözümlenir:
+Yani birebir `trusted` dışında **herhangi bir şey** hardened davranışına çözümlenir:
 
 - satır tamamen eksik -> hardened
 - `hardend` gibi bir yazım hatası -> hardened
@@ -147,7 +148,7 @@ Cihazdaki doğrulama **ed25519-mini** kullanır, TweetNaCl (kamu malı) üzerine
 
 - Keyring girdisi, `keyring/<key_id>.pub` olarak depolanan **ham 32 baytlık açık anahtardır**. (PEM açık anahtar yalnızca bir PC tarafı yapıdır. Bir PEM'i cihaz keyring'ine kopyalamak doğrulamayı bozar, çünkü doğrulayıcı tam olarak 32 ham bayt bekler.)
 - `vdlu-verify <manifest.json> <keyring_dir>` kanonik biçimi yeniden oluşturur (`sig` alanı kaldırılmış manifesto metni, sıkıştırılmış, sıralı anahtarlar), onu imzanın kapsadığı 64 karakterlik hex mesaja hashler, base64 imzayı çözer, 64 bayt olduğunu kontrol eder ve bir karar için `ed25519-mini <pub32> <msg> <sig64>`'e sorar. rc 0 = geçerli, başka herhangi bir şey = ret.
-- İkili, ABI başına statiktir (arm64-v8a, armeabi-v7a, x86, x86_64), tam TweetNaCl kaynaklarını, sarmalayıcı hash'ini ve yapı bayraklarını sabitleyen bir `PROVENANCE.json` ile, böylece kök olarak çalışan şey denetlenebilir (auditable).
+- Her ABI için yalnızca bionic'e bağlanan tek bir ikili vardır (arm64-v8a, armeabi-v7a, x86, x86_64), tam TweetNaCl kaynaklarını, sarmalayıcı hash'ini ve yapı bayraklarını sabitleyen bir `PROVENANCE.json` ile, böylece kök olarak çalışan şey denetlenebilir (auditable).
 - Manifestodan gelen `key_id`, bir keyring dosyası seçmek için kullanılmadan önce kendisi temizlenir (`/` yok, `..` yok, tırnak yok), böylece keyring dizininden kaçamaz.
 
 ### Keyring yalnızca-flash, doğrula-kopyalama-değil, kararlı

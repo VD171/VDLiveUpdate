@@ -78,7 +78,7 @@ Renderuje pasek postępu plus linię `phase done/total · current file · bytes`
 - **DONE** -> zielony toast, "vX zastosowano · wszystko zweryfikowane".
 - **PENDING_REBOOT** -> zielony toast plus trwały baner restartu (poniżej).
 - **ERROR** -> czerwony toast z przyczyną z `journal.error` lub stderr, oferujący Retry. Nigdy nie udaje sukcesu.
-- **Cancelled** -> bursztynowy toast, "Anulowano · N/M zastosowano · wznawialne", oferujący **Resume**.
+- **Cancelled** -> bursztynowy toast, "Anulowano · N/M zastosowano · wznawialne", oferujący **Wznów**.
 - **DEFERRED** -> łagodny niebieski toast informacyjny, "Pobieranie odroczone · oczekiwanie na dozwoloną sieć, wznowi się przy następnym sprawdzeniu". To jest łagodne oczekiwanie polityki sieciowej, a nie błąd. Wznawia się przy następnym check lub rozruchu we właściwej sieci.
 
 Poll jest defensywny. Połowicznie zapisany dziennik (silnik zapisuje równolegle) jest ignorowany dla tego taktu, zamiast być błędnie sparsowany. Ukończona aktualizacja zawsze pozostawia dziennik DONE, więc jeśli dziennik znika po tym, jak zaobserwowano postęp, oznacza to, że silnik porzucił transakcję: widget uruchamia `check` i podaje faktyczny stan na tę chwilę, nigdy sukces, którego nie może dowieść. Jeśli dziennik jest nieobecny od początku przez 8 taktów, raportuje "no response", chyba że silnik nadal trzyma swoją blokadę. A jeśli dziennik zamarza na tych samych wartościach przez 20 taktów, widget sprawdza `lock.d` silnika i jego pid: jeśli silnik żyje, to po prostu powolne pobieranie pojedynczego bloba i toast nadal czeka. Jeśli jest martwy, uruchomienie umarło w połowie, więc widget ujawnia błąd z przyciskiem Resume, zamiast kręcić się na "updating" w nieskończoność.
@@ -87,7 +87,7 @@ Poll jest defensywny. Połowicznie zapisany dziennik (silnik zapisuje równolegl
 
 ## Baner restartu
 
-Niektórych plików nie da się podmienić na żywym systemie: `.so`, nakładki `/system`, `sepolicy.rule`. Silnik etapuje je i oznacza transakcję jako `PENDING_REBOOT`. Widget pokazuje wtedy **trwały baner u góry**: "Reboot to activate the new `.so` (vX)". Pozostaje, aż zetapowane pliki zostaną podmienione przy następnym rozruchu, chyba że użytkownik zamknie go przyciskiem "x" (zapamiętywane dla tej wersji) lub włączy **Silent update**. Przy otwarciu WebUI baner jest ponownie oceniany z dziennika, więc użytkownik, który zamknie i ponownie otworzy UI, wciąż go widzi. Zobacz [[Reboot Handling]], aby dowiedzieć się, co dzieje się przy rozruchu.
+Niektórych plików nie da się podmienić na żywym systemie: `.so`, nakładki `/system`, `sepolicy.rule`. Silnik etapuje je i oznacza transakcję jako `PENDING_REBOOT`. Widget pokazuje wtedy **trwały baner u góry**: "Reboot to activate the new `.so` (vX)". Pozostaje, aż zetapowane pliki zostaną podmienione przy następnym rozruchu, chyba że użytkownik zamknie go przyciskiem "x" (zapamiętywane dla tej wersji) lub włączy **Cicha aktualizacja**. Przy otwarciu WebUI baner jest ponownie oceniany z dziennika, więc użytkownik, który zamknie i ponownie otworzy UI, wciąż go widzi. Zobacz [[Reboot Handling]], aby dowiedzieć się, co dzieje się przy rozruchu.
 
 Zauważ, że baner opiera się na stanie końcowym `PENDING_REBOOT`, a nie na fladze `reboot_pending` (która staje się prawdziwa, gdy tylko jakikolwiek `.so` wejdzie do planu). To powstrzymuje baner od pojawienia się w trakcie uruchomienia, zanim cokolwiek zostanie faktycznie zetapowane.
 
@@ -98,19 +98,21 @@ Zauważ, że baner opiera się na stanie końcowym `PENDING_REBOOT`, a nie na fl
 `mountUpdatesPanel(el)` renderuje panel ustawień do pustego `<div>`, który dostarcza host. Ma trzy sekcje, a każdy element sterujący jest niezależny i zapisuje się samodzielnie:
 
 **Actions**
-- **Check for updates** -> uruchamia `check`, pokazuje wynik w linii (aktualne / nowsze niż kanał / aktualizacja dostępna z liczbą plików i tagiem reboot).
-- **Update now** -> odpala `run` plus toast postępu.
+- **Sprawdź aktualizacje** -> uruchamia `check`, pokazuje wynik w linii (aktualne / nowsze niż kanał / aktualizacja dostępna z liczbą plików i tagiem reboot).
+- **Aktualizuj teraz** -> odpala `run` plus toast postępu.
 
 **Automation** (niezależne przełączniki, każdy zapisywany do `config` w chwili przełączenia)
-- **On WebUI open** (`auto_on_webui_open`) -> uruchom cichą aktualizację, gdy UI się otwiera.
-- **On reboot** (`auto_on_reboot`) -> zastosuj w przed-zygote przy rozruchu.
-- **Silent update** (`silent_update`) -> zastosuj w tle bez pokazywania paska ponownego uruchomienia.
-- **Boot retry every (s)** i **Boot retry up to (min)** -> pola numeryczne do ponawiania pobrania manifestu, gdy urządzenie uruchamia się offline.
+- **Po otwarciu WebUI** (`auto_on_webui_open`) -> uruchom cichą aktualizację, gdy UI się otwiera.
+- **Przy restarcie** (`auto_on_reboot`) -> zastosuj w przed-zygote przy rozruchu.
+- **Cicha aktualizacja** (`silent_update`) -> zastosuj w tle bez pokazywania paska ponownego uruchomienia.
+- **Ponawianie przy starcie co (s)** i **Ponawianie przy starcie do (min)** -> pola numeryczne do ponawiania pobrania manifestu, gdy urządzenie uruchamia się offline.
 
 **Source**
-- `source` (URL kanału), `channel` (stable / canary), `profile` (trusted / hardened) oraz select **Network** mapujący na `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
+- `source` (URL kanału), `channel` (stable / canary), `profile` (trusted / hardened) oraz select **Sieć** mapujący na `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
 
 Przełączniki i pola numeryczne zapisują się natychmiast i cofają się wizualnie, jeśli zapis się nie powiedzie. Pola tekstowe i select w sekcji Source oznaczają się jako brudne (dirty) i zapisują się razem po jawnym przyciskiem Save. Panel zawsze przepisuje tylko klucze, które użytkownik dotknął, więc wszelkie nieznane lub przyszłe klucze konfiguracji są zachowywane.
+
+Panel ostrzega też, gdy zainstalowany engine jest starszy niż ekran. Ekran może przyjść przez feed, ale engine i wszystko inne w `vdlu/` jest dostarczane tylko w `.zip`, więc użytkownik jest proszony o jednorazowe zainstalowanie bieżącego `.zip`.
 
 ### Zachowanie automatycznego otwarcia
 

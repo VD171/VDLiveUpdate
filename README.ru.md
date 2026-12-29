@@ -67,7 +67,7 @@
 
 ## Внедрите его в свой модуль
 
-Встройте `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` в `<module>/vdlu/`, вложите свой **сырой 32-байтовый открытый ключ** как `vdlu/keyring/<id>.pub`, добавьте `config` (профиль + источник), подключите триггеры (`post-fs-data.sh` до zygote для автообновления при загрузке, триггер открытия WebUI) и добавьте `vdlu-pack` + `vdlu-sign` в свой релиз. Готовый шаблон смотрите в [`docs/QUICKSTART.md`](docs/QUICKSTART.md).
+Встройте `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` в `<module>/vdlu/`, вложите свой **сырой 32-байтовый открытый ключ** как `vdlu/keyring/<id>.pub`, добавьте `config` (профиль + источник), подключите триггеры (`post-fs-data.sh` до zygote для автообновления при загрузке, триггер открытия WebUI) и добавьте `vdlu-pack` + `vdlu-sign` в свой релиз. Готовый шаблон смотрите в [`docs/QUICKSTART.md`](docs/ru/QUICKSTART.md).
 
 ## Безопасность
 
@@ -82,7 +82,7 @@
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # затем run / boot
 ```
@@ -91,22 +91,22 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # затем 
 
 ## ИИ-агенты
 
-Движок управляется целиком из оболочки (`sh engine/update.sh <check|run|resume|boot|status|cancel>` выводит машиночитаемый статус), поэтому ИИ-агент может проверить, применить и возобновить обновление без интерфейса. Контракт стыковки между компонентами описан в [`docs/INTERFACES.md`](docs/INTERFACES.md), а патчи от ИИ проходят тот же уровень проверки, что и любые другие.
+Движок управляется целиком из оболочки (`sh engine/update.sh <check|run|resume|boot|status|cancel>` выводит машиночитаемый статус), поэтому ИИ-агент может проверить, применить и возобновить обновление без интерфейса. Контракт стыковки между компонентами описан в [`docs/INTERFACES.md`](docs/ru/INTERFACES.md), а патчи от ИИ проходят тот же уровень проверки, что и любые другие.
 
 ## Документация
 
-- [`INTERFACES.md`](docs/INTERFACES.md): контракт стыка между компонентами (закон сходимости, считайте его неизменным).
-- [`ENGINE.md`](docs/ENGINE.md): движок на стороне устройства (`update.sh`): возобновляемая транзакция DIFF -> FETCH -> APPLY -> COMMIT.
-- [`PRODUCER.md`](docs/PRODUCER.md): сторона ПК/релиза: сборка и подписание адресуемого по содержимому фида (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): встраиваемый виджет панели обновлений (всплывающее уведомление о прогрессе, отмена, баннер перезагрузки).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): пошаговое руководство по внедрению и фрагменты для подключения.
+- [`INTERFACES.md`](docs/ru/INTERFACES.md): контракт стыка между компонентами (закон сходимости, считайте его неизменным).
+- [`ENGINE.md`](docs/ru/ENGINE.md): движок на стороне устройства (`update.sh`): возобновляемая транзакция DIFF -> FETCH -> APPLY -> COMMIT.
+- [`PRODUCER.md`](docs/ru/PRODUCER.md): сторона ПК/релиза: сборка и подписание адресуемого по содержимому фида (`vdlu-pack`, `vdlu-sign`).
+- [`WEBUI.md`](docs/ru/WEBUI.md): встраиваемый виджет панели обновлений (всплывающее уведомление о прогрессе, отмена, баннер перезагрузки).
+- [`docs/QUICKSTART.md`](docs/ru/QUICKSTART.md): пошаговое руководство по внедрению и фрагменты для подключения.
 
 ## Смотрите также
 
 - **[COPG-VD](https://github.com/VD171/COPG-VD)**: глобальная подмена отпечатка устройства, для всего устройства с охватом по приложениям и с WebUI.
 - **[VDBackup](https://github.com/VD171/VD-Backup)**: полное резервное копирование и восстановление приложений и данных с root, полностью управляемое из WebUI.
 - **[VDdropbear](https://github.com/VD171/VD-dropbear)**: автономный SSH-демон с root (Dropbear).
-- **[VDGoogle](https://github.com/VD171/VD-Google)**: ваши сервисы Google (RCS, Wallet, аттестации Play Integrity), считываются на устройстве через root.
+- **[VDGoogle](https://github.com/VD171/VD-Google)**: ваши сервисы Google (RCS, Wallet, аттестации Play Integrity) считываются на устройстве через root.
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: беспроблемный установщик с root для одиночных, пакетных и разделённых APK в обход магазина, с переключателем проверки Play Protect и подменой источника установки.
 - **[VDInfos](https://github.com/VD171/VD-Infos)**: отладчик методов устройства, который читает каждый элемент всеми методами, способными его прочитать, и сравнивает их рядом.
 - **[VDModules](https://github.com/VD171/VD-Modules)**: дом и каталог Android-экосистемы VD171.

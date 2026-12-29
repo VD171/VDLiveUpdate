@@ -46,7 +46,7 @@
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 它向 `<out_dir>` 写入两样东西：
@@ -87,7 +87,7 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 ### `delete[]` 列表
 
-传入 `--prev <previous manifest.json>`，`vdlu-pack` 就会计算 `delete[]`：那些存在于上一版本但在本版本中已消失的路径，于是设备会移除它们，而不是把孤儿留在身后。被排除的路径永远不会被发出为删除，即使它们出现在上一个清单里（确切语义见 [[Feed Format]]）。
+传入 `--prev <previous manifest.json>`，`vdlu-pack` 就会计算 `delete[]`：那些存在于上一版本但在本版本中已消失的路径，于是设备会移除它们，而不是把孤儿留在身后。变成文件夹的文件、变成文件的文件夹和变成链接的文件会被拒绝，因为没有设备能应用它们。被排除的路径永远不会被发出为删除，即使它们出现在上一个清单里（确切语义见 [[Feed Format]]）。
 
 ---
 
@@ -162,7 +162,7 @@ vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

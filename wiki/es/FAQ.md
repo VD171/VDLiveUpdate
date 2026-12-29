@@ -40,7 +40,7 @@ zip completo solo para enviar unas pocas líneas cambiadas. Ver [[Architecture]]
 Usualmente no. La mayoría de los archivos (tu WebUI, binarios, librerías, configs, `module.prop`)
 son de clase **live** y se aplican atómicamente sin reinicio. Solo los archivos de clase reboot
 (un `.so` bajo `zygisk/`, un overlay `/system/**`, un archivo sepolicy `*.rule`) se
-**preparan por etapas** e intercambian en el siguiente arranque, porque un proceso en ejecución ya ha
+**preparan** e intercambian en el siguiente arranque, porque un proceso en ejecución ya ha
 mapeado el inode en vivo. Cuando eso ocurre la WebUI muestra un banner persistente "reboot to
 activate". Ver [[Reboot Handling]].
 
@@ -48,7 +48,7 @@ activate". Ver [[Reboot Handling]].
 
 Sí, en un feed `hardened`. Cada campo del manifiesto se trata como entrada hostil.
 El manifiesto debe llevar una firma ed25519 válida sobre su forma canónica, y
-`validate_plan()` corre a prueba de fallos **antes de cualquier descarga**: rechaza el manifiesto
+`validate_plan()` corre fail-closed **antes de cualquier descarga**: rechaza el manifiesto
 entero ante una ruta absoluta o con `..`, un `sha256` que no sean 64 caracteres hex,
 o un mode, class o encoding inválido. El manifiesto también está ligado al id de tu módulo,
 de modo que un feed válidamente firmado para un módulo distinto no se puede servir en su lugar.
@@ -84,7 +84,7 @@ Usa `hardened` para cualquier feed público (servido sobre `https`, p. ej. GitHu
 Hace la firma obligatoria y bloquea los downgrades. Usa `trusted` solo para una
 fuente privada `file://` o por SSH que ya controlas, donde la firma
 es de mejor esfuerzo (el hash de cada blob aún se comprueba). En la duda, usa `hardened`:
-es el valor por defecto a prueba de fallos, y cualquier valor no-`trusted` se trata como
+es el valor por defecto fail-closed, y cualquier valor no-`trusted` se trata como
 `hardened`. Ver [[Security and Trust Model]].
 
 ## ¿Qué pasa si un blob es manipulado o el manifiesto está malformado?
@@ -115,7 +115,7 @@ KernelSU, APatch y Magisk por igual. Usa el puente WebUI del gestor de root
 ## ¿Qué tan grande es la huella en el dispositivo?
 
 Pequeña. El motor son scripts. Los únicos binarios son el verificador `ed25519-mini` por ABI
-(diminuto) y, para una fuente `https`, un `curl` estático (~1MB) que se
+(diminuto) y, para una fuente `https`, un `curl` estático (~1.5MB) que se
 descarga una vez y se cachea. Un módulo que ya empaqueta su propio `curl` lo reutiliza
-y no agrega ninguna descarga. El cache de blobs Tier-2 contiene el contenido verificado más
-las últimas 3 versiones de rollback. Ver [[Engine]] y [[Architecture]].
+y no agrega ninguna descarga. El cache de blobs Tier-2 se vacía cuando una actualización
+termina, y los respaldos de las últimas 3 versiones se quedan. Ver [[Engine]] y [[Architecture]].

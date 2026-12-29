@@ -46,7 +46,7 @@
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -56,7 +56,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 #    The slim device keyring holds ./keys/release-2026.pub.raw as keyring/release-2026.pub (RAW 32B).
 ```
 
-`vdlu-pack` محتوا-نشانی‌شده و زدایش‌گرِ تکرار است: بلابی که `<sha256>` آن پیشاپیش وجود دارد دوباره نوشته نمی‌شود، پس انتشار
+`vdlu-pack` محتوا-نشانی‌شده و زدایش‌گرِ تکرار است: بلابی که `<sha256>` آن پیشاپیش وجود دارد دوباره نوشته نمی‌شود مگر آنکه آسیب دیده باشد، پس انتشار
 تدریجی است و محتوای بدون‌تغییر / بازگشته هرگز دوباره push نمی‌شود.
 
 ### تصمیمِ `enc` (vdlu-pack)
@@ -76,12 +76,16 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 
 | class | شناسایی‌شده با | اعمال‌شده |
 |---|---|---|
-| `reboot` | `system/**`، `zygisk/**/*.so`، `*.rule` | صحنه‌چینی‌شده `.vdlu-new`، swap هنگام boot |
+| `reboot` | `system/**`، `zygisk/**/*.so`، `*.rule` | آماده‌شده `.vdlu-new`، swap هنگام boot |
 | `soft` | `service.sh` / `post-fs-data.sh` / `boot-completed.sh`ِ ریشه | به‌صورت زنده نوشته می‌شود، در boot بعدی اجرا می‌شود |
 | `live` | هر چیز دیگر (webroot، bin، lib، confs، module.prop، ...) | به‌صورت زنده نوشته می‌شود، اتمی |
 
 symlinkها **دنبال نمی‌شوند** (هرگز محتوایی را از بیرونِ درخت نشت نمی‌دهند، مثلاً یک لینک به `/etc/shadow`) و با یک هشدار رد
-می‌شوند، چون شِمای مانیفست نوعِ symlink ندارد. فایل‌های غیرعادی (دایرکتوری‌ها، fifoها، deviceها) رد می‌شوند. `built` به
+می‌شوند، چون شِمای مانیفست نوعِ symlink ندارد. فایل‌های غیرعادی (دایرکتوری‌ها، fifoها، deviceها) رد می‌شوند. بیت نوشتن برای گروه و دیگران از `mode` برداشته می‌شود، پس umask ماشینِ build به دستگاه‌ها نمی‌رسد.
+یک اسکریپت (`#!`) یا برنامهٔ ELF همیشه بیت اجرا را می‌گیرد، هر حالتی که روی دیسک داشته باشد: پس از به‌روزرسانی هیچ نصب‌کننده‌ای اجرا نمی‌شود که آن را تنظیم کند.
+
+`vdlu-pack` آنچه را هیچ دستگاهی نمی‌تواند اعمال کند نمی‌پذیرد: فایلی بزرگ‌تر از 128 MiB (از ۹۰٪ به بالا هشدار می‌دهد)، و با `--prev`،
+فایلی که دایرکتوری شده، دایرکتوری‌ای که فایل شده، یا فایلی که لینک شده است. `built` به
 `SOURCE_DATE_EPOCH` احترام می‌گذارد تا مانیفست‌ها بازتولیدپذیر باشند.
 
 ### Baseline (بذرِ نصب): بدون امضا، بدون کلید
@@ -154,7 +158,7 @@ keyring یک دایرکتوری از فایل‌های `<key_id>.pub` است، �
 
 **keyring‌های چندکلیدی باید کلیدِ ماژول را پین کنند.** موتور محدود می‌کند که کدام `key_id` می‌تواند یک MODULE-UPDATE را امضا کند، به فهرستِ مجازِ `key_id`ِ config (INTERFACES §5/§6)، که پیش از انتخابِ pubkey به‌صورتِ fail-closed بررسی می‌شود. keyringِ تک‌کلیدی به‌طورِ پیش‌فرض امن است (همان یک کلید پذیرفته می‌شود). اما ماژولی که keyringِ آن کلیدی با اعتمادِ پایین‌تر را نیز حمل می‌کند (مثلاً یک کلیدِ fingerprint-feed در کنارِ کلیدِ release) تا زمانی که `config`ِ آن کلیدِ ماژول را اعلام کند رد می‌شود، مثلاً `key_id=vd-2026` (برای چرخش با کاما جدا می‌شود، مثلاً `key_id=vd-2026,vd-2027`). این کار مانع از آن می‌شود که یک کلیدِ نشت‌یافته‌ی اعتمادِ پایین‌تر یک به‌روزرسانیِ flashless root را امضا کند.
 
-`vdlu-pack` **keyring و باینری‌های `verify/` را از feed کنار می‌گذارد** (ریشه‌ی اعتماد تنها-فلش است، هرگز از طریق شبکه سرو نمی‌شود)، در کنارِ `baseline.json`، داربستِ نصب‌کننده (`META-INF/`، `customize.sh`)، دروازه‌ی فلشِ `.vd/`، `update.json`/`update-mmrl.json`ِ پرشده توسطِ CI، و همراهانِ `.sha256`ِ هر فایل. تنها محتوای خودِ ماژول از feed به‌روزرسانی‌پذیر است، پس یک مانیفست هرگز نمی‌تواند لنگرِ اعتمادِ روی دستگاه را بازنویسی کند.
+`vdlu-pack` **keyring و باینری‌های `verify/` را از feed کنار می‌گذارد** (ریشه‌ی اعتماد تنها-فلش است، هرگز از طریق شبکه سرو نمی‌شود)، در کنارِ `baseline.json`، داربستِ نصب‌کننده (`META-INF/`، `customize.sh`)، `vdlu/omit`، دروازه‌ی فلشِ `.vd/`، `update.json`/`update-mmrl.json`ِ پرشده توسطِ CI، و همراهانِ `.sha256`ِ هر فایل. تنها محتوای خودِ ماژول از feed به‌روزرسانی‌پذیر است، پس یک مانیفست هرگز نمی‌تواند لنگرِ اعتمادِ روی دستگاه را بازنویسی کند.
 
 <!-- doc-footer -->
 

@@ -67,7 +67,7 @@ VDLU 는 모듈 자체로 실행되는 것이 아니라, 모듈 안에 **벤더�
 
 ## 자신의 모듈에 도입하기
 
-`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` 를 `<module>/vdlu/` 에 벤더링하고, **원시 32바이트 공개 키** 를 `vdlu/keyring/<id>.pub` 로 탑재하며, `config` (프로파일 + 소스) 를 추가하고, 트리거를 연결하고 (부팅 시 자동 업데이트를 위한 `post-fs-data.sh` pre-zygote, WebUI 열림 트리거), 릴리스에 `vdlu-pack` + `vdlu-sign` 을 추가합니다. 실제 적용 템플릿은 [`docs/QUICKSTART.md`](docs/QUICKSTART.md) 을 참조하세요.
+`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` 를 `<module>/vdlu/` 에 벤더링하고, **원시 32바이트 공개 키** 를 `vdlu/keyring/<id>.pub` 로 탑재하며, `config` (프로파일 + 소스) 를 추가하고, 트리거를 연결하고 (부팅 시 자동 업데이트를 위한 `post-fs-data.sh` pre-zygote, WebUI 열림 트리거), 릴리스에 `vdlu-pack` + `vdlu-sign` 을 추가합니다. 실제 적용 템플릿은 [`docs/QUICKSTART.md`](docs/ko/QUICKSTART.md) 을 참조하세요.
 
 ## 보안
 
@@ -82,7 +82,7 @@ VDLU 는 모듈 자체로 실행되는 것이 아니라, 모듈 안에 **벤더�
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## AI 에이전트
 
-엔진은 전적으로 셸에서 구동됩니다 (`sh engine/update.sh <check|run|resume|boot|status|cancel>` 가 기계가 읽을 수 있는 상태를 출력합니다). 따라서 AI 에이전트는 UI 없이 업데이트를 확인, 적용, 재개할 수 있습니다. 구성 요소 사이의 이음새 계약은 [`docs/INTERFACES.md`](docs/INTERFACES.md) 에 문서화되어 있으며, AI의 패치도 다른 것과 동일한 검토 기준을 거칩니다.
+엔진은 전적으로 셸에서 구동됩니다 (`sh engine/update.sh <check|run|resume|boot|status|cancel>` 가 기계가 읽을 수 있는 상태를 출력합니다). 따라서 AI 에이전트는 UI 없이 업데이트를 확인, 적용, 재개할 수 있습니다. 구성 요소 사이의 이음새 계약은 [`docs/INTERFACES.md`](docs/ko/INTERFACES.md) 에 문서화되어 있으며, AI의 패치도 다른 것과 동일한 검토 기준을 거칩니다.
 
 ## 문서
 
-- [`INTERFACES.md`](docs/INTERFACES.md): 컴포넌트 간 접합부 계약 (수렴의 법칙. 불변의 것으로 취급하세요).
-- [`ENGINE.md`](docs/ENGINE.md): 기기 측 엔진 (`update.sh`): 재개 가능한 DIFF -> FETCH -> APPLY -> COMMIT 트랜잭션.
-- [`PRODUCER.md`](docs/PRODUCER.md): PC/릴리스 측: 콘텐츠 주소 지정 피드를 빌드하고 서명 (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): 드롭인 Updates 패널 위젯 (진행 토스트, 취소, 재부팅 배너).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): 단계별 도입 가이드와 연결 스니펫.
+- [`INTERFACES.md`](docs/ko/INTERFACES.md): 컴포넌트 간 접합부 계약 (수렴의 법칙. 불변의 것으로 취급하세요).
+- [`ENGINE.md`](docs/ko/ENGINE.md): 기기 측 엔진 (`update.sh`): 재개 가능한 DIFF -> FETCH -> APPLY -> COMMIT 트랜잭션.
+- [`PRODUCER.md`](docs/ko/PRODUCER.md): PC/릴리스 측: 콘텐츠 주소 지정 피드를 빌드하고 서명 (`vdlu-pack`, `vdlu-sign`).
+- [`WEBUI.md`](docs/ko/WEBUI.md): 드롭인 Updates 패널 위젯 (진행 토스트, 취소, 재부팅 배너).
+- [`docs/QUICKSTART.md`](docs/ko/QUICKSTART.md): 단계별 도입 가이드와 연결 스니펫.
 
 ## 함께 보기
 

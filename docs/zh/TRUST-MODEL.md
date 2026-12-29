@@ -43,7 +43,8 @@ seam 契约见 [`INTERFACES.md`](INTERFACES.md)，engine/producer 内部见 [`EN
 
 | ENGINE_VERSION | 状态 |
 |---|---|
-| 13 （当前） | 受支持: 每次 `run`/`resume` 都以日志的终止状态结束（带原因的 `ERROR`、`DONE` 或 `DEFERRED`），取消请求随其所属事务一同失效，即使没有 `current.json`，同版本与降级保护依然有效 |
+| 14 （当前） | 受支持: 较新版本带来的文件，在退回到旧的 `.zip` 后会被重新安装，等待重启的 `.zip` 会得到尊重，而已经生效的 `.zip` 无法撤销更新，磁盘写满或断电既不会丢失待处理的更新，也不会留下被截断的文件，`delete[]` 绝不移除目录，lite 安装也保持 lite（`vdlu/omit`） |
+| 13 | 已被取代: 每次 `run`/`resume` 都以日志的终止状态结束（带原因的 `ERROR`、`DONE` 或 `DEFERRED`），取消请求随其所属事务一同失效，即使没有 `current.json`，同版本与降级保护依然有效 |
 | 12 | 已被取代: 没有内容可应用的 `run` 或 `boot` 不再让日志停留在 `DIFFING`，其他进程刚刚开始获取的锁也不会被误认为陈旧的锁 |
 | 11 | 已被取代: `version` 等于已安装 `versionCode` 的 feed 绝不会在实时树上重新应用（`validate_meta` 对 trusted 和 hardened 两种 profile 都返回“已是最新”），因此同版本的 feed 无法重新哈希并覆盖设备上的更改，发布是不可变的且始终提升 `versionCode`，因此同版本的 feed 绝不是合法的向前更新 |
 | 10 | 已被取代: `clear_stale_journal` 现在也在 run/resume 开始时运行（不仅在启动时），因此重新刷入更高 `versionCode` 的模块不会在重启前恢复陈旧的 downgrade 计划（关闭重启前领先于 feed 回退的窗口） |
@@ -75,7 +76,7 @@ seam 契约见 [`INTERFACES.md`](INTERFACES.md)，engine/producer 内部见 [`EN
   验证，**设备上无 openssl**。被签名的消息是去掉其 `sig` 字段后的清单的 sha256 hex（键已排序、紧凑、
   UTF-8），因此 sign 和 verify 在两个运行时上派生相同的字节，设备上无需 JSON 库。
 - **Keyring = RAW 32 字节公钥**，仅限 flash。设备 keyring 以原始 32 字节密钥（绝不是 PEM）发布
-  `<key_id>.pub`，`vdlu-pack` 将 keyring 和 `verify/` 二进制从 feed 中**排除**，因此一个清单绝不能通过
+  `<key_id>.pub`，`vdlu-pack` 将 keyring 和 `verify/` 二进制从 feed 中**排除**，因此一个清单绝无可能通过
   网络重写设备上的信任锚。
 - **engine 侧信任锚排除（VDLU#2）。** 独立于上面 producer 侧的排除，设备上的 engine 会**忽略**一个被抓取
   计划中的每一个 `vdlu/` path（`update.sh`、`vdlu-verify`、`verify/*`、`keyring/*`、config）。它从不抓取、
@@ -88,7 +89,7 @@ seam 契约见 [`INTERFACES.md`](INTERFACES.md)，engine/producer 内部见 [`EN
   并通过 `VDLU_KEYID_ALLOW` 将解析出的集合镜像到 `vdlu-verify`。这封堵了一个旁路：泄露的较低信任密钥
   否则可能签署一个完整的 flashless root 更新。`key_id` 未设置时默认安全：**单密钥** keyring 自动固定到
   那一个密钥，**多密钥** keyring 在 `key_id` 被固定之前被拒绝（用逗号分隔以便轮换）。
-- **fingerprint-feed 信任根是一个独立的、固定的 path**，有它自己的密钥，它绝不可通过上述 module-update
+- **fingerprint-feed 信任根是一个独立的、固定的 path**，有它自己的密钥，它绝无可能通过上述 module-update
   路径到达。
 - **Baseline 是一个本地受信种子。** `baseline.json` 随刷入的 zip 到达（即安装信任边界），所以它未签名、
   无密钥，并且**不**经过 `vdlu-verify`，只有从 feed **抓取**的清单才被验证。这让签名密钥留在 CI 之外。

@@ -47,7 +47,8 @@ plocka upp en fix, inte efterlappade på plats.
 
 | ENGINE_VERSION | status |
 |---|---|
-| 13 (aktuell) | stöds: varje `run`/`resume` slutar i ett sluttillstånd i journalen (`ERROR` med orsaken, `DONE` eller `DEFERRED`), en avbrottsbegäran upphör med sin egen transaktion, och skydden mot samma version och nedgradering gäller även utan `current.json` |
+| 14 (aktuell) | stöds: en fil som en nyare version förde med sig installeras igen efter återgång till en äldre `.zip`, en `.zip` som väntar på omstarten respekteras och en som redan är aktiv kan inte ångra en uppdatering, en full disk eller ett strömavbrott kan varken förlora en väntande uppdatering eller lämna en avklippt fil, `delete[]` tar aldrig bort en katalog, och en avskalad installation (lite) förblir lite (`vdlu/omit`) |
+| 13 | ersatt: varje `run`/`resume` slutar i ett sluttillstånd i journalen (`ERROR` med orsaken, `DONE` eller `DEFERRED`), en avbrottsbegäran upphör med sin egen transaktion, och skydden mot samma version och nedgradering gäller även utan `current.json` |
 | 12 | ersatt: en `run` eller `boot` utan något att tillämpa lämnar inte längre journalen i `DIFFING`, och ett lås som en annan process just håller på att ta misstas aldrig för ett inaktuellt |
 | 11 | ersatt: ett flöde vars `version` är lika med det installerade `versionCode` återappliceras aldrig över det levande trädet (`validate_meta` returnerar "aktuell" för både profilen trusted och hardened), så ett flöde med samma version kan inte omhasha och skriva över en ändring på enheten, releaser är oföränderliga och höjer alltid `versionCode`, så ett flöde med samma version är aldrig en legitim framåtuppdatering |
 | 10 | ersatt: `clear_stale_journal` körs nu även i början av run/resume (inte bara vid boot), så att en modul omflashad till ett högre `versionCode` inte återupptar en inaktuell downgrade-plan före en omstart (stänger fönstret för att återställa före flödet före omstarten) |
@@ -119,9 +120,9 @@ tidpunkten för avslöjandet i rapporttråden.
 - **Sökvägsinneslutning.** Varje skrivning och radering begränsas till `MODULE_DIR` via
   `contained()`: apply, delete, och reboot-`stage_file` passerar alla samma vakt. Symlänkar i
   trädet hoppas över av producern (läcker aldrig innehåll utanför det).
-- **Två profiles, fail-closed genom inversion.** `trusted` (privat, SSH-scenlagd källa) är den
+- **Två profiles, fail-closed genom inversion.** `trusted` (privat, SSH-förberedd källa) är den
   **enda** opt-in till best-effort-verify, **varje** annat värde (inklusive ett stavfel, ett
-  avslutande mellanslag/CR, eller en annan skiftläge) behandlas som `hardened`, där en giltig
+  avslutande mellanslag/CR, eller annat skiftläge) behandlas som `hardened`, där en giltig
   signatur är **obligatorisk** och ett fel avbryter. Varje blobs `sha256` kontrolleras i båda
   profiles.
 - **Signatur + hash före varje verktygs-exec.** Den hämtade statiska `curl` körs som root, så
@@ -136,15 +137,15 @@ tidpunkten för avslöjandet i rapporttråden.
 
 ## Hardening (försvar på djupet)
 
-- **Storleksgränser.** Manifestet, tools-manifestet, och den curl-lösa `wget`/`head -c`-
-  nedladdningsvägen är alla begränsade innan de läses (anti-OOM / anti-flood). En blob
+- **Storleksgränser.** Manifestet, tools-manifestet, och den curl-lösa
+  `wget`/`head -c`-nedladdningsvägen är alla begränsade innan de läses (anti-OOM / anti-flood). En blob
   misslyckas med sin fas efter 3 försök. Taken är **128 MiB per fil** (`MAX_FILE_BYTES`) och
   **2 MiB för manifestet** (`MAX_MANIFEST_BYTES`), upprätthållna i `update.sh` och speglade i
   `vdlu-verify`.
 - **Lock vid check-tid.** `check` tar mkdir-locket innan den bygger om sin work-dir, så att en
   samtidig körning inte kan racea den.
 - **Staging-inneslutning.** `stage_file` har samma `contained()`-vakt som de levande apply-
-  primitiverna, så en scenlagd reboot-hard-sökväg kan inte heller slippa ut ur `MODULE_DIR`.
+  primitiverna, så en förberedd reboot-hard-sökväg kan inte heller slippa ut ur `MODULE_DIR`.
 - **TLS är försvar på djupet, inte tillitsroten.** Den statiska curlen använder mbedTLS med
   Androids tillitslager (`--capath`, `ca_path`-override), integritetsgarantin är ed25519-
   signaturen, certkontrollen är ett andra lager.

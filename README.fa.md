@@ -52,7 +52,7 @@
 
 ## چرا
 
-یک به‌روزرسانی عادی ماژول کل `.zip` را دوباره می‌فرستد. برای یک ماژول بزرگ این یعنی یک دانلود مجدد حجیم برای چند خط تغییرکرده، و یک مانیفست به‌روزرسانی ایستا تنها می‌تواند به یک `zipUrl` اشاره کند، پس نمی‌تواند همان طعمی (ABI، کامل در برابر lite) را که دستگاه واقعاً دارد ارائه دهد. VDLU درخت **نصب‌شده** را با یک feed امضاشده مقایسه می‌کند و تنها دلتاها را می‌گیرد، پس یک نصب arm64-full همان arm64-full می‌ماند، یک نصب lite همان lite می‌ماند، و بیشتر به‌روزرسانی‌ها به‌صورت زنده اعمال می‌شوند.
+یک به‌روزرسانی عادی ماژول کل `.zip` را دوباره می‌فرستد. برای یک ماژول بزرگ این یعنی یک دانلود مجدد حجیم برای چند خط تغییرکرده، و یک مانیفست به‌روزرسانی ایستا تنها می‌تواند به یک `zipUrl` اشاره کند، پس نمی‌تواند همان گونه‌ای (ABI، کامل در برابر lite) را که دستگاه واقعاً دارد ارائه دهد. VDLU درخت **نصب‌شده** را با یک feed امضاشده مقایسه می‌کند و تنها دلتاها را می‌گیرد، پس یک نصب arm64-full همان arm64-full می‌ماند، یک نصب lite همان lite می‌ماند، و بیشتر به‌روزرسانی‌ها به‌صورت زنده اعمال می‌شوند.
 
 ## چگونه کار می‌کند
 
@@ -67,7 +67,7 @@
 
 ## در ماژول خود به‌کارش بگیرید
 
-`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` را در `<module>/vdlu/` وندور کنید، **کلید عمومی خام ۳۲ بایتی** خود را به‌عنوان `vdlu/keyring/<id>.pub` جاسازی کنید، یک `config` (پروفایل + منبع) بیفزایید، تریگرها را سیم‌کشی کنید (`post-fs-data.sh` پیش از zygote برای خودبه‌روزرسانی هنگام بوت، و یک تریگر باز شدن WebUI)، و `vdlu-pack` + `vdlu-sign` را به فرایند انتشار خود اضافه کنید. برای یک قالب کامل به [`docs/QUICKSTART.md`](docs/QUICKSTART.md) مراجعه کنید.
+`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` را در `<module>/vdlu/` وندور کنید، **کلید عمومی خام ۳۲ بایتی** خود را به‌عنوان `vdlu/keyring/<id>.pub` جاسازی کنید، یک `config` (پروفایل + منبع) بیفزایید، تریگرها را سیم‌کشی کنید (`post-fs-data.sh` پیش از zygote برای خودبه‌روزرسانی هنگام بوت، و یک تریگر باز شدن WebUI)، و `vdlu-pack` + `vdlu-sign` را به فرایند انتشار خود اضافه کنید. برای یک قالب کامل به [`docs/QUICKSTART.md`](docs/fa/QUICKSTART.md) مراجعه کنید.
 
 ## امنیت
 
@@ -82,7 +82,7 @@
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## عامل‌های هوش مصنوعی
 
-موتور به‌طور کامل از پوسته کنترل می‌شود (`sh engine/update.sh <check|run|resume|boot|status|cancel>` وضعیتی ماشین‌خوان چاپ می‌کند)، بنابراین یک عامل هوش مصنوعی می‌تواند بدون رابط کاربری یک به‌روزرسانی را بررسی، اعمال و از سر بگیرد. قرارداد اتصال میان اجزا در [`docs/INTERFACES.md`](docs/INTERFACES.md) مستند شده است و وصله‌های هوش مصنوعی همان سطح بازبینی دیگران را طی می‌کنند.
+موتور به‌طور کامل از پوسته کنترل می‌شود (`sh engine/update.sh <check|run|resume|boot|status|cancel>` وضعیتی ماشین‌خوان چاپ می‌کند)، بنابراین یک عامل هوش مصنوعی می‌تواند بدون رابط کاربری یک به‌روزرسانی را بررسی، اعمال و از سر بگیرد. قرارداد اتصال میان اجزا در [`docs/INTERFACES.md`](docs/fa/INTERFACES.md) مستند شده است و وصله‌های هوش مصنوعی همان سطح بازبینی دیگران را طی می‌کنند.
 
 ## مستندات
 
-- [`INTERFACES.md`](docs/INTERFACES.md): قرارداد درز میان مؤلفه‌ها (قانون هم‌گرایی، آن را تغییرناپذیر در نظر بگیرید).
-- [`ENGINE.md`](docs/ENGINE.md): موتور سمت دستگاه (`update.sh`): تراکنش قابل‌ازسرگیری DIFF -> FETCH -> APPLY -> COMMIT.
-- [`PRODUCER.md`](docs/PRODUCER.md): سمت رایانه/انتشار: ساخت و امضای فید نشانی‌دهی‌شده با محتوا (`vdlu-pack`، `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): ویجت آمادهٔ پنل به‌روزرسانی‌ها (نوتیف پیشرفت، لغو، نوار راه‌اندازی مجدد).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): یک راهنمای به‌کارگیری گام‌به‌گام و قطعه‌های سیم‌کشی.
+- [`INTERFACES.md`](docs/fa/INTERFACES.md): قرارداد درز میان مؤلفه‌ها (قانون هم‌گرایی، آن را تغییرناپذیر در نظر بگیرید).
+- [`ENGINE.md`](docs/fa/ENGINE.md): موتور سمت دستگاه (`update.sh`): تراکنش قابل‌ازسرگیری DIFF -> FETCH -> APPLY -> COMMIT.
+- [`PRODUCER.md`](docs/fa/PRODUCER.md): سمت رایانه/انتشار: ساخت و امضای فید نشانی‌دهی‌شده با محتوا (`vdlu-pack`، `vdlu-sign`).
+- [`WEBUI.md`](docs/fa/WEBUI.md): ویجت آمادهٔ پنل به‌روزرسانی‌ها (نوتیف پیشرفت، لغو، نوار راه‌اندازی مجدد).
+- [`docs/QUICKSTART.md`](docs/fa/QUICKSTART.md): یک راهنمای به‌کارگیری گام‌به‌گام و قطعه‌های سیم‌کشی.
 
 ## همچنین ببینید
 

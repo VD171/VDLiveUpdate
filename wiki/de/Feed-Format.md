@@ -47,7 +47,7 @@ Das Manifest ist die vollständige Beschreibung eines Release: jede Datei im Zie
   "schema": 1,
   "module": "demo",
   "version": 106,
-  "version_name": "v106",
+  "version_name": "v1.0.6",
   "built": "2026-11-19T12:00:00Z",
   "engine_min": 5,
   "channel": "stable",
@@ -74,7 +74,7 @@ Das Manifest ist die vollständige Beschreibung eines Release: jede Datei im Zie
 | `schema` | Formatversion des Manifests selbst (derzeit `1`). |
 | `module` | Die Modul-Id. Das Gerät lehnt das Manifest ab, wenn es nicht zu seiner eigenen Modul-Id passt, sodass ein gültig signierter Feed für ein anderes Modul nicht an seiner Stelle serviert werden kann. |
 | `version` | Ganzzahlige Version. Die Engine aktualisiert nur vorwärts, ein Feed älter als das Gerät ist ein harmloser "ahead"-Zustand, kein Fehler. |
-| `version_name` | Menschenlesbarer Versions-String (zum Beispiel `v106`). |
+| `version_name` | Menschenlesbarer Versions-String (zum Beispiel `v1.0.6`). |
 | `built` | ISO-8601-Build-Zeitstempel. Respektiert `SOURCE_DATE_EPOCH` für Reproduzierbarkeit. |
 | `engine_min` | Die minimale Engine-Version, die erforderlich ist, um dieses Manifest anzuwenden. |
 | `channel` | Release-Kanal (zum Beispiel `stable`). |
@@ -158,7 +158,8 @@ Der Feed trägt **nur den eigenen Inhalt des Moduls**. Ein fester Satz von Pfade
 | Ausgeschlossen | Warum |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (die Vertrauenswurzel: rohe öffentliche Schlüssel + das Verifizierer-Binary) | **Dies ist der zentrale Sicherheitsgrund.** Der Vertrauensanker ist **flash-only**. Wären der Keyring oder Verifizierer feed-lieferbar, könnte ein Manifest genau das Ding überschreiben, das es validiert. Sie von der Leitung fernzuhalten bedeutet, dass ein Manifest nie den geräteseitigen Vertrauensanker neu schreiben kann. Als zweiter, unabhängiger Schutz (`ENGINE_VERSION` 5) **ignoriert** die Engine zudem jeden `vdlu/`-Pfad in einem geholten Plan, sodass selbst ein Feed, der sie trägt, den Anker nicht berühren kann. |
-| `vdlu/baseline.json` | Es ist eine Kopie des signierten Manifests (der Install-Seed), es zu packen wäre eine Selbstreferenzschleife. |
+| `vdlu/omit` | Was ein schlankes (Lite) oder ABI-spezifisches `.zip` weglässt. Es gehört nur zu diesem `.zip`. |
+| `vdlu/baseline.json` | Es ist eine Kopie des Manifests der eigenen Version (der Install-Seed), es zu packen wäre eine Selbstreferenzschleife. |
 | `.vd/` Flash-Infrastruktur | Flash-Gate-Gerüstbau, der im Zip ausgeliefert wird, nie live angewendet. |
 | `update.json`, `update-mmrl.json` | Ihre Größe/sha werden von CI *nachdem* die Zips gebaut sind eingefüllt, sodass die ausgelieferte Kopie von jeder Feed-Kopie abweicht. Sie zu feeden würde ein Phantom-Einzeldatei-Fetch bei jeder Erst-Selbstaktualisierung einer Installation verursachen, und sie sind geräteseitig ohnehin vestigial (der Manager liest das Remote-Roh-Update-JSON). |
 | `META-INF/`, `customize.sh` (Installer-Gerüstbau) | Vom Manager zur **Flash**-Zeit konsumiert und nicht im installierten Modul behalten. Sie sind kein VDLU-Inhalt, sie zu servieren verschwendet Blobs und, wenn eine je zwischen Versionen geändert würde, würde sie als Installer-Datei in das Live-Modulverzeichnis geschrieben. |

@@ -28,7 +28,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7
 
       - name: Shell lint
         run: |
@@ -54,6 +54,7 @@ jobs:
           sh tools/doc-version-check.sh
           sh tools/i18n-parity.sh
           sh tools/engine-flow-test.sh
+          sh tools/engine-guard-test.sh
           bash tools/signature-test.sh
           sh tools/producer-test.sh
           sh tools/widget-parity.sh --self-test
@@ -69,10 +70,13 @@ jobs:
       - name: Prose guard (no em-dash / en-dash)
         run: |
           # HARD rule: the fleet never uses an em-dash (U+2014) nor en-dash (U+2013), only '-'.
-          if grep -rlP '\xe2\x80\x94|\xe2\x80\x93' \
-               engine tools verify producer integration webui .github \
-               --include='*.sh' --include='*.js' --include='*.css' \
-               --include='*.py' --include='*.yml' 2>/dev/null; then
+          # Tracked files only, extension or not. Byte match under LC_ALL=C, proven on a planted dash first.
+          export LC_ALL=C
+          pat='\xe2\x80\x94|\xe2\x80\x93'
+          printf 'a \342\200\224 b\n' | grep -qP "$pat" || { echo "::error::the dash guard does not see a dash"; exit 1; }
+          bad=$(git ls-files -z engine tools verify producer webui .github | xargs -0 grep -lIP "$pat" || true)
+          if [ -n "$bad" ]; then
+            echo "$bad"
             echo "::error::em-dash or en-dash found in a source file (listed above); use '-'"
             exit 1
           fi

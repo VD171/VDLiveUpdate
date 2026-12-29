@@ -46,7 +46,7 @@ Bir modül için içerik-adresli teslimatı (manifest + blob'lar) oluşturur ve 
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -56,7 +56,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 #    The slim device keyring holds ./keys/release-2026.pub.raw as keyring/release-2026.pub (RAW 32B).
 ```
 
-`vdlu-pack` içerik-adreslidir ve yinelenenleri ayıklar: `<sha256>`'sı zaten var olan bir blob yeniden
+`vdlu-pack` içerik-adreslidir ve yinelenenleri ayıklar: `<sha256>`'sı zaten var olan bir blob, hasarlı değilse yeniden
 yazılmaz, böylece yayınlama artımlıdır ve değişmemiş / geri alınmış içerik asla yeniden itilmez.
 
 ### `enc` kararı (vdlu-pack)
@@ -82,7 +82,12 @@ Yoldan türetilir (INTERFACES §3). Yalnızca varsayılanlar, bir yol kuralı as
 
 Sembolik bağlantılar **izlenmez** (ağacın dışından içerik asla sızdırmaz, ör. `/etc/shadow`'a bir bağlantı) ve
 bir uyarıyla atlanır, çünkü manifest şemasında sembolik bağlantı türü yoktur. Düzenli olmayan dosyalar (dizinler, fifo'lar,
-aygıtlar) atlanır. `built`, yeniden üretilebilir manifestler için `SOURCE_DATE_EPOCH`'u dikkate alır.
+aygıtlar) atlanır. Grup ve diğerleri için yazma biti `mode` değerinden çıkarılır, böylece derleme makinesinin umask değeri
+cihazlara ulaşmaz.
+Bir betik (`#!`) veya ELF programı, diskteki modu ne olursa olsun çalıştırma bitini her zaman alır: güncellemeden sonra bunu ayarlayacak bir yükleyici çalışmaz.
+
+`vdlu-pack` hiçbir cihazın uygulayamayacağı şeyleri reddeder: 128 MiB üzerindeki bir dosya (%90'dan itibaren uyarır) ve
+`--prev` ile, dizine dönüşen bir dosya, dosyaya dönüşen bir dizin veya bağlantıya dönüşen bir dosya. `built`, yeniden üretilebilir manifestler için `SOURCE_DATE_EPOCH`'u dikkate alır.
 
 ### Baseline (kurulum tohumu): imzasız, anahtarsız
 
@@ -157,7 +162,7 @@ onu PC tarafı `.pub` PEM ile üzerine yazmamalıdır.
 
 **Çok anahtarlı keyring'ler modül anahtarını sabitlemek ZORUNDADIR.** Engine, bir MODULE-UPDATE'i hangi `key_id`'nin imzalayabileceğini config'in `key_id` allowlist'iyle (INTERFACES §5/§6) sınırlar, bu, pubkey seçilmeden önce fail-closed kontrol edilir. Tek anahtarlı bir keyring varsayılan-güvenlidir (o tek anahtar kabul edilir). Ama keyring'i daha düşük güvenli bir anahtarı DA taşıyan bir modül (ör. release anahtarının yanında bir fingerprint-feed anahtarı), `config`'i modül anahtarını bildirene kadar reddedilir, ör. `key_id=vd-2026` (rotasyon için virgülle ayrılmış, ör. `key_id=vd-2026,vd-2027`). Bu, sızmış daha düşük güvenli bir anahtarın bir flashless root güncellemesi imzalamasını engeller.
 
-`vdlu-pack` **keyring'i ve `verify/` ikililerini beslemeden hariç tutar** (güven kökü yalnızca flaştadır, asla ağ üzerinden sunulmaz), `baseline.json`, yükleyici iskelesi (`META-INF/`, `customize.sh`), `.vd/` flaş geçidi, CI'ın doldurduğu `update.json`/`update-mmrl.json` ve dosya başına `.sha256` eşlikçileriyle birlikte. Yalnızca modülün kendi içeriği besleme ile güncellenebilir, bu yüzden bir manifest cihazdaki güven çıpasını asla yeniden yazamaz.
+`vdlu-pack` **keyring'i ve `verify/` ikililerini beslemeden hariç tutar** (güven kökü yalnızca flaştadır, asla ağ üzerinden sunulmaz), `baseline.json`, yükleyici iskelesi (`META-INF/`, `customize.sh`), `vdlu/omit`, `.vd/` flaş geçidi, CI'ın doldurduğu `update.json`/`update-mmrl.json` ve dosya başına `.sha256` eşlikçileriyle birlikte. Yalnızca modülün kendi içeriği besleme ile güncellenebilir, bu yüzden bir manifest cihazdaki güven çıpasını asla yeniden yazamaz.
 
 <!-- doc-footer -->
 

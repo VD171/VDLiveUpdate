@@ -70,7 +70,7 @@ Copie l'engine, le verify shim et le vérificateur par-ABI dans `<module>/vdlu/`
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh      <module>/vdlu/update.sh
 cp engine/vdlu-verify    <module>/vdlu/vdlu-verify
-cp -r verify/<abi>       <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
 ```
 
 Ne livre que les ABI que tu supportes, `customize.sh` peut élaguer `verify/` à l'ABI de
@@ -107,7 +107,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 # apply_busy_file=/data/adb/<modid>/.busy   # OPT-IN: defer APPLY while this path exists (e.g. a running backup)
@@ -127,7 +128,7 @@ reboot supplémentaire :
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -169,7 +170,7 @@ fi
 sur la machine de l'opérateur, jamais dans la CI :
 
 ```sh
-producer/vdlu-pack  <module>  ./out  <module> <versionCode> --version-name v<versionCode> --channel stable \
+producer/vdlu-pack  <module>  ./out  <module> <versionCode> --channel stable \
                     [--prev ./prev/manifest.json]        # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -183,15 +184,17 @@ re-fetch). C'est une **semence locale de confiance** : sans signature et sans cl
 sans jamais toucher la clé de signature :
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 Non fatal s'il est absent (l'appareil part simplement de `0` à la première mise à jour).
 
+Si vous publiez aussi un `.zip` allégé (lite) ou par ABI, ajoutez-y `vdlu/omit` avec les paths qu'il laisse de côté, un par ligne, pour qu'une mise à jour par le feed le garde lite. Voir [`INTERFACES.md`](INTERFACES.md) section 3.
+
 ## 8. Nettoyer à la désinstallation
 
-Le répertoire d'état se trouve hors du module, donc le gestionnaire ne le supprime pas avec le module. Sans nettoyage, les copies de rollback, le cache de téléchargement et le journal restent sur l'appareil, et une installation ultérieure prendrait ce journal pour le sien. Ajoutez ceci à `uninstall.sh` :
+Le répertoire d'état se trouve hors du module, donc le gestionnaire ne le supprime pas avec le module. Sans nettoyage, les copies de rollback, le cache de téléchargement et le journal restent sur l'appareil, et une installation ultérieure prendrait ce journal pour le sien. Ajoute ceci à `uninstall.sh` :
 
 ```sh
 VDLU_DIR=/data/adb/<module>/vdlu

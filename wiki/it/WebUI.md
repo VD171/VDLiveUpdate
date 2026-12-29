@@ -78,7 +78,7 @@ Rende una barra di avanzamento più una riga di `phase done/total · current fil
 - **DONE** -> un toast verde, "vX applicato · tutto verificato".
 - **PENDING_REBOOT** -> un toast verde più un banner di riavvio persistente (sotto).
 - **ERROR** -> un toast rosso con il motivo da `journal.error` o stderr, che offre Retry. Non finge mai il successo.
-- **Cancelled** -> un toast ambra, "Annullato · N/M applicati · riprendibile", che offre **Resume**.
+- **Cancelled** -> un toast ambra, "Annullato · N/M applicati · riprendibile", che offre **Riprendi**.
 - **DEFERRED** -> un gentile toast info blu, "Download rimandato · in attesa della rete consentita, riprende al prossimo controllo". Questa è un'attesa benigna di network policy, non un errore. Riprende al prossimo check o boot sulla rete giusta.
 
 Il poll è difensivo. Un journal scritto a metà (l'engine scrive in concorrenza) viene ignorato per quel tick invece di essere interpretato male. Un aggiornamento concluso lascia sempre un journal DONE, quindi se il journal sparisce dopo che è stato visto avanzamento significa che l'engine ha abbandonato la transazione: il widget esegue `check` e riporta la situazione reale in quel momento, mai un successo che non può dimostrare. Se il journal è assente fin dall'inizio per 8 tick, riporta "no response", a meno che l'engine non detenga ancora il suo lock. E se il journal si congela sugli stessi valori per 20 tick, il widget controlla il `lock.d` dell'engine e il suo pid: se l'engine è vivo, è solo un fetch lento di un singolo blob e il toast continua ad attendere. Se è morto, l'esecuzione è morta a metà, quindi il widget fa emergere un errore con un pulsante Resume invece di girare su "updating" per sempre.
@@ -87,7 +87,7 @@ Il poll è difensivo. Un journal scritto a metà (l'engine scrive in concorrenza
 
 ## Il banner di riavvio
 
-Alcuni file non possono essere scambiati su un sistema live: un `.so`, un overlay `/system`, una `sepolicy.rule`. L'engine li mette in staging e marca la transazione `PENDING_REBOOT`. Il widget mostra allora un **banner persistente in alto**: "Reboot to activate the new `.so` (vX)". Resta finché i file in staging non vengono scambiati al boot successivo, a meno che l'utente non lo chiuda con la "x" (scelta ricordata per quella versione) o attivi **Silent update**. All'apertura della WebUI il banner viene rivalutato dal journal, così un utente che chiude e riapre la UI lo vede ancora. Vedi [[Reboot Handling]] per cosa succede al boot.
+Alcuni file non possono essere scambiati su un sistema live: un `.so`, un overlay `/system`, una `sepolicy.rule`. L'engine li mette in staging e marca la transazione `PENDING_REBOOT`. Il widget mostra allora un **banner persistente in alto**: "Reboot to activate the new `.so` (vX)". Resta finché i file in staging non vengono scambiati al boot successivo, a meno che l'utente non lo chiuda con la "x" (scelta ricordata per quella versione) o attivi **Aggiornamento silenzioso**. All'apertura della WebUI il banner viene rivalutato dal journal, così un utente che chiude e riapre la UI lo vede ancora. Vedi [[Reboot Handling]] per cosa succede al boot.
 
 Nota che il banner si aggancia allo stato terminale `PENDING_REBOOT`, non al flag `reboot_pending` (che diventa true non appena un qualunque `.so` entra nel piano). Questo evita che il banner compaia a metà esecuzione prima che qualcosa sia effettivamente in staging.
 
@@ -98,19 +98,21 @@ Nota che il banner si aggancia allo stato terminale `PENDING_REBOOT`, non al fla
 `mountUpdatesPanel(el)` rende il pannello impostazioni in un `<div>` vuoto che l'host fornisce. Ha tre sezioni, e ogni controllo è indipendente e salva per conto proprio:
 
 **Actions**
-- **Check for updates** -> esegue `check`, mostra il risultato inline (aggiornato / più recente del feed / aggiornamento disponibile con il conteggio dei file e un tag reboot).
-- **Update now** -> lancia `run` più il toast di avanzamento.
+- **Controlla aggiornamenti** -> esegue `check`, mostra il risultato inline (aggiornato / più recente del feed / aggiornamento disponibile con il conteggio dei file e un tag reboot).
+- **Aggiorna ora** -> lancia `run` più il toast di avanzamento.
 
 **Automation** (toggle indipendenti, ciascuno scritto su `config` nel momento in cui viene commutato)
-- **On WebUI open** (`auto_on_webui_open`) -> esegue un aggiornamento silenzioso quando la UI si apre.
-- **On reboot** (`auto_on_reboot`) -> applica in pre-zygote al boot.
-- **Silent update** (`silent_update`) -> applica in background senza mostrare la barra di riavvio.
-- **Boot retry every (s)** e **Boot retry up to (min)** -> campi numerici per ritentare un fetch del manifest quando il dispositivo avvia offline.
+- **All'apertura della WebUI** (`auto_on_webui_open`) -> esegue un aggiornamento silenzioso quando la UI si apre.
+- **Al riavvio** (`auto_on_reboot`) -> applica in pre-zygote al boot.
+- **Aggiornamento silenzioso** (`silent_update`) -> applica in background senza mostrare la barra di riavvio.
+- **Nuovo tentativo all'avvio ogni (s)** e **Nuovo tentativo all'avvio fino a (min)** -> campi numerici per ritentare un fetch del manifest quando il dispositivo avvia offline.
 
 **Source**
-- `source` (l'URL del feed), `channel` (stable / canary), `profile` (trusted / hardened), e un select **Network** che mappa a `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
+- `source` (l'URL del feed), `channel` (stable / canary), `profile` (trusted / hardened), e un select **Rete** che mappa a `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
 
 I toggle e i campi numerici salvano immediatamente e si ripristinano visivamente se la scrittura fallisce. I campi di testo e select nella sezione Source si marcano come dirty e salvano insieme su un pulsante Save esplicito. Il pannello riscrive sempre e solo le chiavi che l'utente ha toccato, così qualsiasi chiave di config sconosciuta o futura viene preservata.
+
+Il pannello avvisa anche quando l'engine installato è più vecchio della schermata. La schermata può arrivare via feed, ma l'engine e tutto il resto sotto `vdlu/` arrivano solo nello `.zip`, quindi all'utente viene chiesto di installare una volta lo `.zip` attuale.
 
 ### Comportamento auto-open
 

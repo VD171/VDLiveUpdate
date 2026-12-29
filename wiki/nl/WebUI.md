@@ -78,7 +78,7 @@ Het rendert een voortgangsbalk plus een regel `phase done/total · current file 
 - **DONE** -> een groene toast, "vX toegepast · alles geverifieerd".
 - **PENDING_REBOOT** -> een groene toast plus een aanhoudende herstartbanner (hieronder).
 - **ERROR** -> een rode toast met de reden uit `journal.error` of stderr, met Retry. Het veinst nooit succes.
-- **Cancelled** -> een amberkleurige toast, "Geannuleerd · N/M toegepast · hervatbaar", met **Resume**.
+- **Cancelled** -> een amberkleurige toast, "Geannuleerd · N/M toegepast · hervatbaar", met **Hervatten**.
 - **DEFERRED** -> een zachte blauwe info-toast, "Download uitgesteld · wacht op het toegestane netwerk, hervat bij de volgende controle". Dit is een onschuldige netwerkbeleid-wachttijd, geen fout. Het hervat bij de volgende check of boot op het juiste netwerk.
 
 De poll is defensief. Een half geschreven journal (de engine schrijft gelijktijdig) wordt voor die tick genegeerd in plaats van verkeerd geparst. Een voltooide update laat altijd een DONE-journal achter, dus een journal dat verdwijnt nadat er voortgang is gezien, betekent dat de engine de transactie heeft laten vallen: de widget draait `check` en meldt wat er op dat moment klopt, nooit een succes dat hij niet kan aantonen. Als het journal vanaf het begin 8 ticks lang afwezig is, rapporteert de widget "no response", tenzij de engine zijn lock nog vasthoudt. En als het journal 20 ticks lang op dezelfde waarden blijft hangen, controleert de widget de `lock.d` van de engine en de bijbehorende pid: als de engine in leven is, is het slechts een trage fetch van één blob en blijft de toast wachten. Als de engine dood is, is de run halverwege gestorven, dus laat de widget een fout zien met een Resume-knop in plaats van eindeloos op "updating" te blijven draaien.
@@ -87,9 +87,9 @@ De poll is defensief. Een half geschreven journal (de engine schrijft gelijktijd
 
 ## De herstartbanner
 
-Sommige bestanden kunnen niet op een live systeem worden omgewisseld: een `.so`, een `/system`-overlay, een `sepolicy.rule`. De engine faseert die en markeert de transactie `PENDING_REBOOT`. De widget toont dan een **aanhoudende topbanner**: "Reboot to activate the new `.so` (vX)". Die blijft tot de gefaseerde bestanden bij de volgende boot worden omgewisseld, tenzij de gebruiker hem met de "x" sluit (onthouden voor die versie) of **Silent update** inschakelt. Bij het openen van de WebUI wordt de banner opnieuw geevalueerd vanuit het journal, zodat een gebruiker die de UI sluit en heropent hem nog steeds ziet. Zie [[Reboot Handling]] voor wat er bij boot gebeurt.
+Sommige bestanden kunnen niet op een live systeem worden omgewisseld: een `.so`, een `/system`-overlay, een `sepolicy.rule`. De engine faseert die en markeert de transactie `PENDING_REBOOT`. De widget toont dan een **aanhoudende topbanner**: "Reboot to activate the new `.so` (vX)". Die blijft tot de klaargezette bestanden bij de volgende boot worden omgewisseld, tenzij de gebruiker hem met de "x" sluit (onthouden voor die versie) of **Stille update** inschakelt. Bij het openen van de WebUI wordt de banner opnieuw geevalueerd vanuit het journal, zodat een gebruiker die de UI sluit en heropent hem nog steeds ziet. Zie [[Reboot Handling]] voor wat er bij boot gebeurt.
 
-Merk op dat de banner afgaat op de eindtoestand `PENDING_REBOOT`, niet op de `reboot_pending`-vlag (die op true gaat zodra een `.so` het plan binnenkomt). Dat voorkomt dat de banner halverwege een run verschijnt voordat er daadwerkelijk iets is gefaseerd.
+Merk op dat de banner afgaat op de eindtoestand `PENDING_REBOOT`, niet op de `reboot_pending`-vlag (die op true gaat zodra een `.so` het plan binnenkomt). Dat voorkomt dat de banner halverwege een run verschijnt voordat er daadwerkelijk iets is klaargezet.
 
 ---
 
@@ -98,19 +98,21 @@ Merk op dat de banner afgaat op de eindtoestand `PENDING_REBOOT`, niet op de `re
 `mountUpdatesPanel(el)` rendert het instellingenpaneel in een lege `<div>` die de host levert. Het heeft drie secties, en elke besturing is onafhankelijk en bewaart op zichzelf:
 
 **Actions**
-- **Check for updates** -> draait `check`, toont het resultaat inline (up-to-date / nieuwer dan de feed / update beschikbaar met bestandsaantal en een reboot-tag).
-- **Update now** -> vuurt `run` plus de voortgangstoast af.
+- **Controleren op updates** -> draait `check`, toont het resultaat inline (up-to-date / nieuwer dan de feed / update beschikbaar met bestandsaantal en een reboot-tag).
+- **Nu bijwerken** -> vuurt `run` plus de voortgangstoast af.
 
 **Automation** (onafhankelijke toggles, elk naar `config` geschreven op het moment dat die wordt omgezet)
-- **On WebUI open** (`auto_on_webui_open`) -> draai een stille update wanneer de UI opent.
-- **On reboot** (`auto_on_reboot`) -> pas toe in pre-zygote bij boot.
-- **Silent update** (`silent_update`) -> pas toe op de achtergrond zonder de herstartbalk te tonen.
-- **Boot retry every (s)** en **Boot retry up to (min)** -> numerieke velden voor het opnieuw proberen van een manifest-fetch wanneer het apparaat offline boot.
+- **Bij openen WebUI** (`auto_on_webui_open`) -> draai een stille update wanneer de UI opent.
+- **Bij herstart** (`auto_on_reboot`) -> pas toe in pre-zygote bij boot.
+- **Stille update** (`silent_update`) -> pas toe op de achtergrond zonder de herstartbalk te tonen.
+- **Opnieuw proberen bij opstarten elke (s)** en **Opnieuw proberen bij opstarten tot (min)** -> numerieke velden voor het opnieuw proberen van een manifest-fetch wanneer het apparaat offline boot.
 
 **Source**
-- `source` (de feed-URL), `channel` (stable / canary), `profile` (trusted / hardened), en een **Network**-select die mapt naar `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
+- `source` (de feed-URL), `channel` (stable / canary), `profile` (trusted / hardened), en een **Netwerk**-select die mapt naar `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
 
 Toggles en numerieke velden bewaren direct en draaien visueel terug als de schrijfbewerking mislukt. De tekst- en select-velden in de Source-sectie markeren zichzelf als dirty en bewaren samen op een expliciete Save-knop. Het paneel herschrijft alleen ooit de sleutels die de gebruiker aanraakte, zodat alle onbekende of toekomstige config-sleutels behouden blijven.
+
+Het paneel waarschuwt ook wanneer de geïnstalleerde engine ouder is dan het scherm. Het scherm kan via de feed komen, maar de engine en al het andere onder `vdlu/` komen alleen in de `.zip`, dus de gebruiker wordt gevraagd de huidige `.zip` één keer te installeren.
 
 ### Auto-open-gedrag
 
@@ -171,7 +173,7 @@ De host-`index.html` laadt de twee bestanden en roept drie functies aan:
 </script>
 ```
 
-De host hoeft alleen de Tier-2-paden te leveren en één lege `<div>` voor het paneel toe te wijzen. De toast en banner worden door de widget in `document.body` geinjecteerd. `onWebUIOpen()` is de WebUI-open-trigger: het is wat de herstartbanner evalueert, Resume aanbiedt bij een onderbroken transactie, en de stille auto-update draait wanneer `auto_on_webui_open` is gezet.
+De host hoeft alleen de Tier-2-paden te leveren en één lege `<div>` voor het paneel toe te wijzen. De toast en banner worden door de widget in `document.body` geïnjecteerd. `onWebUIOpen()` is de WebUI-open-trigger: het is wat de herstartbanner evalueert, Resume aanbiedt bij een onderbroken transactie, en de stille auto-update draait wanneer `auto_on_webui_open` is gezet.
 
 ### Enkele bron, byte voor byte opnieuw gevendord
 

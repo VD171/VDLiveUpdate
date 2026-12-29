@@ -67,7 +67,8 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 falskt `DONE`). `ERROR` vid varje fel, utan att korrumpera modulen (de tillämpade LIVE-filerna återställs
 från `rollback/<v>/`, inget "halvtillämpat som ljuger om det"). Den godartade utgången från `fetch`-fasen är **`DEFERRED`**:
 nedladdningen sköts upp av `net_policy` (nätverk inte tillåtet), plan/target består och den återupptas vid nästa
-check/boot (WebUI visar en blå infotoast "väntar på X-nätverk", inte ett fel).
+check/boot (WebUI visar en blå infotoast "väntar på X-nätverk", inte ett fel). Även en `.zip` av modulen som väntar på
+omstarten, eller en upptagen modul, slutar i `DEFERRED`.
 
 ## Rigor-garantier
 
@@ -82,8 +83,10 @@ check/boot (WebUI visar en blå infotoast "väntar på X-nätverk", inte ett fel
   oläsbart (boot-fallet med SELinux-kontext).
 - **APPLY** (endast från `FETCHED`): `live`/`soft` → backup till `rollback/<v>/` → `.vdlu-tmp` → `chmod` → verifiera →
   atomisk `rename`. `reboot` → materialiseras i `staged/<path>.vdlu-new` (rör INTE den levande inoden).
-  `delete[]` → backup → ta bort. Idempotent (en fil som redan är på målets hash hoppas över).
-- **COMMIT:** om-hashning av varje `live`/`soft`, först då skriver den `current.json`. Med scenlagda filer ⇒
+  `delete[]` → backup → ta bort (filer och länkar, aldrig en katalog). Idempotent (en fil som redan är på målets hash hoppas
+  över, bara dess rättigheter sätts när versionen har ändrat dem). Ett fel återställer det som tillämpats, varje fil genom
+  kopiering och rename.
+- **COMMIT:** om-hashning av varje `live`/`soft`, först då skriver den `current.json`. Med förberedda filer ⇒
   `PENDING_REBOOT`. `boot` gör `mv -f staged/....vdlu-new $MODULE_DIR/<path>` (pre-zygote) + om-verifierar +
   `DONE`.
 - **cancel:** kontrolleras mellan filer (säker punkt), tar bort den pågående `.vdlu-tmp`/`.part`, raderar `cancel`,
@@ -91,9 +94,9 @@ check/boot (WebUI visar en blå infotoast "väntar på X-nätverk", inte ett fel
 - **mkdir-lås `$VDLU_DIR/lock.d`** serialiserar (flock är ogörligt på toybox, stale-recovery efter PID). Den
   TÅLMODIGA boot-retryn håller varken låset medan den väntar (`acquire_lock_try`+release mellan försök) eller ett
   wakelock, så den förblir batterisäker. En krasch/nätverk/omstart mitt i → `resume`/`boot` fortsätter.
-- `boot` körs **synkront** i post-fs-data (pre-zygote, vilket krävs för att bytet av `.so` ska vara klart innan någon
-  process mappar den). Den tålmodiga boot-retryn aktiveras bara med en källa som inte är file (http) OCH
-  `boot_retry_minutes>0`. En latent risk att booten stannar upp finns bara i den konfigurationen.
+- `boot` startas av post-fs-data, pre-zygote. När filer är förberedda väntar hooken på den, upp till 6 s, så att bytet av
+  `.so` är klart innan någon process mappar den. När inget är förberett körs den i bakgrunden. Den tålmodiga boot-retryn
+  aktiveras bara med en källa som inte är file (http) OCH `boot_retry_minutes>0`, och körs i bakgrunden.
 - **profile=hardened** ⇒ `vdlu-verify` obligatoriskt på manifestet INNAN användning, fel = avbryt, nedgradering blockerad
   (monoton version). **trusted** ⇒ verify är best-effort, men varje blobs hash kontrolleras ALLTID.
   Nedgradering är blockerad även här: installera den äldre `.zip`-filen för att gå tillbaka.
@@ -107,6 +110,14 @@ check/boot (WebUI visar en blå infotoast "väntar på X-nätverk", inte ett fel
   värdmodulen rör vid under sina egna operationer, t.ex. en pågående backup) skjuts APPLY upp så länge
   den sökvägen finns, så att en uppdatering aldrig byter modulfiler mitt i en operation. Blobbarna är redan
   hämtade, så nästa trigger tillämpar utan någon om-nedladdning.
+- **En `.zip` som väntar på omstarten:** hanteraren sparar en installerad `.zip` i `modules_update/<id>` och sätter den i
+  modulens ställe vid nästa boot, utan att jämföra versioner. `run` tittar på den först. Identisk med den levande modulen
+  (installeraren aktiverade den direkt) ⇒ den tas bort, annars skulle den ångra uppdateringen. Annorlunda ⇒ `DEFERRED`, och
+  uppdateringen fortsätter efter omstarten.
+- **Tillbaka till en äldre `.zip`:** en fil som saknas, är oförändrad sedan `current.json` och inte finns med i
+  `vdlu/baseline.json` kom via flödet och försvann med flashningen, så den hämtas igen. En fil som finns med i baseline togs
+  bort av installeraren och förblir borta.
+- **Avskalade installationer (lite):** `vdlu/omit` listar vad denna `.zip` utelämnar, se INTERFACES §3.
 - **Storlekstak:** 128 MiB per fil (`MAX_FILE_BYTES`) och 2 MiB per manifest (`MAX_MANIFEST_BYTES`),
   upprätthållna före läsning i både `update.sh` och `vdlu-verify` (anti dekompressionsbomb / anti-OOM).
 - Degraderar graciöst: saknad binär / nätverk nere / disk full → ett tydligt fel på stderr + `state:ERROR` i
@@ -129,10 +140,11 @@ JSON. `sh` konsumerar den med `grep`/`cut`, planen per fil återmonteras i en 2:
 | `target.json` | fäst manifest för den pågående transaktionen (närvaro = aktiv transaktion), blir `current.json` vid `DONE` |
 | `plan.tsv` / `plan.del` | plan + förlopp per fil (st) / sökvägar att ta bort |
 | `journal.json` | förlopp för WebUI (regenereras vid varje övergång) |
-| `blobs/<sha256>` | cache av verifierat originalinnehåll |
+| `blobs/<sha256>` | cache av verifierat originalinnehåll, töms när transaktionen är `DONE` |
 | `rollback/<version>/<path>` | backup av överskrivna filer (ångra, behåller de senaste 3) |
 | `staged/<path>.vdlu-new` | REBOOT-hard som väntar på byte vid boot |
 | `lock.d/` | mkdir-lås (flock ogörligt på toybox, stale-recovery efter PID) |
+| `prop.kept` | vilken publicerad `module.prop` den installerade motsvarar, när `vdlu/omit` behåller dess `updateJson` |
 | `tools/<abi>/curl` | hämtad statisk curl (slim bootstrap), består över uppdateringar |
 | `cancel` | avbrytningsbegäran |
 

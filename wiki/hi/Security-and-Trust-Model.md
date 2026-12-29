@@ -44,7 +44,8 @@ VDLU एक module को जगह पर, network के ऊपर, root क�
 
 | ENGINE_VERSION | स्थिति |
 |---|---|
-| 13 (वर्तमान) | समर्थित: हर `run`/`resume` जर्नल की अंतिम स्थिति में समाप्त होता है (कारण सहित `ERROR`, `DONE` या `DEFERRED`), रद्द करने का अनुरोध अपने ही ट्रांज़ैक्शन के साथ समाप्त हो जाता है, और समान संस्करण तथा downgrade की सुरक्षा `current.json` के बिना भी लागू रहती है |
+| 14 (वर्तमान) | समर्थित: नए संस्करण के साथ आई फ़ाइल पुराने `.zip` पर वापस जाने के बाद फिर से इंस्टॉल होती है, reboot की प्रतीक्षा कर रहे `.zip` का सम्मान किया जाता है और जो पहले से live है वह अपडेट को पूर्ववत नहीं कर सकता, डिस्क भरने या बिजली जाने से न तो लंबित अपडेट खोता है और न ही कोई फ़ाइल अधूरी रह जाती है, `delete[]` कभी कोई directory नहीं हटाता, और lite इंस्टॉल lite ही रहता है (`vdlu/omit`) |
+| 13 | प्रतिस्थापित: हर `run`/`resume` जर्नल की अंतिम स्थिति में समाप्त होता है (कारण सहित `ERROR`, `DONE` या `DEFERRED`), रद्द करने का अनुरोध अपने ही ट्रांज़ैक्शन के साथ समाप्त हो जाता है, और समान संस्करण तथा downgrade की सुरक्षा `current.json` के बिना भी लागू रहती है |
 | 12 | प्रतिस्थापित: जिस `run` या `boot` में लागू करने को कुछ न हो, वह अब जर्नल को `DIFFING` में नहीं छोड़ता, और जो लॉक कोई दूसरी प्रक्रिया अभी ले रही हो उसे कभी पुराना नहीं माना जाता |
 | 11 | प्रतिस्थापित: ऐसा feed जिसकी `version` स्थापित `versionCode` के बराबर है, live tree पर कभी दोबारा लागू नहीं किया जाता (`validate_meta`, trusted और hardened दोनों profiles के लिए, up to date लौटाता है), इसलिए समान-version वाला feed on-device बदलाव को दोबारा hash करके overwrite नहीं कर सकता, releases अपरिवर्तनीय हैं और हमेशा versionCode बढ़ाते हैं, इसलिए समान-version वाला feed कभी वैध forward update नहीं होता |
 | 10 | प्रतिस्थापित: `clear_stale_journal` अब run/resume की शुरुआत में भी चलता है (केवल boot पर नहीं), ताकि ऊँचे `versionCode` पर reflash किया गया module reboot से पहले पुराने downgrade plan को resume न करे (reboot से पहले feed से आगे revert की window बंद करता है) |
@@ -147,7 +148,7 @@ device पर verification **ed25519-mini** इस्तेमाल करत�
 
 - keyring entry **raw 32-byte public key** है, जो `keyring/<key_id>.pub` के रूप में संग्रहीत होती है। (PEM public key सिर्फ एक PC-side artifact है। एक PEM को device keyring में copy करना verification तोड़ देता है, क्योंकि verifier ठीक 32 raw bytes की उम्मीद करता है।)
 - `vdlu-verify <manifest.json> <keyring_dir>` canonical form को पुनर्निर्मित करता है (manifest text जिसमें `sig` field हटी हो, compact, sorted keys), उसे उस 64-char hex message में hash करता है जिसे signature कवर करती है, base64 signature decode करता है, जाँचता है कि यह 64 bytes है, और `ed25519-mini <pub32> <msg> <sig64>` से एक फैसला माँगता है। rc 0 = valid, और कुछ भी = reject।
-- binary per ABI static है (arm64-v8a, armeabi-v7a, x86, x86_64), एक `PROVENANCE.json` के साथ जो सटीक TweetNaCl sources, wrapper hash और build flags pin करता है, ताकि जो चीज़ root के रूप में चल रही है वह auditable हो।
+- हर ABI के लिए एक binary है (arm64-v8a, armeabi-v7a, x86, x86_64), जो केवल bionic से linked है, एक `PROVENANCE.json` के साथ जो सटीक TweetNaCl sources, wrapper hash और build flags pin करता है, ताकि जो चीज़ root के रूप में चल रही है वह auditable हो।
 - manifest से `key_id` खुद sanitize की जाती है (कोई `/` नहीं, कोई `..` नहीं, कोई quote नहीं) इससे पहले कि इसका उपयोग एक keyring file चुनने के लिए हो, ताकि यह keyring directory से बच न सके।
 
 ### keyring flash-only, verify-not-copy, stable है

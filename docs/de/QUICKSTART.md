@@ -71,7 +71,7 @@ Kopiere die Engine, das Verify-Shim und den Verifier pro ABI nach `<module>/vdlu
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh      <module>/vdlu/update.sh
 cp engine/vdlu-verify    <module>/vdlu/vdlu-verify
-cp -r verify/<abi>       <module>/vdlu/verify/<abi>      # ed25519-mini pro ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>      # ed25519-mini pro ABI
 ```
 
 Liefere nur die ABIs aus, die du unterstützt, `customize.sh` kann `verify/` zur
@@ -108,7 +108,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # öffentlicher Feed: Signatur obligatorisch, Downgrade blockiert
+# öffentlicher Feed: Signatur obligatorisch, Downgrade blockiert
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 # apply_busy_file=/data/adb/<modid>/.busy   # OPT-IN: APPLY verschieben, solange dieser Pfad existiert (z. B. ein laufendes Backup)
@@ -128,7 +129,7 @@ zusätzlichen Reboot eingewechselt werden:
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -170,7 +171,7 @@ Packe bei jedem Release den finalen Modulbaum und signiere das Manifest. Halte d
 Schlüssel auf der Operator-Maschine, niemals in der CI:
 
 ```sh
-producer/vdlu-pack  <module>  ./out  <module> <versionCode> --version-name v<versionCode> --channel stable \
+producer/vdlu-pack  <module>  ./out  <module> <versionCode> --channel stable \
                     [--prev ./prev/manifest.json]        # delete[] = seit prev verschwundene Pfade
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publiziere ./out/{manifest.json,blobs/} nach <source>
@@ -185,12 +186,14 @@ vertrauenswürdiger Seed**: unsigniert und schlüssellos, sodass die CI sie baue
 den Signierschlüssel zu berühren:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 Es ist nicht fatal, wenn sie fehlt (das Gerät startet dann einfach bei der ersten
 Aktualisierung von `0`).
+
+Wenn du auch ein schlankes (Lite) oder ABI-spezifisches `.zip` veröffentlichst, füge ihm `vdlu/omit` mit den Pfaden hinzu, die es weglässt, einer pro Zeile, damit es bei einem Update über den Feed Lite bleibt. Siehe [`INTERFACES.md`](INTERFACES.md) Abschnitt 3.
 
 ## 8. Bei der Deinstallation aufräumen
 

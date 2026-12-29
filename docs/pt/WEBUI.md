@@ -116,6 +116,8 @@ toast mostra **uma barra + `phase done/total · current · bytes`**. Terminais:
 - **`ERROR`** → toast vermelho com o motivo (`journal.error`/stderr). Nunca finge sucesso.
 - **Cancelado** → "Cancelado · N/M aplicados · retomável" + um botão **Resume**.
 
+O painel também avisa quando o engine instalado é mais antigo que a tela. A tela pode chegar pelo feed, mas o engine e tudo mais sob `vdlu/` só vêm no `.zip`, então o usuário é convidado a instalar o `.zip` atual uma vez.
+
 ## Rodando o demo
 
 Abra `demo.html` num navegador (`xdg-open webui/demo.html`). O `ksu.exec` mockado simula o `update.sh` e
@@ -154,7 +156,7 @@ tools/widget-parity.sh         # report; exits 1 if there is drift
 tools/widget-parity.sh --fix <module-dir>   # re-vendors the divergent ones from the canonical
 ```
 
-> 🪤 O keyring (`keyring/<id>.pub` RAW 32B) e o engine (`vdlu/update.sh`) têm sua própria cadência de re-vendor;
+> 🪤 O keyring (`keyring/<id>.pub` RAW 32B) e o engine (`vdlu/update.sh`) têm sua própria cadência de re-vendor,
 > este guardião cobre **só o widget WebUI**.
 
 <!-- doc-footer -->

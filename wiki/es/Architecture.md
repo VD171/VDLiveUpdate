@@ -70,7 +70,7 @@ Cada actualización es una transacción, ejecutada en un orden fijo:
 - **DIFF** (`update.sh check` es esta fase, de solo lectura). El motor descarga solo el manifiesto, ejecuta `validate_plan()` sobre cada campo **antes** de tocar nada, y luego compara el feed contra `current.json` para armar un plan por archivo. No cambia nada en el disco. Un dispositivo por delante del feed es un benigno resultado "ahead", no un error.
 - **FETCH.** Descarga solo los blobs que el plan tiene faltantes, hacia `<sha>.part`, descomprime `gz`, comprueba `sha256sum` contra el manifiesto, y hace `mv` atómico de cada blob verificado hacia el cache. Un blob ya cacheado (o sembrado desde un archivo local sin cambios) se omite, de modo que una reversión o un archivo compartido no cuesta nada. Tres fallos en un mismo blob abortan la fase sin aplicar nada. Una descarga bloqueada por la política de red sale como `DEFERRED` (reanudable), no como error.
 - **APPLY.** Los archivos corrientes (`live` / `soft`) se escriben ahora: respaldo a `rollback/<v>/`, escritura de un `.vdlu-tmp`, `chmod`, verificación, luego `rename` atómico sobre el destino. Los archivos de clase reboot se materializan en `staged/<path>.vdlu-new` y el inode en vivo queda intacto. Una entrada de `delete[]` se respalda y luego se elimina. Cada paso es idempotente: un archivo que ya está en el hash de destino se omite.
-- **COMMIT.** Vuelve a hashear cada archivo en vivo. Solo si todo coincide el motor promueve `target.json` a `current.json`. Si algo quedó por etapas, la transacción termina en `PENDING_REBOOT`, en caso contrario, `DONE`.
+- **COMMIT.** Vuelve a hashear cada archivo en vivo. Solo si todo coincide el motor promueve `target.json` a `current.json`. Si algo quedó preparado, la transacción termina en `PENDING_REBOOT`, en caso contrario, `DONE`.
 
 ## Manifiesto y blobs direccionados por contenido
 
@@ -96,7 +96,7 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDI
 | `PLANNED` | Plan armado, nada descargado aún |
 | `FETCHING` / `FETCHED` | Descargando blobs / todos los blobs presentes y verificados |
 | `APPLYING` / `APPLIED_LIVE` | Escribiendo archivos / todos los archivos en vivo escritos |
-| `PENDING_REBOOT` | Un archivo de clase reboot está por etapas, esperando el intercambio de arranque |
+| `PENDING_REBOOT` | Un archivo de clase reboot está preparado, esperando el intercambio de arranque |
 | `DONE` | El re-hash de todo coincidió; `current.json` promovido |
 | `ERROR` | Fallo duro, el módulo queda sin corromper, los archivos en vivo revertidos desde `rollback/` |
 | `DEFERRED` | Descarga retenida por la política de red, el plan persiste, se reanuda luego |
@@ -113,8 +113,8 @@ Nada se sobrescribe jamás en su sitio y nada se pierde:
 
 ## El principio de ausencia de reinicio
 
-La mayoría de los archivos se pueden intercambiar mientras el módulo está en vivo, así que VDLU los aplica de inmediato. Solo tres clases necesitan un reinicio, porque un proceso en vivo ya los ha mapeado: un `.so` (cargado por Zygisk), un overlay de `/system` y un `sepolicy.rule`. Esos se **preparan por etapas, nunca se escriben sobre un inode en vivo**, y se intercambian en un único paso pre-zygote en el siguiente arranque. La taxonomía completa y el flujo de arranque están en [[Reboot Handling]].
+La mayoría de los archivos se pueden intercambiar mientras el módulo está en vivo, así que VDLU los aplica de inmediato. Solo tres clases necesitan un reinicio, porque un proceso en vivo ya los ha mapeado: un `.so` (cargado por Zygisk), un overlay de `/system` y un `sepolicy.rule`. Esos se **preparan, nunca se escriben sobre un inode en vivo**, y se intercambian en un único paso pre-zygote en el siguiente arranque. La taxonomía completa y el flujo de arranque están en [[Reboot Handling]].
 
-## La postura de confianza a prueba de fallos
+## La postura de confianza fail-closed
 
-El feed es lo único que cruza desde la PC hacia el dispositivo, así que el motor trata cada byte de él como hostil. `validate_plan()` corre en la fase DIFF, antes de cualquier descarga, y rechaza el manifiesto entero ante cualquier campo malformado. La verificación de firma usa un `ed25519-mini` embebido (sin `openssl` en el dispositivo), la clave privada nunca toca un dispositivo ni CI, y el perfil `hardened` es a prueba de fallos por inversión, de modo que un valor de perfil corrompido nunca puede aceptar en silencio un feed sin firmar. El modelo completo, los dos perfiles y las amenazas que cada uno responde están en [[Security and Trust Model]].
+El feed es lo único que cruza desde la PC hacia el dispositivo, así que el motor trata cada byte de él como hostil. `validate_plan()` corre en la fase DIFF, antes de cualquier descarga, y rechaza el manifiesto entero ante cualquier campo malformado. La verificación de firma usa un `ed25519-mini` embebido (sin `openssl` en el dispositivo), la clave privada nunca toca un dispositivo ni CI, y el perfil `hardened` es fail-closed por inversión, de modo que un valor de perfil corrompido nunca puede aceptar en silencio un feed sin firmar. El modelo completo, los dos perfiles y las amenazas que cada uno responde están en [[Security and Trust Model]].

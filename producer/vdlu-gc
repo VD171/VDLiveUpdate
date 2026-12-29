@@ -137,16 +137,22 @@ def main():
             log("ignore non-blob file in blobs/: " + name)
 
     if a.apply:
-        # Archive the current manifest first (immutable, never overwritten), with or without orphans to
+        # Archive the current manifest first (it follows a re-packed release), with or without orphans to
         # remove: the rollback window is made of archived manifests, so a release that was never archived
         # would lose its blobs to the next one.
         cv = cur_m.get("version")
         if isinstance(cv, int):
             os.makedirs(archive, exist_ok=True)
             dst = os.path.join(archive, "%d.json" % cv)
-            if not os.path.exists(dst):
-                with open(cur, "rb") as _s, open(dst + ".tmp", "wb") as _d:
-                    _d.write(_s.read())
+            with open(cur, "rb") as _s:
+                live = _s.read()
+            old = None
+            if os.path.exists(dst):
+                with open(dst, "rb") as _s:
+                    old = _s.read()
+            if live != old:      # absent, or the same version packed again: the archive must list what was published
+                with open(dst + ".tmp", "wb") as _d:
+                    _d.write(live)
                 os.replace(dst + ".tmp", dst)
                 log("archived current manifest -> manifests/%d.json" % cv)
 

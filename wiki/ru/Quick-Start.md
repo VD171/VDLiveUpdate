@@ -28,7 +28,7 @@
 Это чек-лист внедрения: как встроить **VDLiveUpdate (VDLU)** в
 модуль KernelSU / APatch / Magisk. VDLU сам по себе не модуль. Он помещается в
 `<module>/vdlu/` и поставляется внутри zip вашего модуля, так что установленный модуль может
-обновлять себя бесшовно из подписанного канала, который вы публикуете.
+обновлять себя без прошивки из подписанного канала, который вы публикуете.
 
 Везде заменяйте `<id>` на id вашего ключа подписи, `<abi>` на ABI
 устройства, которые вы поставляете (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`), и `<module>`
@@ -72,7 +72,7 @@
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh   <module>/vdlu/update.sh
 cp engine/vdlu-verify <module>/vdlu/vdlu-verify
-cp -r verify/<abi>    <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
 ```
 
 Поставляйте только те ABI, которые поддерживаете. Ваш `customize.sh` может обрезать `verify/` до
@@ -116,19 +116,20 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 ```
 
 Используйте `profile=trusted` только для приватного источника `file://` или SSH (verify там
 по возможности, но `sha256` каждого блоба всё равно проверяется). Любое значение, отличное
-от буквального `trusted`, рассматривается как `hardened`, отказоустойчиво. См.
+от буквального `trusted`, рассматривается как `hardened`, fail-closed. См.
 [[Security and Trust Model]] про полную семантику профилей.
 
 ## 5. Подключить триггеры
 
-**On reboot** (`auto_on_reboot`): вызывайте движок pre-zygote из
+**При перезагрузке** (`auto_on_reboot`): вызывайте движок pre-zygote из
 `post-fs-data.sh`, чтобы подготовленные файлы класса reboot (`.so`, оверлей `/system`,
 `sepolicy.rule`) заменялись без дополнительной перезагрузки:
 
@@ -136,7 +137,7 @@ pubkey_dir=keyring
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -151,7 +152,7 @@ if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/n
 fi
 ```
 
-**On WebUI open** (`auto_on_webui_open`): подключите встраиваемую панель Updates в вашем
+**При открытии WebUI** (`auto_on_webui_open`): подключите встраиваемую панель Updates в вашем
 `webroot/index.html`:
 
 ```html
@@ -179,7 +180,7 @@ fi
 
 ```sh
 producer/vdlu-pack  <module>  ./out  <module> <versionCode> \
-                    --version-name v<versionCode> --channel stable \
+                    --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -197,7 +198,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 касаясь ключа подписи:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 

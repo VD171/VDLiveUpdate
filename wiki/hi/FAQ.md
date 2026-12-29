@@ -114,7 +114,7 @@ KernelSU, APatch और Magisk सब पर चलता है। यह engin
 ## on-device footprint कितना बड़ा है?
 
 छोटा। engine scripts हैं। एकमात्र binaries per-ABI `ed25519-mini`
-verifier (छोटा) और, एक `https` source के लिए, एक static `curl` (~1MB) हैं जो
+verifier (छोटा) और, एक `https` source के लिए, एक static `curl` (~1.5MB) हैं जो
 एक बार fetch और cache होता है। एक module जो पहले से अपना खुद का `curl` bundle करता है वह उसे दोबारा इस्तेमाल करता है
-और कोई download नहीं जोड़ता। Tier-2 blob cache verified content और साथ में
-पिछली 3 rollback versions रखता है। देखें [[Engine]] और [[Architecture]]।
+और कोई download नहीं जोड़ता। Tier-2 blob cache update पूरा होने पर खाली कर दिया जाता है,
+और पिछली 3 versions के backups बने रहते हैं। देखें [[Engine]] और [[Architecture]]।

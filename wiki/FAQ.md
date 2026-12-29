@@ -118,7 +118,7 @@ KernelSU, APatch and Magisk alike. It uses the root manager's WebUI bridge
 ## How big is the on-device footprint?
 
 Small. The engine is scripts. The only binaries are the per-ABI `ed25519-mini`
-verifier (tiny) and, for an `https` source, a static `curl` (~1MB) that is
+verifier (tiny) and, for an `https` source, a static `curl` (~1.5MB) that is
 fetched once and cached. A module that already bundles its own `curl` reuses it
-and adds no download at all. The Tier-2 blob cache holds verified content plus
-the last 3 rollback versions. See [[Engine]] and [[Architecture]].
+and adds no download at all. The Tier-2 blob cache is emptied when an update
+finishes, and the backups of the last 3 versions stay. See [[Engine]] and [[Architecture]].

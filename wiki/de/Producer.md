@@ -46,7 +46,7 @@ Der Release-Ablauf besteht aus drei Schritten, einmal pro Release durchgeführt:
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 Es schreibt zwei Dinge in `<out_dir>`:
@@ -87,7 +87,7 @@ Ein paar Dinge, die `vdlu-pack` bewusst **nicht** tut:
 
 ### Die `delete[]`-Liste
 
-Übergib `--prev <previous manifest.json>` und `vdlu-pack` berechnet `delete[]`: die Pfade, die im vorherigen Release existierten, aber in diesem fort sind, sodass das Gerät sie entfernt, statt Waisen zurückzulassen. Ausgeschlossene Pfade werden nie als Löschungen ausgegeben, selbst wenn sie im vorherigen Manifest erscheinen (siehe [[Feed Format]] für die genaue Semantik).
+Übergib `--prev <previous manifest.json>` und `vdlu-pack` berechnet `delete[]`: die Pfade, die im vorherigen Release existierten, aber in diesem fort sind, sodass das Gerät sie entfernt, statt Waisen zurückzulassen. Eine Datei, die zum Ordner wurde, ein Ordner, der zur Datei wurde, und eine Datei, die zum Link wurde, werden abgelehnt, weil kein Gerät sie anwenden könnte. Ausgeschlossene Pfade werden nie als Löschungen ausgegeben, selbst wenn sie im vorherigen Manifest erscheinen (siehe [[Feed Format]] für die genaue Semantik).
 
 ---
 
@@ -103,7 +103,7 @@ Es schreibt drei Dateien:
 
 | Datei | Was es ist | Wohin es geht |
 |---|---|---|
-| `<id>.pem` | Der **private** Signaturschlüssel (Modus `0600`) | Bleibt auf deiner Release-Maschine. Niemals. |
+| `<id>.pem` | Der **private** Signaturschlüssel (Modus `0600`) | Bleibt auf deiner Release-Maschine. Niemals anderswo. |
 | `<id>.pub` | Der öffentliche Schlüssel als PEM | Nur PC-seitiges Tooling |
 | `<id>.pub.raw` | Der öffentliche Schlüssel als **rohe 32 Byte** | Als geräteseitiger Keyring-Eintrag des Moduls ausgeliefert |
 
@@ -162,7 +162,7 @@ Ein typisches Release, von Anfang bis Ende:
 vdlu-keygen release-2026 ./keys
 
 # jedes Release: den finalen ausgelieferten Baum packen (post-whitelist, derselbe Baum, den das .zip ausliefert)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # das Manifest an Ort und Stelle signieren (lokal, privater Schlüssel verlässt nie deine Maschine)

@@ -67,7 +67,7 @@
 
 ## इसे अपने मॉड्यूल में अपनाएँ
 
-`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` को `<module>/vdlu/` में vendor करें, अपनी **raw 32-byte public key** को `vdlu/keyring/<id>.pub` के रूप में embark करें, एक `config` जोड़ें (profile + source), ट्रिगर वायर करें (बूट पर ऑटो-अपडेट के लिए `post-fs-data.sh` pre-zygote, एक WebUI-open ट्रिगर), और अपने रिलीज़ में `vdlu-pack` + `vdlu-sign` जोड़ें। एक तैयार टेम्पलेट के लिए [`docs/QUICKSTART.md`](docs/QUICKSTART.md) देखें।
+`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` को `<module>/vdlu/` में vendor करें, अपनी **raw 32-byte public key** को `vdlu/keyring/<id>.pub` के रूप में embark करें, एक `config` जोड़ें (profile + source), ट्रिगर वायर करें (बूट पर ऑटो-अपडेट के लिए `post-fs-data.sh` pre-zygote, एक WebUI-open ट्रिगर), और अपने रिलीज़ में `vdlu-pack` + `vdlu-sign` जोड़ें। एक तैयार टेम्पलेट के लिए [`docs/QUICKSTART.md`](docs/hi/QUICKSTART.md) देखें।
 
 ## सुरक्षा
 
@@ -82,7 +82,7 @@
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## AI एजेंट
 
-इंजन पूरी तरह शेल से चलाया जाता है (`sh engine/update.sh <check|run|resume|boot|status|cancel>` मशीन-पठनीय स्थिति प्रिंट करता है), इसलिए एक AI एजेंट बिना किसी इंटरफ़ेस के अपडेट की जाँच, अनुप्रयोग और पुनरारंभ कर सकता है। घटकों के बीच का सीम अनुबंध [`docs/INTERFACES.md`](docs/INTERFACES.md) में है, और AI से आने वाले पैच उसी समीक्षा मानक पर परखे जाते हैं जिस पर बाकी सब।
+इंजन पूरी तरह शेल से चलाया जाता है (`sh engine/update.sh <check|run|resume|boot|status|cancel>` मशीन-पठनीय स्थिति प्रिंट करता है), इसलिए एक AI एजेंट बिना किसी इंटरफ़ेस के अपडेट की जाँच, अनुप्रयोग और पुनरारंभ कर सकता है। घटकों के बीच का सीम अनुबंध [`docs/INTERFACES.md`](docs/hi/INTERFACES.md) में है, और AI से आने वाले पैच उसी समीक्षा मानक पर परखे जाते हैं जिस पर बाकी सब।
 
 ## दस्तावेज़ीकरण
 
-- [`INTERFACES.md`](docs/INTERFACES.md): घटकों के बीच सीवन-अनुबंध (seam contract) (अभिसरण का नियम, इसे अपरिवर्तनीय मानें)।
-- [`ENGINE.md`](docs/ENGINE.md): डिवाइस-साइड engine (`update.sh`): पुनः आरंभ करने योग्य DIFF -> FETCH -> APPLY -> COMMIT ट्रांज़ैक्शन।
-- [`PRODUCER.md`](docs/PRODUCER.md): PC/release साइड: content-addressed feed को बनाना और साइन करना (`vdlu-pack`, `vdlu-sign`)।
-- [`WEBUI.md`](docs/WEBUI.md): ड्रॉप-इन Updates पैनल विजेट (प्रोग्रेस टोस्ट, रद्द करें, रीबूट बैनर)।
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): एक चरण-दर-चरण अपनाने की मार्गदर्शिका और वायरिंग स्निपेट्स।
+- [`INTERFACES.md`](docs/hi/INTERFACES.md): घटकों के बीच सीवन-अनुबंध (seam contract) (अभिसरण का नियम, इसे अपरिवर्तनीय मानें)।
+- [`ENGINE.md`](docs/hi/ENGINE.md): डिवाइस-साइड engine (`update.sh`): पुनः आरंभ करने योग्य DIFF -> FETCH -> APPLY -> COMMIT ट्रांज़ैक्शन।
+- [`PRODUCER.md`](docs/hi/PRODUCER.md): PC/release साइड: content-addressed feed को बनाना और साइन करना (`vdlu-pack`, `vdlu-sign`)।
+- [`WEBUI.md`](docs/hi/WEBUI.md): ड्रॉप-इन Updates पैनल विजेट (प्रोग्रेस टोस्ट, रद्द करें, रीबूट बैनर)।
+- [`docs/QUICKSTART.md`](docs/hi/QUICKSTART.md): एक चरण-दर-चरण अपनाने की मार्गदर्शिका और वायरिंग स्निपेट्स।
 
 ## यह भी देखें
 
@@ -108,7 +108,7 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 - **[VDdropbear](https://github.com/VD171/VD-dropbear)**: एक स्वतंत्र, root युक्त SSH डीमन (Dropbear)।
 - **[VDGoogle](https://github.com/VD171/VD-Google)**: आपकी Google सेवाएँ (RCS, Wallet, Play Integrity प्रमाणन), आपके डिवाइस पर root के ज़रिए पढ़ी जाती हैं।
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: सिंगल, बैच और स्प्लिट APKs के लिए एक सहज root साइडलोड इंस्टॉलर, जिसमें Play Protect वेरिफायर टॉगल और इंस्टॉल-सोर्स स्पूफिंग है।
-- **[VDInfos](https://github.com/VD171/VD-Infos)**: एक डिवाइस मेथड डिबगर जो हर आइटम को उसे पढ़ सकने वाले हर मेथड से पढ़ता है और उन्हें आमने-सामने रखकर तुलना करता है।
+- **[VDInfos](https://github.com/VD171/VD-Infos)**: एक डिवाइस मेथड डिबगर जो हर आइटम को उसे पढ़ सकने वाले हर मेथड से पढ़ता है और नतीजों को आमने-सामने रखकर उनकी तुलना करता है।
 - **[VDModules](https://github.com/VD171/VD-Modules)**: VD171 के Android इकोसिस्टम का घर और कैटलॉग।
 - **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: Pixel `build.prop` फ़िंगरप्रिंट का एक डेटासेट ([@T3SL4](https://github.com/0x11DFE) का फ़ोर्क)।
 - **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: एक छोटे Go CLI से Telegram को ऑब्जेक्ट स्टोर के रूप में उपयोग करें।

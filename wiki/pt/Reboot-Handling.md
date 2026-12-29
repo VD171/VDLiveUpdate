@@ -51,7 +51,7 @@ Todo arquivo no feed recebe uma classe. O producer pode defini-la explicitamente
 - arquivos de overlay de `/system`, porque o overlay é montado no boot;
 - arquivos `sepolicy.rule`, porque a política SELinux é carregada cedo.
 
-Um arquivo REBOOT-hard nunca é gravado sobre seu inode ao vivo enquanto o sistema está de pé. Sobrescrever um `.so` que o zygote já mapeou é como você consegue crashes e estado inconsistente. Em vez disso o novo conteúdo é **estagiado** ao lado do diretório de estado e trocado no próximo boot, antes que qualquer coisa possa mapeá-lo.
+Um arquivo REBOOT-hard nunca é gravado sobre seu inode ao vivo enquanto o sistema está de pé. Sobrescrever um `.so` que o zygote já mapeou é como você consegue crashes e estado inconsistente. Em vez disso o novo conteúdo é **preparado** ao lado do diretório de estado e trocado no próximo boot, antes que qualquer coisa possa mapeá-lo.
 
 ## Do caminho à classe, de relance
 
@@ -59,9 +59,9 @@ O motor deriva a classe a partir do caminho assim:
 
 | Padrão de caminho | Classe | Aplicado |
 |---|---|---|
-| `zygisk/**`, `**/zygisk/**` (os arquivos `.so`) | REBOOT-hard | estagiado, trocado pré-zygote no boot |
-| `system/**` (overlay) | REBOOT-hard | estagiado, trocado no boot |
-| `*.rule` (sepolicy) | REBOOT-hard | estagiado, trocado no boot |
+| `zygisk/**`, `**/zygisk/**` (os arquivos `.so`) | REBOOT-hard | preparado, trocado pré-zygote no boot |
+| `system/**` (overlay) | REBOOT-hard | preparado, trocado no boot |
+| `*.rule` (sepolicy) | REBOOT-hard | preparado, trocado no boot |
 | `service.sh`, `post-fs-data.sh`, `boot-completed.sh` | SOFT | gravado ao vivo, roda no próximo boot |
 | `webroot/**`, `bin/**`, `lib/**`, configs, `module.prop`, todo o resto | LIVE | gravado ao vivo, efetivo imediatamente |
 
@@ -82,33 +82,33 @@ run:
        +-- something staged --> PENDING_REBOOT  (reboot banner in the WebUI)
 ```
 
-Então depois de um run que tocou um `.so`, você já está na nova versão para todo arquivo live, e apenas as peças estagiadas estão esperando. O journal reporta `reboot_pending`, e a WebUI mostra um banner persistente convidando a um reinício para ativar os arquivos estagiados. Não há "done" falso: um run com arquivos estagiados termina em `PENDING_REBOOT`, não `DONE`.
+Então depois de um run que tocou um `.so`, você já está na nova versão para todo arquivo live, e apenas as peças preparadas estão esperando. O journal reporta `reboot_pending`, e a WebUI mostra um banner persistente convidando a um reinício para ativar os arquivos preparados. Não há "done" falso: um run com arquivos preparados termina em `PENDING_REBOOT`, não `DONE`.
 
 ## A troca no boot
 
-Os arquivos estagiados são aplicados pelo comando `boot`, que o módulo host liga a `post-fs-data.sh` para que ele rode sincronamente e **pré-zygote**, antes que qualquer processo possa mapear o novo `.so`.
+Os arquivos preparados são aplicados pelo comando `boot`, que o módulo host liga a `post-fs-data.sh` para que a troca aconteça **pré-zygote**, antes que qualquer processo possa mapear o novo `.so`: com arquivos preparados o hook espera por ele, até 6 s, e sem nenhum ele roda em segundo plano.
 
-`boot` faz um `resume` (para terminar qualquer fase interrompida) e então a troca. Para cada arquivo REBOOT-hard estagiado ele:
+`boot` faz um `resume` (para terminar qualquer fase interrompida) e então a troca. Para cada arquivo REBOOT-hard preparado ele:
 
-1. confirma que o caminho estagiado permanece dentro do diretório do módulo (uma checagem de contenção);
+1. confirma que o caminho preparado permanece dentro do diretório do módulo (uma checagem de contenção);
 2. re-hasha `staged/<path>.vdlu-new` contra o hash do manifesto;
 3. faz backup do arquivo ao vivo atual;
-4. `mv -f` o arquivo estagiado sobre o ao vivo e dá `chmod` nele;
+4. `mv -f` o arquivo preparado sobre o ao vivo e dá `chmod` nele;
 5. re-hasha o arquivo agora no lugar, para confirmar que a troca aterrissou corretamente;
 6. marca como aplicado.
 
-Apenas depois que todo arquivo estagiado trocou e re-verificou a transação fecha de `PENDING_REBOOT` para `DONE`. Se qualquer passo falha, o journal registra o erro e o módulo mantém seus arquivos anteriores. Nada é deixado meio trocado.
+Apenas depois que todo arquivo preparado trocou e re-verificou a transação fecha de `PENDING_REBOOT` para `DONE`. Se qualquer passo falha, o journal registra o erro e o módulo mantém seus arquivos anteriores. Nada é deixado meio trocado.
 
-Como a troca é uma sequência de re-hashes e renames atômicos, rodar `boot` é seguro mesmo se ele foi interrompido da última vez. Ele simplesmente pega os arquivos estagiados de volta.
+Como a troca é uma sequência de re-hashes e renames atômicos, rodar `boot` é seguro mesmo se ele foi interrompido da última vez. Ele simplesmente pega os arquivos preparados de volta.
 
 ## auto_on_reboot
 
 O staging é apenas metade de uma sensação sem reinício. A outra metade é que o usuário nunca deveria ter que lembrar de rodar a troca. Com `auto_on_reboot=1` na config, o `post-fs-data.sh` do módulo host chama `update.sh boot` em todo boot. Isso significa:
 
-- se uma transação está pendente de reinício, os arquivos estagiados são trocados automaticamente antes de o zygote iniciar, e o usuário simplesmente se encontra inteiramente na nova versão;
+- se uma transação está pendente de reinício, os arquivos preparados são trocados automaticamente antes de o zygote iniciar, e o usuário simplesmente se encontra inteiramente na nova versão;
 - se não há nada pendente, `boot` pode rodar um ciclo novo e aplicar tudo, incluindo um `.so`, naquele único boot, já que ele já está rodando pré-zygote.
 
-Em outras palavras, um `.so` estagiado não custa nada ao usuário além de um reinício que ele ia fazer de qualquer jeito. Ele não precisa tocar em nada na segunda vez.
+Em outras palavras, um `.so` preparado não custa nada ao usuário além de um reinício que ele ia fazer de qualquer jeito. Ele não precisa tocar em nada na segunda vez.
 
 Com `auto_on_reboot=0` o módulo não procura atualizações no boot, mas uma troca já preparada é concluída mesmo assim: o usuário pediu aquela atualização e, do contrário, os arquivos esperariam para sempre.
 
@@ -116,12 +116,12 @@ Com `auto_on_reboot=0` o módulo não procura atualizações no boot, mas uma tr
 
 Às vezes o `boot` quer conferir o feed mas o dispositivo ainda não tem rede. O VDLU pode esperar por ela, paciente e barato, controlado por `boot_retry_minutes` (0 o desliga). A espera é deliberadamente segura para a bateria:
 
-- entre tentativas ele simplesmente dá `sleep`, que congela em deep sleep, então o dispositivo dorme normalmente e a retentativa resume apenas quando o dispositivo já está acordado;
+- entre tentativas ele simplesmente dá `sleep`, que congela em deep sleep, então o dispositivo dorme normalmente e a retentativa retoma apenas quando o dispositivo já está acordado;
 - ele não segura wakelock e não segura o lock do motor enquanto espera, então um run manual nunca é bloqueado;
 - antes de cada tentativa ele confere se a rede é permitida com um lookup de rota do kernel que não envia pacote e não acorda o rádio;
 - ele nunca retenta uma falha determinística como uma assinatura ruim ou um downgrade bloqueado, apenas uma condição genuína de rede-ausente.
 
-O check do manifesto em si permanece gratuito em qualquer rede, então você sempre descobre que uma atualização existe. Apenas o download espera a política de rede ser satisfeita, adiando de forma limpa em vez de errar.
+O check do manifesto em si não é limitado pela política de rede, então você sempre descobre que uma atualização existe. Apenas o download espera a política de rede ser satisfeita, adiando de forma limpa em vez de errar.
 
 ## Veja também
 

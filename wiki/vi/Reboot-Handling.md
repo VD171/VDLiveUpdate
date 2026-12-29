@@ -86,7 +86,7 @@ Nên sau một lần run chạm vào một `.so`, bạn đã ở phiên bản m�
 
 ## Lần hoán đổi lúc boot
 
-Các tệp đã staged được áp dụng bởi lệnh `boot`, lệnh mà module chủ nối vào `post-fs-data.sh` để nó chạy đồng bộ và **pre-zygote**, trước khi bất kỳ tiến trình nào có thể ánh xạ `.so` mới.
+Các tệp đã staged được áp dụng bởi lệnh `boot`, lệnh mà module chủ nối vào `post-fs-data.sh` để việc hoán đổi hoàn tất **pre-zygote**, trước khi bất kỳ tiến trình nào có thể ánh xạ `.so` mới: khi có tệp đã staged, hook chờ nó, tối đa 6 giây, và khi không có, nó chạy ở nền.
 
 `boot` thực hiện một `resume` (để hoàn thành bất kỳ pha nào bị gián đoạn) rồi lần hoán đổi. Với mỗi tệp REBOOT-hard đã staged, nó:
 
@@ -121,7 +121,7 @@ Với `auto_on_reboot=0`, mô-đun không tìm bản cập nhật khi khởi đ�
 - trước mỗi lần thử nó kiểm tra xem mạng có được phép không bằng một lần tra cứu tuyến (route) của kernel mà không gửi gói tin nào và không đánh thức sóng;
 - nó không bao giờ thử lại một thất bại tất định như một chữ ký sai hoặc một lần hạ cấp bị chặn, chỉ một điều kiện mạng-vắng-mặt thực sự.
 
-Bản thân lần check manifest vẫn miễn phí trên bất kỳ mạng nào, nên bạn luôn biết có một bản cập nhật tồn tại. Chỉ lần tải mới chờ chính sách mạng được thỏa mãn, hoãn lại gọn gàng thay vì báo lỗi.
+Bản thân lần check manifest không bị chính sách mạng giới hạn, nên bạn luôn biết có một bản cập nhật tồn tại. Chỉ lần tải mới chờ chính sách mạng được thỏa mãn, hoãn lại gọn gàng thay vì báo lỗi.
 
 ## Xem thêm
 

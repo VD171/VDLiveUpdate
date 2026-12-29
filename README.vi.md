@@ -67,7 +67,7 @@ Một bản cập nhật mô-đun thông thường gửi lại toàn bộ `.zip`
 
 ## Áp dụng vào mô-đun của bạn
 
-Vendor `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` vào `<module>/vdlu/`, nhúng **khóa công khai 32-byte thô** của bạn thành `vdlu/keyring/<id>.pub`, thêm một `config` (profile + nguồn), nối dây các trigger (`post-fs-data.sh` pre-zygote để tự cập nhật khi khởi động, một trigger khi mở WebUI), và thêm `vdlu-pack` + `vdlu-sign` vào quy trình phát hành của bạn. Xem [`docs/QUICKSTART.md`](docs/QUICKSTART.md) để có một mẫu hoàn chỉnh.
+Vendor `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` vào `<module>/vdlu/`, nhúng **khóa công khai 32-byte thô** của bạn thành `vdlu/keyring/<id>.pub`, thêm một `config` (profile + nguồn), nối dây các trigger (`post-fs-data.sh` pre-zygote để tự cập nhật khi khởi động, một trigger khi mở WebUI), và thêm `vdlu-pack` + `vdlu-sign` vào quy trình phát hành của bạn. Xem [`docs/QUICKSTART.md`](docs/vi/QUICKSTART.md) để có một mẫu hoàn chỉnh.
 
 ## Bảo mật
 
@@ -82,7 +82,7 @@ Nó là script, không có gì để biên dịch. Đầu-cuối (producer + eng
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## Tác tử AI
 
-Engine được điều khiển hoàn toàn từ shell (`sh engine/update.sh <check|run|resume|boot|status|cancel>` in ra trạng thái máy đọc được), nên một tác tử AI có thể kiểm tra, áp dụng và tiếp tục một bản cập nhật mà không cần giao diện. Hợp đồng ghép nối giữa các thành phần nằm trong [`docs/INTERFACES.md`](docs/INTERFACES.md), và các bản vá từ AI phải đạt cùng mức kiểm duyệt như mọi bản vá khác.
+Engine được điều khiển hoàn toàn từ shell (`sh engine/update.sh <check|run|resume|boot|status|cancel>` in ra trạng thái máy đọc được), nên một tác tử AI có thể kiểm tra, áp dụng và tiếp tục một bản cập nhật mà không cần giao diện. Hợp đồng ghép nối giữa các thành phần nằm trong [`docs/INTERFACES.md`](docs/vi/INTERFACES.md), và các bản vá từ AI phải đạt cùng mức kiểm duyệt như mọi bản vá khác.
 
 ## Tài liệu
 
-- [`INTERFACES.md`](docs/INTERFACES.md): hợp đồng đường nối giữa các thành phần (luật hội tụ, hãy coi nó là bất biến).
-- [`ENGINE.md`](docs/ENGINE.md): engine phía thiết bị (`update.sh`): giao dịch DIFF -> FETCH -> APPLY -> COMMIT có thể tiếp tục.
-- [`PRODUCER.md`](docs/PRODUCER.md): phía PC/phát hành: xây dựng và ký feed địa chỉ hóa theo nội dung (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): widget bảng Updates cắm-là-chạy (toast tiến trình, hủy, banner khởi động lại).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): một hướng dẫn áp dụng từng bước và các đoạn mã nối dây.
+- [`INTERFACES.md`](docs/vi/INTERFACES.md): hợp đồng đường nối giữa các thành phần (luật hội tụ, hãy coi nó là bất biến).
+- [`ENGINE.md`](docs/vi/ENGINE.md): engine phía thiết bị (`update.sh`): giao dịch DIFF -> FETCH -> APPLY -> COMMIT có thể tiếp tục.
+- [`PRODUCER.md`](docs/vi/PRODUCER.md): phía PC/phát hành: xây dựng và ký feed địa chỉ hóa theo nội dung (`vdlu-pack`, `vdlu-sign`).
+- [`WEBUI.md`](docs/vi/WEBUI.md): widget bảng Updates cắm-là-chạy (toast tiến trình, hủy, banner khởi động lại).
+- [`docs/QUICKSTART.md`](docs/vi/QUICKSTART.md): một hướng dẫn áp dụng từng bước và các đoạn mã nối dây.
 
 ## Xem thêm
 

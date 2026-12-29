@@ -46,7 +46,7 @@
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -57,7 +57,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 ```
 
 ‏`vdlu-pack` مُعنوَن بالمحتوى ومُزيل للتكرار: الـ blob الذي يوجد `<sha256>` الخاص به أصلًا لا يُعاد
-كتابته، فالنشر تزايدي والمحتوى غير المتغيّر / المُعاد لا يُدفَع (push) ثانيةً أبدًا.
+كتابته ما لم يكن تالفًا، فالنشر تزايدي والمحتوى غير المتغيّر / المُعاد لا يُدفَع (push) ثانيةً أبدًا.
 
 ### قرار `enc` (vdlu-pack)
 
@@ -82,7 +82,12 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 
 الروابط الرمزية (symlinks) **لا تُتَّبع** (لا تسرّب أبدًا محتوى من خارج الشجرة، مثلًا رابط إلى
 `/etc/shadow`) وتُتخطّى مع تحذير، لأن مخطط المانيفست ليس له نوع symlink.
-الملفات غير النظامية (أدلّة، fifos، أجهزة) تُتخطّى. `built` يحترم `SOURCE_DATE_EPOCH` من أجل
+الملفات غير النظامية (أدلّة، fifos، أجهزة) تُتخطّى. يُزال بت الكتابة للمجموعة وللآخرين من `mode`، فلا يصل
+umask الخاص بجهاز البناء إلى الأجهزة.
+يحصل كل سكربت (`#!`) أو برنامج ELF دائمًا على بت التنفيذ، مهما كان وضعه على القرص: لا يعمل أي مثبّت بعد التحديث ليضبطه.
+
+يرفض `vdlu-pack` ما لا يستطيع أي جهاز تطبيقه: ملفًا يتجاوز 128 MiB (ويحذّر بدءًا من 90%)، ومع `--prev`
+ملفًا صار دليلًا، أو دليلًا صار ملفًا، أو ملفًا صار رابطًا. `built` يحترم `SOURCE_DATE_EPOCH` من أجل
 مانيفستات قابلة لإعادة الإنتاج.
 
 ### Baseline (بذرة التثبيت): غير موقّعة، بلا مفتاح
@@ -141,7 +146,7 @@ Python يعيد إنتاجه كـ `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\
 - `vdlu-sign` (الحاسوب): `openssl pkeyutl -sign -rawin` فوق sha256 القانوني بالست عشري، والتوقيع يُخزَّن base64.
 - `vdlu-verify` (**الجهاز، نحيف**): `ed25519-mini <pubkey32> <msg> <sig64>`، يقرأ الـ keyring كمفتاح عام **RAW 32B**،
   بلا openssl على الجهاز. `key_id` مُنقّى المسار (بلا `/`، `.`، `..`، `"`). 🚨 الـ keyring يشحن
-  **`.pub.raw` (32B)**، أبدًا `.pub` PEM (113B): الـ PEM جهة الحاسوب فقط و`ed25519-mini` لا يقدر على قراءته.
+  **`.pub.raw` (32B)**، وليس `.pub` PEM أبدًا (113B): الـ PEM جهة الحاسوب فقط و`ed25519-mini` لا يقدر على قراءته.
 
 نموذج الثقة (INTERFACES §6): `profile=hardened` (public) يجعل التحقّق إلزاميًّا. توقيع
 فاشل أو مفقود يُجهض التحديث. `profile=trusted` (خاص، مصدر مُجهَّز عبر SSH) يعامل
@@ -158,7 +163,7 @@ Python يعيد إنتاجه كـ `re.sub(r'"sig":"[^"]*",', '', text.rstrip("\\
 
 **على keyrings متعدّدة المفاتيح أن تثبّت مفتاح الوحدة.** يقصر المحرّك أيّ `key_id` يجوز له توقيع MODULE-UPDATE على قائمة سماح `key_id` في config (INTERFACES §5/§6)، ويُفحَص بنمط fail-closed قبل اختيار pubkey. keyring بمفتاح واحد آمن افتراضيًا (ذلك المفتاح الوحيد مقبول). لكن وحدة يحمل keyring الخاص بها أيضًا مفتاحًا أدنى ثقة (مثل مفتاح fingerprint-feed إلى جانب مفتاح الإصدار) تُرفض حتى يعلن `config` الخاص بها مفتاح الوحدة، مثل `key_id=vd-2026` (مفصولة بفواصل للتدوير، مثل `key_id=vd-2026,vd-2027`). هذا يمنع مفتاحًا أدنى ثقة مسرَّبًا من توقيع تحديث root من نوع flashless.
 
-‏`vdlu-pack` **يستبعد الـ keyring وثنائيّات `verify/` من التغذية** (جذر الثقة فلاش-فقط، لا يُخدَم عبر الشبكة أبدًا)، إلى جانب `baseline.json`، وسقالة المثبِّت (`META-INF/`، `customize.sh`)، وبوابة الفلاش `.vd/`، و`update.json`/`update-mmrl.json` المملوءَين بـ CI، ورفقاء `.sha256` لكل ملف. محتوى الوحدة وحده قابل للتحديث عبر التغذية، فلا يستطيع مانيفست أبدًا إعادة كتابة مرساة الثقة على الجهاز.
+‏`vdlu-pack` **يستبعد الـ keyring وثنائيّات `verify/` من التغذية** (جذر الثقة فلاش-فقط، لا يُخدَم عبر الشبكة أبدًا)، إلى جانب `baseline.json`، وسقالة المثبِّت (`META-INF/`، `customize.sh`)، و`vdlu/omit`، وبوابة الفلاش `.vd/`، و`update.json`/`update-mmrl.json` المملوءَين بـ CI، ورفقاء `.sha256` لكل ملف. محتوى الوحدة وحده قابل للتحديث عبر التغذية، فلا يستطيع مانيفست أبدًا إعادة كتابة مرساة الثقة على الجهاز.
 
 <!-- doc-footer -->
 

@@ -67,7 +67,8 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 `DONE`）。任何失败时 `ERROR`，而不损坏模块（已应用的 LIVE 文件从 `rollback/<v>/` 回滚，
 没有任何“半应用却对此撒谎”的东西）。`fetch` 阶段的良性退出是 **`DEFERRED`**：
 下载被 `net_policy` 延迟（网络不被允许），plan/target 持久化且它在下一次
-check/boot 时恢复（WebUI 显示一个蓝色 info toast“等待 X 网络”，而非错误）。
+check/boot 时恢复（WebUI 显示一个蓝色 info toast“等待 X 网络”，而非错误）。模块的 `.zip` 正在等待
+重启，或模块繁忙时，也以 `DEFERRED` 结束。
 
 ## 严谨性保证
 
@@ -81,7 +82,8 @@ check/boot 时恢复（WebUI 显示一个蓝色 info toast“等待 X 网络”�
   它能区分一个空存储与一个不可读的存储（boot 时的 SELinux 上下文情形）。
 - **APPLY**（仅从 `FETCHED`）：`live`/`soft` → 备份到 `rollback/<v>/` → `.vdlu-tmp` → `chmod` → verify →
   原子 `rename`。`reboot` → 物化到 `staged/<path>.vdlu-new`（不触碰 live inode）。
-  `delete[]` → 备份 → 移除。幂等（已在目标哈希的文件被跳过）。
+  `delete[]` → 备份 → 移除（仅文件和链接，绝不移除目录）。幂等（已在目标哈希的文件被跳过，仅当该版本更改了其 mode 时
+  才设置 mode）。失败时会还原已应用的内容，每个文件都通过复制加 rename 完成。
 - **COMMIT：** 对每个 `live`/`soft` 重新哈希，然后才写 `current.json`。有暂存文件时 ⇒
   `PENDING_REBOOT`。`boot` 执行 `mv -f staged/....vdlu-new $MODULE_DIR/<path>`（pre-zygote）+ 重新验证 +
   `DONE`。
@@ -90,15 +92,17 @@ check/boot 时恢复（WebUI 显示一个蓝色 info toast“等待 X 网络”�
 - **mkdir-lock `$VDLU_DIR/lock.d`** 进行串行化（flock 在 toybox 上不可行，按 PID 恢复过期锁）。
   耐心 boot-retry 在等待期间既不持有锁（各次尝试之间 `acquire_lock_try`+release）也不持有
   wakelock，因此省电。中途崩溃/网络/重启 → `resume`/`boot` 继续。
-- `boot` 在 post-fs-data 中**同步**运行（pre-zygote，必须如此，才能让 `.so` 的交换在任何进程映射它之前完成）。
-  耐心 boot-retry 仅在使用非 file（http）源**且** `boot_retry_minutes>0` 时才会启用。
-  只有在这种配置下，才存在潜在的启动停顿。
+- `boot` 由 post-fs-data 在 pre-zygote 启动。有暂存文件时，钩子会等待它，最长 6 秒，因此 `.so` 的交换在任何进程映射它之前完成。
+  没有暂存内容时，它在后台运行。耐心 boot-retry 仅在使用非 file（http）源**且** `boot_retry_minutes>0` 时才会启用，并在后台运行。
 - **profile=hardened** ⇒ 使用前在清单上强制 `vdlu-verify`，失败 = abort，降级被阻止
   （单调版本）。**trusted** ⇒ verify 尽力而为，但每个 blob 的哈希始终被检查。
   这里同样阻止降级: 要回退，请安装旧版 `.zip`。
-- **module-update 密钥 allowlist（两个 profiles）：** `verify_manifest` 在 pubkey 选取之前，fail-closed 地拒绝任何 `key_id` 不在已配置 `key_id` allowlist（见 INTERFACES §5/§6）中的清单，因此仅仅待在 keyring 中的较低信任密钥（例如一个 fingerprint-feed 密钥）绝不能签署 flashless root 更新。未设置时默认安全：单密钥 keyring = 仅那一个密钥，多密钥 keyring = 在 `key_id` 被固定前拒绝。
-- **信任锚排除（VDLU#2）：** engine 会忽略一个被抓取计划中的每一个 `vdlu/` path（`update.sh`、`vdlu-verify`、`verify/*`、`keyring/*`、config）。它们从不被抓取、应用或删除，即使一个已签名的 feed 携带它们。一个 feed 绝不能交换设备上的 verifier 或签名密钥，信任锚只通过一次完整的已签名 re-flash 才改变，因此一个泄露的签名密钥无法通过网络持久化 root。
+- **module-update 密钥 allowlist（两个 profiles）：** `verify_manifest` 在 pubkey 选取之前，fail-closed 地拒绝任何 `key_id` 不在已配置 `key_id` allowlist（见 INTERFACES §5/§6）中的清单，因此仅仅待在 keyring 中的较低信任密钥（例如一个 fingerprint-feed 密钥）绝无可能签署 flashless root 更新。未设置时默认安全：单密钥 keyring = 仅那一个密钥，多密钥 keyring = 在 `key_id` 被固定前拒绝。
+- **信任锚排除（VDLU#2）：** engine 会忽略一个被抓取计划中的每一个 `vdlu/` path（`update.sh`、`vdlu-verify`、`verify/*`、`keyring/*`、config）。它们从不被抓取、应用或删除，即使一个已签名的 feed 携带它们。一个 feed 绝无可能交换设备上的 verifier 或签名密钥，信任锚只通过一次完整的已签名 re-flash 才改变，因此一个泄露的签名密钥无法通过网络持久化 root。
 - **忙时延迟（opt-in `apply_busy_file`）：** 当 `apply_busy_file` 被设置（一个宿主模块在其自身操作期间触碰的绝对 path，例如一个正在运行的 backup），只要该 path 存在，APPLY 就被延迟，因此更新绝不会在操作中途交换模块文件。blob 已被抓取，因此下一次触发时应用而无需重新下载。
+- **等待重启的 `.zip`：** 管理器把已安装的 `.zip` 保存在 `modules_update/<id>`，并在下次启动时用它替换模块，不比较版本。`run` 会首先检查它。与 live 模块相同（安装器已立即激活它）⇒ 将其移除，否则它会撤销更新。不同 ⇒ `DEFERRED`，更新在重启后继续。
+- **退回到旧的 `.zip`：** 一个缺失的、自 `current.json` 以来未改变且未列在 `vdlu/baseline.json` 中的文件，是经 feed 到达并在刷入时丢失的，因此会被重新抓取。baseline 中列出的文件是被安装器移除的，因此保持移除状态。
+- **lite 安装：** `vdlu/omit` 列出该 `.zip` 省略的内容，参见 INTERFACES §3。
 - **大小上限：** 每文件 128 MiB（`MAX_FILE_BYTES`）和每清单 2 MiB（`MAX_MANIFEST_BYTES`），在 `update.sh` 和 `vdlu-verify` 中都于读取之前强制执行（anti decompression-bomb / anti-OOM）。
 - 优雅降级：缺少二进制 / 网络中断 / 磁盘已满 → stderr 上一个清晰的错误 + journal 中的
   `state:ERROR`，而不损坏模块。
@@ -120,10 +124,11 @@ JSON 都健壮。`sh` 用 `grep`/`cut` 消费它，逐文件计划在第 2 个 `
 | `target.json` | 在途事务的固定清单（存在 = 活动事务）；`DONE` 时变为 `current.json` |
 | `plan.tsv` / `plan.del` | 计划 + 逐文件进度（st）/ 要删除的路径 |
 | `journal.json` | 给 WebUI 的进度（每次转换时重新生成） |
-| `blobs/<sha256>` | 已校验原始内容的缓存 |
+| `blobs/<sha256>` | 已校验原始内容的缓存，事务为 `DONE` 时清空 |
 | `rollback/<version>/<path>` | 被覆盖文件的备份（undo；保留最近 3 个） |
 | `staged/<path>.vdlu-new` | 等待在启动时交换的 REBOOT-hard |
 | `lock.d/` | mkdir-lock（flock 在 toybox 上不可行；按 PID 恢复过期锁） |
+| `prop.kept` | 当 `vdlu/omit` 保留 `updateJson` 时，已安装的 `module.prop` 对应哪一个已发布的 `module.prop` |
 | `tools/<abi>/curl` | 抓取的静态 curl（slim bootstrap）；跨更新持久化 |
 | `cancel` | 取消请求 |
 

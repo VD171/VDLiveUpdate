@@ -43,7 +43,8 @@ VDLU 以 root 身份、通过网络、就地更新一个模块。这是对准一
 
 | ENGINE_VERSION | 状态 |
 |---|---|
-| 13 （当前） | 受支持: 每次 `run`/`resume` 都以日志的终止状态结束（带原因的 `ERROR`、`DONE` 或 `DEFERRED`），取消请求随其所属事务一同失效，即使没有 `current.json`，同版本与降级保护依然有效 |
+| 14 （当前） | 受支持: 较新版本带来的文件，在退回到旧的 `.zip` 后会被重新安装，等待重启的 `.zip` 会得到尊重，而已经生效的 `.zip` 无法撤销更新，磁盘写满或断电既不会丢失待处理的更新，也不会留下被截断的文件，`delete[]` 绝不移除目录，lite 安装也保持 lite（`vdlu/omit`） |
+| 13 | 已被取代: 每次 `run`/`resume` 都以日志的终止状态结束（带原因的 `ERROR`、`DONE` 或 `DEFERRED`），取消请求随其所属事务一同失效，即使没有 `current.json`，同版本与降级保护依然有效 |
 | 12 | 已被取代: 没有内容可应用的 `run` 或 `boot` 不再让日志停留在 `DIFFING`，其他进程刚刚开始获取的锁也不会被误认为陈旧的锁 |
 | 11 | 已被取代: `version` 等于已安装 `versionCode` 的 feed 绝不会在实时树上重新应用（`validate_meta` 对 trusted 和 hardened 两种 profile 都返回“已是最新”），因此同版本的 feed 无法重新哈希并覆盖设备上的更改，发布是不可变的且始终提升 `versionCode`，因此同版本的 feed 绝不是合法的向前更新 |
 | 10 | 已被取代: `clear_stale_journal` 现在也在 run/resume 开始时运行（不仅在启动时），因此重新刷入更高 `versionCode` 的模块不会在重启前恢复陈旧的 downgrade 计划（关闭重启前领先于 feed 回退的窗口） |
@@ -146,7 +147,7 @@ VDLU 用一个绑定来堵住这一点：清单内部已签名的 `module` 字�
 
 - keyring 条目是**原始 32 字节公钥**，存储为 `keyring/<key_id>.pub`。（PEM 公钥只是一个 PC 端产物。把一个 PEM 复制进设备 keyring 会破坏验证，因为校验器期望恰好 32 个原始字节。）
 - `vdlu-verify <manifest.json> <keyring_dir>` 重建规范化形式（去掉 `sig` 字段的清单文本，紧凑、键已排序），把它哈希成签名所覆盖的 64 字符十六进制消息，解码 base64 签名，检查它是 64 字节，并向 `ed25519-mini <pub32> <msg> <sig64>` 询问一个裁决。rc 0 = 有效，其他任何值 = 拒绝。
-- 该二进制按每个 ABI（arm64-v8a、armeabi-v7a、x86、x86_64）是静态的，并带一个 `PROVENANCE.json` 固定确切的 TweetNaCl 源码、包装器哈希和构建标志，因此以 root 运行的那个东西是可审计的。
+- 每个 ABI（arm64-v8a、armeabi-v7a、x86、x86_64）有一个二进制，仅链接 bionic，并带一个 `PROVENANCE.json` 固定确切的 TweetNaCl 源码、包装器哈希和构建标志，因此以 root 运行的那个东西是可审计的。
 - 来自清单的 `key_id` 本身在被用于挑选一个 keyring 文件之前会被净化（无 `/`、无 `..`、无引号），因此它无法逃出 keyring 目录。
 
 ### keyring 仅经刷入、verify-not-copy、稳定

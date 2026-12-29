@@ -47,7 +47,7 @@ Het manifest is de complete beschrijving van één release: elk bestand in de do
   "schema": 1,
   "module": "demo",
   "version": 106,
-  "version_name": "v106",
+  "version_name": "v1.0.6",
   "built": "2026-11-19T12:00:00Z",
   "engine_min": 5,
   "channel": "stable",
@@ -74,7 +74,7 @@ Het manifest is de complete beschrijving van één release: elk bestand in de do
 | `schema` | Formaatversie van het manifest zelf (momenteel `1`). |
 | `module` | De module-id. Het apparaat verwerpt het manifest als die niet overeenkomt met zijn eigen module-id, zodat een geldig gesigneerde feed voor een andere module niet in plaats daarvan kan worden geserveerd. |
 | `version` | Integer-versie. De engine updatet alleen voorwaarts, een feed ouder dan het apparaat is een onschuldige "ahead"-toestand, geen fout. |
-| `version_name` | Door mensen leesbare versie-string (bijvoorbeeld `v106`). |
+| `version_name` | Door mensen leesbare versie-string (bijvoorbeeld `v1.0.6`). |
 | `built` | ISO 8601-build-tijdstempel. Respecteert `SOURCE_DATE_EPOCH` voor reproduceerbaarheid. |
 | `engine_min` | De minimale engine-versie vereist om dit manifest toe te passen. |
 | `channel` | Release-kanaal (bijvoorbeeld `stable`). |
@@ -126,7 +126,7 @@ De vertrouwensredenering rondom dit alles (waarom verificatie op het apparaat is
 
 ## baseline.json (de install-seed)
 
-Wanneer een module vers is geinstalleerd, zou die al "current" moeten zijn voor zijn eigen meegeleverde versie, zonder onnodige zelf-update van de versie die zojuist is geinstalleerd. Dat is wat `baseline.json` doet.
+Wanneer een module vers is geïnstalleerd, zou die al "current" moeten zijn voor zijn eigen meegeleverde versie, zonder onnodige zelf-update van de versie die zojuist is geïnstalleerd. Dat is wat `baseline.json` doet.
 
 `baseline.json` levert mee **binnen de module-zip** (op `vdlu/baseline.json`), niet op de feed. Bij een verse installatie seedt de engine zijn "actieve versie"-record ervan, zodat het apparaat current wordt geboren, zonder `from:0` en zonder herdownload van wat het al heeft.
 
@@ -158,10 +158,11 @@ De feed draagt **alleen de eigen inhoud van de module**. Een vaste set paden wor
 | Uitgesloten | Waarom |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (de trust-root: rauwe publieke sleutels + het verifier-binary) | **Dit is de kernbeveiligingsreden.** Het vertrouwensanker is **flash-only**. Als de keyring of verifier via de feed leverbaar waren, zou een manifest juist datgene kunnen overschrijven dat het valideert. Ze van de draad houden betekent dat een manifest het vertrouwensanker op het apparaat nooit kan herschrijven. Als een tweede, onafhankelijke bewaking (`ENGINE_VERSION` 5) **negeert** de engine ook elk `vdlu/`-pad in een opgehaald plan, zodat zelfs een feed die ze meedraagt het anker niet kan aanraken. |
-| `vdlu/baseline.json` | Het is een kopie van het gesigneerde manifest (de install-seed), het packen ervan zou een zelfverwijzingslus zijn. |
+| `vdlu/omit` | Wat een uitgeklede (lite) of per-ABI `.zip` weglaat. Het hoort alleen bij die `.zip`. |
+| `vdlu/baseline.json` | Het is een kopie van het manifest van zijn eigen versie (de install-seed), het packen ervan zou een zelfverwijzingslus zijn. |
 | `.vd/` flash-infrastructuur | Flash-gate-steigers die in de zip meeleveren, nooit live toegepast. |
 | `update.json`, `update-mmrl.json` | Hun size/sha worden door CI ingevuld *nadat* de zips zijn gebouwd, zodat de meegeleverde kopie afwijkt van elke feed-kopie. Ze voeden zou een fantoom fetch van één bestand veroorzaken bij de eerste zelf-update van elke installatie, en ze zijn op het apparaat toch vestigiaal (de manager leest de externe rauwe update-JSON). |
-| `META-INF/`, `customize.sh` (installer-steigers) | Verbruikt door de manager op **flash**-tijd en niet bewaard in de geinstalleerde module. Ze zijn geen VDLU-inhoud, ze serveren verspilt blobs en, als een ervan ooit tussen versies veranderde, zou die als installerbestand in de live moduledirectory worden geschreven. |
+| `META-INF/`, `customize.sh` (installer-steigers) | Verbruikt door de manager op **flash**-tijd en niet bewaard in de geïnstalleerde module. Ze zijn geen VDLU-inhoud, ze serveren verspilt blobs en, als een ervan ooit tussen versies veranderde, zou die als installerbestand in de live moduledirectory worden geschreven. |
 | Per-bestand `.sha256`-companions | Ze horen alleen bij de flashbare zip, verschalen na een incrementele update, en zouden het manifest verdubbelen. |
 | Dev-/doc-bestanden (`RELEASE.md`, `CLAUDE.md`, `.gitignore`) | Nooit naar het apparaat geleverd, ze serveren verspilt blobs en karnt het gesigneerde manifest bij elke doc-bewerking. |
 

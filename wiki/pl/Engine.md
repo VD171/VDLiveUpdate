@@ -77,9 +77,9 @@ Pobieranie jest bramkowane przez politykę sieciową: kanał może być ogranicz
 
 **APPLY.** Wchodzona zawsze tylko z `FETCHED`. Dla każdego pliku silnik działa według klasy:
 
-- pliki `live` i `soft`: kopia zapasowa bieżącego pliku do `rollback/<version>/<path>`, zapis nowej treści do siostrzanego `.vdlu-tmp`, `chmod`, weryfikacja skrótu, a następnie atomowe `rename` nad celem. Plik już o docelowym skrócie jest pomijany.
+- pliki `live` i `soft`: kopia zapasowa bieżącego pliku do `rollback/<version>/<path>`, zapis nowej treści do siostrzanego `.vdlu-tmp`, `chmod`, weryfikacja skrótu, a następnie atomowe `rename` nad celem. Plik już o docelowym skrócie jest pomijany, ustawiany jest tylko jego tryb, jeśli wersja go zmieniła.
 - pliki `reboot` (`.so`, nakładka `/system`, `sepolicy.rule`): materializacja do `staged/<path>.vdlu-new`. Żywy inode nigdy nie jest tutaj dotykany. Zobacz [[Reboot Handling]].
-- usunięcia: kopia zapasowa, a potem usunięcie. Usunięcia są stosowane dopiero na samym końcu, przy czystym `DONE`, nigdy gdy ponowne uruchomienie jest wciąż w toku.
+- usunięcia: kopia zapasowa, a potem usunięcie. Tylko pliki i dowiązania: katalog jest zachowywany, bo może zawierać pliki użytkownika. Usunięcia są stosowane dopiero na samym końcu, przy czystym `DONE`, nigdy gdy ponowne uruchomienie wciąż oczekuje.
 
 **COMMIT.** Silnik ponownie oblicza skrót każdego dotkniętego pliku live i soft. Tylko gdy wszystkie się zgadzają, zapisuje `current.json`, czyniąc nową wersję bazą diff. Jeśli jakikolwiek plik klasy reboot został zetapowany, stan staje się `PENDING_REBOOT` zamiast `DONE`, a podmiana i końcowa reweryfikacja odbywają się później pod poleceniem `boot`.
 
@@ -95,6 +95,9 @@ Gwarancje, które czynią to bezpiecznym do uruchamiania bez nadzoru:
 - **Łagodna degradacja.** Brakujący plik binarny, niedostępna sieć lub pełny dysk produkują wyraźny błąd na stderr i `state:ERROR` w dzienniku, bez uszkadzania modułu.
 - **Kotwica zaufania jest wykluczona (`ENGINE_VERSION` 5).** Silnik ignoruje każdą ścieżkę `vdlu/` w pobranym planie (własny `update.sh`, `vdlu-verify`, binaria `verify/`, keyring i config), więc feed nigdy nie może podmienić weryfikatora ani klucza podpisującego po kablu. Kotwica zmienia się tylko przez pełny podpisany re-flash. Zobacz [[Security and Trust Model]].
 - **Aktualizacja odracza się, gdy moduł jest zajęty.** Z opcjonalnym `apply_busy_file` ustawionym na bezwzględną ścieżkę, którą moduł-host dotyka podczas własnych operacji (na przykład trwającego backupu), APPLY czeka, dopóki ta ścieżka istnieje, więc pliki nigdy nie są podmieniane w trakcie operacji. Bloby są już pobrane, więc następny trigger stosuje bez ponownego pobierania.
+- **`.zip` czekający na ponowne uruchomienie jest respektowany (`ENGINE_VERSION` 14).** Menedżer wstawia zainstalowany `.zip` w miejsce modułu przy następnym rozruchu, bez porównywania wersji. Jeśli jest identyczny z żywym modułem, jest usuwany, bo inaczej cofnąłby aktualizację. Jeśli nie, przebieg kończy się w `DEFERRED`, a aktualizacja jest kontynuowana po ponownym uruchomieniu.
+- **Powrót do starszego `.zip` niczego nie traci (`ENGINE_VERSION` 14).** Plik, który ma tylko nowsza wersja, jest pobierany ponownie przy następnej aktualizacji.
+- **Instalacja lite pozostaje lite (`ENGINE_VERSION` 14).** `.zip`, który celowo pomija pliki, wymienia je w `vdlu/omit`. Aktualizacja pomija te z nich, których nie ma na urządzeniu, i zachowuje zainstalowany `updateJson`.
 - **Pułapy rozmiaru.** Plik jest ograniczony do **128 MiB**, a manifest do **2 MiB**, egzekwowane przed odczytem któregokolwiek z nich zarówno w `update.sh`, jak i `vdlu-verify` (anty bomba-dekompresyjna / anty-OOM).
 - **Moduł wyprzedzający feed nigdy nie jest cofany (`ENGINE_VERSION` 7).** Zainstalowany na żywo `versionCode`, odczytany z własnego `module.prop` modułu, wyznacza dolną granicę wersji "from", więc urządzenie zaktualizowane ręcznie poza nieaktualny feed jest odczytywane jako *wyprzedzające*: strażnik downgrade zwraca wynik łagodny, bez planu i bez cofania. `boot` samoczynnie naprawia też istniejącą instalację: utrwalony plan, którego target jest poniżej zainstalowanej wersji, lub nieaktualny journal z `target <= 0` (`ENGINE_VERSION` 6), jest czyszczony przed każdym resume.
 

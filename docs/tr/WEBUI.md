@@ -94,7 +94,7 @@ konuşmasını sağlar.
 | İşlev | Yaptığı |
 |---|---|
 | `init(opts)` | yapılandırır (yukarıya bakın). `window.VDLU`'yu döndürür. |
-| `onWebUIOpen()` | yüklemede çağırın: `reboot_pending` ise afişi gösterir, sonlandırıcı olmayan bir işlem varsa **Resume** sunar; `auto_on_webui_open=1` ile bir **SESSİZ otomatik güncelleme** çalıştırır (önce sessiz bir `check()`, yalnızca `update && fetch>0` ise `run`+kalıcı toast'u tetikler, aksi halde güncel/ileride = panelde satır içi sonuç, sıfır toast). |
+| `onWebUIOpen()` | yüklemede çağırın: `reboot_pending` ise afişi gösterir, sonlandırıcı olmayan bir işlem varsa **Resume** sunar, `auto_on_webui_open=1` ile bir **SESSİZ otomatik güncelleme** çalıştırır (önce sessiz bir `check()`, yalnızca `update && fetch>0` ise `run`+kalıcı toast'u tetikler, aksi halde güncel/ileride = panelde satır içi sonuç, sıfır toast). |
 | `mountUpdatesPanel(el)` | "Updates" sekmesini `el`'in (string id ya da öğe) içine işler: **Check for update**, **Update now**, `auto_on_webui_open`/`auto_on_reboot`/`silent_update` anahtarları, boot-retry alanları, **Network** seçimi (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) ve `source`/`channel`/`profile` alanları. |
 | `check()` | `update.sh check`'i çalıştırır; `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | arka planda `run` + **Cancel** içeren bir ilerleme toast'u tetikler. |
@@ -115,6 +115,8 @@ bir `<div>`).
   etkinleştirmek için yeniden başlatın". "x" onu o sürüm için kapatır, `silent_update=1` ise onu hiç göstermez.
 - **`ERROR`** → nedeni içeren kırmızı toast (`journal.error`/stderr). Asla başarıyı taklit etmez.
 - **Cancelled** → `İptal edildi · N/M uygulandı · devam ettirilebilir` + bir **Resume** düğmesi.
+
+Panel, kurulu motor ekrandan eski olduğunda da uyarır. Ekran besleme üzerinden gelebilir, ancak motor ve `vdlu/` altındaki diğer her şey yalnızca `.zip` içinde gelir, bu yüzden kullanıcıdan güncel `.zip`'i bir kez kurması istenir.
 
 ## Demoyu çalıştırma
 

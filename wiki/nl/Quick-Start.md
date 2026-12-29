@@ -27,10 +27,10 @@
 
 Dit is de adoptie-checklist: hoe je **VDLiveUpdate (VDLU)** in een
 KernelSU- / APatch- / Magisk-module vendort. VDLU is zelf geen module. Het wordt gedropt in
-`<module>/vdlu/` en levert mee binnen de zip van je module, zodat een geinstalleerde module zich
+`<module>/vdlu/` en levert mee binnen de zip van je module, zodat een geïnstalleerde module zich
 flashloos kan bijwerken van een gesigneerde feed die je publiceert.
 
-Vervang overal `<id>` door je signeringssleutel-id, `<abi>` door de ABI(('s)
+Vervang overal `<id>` door je signeringssleutel-id, `<abi>` door de ABI('s)
 van het apparaat die je meelevert (`arm64-v8a`, `armeabi-v7a`, `x86_64`, `x86`), en `<module>`
 door je moduleboom.
 
@@ -72,7 +72,7 @@ Kopieer de engine, de verify-shim en het per-ABI-verifier-binary in
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh   <module>/vdlu/update.sh
 cp engine/vdlu-verify <module>/vdlu/vdlu-verify
-cp -r verify/<abi>    <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
 ```
 
 Lever alleen de ABI's mee die je ondersteunt. Je `customize.sh` kan `verify/` terugsnoeien tot
@@ -116,7 +116,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 ```
@@ -129,14 +130,14 @@ dan het letterlijke `trusted` wordt als `hardened` behandeld, fail-closed. Zie
 ## 5. Bedraad de triggers
 
 **Bij herstart** (`auto_on_reboot`): roep de engine pre-zygote aan vanuit
-`post-fs-data.sh`, zodat gefaseerde bestanden van de herstartklasse (een `.so`, een `/system`-overlay,
+`post-fs-data.sh`, zodat klaargezette bestanden van de herstartklasse (een `.so`, een `/system`-overlay,
 een `sepolicy.rule`) inwisselen zonder extra herstart:
 
 ```sh
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -179,7 +180,7 @@ sleutel op de operator-machine, nooit in CI:
 
 ```sh
 producer/vdlu-pack  <module>  ./out  <module> <versionCode> \
-                    --version-name v<versionCode> --channel stable \
+                    --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -197,7 +198,7 @@ apparaat "current" wordt geboren en zijn eigen meegeleverde versie niet herdownl
 de signeringssleutel aan te raken:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 

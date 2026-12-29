@@ -77,9 +77,9 @@ Fetch je omezen síťovou politikou: feed může být omezen jen na Wi-Fi, jen n
 
 **APPLY.** Vstupuje se do něj jen z `FETCHED`. Pro každý soubor engine jedná podle třídy:
 
-- soubory `live` a `soft`: zálohuj aktuální soubor do `rollback/<version>/<path>`, zapiš nový obsah do sourozence `.vdlu-tmp`, `chmod` ho, ověř jeho hash, pak atomicky `rename` přes cíl. Soubor již na cílovém hashi se přeskočí.
+- soubory `live` a `soft`: zálohuj aktuální soubor do `rollback/<version>/<path>`, zapiš nový obsah do sourozence `.vdlu-tmp`, `chmod` ho, ověř jeho hash, pak atomicky `rename` přes cíl. Soubor již na cílovém hashi se přeskočí, nastaví se jen jeho režim, pokud ho verze změnila.
 - soubory `reboot` (`.so`, overlay `/system`, `sepolicy.rule`): materializuj do `staged/<path>.vdlu-new`. Živý inode se zde nikdy nedotýká. Viz [[Reboot Handling]].
-- mazání: zálohuj, pak odstraň. Mazání se aplikují až úplně na konci, při čistém `DONE`, nikdy zatímco restart stále čeká.
+- mazání: zálohuj, pak odstraň. Jen soubory a odkazy: adresář zůstává, může obsahovat soubory uživatele. Mazání se aplikují až úplně na konci, při čistém `DONE`, nikdy zatímco restart stále čeká.
 
 **COMMIT.** Engine znovu zahashuje každý živý a soft soubor, kterého se dotkl. Jen když všechny souhlasí, zapíše `current.json`, čímž učiní novou verzi základem diffu. Pokud byl připraven nějaký soubor třídy reboot, stav se stane `PENDING_REBOOT` místo `DONE`. Výměna a finální opětovné ověření se stanou později pod příkazem `boot`.
 
@@ -88,13 +88,16 @@ Fetch je omezen síťovou politikou: feed může být omezen jen na Wi-Fi, jen n
 Záruky, které činí bezpečným spouštět to bez dozoru:
 
 - **Nic se neoznačí `DONE` bez odpovídajícího opětovného zahashování.** `DONE` se dosáhne až poté, co byl každý aplikovaný soubor přečten zpět a jeho SHA-256 porovnán s manifestem. Připravený soubor reboot vynutí `PENDING_REBOOT`, nikdy falešné `DONE`.
-- **Nic se neztrácí.** Každý soubor se zálohuje do `rollback/<version>/` dříve, než se přepíše, a uchovávají se poslední tři verze. Pokud aplikace selže, živé soubory se vrátí ze zálohy. Modul nikdy nezůstane napůl aplikovaný, zatímco o tom lze. `apply_live` okamžitě přeruší, pokud krok zálohy selže, místo přepsání bez cesty zpět.
+- **Nic se neztrácí.** Každý soubor se zálohuje do `rollback/<version>/` dříve, než se přepíše, a uchovávají se poslední tři verze. Pokud aplikace selže, živé soubory se vrátí ze zálohy. Modul nikdy nezůstane napůl aplikovaný, aniž by o tom lhal. `apply_live` okamžitě přeruší, pokud krok zálohy selže, místo přepsání bez cesty zpět.
 - **Vše je atomické.** Nový obsah přistane přes `rename`/`mv` přes cíl, takže čtenář vidí vždy buď starý nebo nový soubor, nikdy oříznutý zápis.
 - **Obnovitelné po pádu nebo zabití.** Pád, ztráta sítě nebo restart v půlce zanechá platný žurnál a `resume` (nebo `boot`) pokračuje od zaznamenané fáze. Návrh předpokládá, že bude přerušeno.
 - **Co se stane před restartem, se respektuje.** Pokud se soubor po použití změní, protože jste ho upravili nebo modul přepsal vlastní `module.prop`, zůstane zachován a aktualizace se přesto dokončí. Ztracený nebo vynulovaný soubor se obnoví. Připnutý manifest má kopii `target.bak`, a pokud jsou poškozené obě, stejná verze se znovu stáhne z podepsaného feedu a dokončí, místo aby byla hlášena jako aktuální.
 - **Degraduje čistě.** Chybějící binární soubor, vypadlá síť nebo plný disk vyprodukuje jasnou chybu na stderr a `state:ERROR` v žurnálu, aniž by poškodil modul.
 - **Kotva důvěry je vyloučena (`ENGINE_VERSION` 5).** Engine ignoruje každou cestu `vdlu/` ve staženém plánu (své vlastní `update.sh`, `vdlu-verify`, binárky `verify/`, keyring a config), takže feed nikdy nemůže vyměnit ověřovač ani podepisovací klíč po síti. Kotva se mění jen úplným podepsaným re-flashem. Viz [[Security and Trust Model]].
 - **Update se odloží, dokud je modul zaneprázdněný.** S opt-in `apply_busy_file` nastaveným na absolutní cestu, které se hostitelský modul dotýká během svých vlastních operací (například běžící záloha), APPLY čeká, dokud ta cesta existuje, takže se soubory nikdy nevymění uprostřed operace. Bloby jsou již stažené, takže další spoušť aplikuje bez opětovného stahování.
+- **`.zip` čekající na restart se respektuje (`ENGINE_VERSION` 14).** Správce při dalším bootu dosadí nainstalovaný `.zip` na místo modulu, bez porovnání verzí. Pokud je shodný s živým modulem, odstraní se, jinak by aktualizaci vrátil zpět. Pokud není, běh končí v `DEFERRED` a aktualizace pokračuje po restartu.
+- **Návratem ke staršímu `.zip` se nic neztratí (`ENGINE_VERSION` 14).** Soubor, který má jen novější verze, se při další aktualizaci stáhne znovu.
+- **Lite instalace zůstává lite (`ENGINE_VERSION` 14).** `.zip`, který záměrně vynechává soubory, je uvádí ve `vdlu/omit`. Aktualizace přeskočí ty z nich, které na zařízení nejsou, a zachová nainstalovaný `updateJson`.
 - **Stropy velikosti.** Soubor je omezen na **128 MiB** a manifest na **2 MiB**, vynucené před čtením obou v `update.sh` i `vdlu-verify` (anti dekompresní bomba / anti-OOM).
 - **Modul, který je napřed před feedem, se nikdy nevrací zpět (`ENGINE_VERSION` 7).** Živě nainstalovaný `versionCode`, načtený z vlastního `module.prop` modulu, tvoří spodní hranici verze "from", takže zařízení ručně aktualizované za zastaralý feed je čteno jako *napřed*: downgrade stráž vrací neškodný výsledek, bez plánu a bez návratu. `boot` také sám opravuje stávající instalaci: uložený plán, jehož target je pod nainstalovanou verzí, nebo zastaralý journal s `target <= 0` (`ENGINE_VERSION` 6), je vyčištěn před jakýmkoli resume.
 

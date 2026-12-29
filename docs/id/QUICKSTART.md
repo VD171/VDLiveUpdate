@@ -70,7 +70,7 @@ Salin engine, shim verify dan verifier per-ABI ke dalam `<module>/vdlu/`:
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh      <module>/vdlu/update.sh
 cp engine/vdlu-verify    <module>/vdlu/vdlu-verify
-cp -r verify/<abi>       <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
 ```
 
 Kirim hanya ABI yang Anda dukung, `customize.sh` dapat memangkas `verify/` ke ABI perangkat
@@ -107,7 +107,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # feed publik: tanda tangan wajib, downgrade diblokir
+# feed publik: tanda tangan wajib, downgrade diblokir
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 # apply_busy_file=/data/adb/<modid>/.busy   # OPT-IN: defer APPLY while this path exists (e.g. a running backup)
@@ -127,7 +128,7 @@ ditukar masuk tanpa reboot tambahan:
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -169,7 +170,7 @@ Setiap release, pack pohon modul final dan tandatangani manifest. Simpan kunci p
 operator, tidak pernah di CI:
 
 ```sh
-producer/vdlu-pack  <module>  ./out  <module> <versionCode> --version-name v<versionCode> --channel stable \
+producer/vdlu-pack  <module>  ./out  <module> <versionCode> --channel stable \
                     [--prev ./prev/manifest.json]        # delete[] = path yang hilang sejak prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publikasikan ./out/{manifest.json,blobs/} ke <source>
@@ -183,11 +184,13 @@ re-fetch). Ia adalah **benih lokal yang dipercaya**: tanpa tanda tangan dan tanp
 dapat membangunnya tanpa pernah menyentuh kunci penandatanganan:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 Tidak fatal jika tidak ada (perangkat cukup mulai dari `0` pada pembaruan pertama).
+
+Jika Anda juga menerbitkan `.zip` lite atau per-ABI, tambahkan `vdlu/omit` ke dalamnya berisi path yang tidak disertakan, satu per baris, agar pembaruan lewat feed menjaganya tetap lite. Lihat [`INTERFACES.md`](INTERFACES.md) bagian 3.
 
 ## 8. Bersihkan saat pencopotan
 

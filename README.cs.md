@@ -67,7 +67,7 @@ Běžná aktualizace modulu posílá znovu celý `.zip`. U velkého modulu to zn
 
 ## Zaveďte jej do svého modulu
 
-Vendorujte `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` do `<module>/vdlu/`, vložte svůj **surový 32bajtový veřejný klíč** jako `vdlu/keyring/<id>.pub`, přidejte `config` (profil + zdroj), zapojte spouštěče (`post-fs-data.sh` před zygote pro automatickou aktualizaci při bootu, spouštěč při otevření WebUI) a do svého vydání přidejte `vdlu-pack` + `vdlu-sign`. Hotovou šablonu najdete v [`docs/QUICKSTART.md`](docs/QUICKSTART.md).
+Vendorujte `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` do `<module>/vdlu/`, vložte svůj **surový 32bajtový veřejný klíč** jako `vdlu/keyring/<id>.pub`, přidejte `config` (profil + zdroj), zapojte spouštěče (`post-fs-data.sh` před zygote pro automatickou aktualizaci při bootu, spouštěč při otevření WebUI) a do svého vydání přidejte `vdlu-pack` + `vdlu-sign`. Hotovou šablonu najdete v [`docs/QUICKSTART.md`](docs/cs/QUICKSTART.md).
 
 ## Bezpečnost
 
@@ -82,7 +82,7 @@ Jsou to skripty, není co kompilovat. Od začátku do konce (producent + engine 
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## AI agenti
 
-Engine se ovládá výhradně ze shellu (`sh engine/update.sh <check|run|resume|boot|status|cancel>` vypíše strojově čitelný stav), takže agent AI může zkontrolovat, použít a obnovit aktualizaci bez rozhraní. Kontrakt spojů mezi komponentami je v [`docs/INTERFACES.md`](docs/INTERFACES.md) a opravy od AI podléhají stejné úrovni kontroly jako kterékoli jiné.
+Engine se ovládá výhradně ze shellu (`sh engine/update.sh <check|run|resume|boot|status|cancel>` vypíše strojově čitelný stav), takže agent AI může zkontrolovat, použít a obnovit aktualizaci bez rozhraní. Kontrakt spojů mezi komponentami je v [`docs/INTERFACES.md`](docs/cs/INTERFACES.md) a opravy od AI podléhají stejné úrovni kontroly jako kterékoli jiné.
 
 ## Dokumentace
 
-- [`INTERFACES.md`](docs/INTERFACES.md): kontrakt švu mezi komponentami (zákon konvergence, ber ho jako neměnný).
-- [`ENGINE.md`](docs/ENGINE.md): engine na straně zařízení (`update.sh`): obnovitelná transakce DIFF -> FETCH -> APPLY -> COMMIT.
-- [`PRODUCER.md`](docs/PRODUCER.md): strana PC/vydání: sestavení a podepsání obsahově adresovaného feedu (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): zasouvací widget panelu Updates (ukazatel průběhu, zrušení, banner restartu).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): průvodce zavedením krok za krokem a úryvky zapojení.
+- [`INTERFACES.md`](docs/cs/INTERFACES.md): kontrakt švu mezi komponentami (zákon konvergence, ber ho jako neměnný).
+- [`ENGINE.md`](docs/cs/ENGINE.md): engine na straně zařízení (`update.sh`): obnovitelná transakce DIFF -> FETCH -> APPLY -> COMMIT.
+- [`PRODUCER.md`](docs/cs/PRODUCER.md): strana PC/vydání: sestavení a podepsání obsahově adresovaného feedu (`vdlu-pack`, `vdlu-sign`).
+- [`WEBUI.md`](docs/cs/WEBUI.md): zasouvací widget panelu Updates (ukazatel průběhu, zrušení, banner restartu).
+- [`docs/QUICKSTART.md`](docs/cs/QUICKSTART.md): průvodce zavedením krok za krokem a úryvky zapojení.
 
 ## Viz také
 

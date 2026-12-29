@@ -54,11 +54,11 @@ Durante lo sviluppo lo stesso script risiede in `engine/update.sh` in questo rep
 | `check` | DIFF in sola lettura contro il feed, non cambia nulla | `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, oppure `{"update":false,"ahead":true,"from":N,"to":M}` quando il dispositivo è avanti rispetto al feed (downgrade bloccato, benigno, rc 0) |
 | `run` | ciclo LIVE completo DIFF -> FETCH -> APPLY -> COMMIT, applica i file LIVE e prepara i REBOOT-hard, rispetta `cancel` | progresso in `journal.json` |
 | `resume` | riprende la transazione in sospeso dalla sua fase corrente, idempotente, non scambia mai il `.so` | `journal.json` aggiornato |
-| `boot` | modalità pre-zygote, `resume` più lo scambio del `.so` messo in scena, chiude `PENDING_REBOOT` in `DONE` | `journal.json` aggiornato |
+| `boot` | modalità pre-zygote, `resume` più lo scambio del `.so` preparato, chiude `PENDING_REBOOT` in `DONE` | `journal.json` aggiornato |
 | `status` | snapshot in sola lettura, non cambia nulla | `journal.json`, oppure `{"state":"idle"}` quando nessuna transazione è attiva |
 | `cancel` | richiede uno stop, un `run` in corso si ferma al prossimo punto sicuro | crea `$VDLU_DIR/cancel` |
 
-Un aggiornamento headless è `check` per vedere se c'è qualcosa in sospeso, `run` per applicare tutto ciò che può andare in vivo, poi `boot` al prossimo avvio per scambiare ogni `.so` messo in scena (o `resume` per ritentare un fetch rimandato). Ogni verbo è sicuro da richiamare, un crash o una caduta di rete a metà ciclo lascia un journal ripristinabile, mai un modulo applicato a metà.
+Un aggiornamento headless è `check` per vedere se c'è qualcosa in sospeso, `run` per applicare tutto ciò che può andare in vivo, poi `boot` al prossimo avvio per scambiare ogni `.so` preparato (o `resume` per ritentare un fetch rimandato). Ogni verbo è sicuro da richiamare, un crash o una caduta di rete a metà ciclo lascia un journal riprendibile, mai un modulo applicato a metà.
 
 ## JSON di stato
 
@@ -75,14 +75,14 @@ Un aggiornamento headless è `check` per vedere se c'è qualcosa in sospeso, `ru
 ```
 
 - `state` si muove in ordine fisso: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
-- `DONE` si raggiunge solo dopo che un re-hash di tutto combacia. Un file REBOOT-hard messo in scena produce `PENDING_REBOOT`, mai un `DONE` fasullo, esegui `boot` per completarlo.
-- `DEFERRED` significa che `net_policy` ha bloccato il download, uno stato benigno e ripristinabile e non un errore, il piano persiste e il prossimo `check`/`boot` continua.
+- `DONE` si raggiunge solo dopo che un re-hash di tutto combacia. Un file REBOOT-hard preparato produce `PENDING_REBOOT`, mai un `DONE` fasullo, esegui `boot` per completarlo.
+- `DEFERRED` significa che `net_policy` ha bloccato il download, uno stato benigno e riprendibile e non un errore, il piano persiste e il prossimo `check`/`boot` continua.
 - `ERROR` porta il motivo in `error`, i file LIVE applicati vengono ripristinati da `rollback/`, il modulo non resta mai applicato a metà.
-- `cancelled:true` con `error:null` è uno stop pulito, il journal resta ripristinabile.
+- `cancelled:true` con `error:null` è uno stop pulito, il journal resta riprendibile.
 
-## Il contratto di cucitura
+## Il contratto di giunzione
 
-Ogni componente (motore, produttore, WebUI) si conforma a [`INTERFACES.md`](INTERFACES.md), la legge di convergenza. I verbi della CLI, lo schema del `manifest.json`, le chiavi del `journal.json` e le chiavi di config definite lì sono **immutabili**, tratta quel file come l'unica fonte di verità e allineati ad esso prima di cambiarne uno. Per gli interni del motore (la transazione ripristinabile, le garanzie di rigore, l'esclusione del trust-anchor) vedi [`ENGINE.md`](ENGINE.md), per il lato feed (costruire e firmare il feed indirizzato per contenuto) vedi [`PRODUCER.md`](PRODUCER.md).
+Ogni componente (motore, produttore, WebUI) si conforma a [`INTERFACES.md`](INTERFACES.md), la legge di convergenza. I verbi della CLI, lo schema del `manifest.json`, le chiavi del `journal.json` e le chiavi di config definite lì sono **immutabili**, tratta quel file come l'unica fonte di verità e allineati ad esso prima di cambiarne uno. Per gli interni del motore (la transazione riprendibile, le garanzie di rigore, l'esclusione del trust-anchor) vedi [`ENGINE.md`](ENGINE.md), per il lato feed (costruire e firmare il feed indirizzato per contenuto) vedi [`PRODUCER.md`](PRODUCER.md).
 
 ## Regole per un agente
 

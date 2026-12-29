@@ -46,7 +46,7 @@
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 دو چیز در `<out_dir>` می‌نویسد:
@@ -87,7 +87,7 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 ### فهرست `delete[]`
 
-`--prev <manifest.json قبلی>` را پاس بدهید و `vdlu-pack` فهرست `delete[]` را محاسبه می‌کند: مسیرهایی که در نسخه قبلی وجود داشتند اما در این نسخه رفته‌اند، تا دستگاه آن‌ها را به‌جای رها‌کردن یتیم‌ها حذف کند. مسیرهای حذف‌شده هرگز به‌عنوان حذف تولید نمی‌شوند، حتی وقتی در مانیفست قبلی ظاهر شوند (برای معنای دقیق ببینید [[Feed Format]]).
+`--prev <manifest.json قبلی>` را پاس بدهید و `vdlu-pack` فهرست `delete[]` را محاسبه می‌کند: مسیرهایی که در نسخه قبلی وجود داشتند اما در این نسخه رفته‌اند، تا دستگاه آن‌ها را به‌جای رها‌کردن یتیم‌ها حذف کند. فایلی که دایرکتوری شده، دایرکتوری‌ای که فایل شده و فایلی که لینک شده پذیرفته نمی‌شوند، چون هیچ دستگاهی نمی‌تواند آن‌ها را اعمال کند. مسیرهای حذف‌شده هرگز به‌عنوان حذف تولید نمی‌شوند، حتی وقتی در مانیفست قبلی ظاهر شوند (برای معنای دقیق ببینید [[Feed Format]]).
 
 ---
 
@@ -103,7 +103,7 @@ vdlu-keygen <id> <out_dir>
 
 | فایل | چیست | کجا می‌رود |
 |---|---|---|
-| `<id>.pem` | کلید امضای **خصوصی** (mode `0600`) | روی ماشین انتشار شما می‌ماند. هرگز. |
+| `<id>.pem` | کلید امضای **خصوصی** (mode `0600`) | روی ماشین انتشار شما می‌ماند. هرگز جای دیگری نباشد. |
 | `<id>.pub` | کلید عمومی به‌صورت PEM | فقط ابزارهای سمت PC |
 | `<id>.pub.raw` | کلید عمومی به‌صورت **۳۲ بایت خام** | به‌عنوان ورودی keyring روی دستگاه ماژول عرضه می‌شود |
 
@@ -162,7 +162,7 @@ vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

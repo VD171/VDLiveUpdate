@@ -116,6 +116,8 @@ toast shows **a bar + `phase done/total · current · bytes`**. Terminals:
 - **`ERROR`** → red toast with the reason (`journal.error`/stderr). Never fakes success.
 - **Cancelled** → "Cancelled · N/M applied · resumable" + a **Resume** button.
 
+The panel also warns when the installed engine is older than the screen. The screen can arrive over the feed, but the engine and everything else under `vdlu/` come only in the `.zip`, so the user is asked to install the current `.zip` once.
+
 ## Running the demo
 
 Open `demo.html` in a browser (`xdg-open webui/demo.html`). The mocked `ksu.exec` simulates `update.sh` and

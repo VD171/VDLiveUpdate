@@ -46,7 +46,7 @@ Menyesuaikan diri dengan [`INTERFACES.md`](INTERFACES.md) §3/§6/§7.
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -57,7 +57,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 ```
 
 `vdlu-pack` bersifat content-addressed dan deduplicating: sebuah blob yang `<sha256>`-nya sudah ada tidak
-ditulis ulang, sehingga publikasi bersifat inkremental dan konten yang tidak berubah / dikembalikan tidak pernah di-push ulang.
+ditulis ulang kecuali rusak, sehingga publikasi bersifat inkremental dan konten yang tidak berubah / dikembalikan tidak pernah di-push ulang.
 
 ### Keputusan `enc` (vdlu-pack)
 
@@ -82,7 +82,12 @@ Diturunkan dari path (INTERFACES §3). Hanya default, sebuah aturan path tidak p
 
 Symlink **tidak diikuti** (tidak pernah membocorkan konten dari luar pohon, mis. sebuah link ke
 `/etc/shadow`) dan dilewati dengan peringatan, karena skema manifest tidak memiliki tipe symlink.
-File non-reguler (dir, fifo, device) dilewati. `built` menghormati `SOURCE_DATE_EPOCH` untuk
+File non-reguler (dir, fifo, device) dilewati. Bit tulis untuk grup atau pengguna lain dibuang dari `mode`, sehingga
+umask mesin build tidak sampai ke perangkat.
+Skrip (`#!`) atau program ELF selalu mendapat bit eksekusi, apa pun mode-nya di disk: setelah pembaruan tidak ada penginstal yang berjalan untuk memasangnya.
+
+`vdlu-pack` menolak apa yang tidak dapat diterapkan perangkat mana pun: file di atas 128 MiB (ia memperingatkan mulai 90%), dan, dengan `--prev`,
+file yang menjadi folder, folder yang menjadi file, atau file yang menjadi link. `built` menghormati `SOURCE_DATE_EPOCH` untuk
 manifest yang reproducible.
 
 ### Baseline (benih instalasi): tidak ditandatangani, tanpa kunci
@@ -158,7 +163,7 @@ menimpanya dengan `.pub` PEM sisi-PC.
 
 **Keyring multi-kunci WAJIB mem-pin kunci modul.** Engine membatasi `key_id` mana yang boleh menandatangani MODULE-UPDATE ke allowlist `key_id` config (INTERFACES §5/§6), diperiksa fail-closed sebelum pubkey dipilih. Keyring kunci tunggal aman-secara-default (satu kunci itu diterima). Tetapi sebuah modul yang keyring-nya JUGA membawa kunci kepercayaan lebih rendah (mis. kunci fingerprint-feed di samping kunci release) ditolak sampai `config`-nya mendeklarasikan kunci modul, mis. `key_id=vd-2026` (dipisah koma untuk rotasi, mis. `key_id=vd-2026,vd-2027`). Ini mencegah kunci kepercayaan lebih rendah yang bocor menandatangani pembaruan flashless root.
 
-`vdlu-pack` **mengecualikan keyring dan biner `verify/` dari feed** (akar kepercayaan bersifat hanya-flash, tidak pernah disajikan lewat kabel), bersama `baseline.json`, scaffolding installer (`META-INF/`, `customize.sh`), gerbang flash `.vd/`, `update.json`/`update-mmrl.json` yang diisi CI, dan pendamping `.sha256` per file. Hanya konten milik modul itu sendiri yang dapat diperbarui lewat feed, sehingga sebuah manifest tidak pernah dapat menulis ulang jangkar kepercayaan di perangkat.
+`vdlu-pack` **mengecualikan keyring dan biner `verify/` dari feed** (akar kepercayaan bersifat hanya-flash, tidak pernah disajikan lewat kabel), bersama `baseline.json`, scaffolding installer (`META-INF/`, `customize.sh`), `vdlu/omit`, gerbang flash `.vd/`, `update.json`/`update-mmrl.json` yang diisi CI, dan pendamping `.sha256` per file. Hanya konten milik modul itu sendiri yang dapat diperbarui lewat feed, sehingga sebuah manifest tidak pernah dapat menulis ulang jangkar kepercayaan di perangkat.
 
 <!-- doc-footer -->
 

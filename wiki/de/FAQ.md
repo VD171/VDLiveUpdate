@@ -66,8 +66,8 @@ Engine parst JSON mit einem gron-artigen Flattener, geschrieben in `awk`. Siehe 
 ## Ist openssl auf dem Gerät erforderlich?
 
 Nein. `openssl` wird nur auf der PC-/Release-Seite verwendet (`vdlu-keygen`, `vdlu-sign`).
-Auf dem Gerät nutzt die Signaturprüfung das schlanke eingebettete `ed25519-mini`-
-Binary, das einen ROHEN 32-Byte-öffentlichen-Schlüssel liest. Siehe [[Producer]] und
+Auf dem Gerät nutzt die Signaturprüfung das schlanke eingebettete
+`ed25519-mini`-Binary, das einen ROHEN 32-Byte-öffentlichen-Schlüssel liest. Siehe [[Producer]] und
 [[Security and Trust Model]].
 
 ## Wie rotiere ich den Signaturschlüssel?
@@ -114,8 +114,8 @@ KernelSU, APatch und Magisk gleichermaßen läuft. Es nutzt die WebUI-Brücke de
 
 ## Wie groß ist der geräteseitige Fußabdruck?
 
-Klein. Die Engine ist Skripte. Die einzigen Binaries sind der Per-ABI-`ed25519-mini`-
-Verifizierer (winzig) und, für eine `https`-Quelle, ein statisches `curl` (~1MB), das
+Klein. Die Engine ist Skripte. Die einzigen Binaries sind der
+Per-ABI-`ed25519-mini`-Verifizierer (winzig) und, für eine `https`-Quelle, ein statisches `curl` (~1.5MB), das
 einmal geladen und gecacht wird. Ein Modul, das bereits sein eigenes `curl` bündelt, nutzt es wieder
-und fügt überhaupt keinen Download hinzu. Der Tier-2-Blob-Cache hält verifizierten Inhalt plus
-die letzten 3 Rollback-Versionen. Siehe [[Engine]] und [[Architecture]].
+und fügt überhaupt keinen Download hinzu. Der Tier-2-Blob-Cache wird geleert, wenn ein Update
+fertig ist, und die Backups der letzten 3 Versionen bleiben. Siehe [[Engine]] und [[Architecture]].

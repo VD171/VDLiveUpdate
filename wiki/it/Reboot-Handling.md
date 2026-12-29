@@ -86,7 +86,7 @@ Quindi dopo un'esecuzione che ha toccato un `.so`, sei già sulla nuova versione
 
 ## Lo swap al boot
 
-I file in staging vengono applicati dal comando `boot`, che il modulo host collega a `post-fs-data.sh` così gira in modo sincrono e **pre-zygote**, prima che qualsiasi processo possa mappare il nuovo `.so`.
+I file in staging vengono applicati dal comando `boot`, che il modulo host collega a `post-fs-data.sh` così lo swap avviene **pre-zygote**, prima che qualsiasi processo possa mappare il nuovo `.so`: con file in staging l'hook lo attende, fino a 6 s, e senza nessuno gira in background.
 
 `boot` fa un `resume` (per finire qualsiasi fase interrotta) e poi lo swap. Per ogni file REBOOT-hard in staging:
 
@@ -121,7 +121,7 @@ A volte `boot` vuole controllare il feed ma il dispositivo non ha ancora rete. V
 - prima di ogni tentativo controlla se la rete è consentita con un lookup della route del kernel che non invia alcun pacchetto e non sveglia la radio;
 - non ritenta mai un fallimento deterministico come una firma errata o un downgrade bloccato, solo una genuina condizione di rete assente.
 
-Il check del manifest stesso resta gratuito su qualsiasi rete, così scopri sempre che un aggiornamento esiste. Solo il download attende che la network policy sia soddisfatta, rinviando in modo pulito invece di dare errore.
+Il check del manifest stesso non è limitato dalla network policy, così scopri sempre che un aggiornamento esiste. Solo il download attende che la network policy sia soddisfatta, rinviando in modo pulito invece di dare errore.
 
 ## Vedi anche
 

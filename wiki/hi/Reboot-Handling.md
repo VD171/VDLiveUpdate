@@ -86,7 +86,7 @@ run:
 
 ## boot पर swap
 
-staged files को `boot` command द्वारा लागू किया जाता है, जिसे host module `post-fs-data.sh` में wire करता है, ताकि यह synchronously और **pre-zygote** चले, इससे पहले कि कोई process नई `.so` को map कर सके।
+staged files को `boot` command द्वारा लागू किया जाता है, जिसे host module `post-fs-data.sh` में wire करता है, ताकि swap **pre-zygote** हो जाए, इससे पहले कि कोई process नई `.so` को map कर सके: files staged होने पर hook उसका इंतज़ार करता है, अधिकतम 6 सेकंड, और कोई न होने पर यह background में चलता है।
 
 `boot` एक `resume` करता है (किसी भी बाधित phase को खत्म करने के लिए) और फिर swap। हर staged REBOOT-hard file के लिए यह:
 
@@ -121,7 +121,7 @@ Staging एक reboot-free एहसास का सिर्फ आधा ह�
 - हर प्रयास से पहले यह एक kernel route lookup से जाँचता है कि network अनुमत है या नहीं, जो कोई packet नहीं भेजता और radio नहीं जगाता;
 - यह कभी एक deterministic failure जैसे एक खराब signature या एक blocked downgrade को retry नहीं करता, सिर्फ एक सच्ची network-absent स्थिति को।
 
-manifest check खुद किसी भी network पर मुफ्त रहता है, तो आप हमेशा जान जाते हैं कि एक update मौजूद है। सिर्फ download network policy के संतुष्ट होने का इंतज़ार करता है, error करने के बजाय साफ-सुथरे defer होते हुए।
+manifest check खुद network policy से सीमित नहीं है, तो आप हमेशा जान जाते हैं कि एक update मौजूद है। सिर्फ download network policy के संतुष्ट होने का इंतज़ार करता है, error करने के बजाय साफ-सुथरे defer होते हुए।
 
 ## यह भी देखें
 

@@ -67,7 +67,8 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 fälschliches `DONE`). `ERROR` bei jedem Fehler, ohne das Modul zu beschädigen (die angewandten LIVE-Dateien werden
 aus `rollback/<v>/` zurückgesetzt, nichts "halb angewandt, das darüber lügt"). Der gutartige Austritt der `fetch`-Phase ist **`DEFERRED`**:
 der Download wurde von `net_policy` verschoben (Netzwerk nicht erlaubt), plan/target bleiben erhalten und es nimmt beim nächsten
-Check/Boot wieder auf (die WebUI zeigt einen blauen Info-Toast "waiting for X network", keinen Fehler).
+Check/Boot wieder auf (die WebUI zeigt einen blauen Info-Toast "waiting for X network", keinen Fehler). Auch ein `.zip` des Moduls, das auf den
+Neustart wartet, oder ein beschäftigtes Modul endet in `DEFERRED`.
 
 ## Strenge-Garantien
 
@@ -82,7 +83,9 @@ Check/Boot wieder auf (die WebUI zeigt einen blauen Info-Toast "waiting for X ne
   und einen leeren Store von einem unlesbaren unterscheidet (der Boot-SELinux-Kontext-Fall).
 - **APPLY** (nur aus `FETCHED`): `live`/`soft` -> Backup nach `rollback/<v>/` -> `.vdlu-tmp` -> `chmod` -> verify ->
   atomares `rename`. `reboot` -> materialisiert in `staged/<path>.vdlu-new` (berührt den Live-Inode NICHT).
-  `delete[]` -> Backup -> entfernen. Idempotent (eine Datei, die bereits beim Ziel-Hash ist, wird übersprungen).
+  `delete[]` -> Backup -> entfernen (Dateien und Links, nie ein Verzeichnis). Idempotent (eine Datei, die bereits beim Ziel-Hash
+  ist, wird übersprungen, nur ihr Modus wird gesetzt, wenn die Version ihn geändert hat). Ein Fehler setzt das bereits
+  Angewandte zurück, jede Datei per Kopie und rename.
 - **COMMIT:** erneutes Hashen jedes `live`/`soft`, erst dann schreibt es `current.json`. Mit gestageten Dateien =>
   `PENDING_REBOOT`. `boot` macht `mv -f staged/....vdlu-new $MODULE_DIR/<path>` (pre-zygote) + re-verifiziert +
   `DONE`.
@@ -91,13 +94,16 @@ Check/Boot wieder auf (die WebUI zeigt einen blauen Info-Toast "waiting for X ne
 - **mkdir-lock `$VDLU_DIR/lock.d`** serialisiert (flock ist auf toybox nicht praktikabel, stale-recovery per PID). Der
   GEDULDIGE Boot-Retry hält das Lock nicht während des Wartens (`acquire_lock_try`+release zwischen den Versuchen) noch einen
   Wakelock, was batterieschonend ist. Ein Crash/Netzwerk/Reboot mittendrin -> `resume`/`boot` macht weiter.
-- `boot` läuft **synchron** in post-fs-data (pre-zygote, nötig, damit der `.so`-Swap erfolgt, bevor irgendein Prozess die Datei mappt). Der geduldige Boot-Retry greift nur bei einer Quelle, die keine Datei ist (http), UND `boot_retry_minutes>0`. Nur in dieser Konfiguration kann der Boot überhaupt ins Stocken geraten.
+- `boot` wird von post-fs-data gestartet, pre-zygote. Sind Dateien gestaget, wartet der Hook darauf, bis zu 6 s, damit der `.so`-Swap erfolgt, bevor irgendein Prozess die Datei mappt. Ist nichts gestaget, läuft es im Hintergrund. Der geduldige Boot-Retry greift nur bei einer Quelle, die keine Datei ist (http), UND `boot_retry_minutes>0`, und läuft im Hintergrund.
 - **profile=hardened** => `vdlu-verify` obligatorisch auf dem Manifest VOR der Verwendung, Fehler = Abbruch, Downgrade blockiert
   (monotone Version). **trusted** => verify ist best-effort, aber der Hash jedes Blobs wird IMMER geprüft.
   Downgrade ist auch hier blockiert: Für den Weg zurück das ältere `.zip` installieren.
 - **Allowlist für Module-Update-Schlüssel (beide profiles):** `verify_manifest` lehnt, fail-closed, jedes Manifest ab, dessen `key_id` nicht in der konfigurierten `key_id`-Allowlist steht (siehe INTERFACES §5/§6), BEVOR die Pubkey ausgewählt wird, sodass ein Schlüssel geringeren Vertrauens, der bloß im Keyring liegt (z. B. ein Fingerprint-Feed-Schlüssel), niemals ein flashless Root-Update signieren kann. Standardsicher, wenn nicht gesetzt: Keyring mit einem Schlüssel = nur dieser eine Schlüssel, Keyring mit mehreren Schlüsseln = abgelehnt, bis `key_id` gepinnt ist.
 - **Trust-Anchor-Ausschluss (VDLU#2):** die Engine IGNORIERT jeden `vdlu/`-Pfad in einem geholten Plan (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Sie werden niemals geholt, angewandt oder gelöscht, selbst wenn ein signierter Feed sie trägt. Ein Feed kann den geräteseitigen Verifier oder Signierschlüssel niemals tauschen, der Trust-Anchor ändert sich nur durch ein vollständiges signiertes Re-Flash, sodass ein einzelner geleakter Signierschlüssel Root nicht über die Leitung persistieren kann.
 - **Busy-Defer (opt-in `apply_busy_file`):** mit gesetztem `apply_busy_file` (ein absoluter Pfad, den das Host-Modul während seiner eigenen Operationen berührt, z. B. ein laufendes Backup) wird APPLY verschoben, solange dieser Pfad existiert, und ein Update tauscht niemals Moduldateien mitten in einer Operation. Die Blobs sind bereits geholt, sodass der nächste Trigger ohne erneuten Download anwendet.
+- **Ein `.zip`, das auf den Neustart wartet:** Der Manager legt ein installiertes `.zip` in `modules_update/<id>` ab und setzt es beim nächsten Boot an die Stelle des Moduls, ohne Versionen zu vergleichen. `run` sieht zuerst dort nach. Identisch mit dem Live-Modul (der Installer hat es sofort aktiviert) => es wird entfernt, sonst würde es das Update rückgängig machen. Unterschiedlich => `DEFERRED`, und das Update geht nach dem Neustart weiter.
+- **Zurück zu einem älteren `.zip`:** Eine Datei, die fehlt, seit `current.json` unverändert ist und nicht in `vdlu/baseline.json` steht, kam über den Feed und ging beim Flash verloren, also wird sie erneut geholt. Eine Datei, die die Baseline aufführt, wurde vom Installer entfernt und bleibt draußen.
+- **Schlanke Installationen (Lite):** `vdlu/omit` führt auf, was dieses `.zip` weglässt, siehe INTERFACES §3.
 - **Größen-Obergrenzen:** 128 MiB pro Datei (`MAX_FILE_BYTES`) und 2 MiB pro Manifest (`MAX_MANIFEST_BYTES`), durchgesetzt vor dem Lesen sowohl in `update.sh` als auch in `vdlu-verify` (Anti-Dekompressionsbombe / Anti-OOM).
 - Degradiert anständig: fehlendes Binary / Netzwerk down / Platte voll -> ein klarer Fehler auf stderr + `state:ERROR` im
   Journal, ohne das Modul zu beschädigen.
@@ -119,10 +125,11 @@ JSON. Das `sh` konsumiert es mit `grep`/`cut`, der Plan pro Datei wird in einem 
 | `target.json` | gepinntes Manifest der im Flug befindlichen Transaktion (Präsenz = aktive Transaktion), wird bei `DONE` zu `current.json` |
 | `plan.tsv` / `plan.del` | Plan + Fortschritt pro Datei (st) / zu löschende Pfade |
 | `journal.json` | Fortschritt für die WebUI (bei jedem Übergang neu erzeugt) |
-| `blobs/<sha256>` | Cache verifizierten Originalinhalts |
+| `blobs/<sha256>` | Cache verifizierten Originalinhalts, wird geleert, wenn die Transaktion `DONE` ist |
 | `rollback/<version>/<path>` | Backup überschriebener Dateien (undo, behält die letzten 3) |
 | `staged/<path>.vdlu-new` | REBOOT-hard, das auf den Swap beim Boot wartet |
 | `lock.d/` | mkdir-lock (flock auf toybox nicht praktikabel, stale-recovery per PID) |
+| `prop.kept` | für welche veröffentlichte `module.prop` die installierte steht, wenn `vdlu/omit` deren `updateJson` beibehält |
 | `tools/<abi>/curl` | geholtes statisches curl (schlankes Bootstrap), persistiert über Updates hinweg |
 | `cancel` | Cancel-Anfrage |
 

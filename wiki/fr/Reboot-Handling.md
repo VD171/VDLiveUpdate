@@ -43,7 +43,7 @@ Aussi VDLU inverse l'hypothèse habituelle. Le défaut est en direct. Un fichier
 
 **LIVE** est le cas courant : assets de la web UI, binaires, scripts lus à la demande, fichiers de config, `module.prop`, et tout ce qui n'est pas apparié par les règles ci-dessous. Un fichier live est sauvegardé puis renommé de manière atomique par-dessus la cible pendant que le système fonctionne. Pas de redémarrage, et le changement est en vigueur à l'instant où le rename atterrit.
 
-**SOFT** correspond aux scripts de cycle de vie propres au module : `service.sh`, `post-fs-data.sh` et `boot-completed.sh`. Ceux-là sont appliqués en direct exactement comme les fichiers LIVE, de sorte que la nouvelle copie est déjà sur le disque. La raison pour laquelle ils ont leur propre classe est que le système en cours d'exécution a déjà exécuté l'ancienne copie lors de ce démarrage. La nouvelle s'exécute simplement au prochain démarrage, sans échelonnement et sans bannière. Il n'y a rien à différer, juste une passation naturelle.
+**SOFT** correspond aux scripts de cycle de vie propres au module : `service.sh`, `post-fs-data.sh` et `boot-completed.sh`. Ceux-là sont appliqués en direct exactement comme les fichiers LIVE, de sorte que la nouvelle copie est déjà sur le disque. La raison pour laquelle ils ont leur propre classe est que le système en cours d'exécution a déjà exécuté l'ancienne copie lors de ce démarrage. La nouvelle s'exécute simplement au prochain démarrage, sans préparation et sans bannière. Il n'y a rien à différer, juste une passation naturelle.
 
 **REBOOT-hard** est le petit ensemble qui ne peut pas changer sous un système en cours d'exécution :
 
@@ -51,17 +51,17 @@ Aussi VDLU inverse l'hypothèse habituelle. Le défaut est en direct. Un fichier
 - fichiers d'overlay `/system`, parce que l'overlay est monté au démarrage ;
 - fichiers `sepolicy.rule`, parce que la politique SELinux est chargée tôt.
 
-Un fichier REBOOT-hard n'est jamais écrit par-dessus son inode en direct pendant que le système est en marche. Écraser un `.so` que zygote a déjà mappé est la façon d'obtenir des plantages et un état incohérent. À la place, le nouveau contenu est **échelonné** à côté du répertoire d'état et échangé au prochain démarrage, avant que quoi que ce soit ne puisse le mapper.
+Un fichier REBOOT-hard n'est jamais écrit par-dessus son inode en direct pendant que le système est en marche. Écraser un `.so` que zygote a déjà mappé est la façon d'obtenir des plantages et un état incohérent. À la place, le nouveau contenu est **préparé** à côté du répertoire d'état et échangé au prochain démarrage, avant que quoi que ce soit ne puisse le mapper.
 
-## Du chemin à la classe, d'un coup d'oeil
+## Du chemin à la classe, d'un coup d'œil
 
 Le moteur dérive la classe du chemin ainsi :
 
 | Motif de chemin | Classe | Appliqué |
 |---|---|---|
-| `zygisk/**`, `**/zygisk/**` (les fichiers `.so`) | REBOOT-hard | échelonné, échangé pré-zygote au démarrage |
-| `system/**` (overlay) | REBOOT-hard | échelonné, échangé au démarrage |
-| `*.rule` (sepolicy) | REBOOT-hard | échelonné, échangé au démarrage |
+| `zygisk/**`, `**/zygisk/**` (les fichiers `.so`) | REBOOT-hard | préparé, échangé pré-zygote au démarrage |
+| `system/**` (overlay) | REBOOT-hard | préparé, échangé au démarrage |
+| `*.rule` (sepolicy) | REBOOT-hard | préparé, échangé au démarrage |
 | `service.sh`, `post-fs-data.sh`, `boot-completed.sh` | SOFT | écrit en direct, s'exécute au prochain démarrage |
 | `webroot/**`, `bin/**`, `lib/**`, configs, `module.prop`, tout le reste | LIVE | écrit en direct, effectif immédiatement |
 
@@ -82,33 +82,33 @@ run:
        +-- something staged --> PENDING_REBOOT  (reboot banner in the WebUI)
 ```
 
-Ainsi après une exécution qui a touché un `.so`, vous êtes déjà sur la nouvelle version pour chaque fichier en direct, et seules les pièces échelonnées attendent. Le journal rapporte `reboot_pending`, et la WebUI affiche une bannière persistante invitant à un redémarrage pour activer les fichiers échelonnés. Il n'y a pas de "done" factice : une exécution avec des fichiers échelonnés se termine en `PENDING_REBOOT`, pas en `DONE`.
+Ainsi après une exécution qui a touché un `.so`, vous êtes déjà sur la nouvelle version pour chaque fichier en direct, et seules les pièces préparées attendent. Le journal rapporte `reboot_pending`, et la WebUI affiche une bannière persistante invitant à un redémarrage pour activer les fichiers préparés. Il n'y a pas de "done" factice : une exécution avec des fichiers préparés se termine en `PENDING_REBOOT`, pas en `DONE`.
 
 ## L'échange au démarrage
 
-Les fichiers échelonnés sont appliqués par la commande `boot`, que le module hôte branche dans `post-fs-data.sh` afin qu'elle s'exécute de manière synchrone et **pré-zygote**, avant qu'aucun processus ne puisse mapper le nouveau `.so`.
+Les fichiers préparés sont appliqués par la commande `boot`, que le module hôte branche dans `post-fs-data.sh` afin que l'échange ait lieu **pré-zygote**, avant qu'aucun processus ne puisse mapper le nouveau `.so` : avec des fichiers préparés le hook l'attend, jusqu'à 6 s, et sans aucun elle tourne en arrière-plan.
 
-`boot` effectue un `resume` (pour terminer toute phase interrompue) puis l'échange. Pour chaque fichier REBOOT-hard échelonné il :
+`boot` effectue un `resume` (pour terminer toute phase interrompue) puis l'échange. Pour chaque fichier REBOOT-hard préparé il :
 
-1. confirme que le chemin échelonné reste à l'intérieur du répertoire du module (une vérification de confinement) ;
+1. confirme que le chemin préparé reste à l'intérieur du répertoire du module (une vérification de confinement) ;
 2. re-hache `staged/<path>.vdlu-new` contre le hachage du manifeste ;
 3. sauvegarde le fichier en direct courant ;
-4. fait un `mv -f` du fichier échelonné par-dessus celui en direct et lui fait un `chmod` ;
+4. fait un `mv -f` du fichier préparé par-dessus celui en direct et lui fait un `chmod` ;
 5. re-hache le fichier maintenant en place, pour confirmer que l'échange a atterri correctement ;
 6. le marque comme appliqué.
 
-Ce n'est qu'une fois que chaque fichier échelonné a été échangé et re-vérifié que la transaction se ferme de `PENDING_REBOOT` vers `DONE`. Si une étape échoue, le journal enregistre l'erreur et le module garde ses fichiers précédents. Rien n'est laissé échangé à moitié.
+Ce n'est qu'une fois que chaque fichier préparé a été échangé et re-vérifié que la transaction se ferme de `PENDING_REBOOT` vers `DONE`. Si une étape échoue, le journal enregistre l'erreur et le module garde ses fichiers précédents. Rien n'est laissé échangé à moitié.
 
-Parce que l'échange est une séquence de re-hachages et de renames atomiques, exécuter `boot` est sûr même s'il a été interrompu la fois précédente. Il reprend simplement les fichiers échelonnés.
+Parce que l'échange est une séquence de re-hachages et de renames atomiques, exécuter `boot` est sûr même s'il a été interrompu la fois précédente. Il reprend simplement les fichiers préparés.
 
 ## auto_on_reboot
 
-L'échelonnement n'est que la moitié d'une sensation sans redémarrage. L'autre moitié est que l'utilisateur ne devrait jamais avoir à se souvenir d'exécuter l'échange. Avec `auto_on_reboot=1` dans la config, le `post-fs-data.sh` du module hôte appelle `update.sh boot` à chaque démarrage. Cela signifie :
+La préparation n'est que la moitié d'une sensation sans redémarrage. L'autre moitié est que l'utilisateur ne devrait jamais avoir à se souvenir d'exécuter l'échange. Avec `auto_on_reboot=1` dans la config, le `post-fs-data.sh` du module hôte appelle `update.sh boot` à chaque démarrage. Cela signifie :
 
-- si une transaction est en attente de redémarrage, les fichiers échelonnés sont échangés automatiquement avant que zygote ne démarre, et l'utilisateur se retrouve simplement pleinement sur la nouvelle version ;
+- si une transaction est en attente de redémarrage, les fichiers préparés sont échangés automatiquement avant que zygote ne démarre, et l'utilisateur se retrouve simplement pleinement sur la nouvelle version ;
 - s'il n'y a rien en attente, `boot` peut exécuter un cycle neuf et appliquer tout, y compris un `.so`, lors de ce seul démarrage, puisqu'il tourne déjà en pré-zygote.
 
-En d'autres termes, un `.so` échelonné ne coûte à l'utilisateur rien de plus qu'un redémarrage qu'il allait faire de toute façon. Il n'a rien à toucher la seconde fois.
+En d'autres termes, un `.so` préparé ne coûte à l'utilisateur rien de plus qu'un redémarrage qu'il allait faire de toute façon. Il n'a rien à toucher la seconde fois.
 
 Avec `auto_on_reboot=0`, le module ne cherche pas de mises à jour au démarrage, mais un échange déjà préparé est tout de même terminé : l'utilisateur a demandé cette mise à jour, et sinon les fichiers attendraient indéfiniment.
 
@@ -121,7 +121,7 @@ Parfois `boot` veut vérifier le feed mais l'appareil n'a pas encore de réseau.
 - avant chaque tentative il vérifie si le réseau est autorisé avec une recherche de route noyau qui n'envoie aucun paquet et ne réveille pas la radio ;
 - il ne réessaie jamais un échec déterministe comme une mauvaise signature ou un downgrade bloqué, seulement une condition génuine d'absence de réseau.
 
-La vérification du manifeste elle-même reste gratuite sur n'importe quel réseau, de sorte que vous apprenez toujours qu'une mise à jour existe. Seul le téléchargement attend que la politique réseau soit satisfaite, en se différant proprement plutôt qu'en erreur.
+La vérification du manifeste elle-même n'est pas limitée par la politique réseau, de sorte que vous apprenez toujours qu'une mise à jour existe. Seul le téléchargement attend que la politique réseau soit satisfaite, en se différant proprement plutôt qu'en erreur.
 
 ## Voir aussi
 

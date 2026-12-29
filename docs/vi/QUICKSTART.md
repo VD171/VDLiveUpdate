@@ -69,7 +69,7 @@ Sao chép engine, verify shim và verifier theo từng ABI vào `<module>/vdlu/`
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh      <module>/vdlu/update.sh
 cp engine/vdlu-verify    <module>/vdlu/vdlu-verify
-cp -r verify/<abi>       <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
 ```
 
 Chỉ ship các ABI bạn hỗ trợ, `customize.sh` có thể cắt tỉa `verify/` xuống còn ABI của thiết bị lúc cài đặt.
@@ -103,7 +103,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 # apply_busy_file=/data/adb/<modid>/.busy   # OPT-IN: defer APPLY while this path exists (e.g. a running backup)
@@ -122,7 +123,7 @@ Chỉ dùng `profile=trusted` cho một nguồn `file://`/SSH riêng tư (verify
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -163,7 +164,7 @@ Mỗi release, đóng gói cây module cuối cùng và ký manifest. Giữ khó
 giờ trong CI:
 
 ```sh
-producer/vdlu-pack  <module>  ./out  <module> <versionCode> --version-name v<versionCode> --channel stable \
+producer/vdlu-pack  <module>  ./out  <module> <versionCode> --channel stable \
                     [--prev ./prev/manifest.json]        # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -176,11 +177,13 @@ một lần cài mới để thiết bị sinh ra "đã cập nhật" (không t�
 ký và không khóa, nên CI có thể dựng nó mà không bao giờ chạm vào khóa ký:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 Nó không nghiêm trọng nếu vắng mặt (thiết bị chỉ bắt đầu từ `0` ở lần cập nhật đầu tiên).
+
+Nếu bạn cũng phát hành một `.zip` lite hoặc theo từng ABI, hãy thêm vào đó `vdlu/omit` với các đường dẫn mà nó bỏ ra, mỗi dòng một đường dẫn, để bản cập nhật qua feed giữ nó ở dạng lite. Xem [`INTERFACES.md`](INTERFACES.md) mục 3.
 
 ## 8. Dọn dẹp khi gỡ cài đặt
 

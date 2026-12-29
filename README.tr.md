@@ -67,7 +67,7 @@ Normal bir modül güncellemesi tüm `.zip`'i yeniden gönderir. Büyük bir mod
 
 ## Kendi modülünde benimse
 
-`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini`'yi `<module>/vdlu/` içine vendor et, **ham 32 baytlık açık anahtarını** `vdlu/keyring/<id>.pub` olarak göm, bir `config` (profil + kaynak) ekle, tetikleyicileri bağla (açılışta otomatik güncelleme için pre-zygote `post-fs-data.sh`, WebUI açılışında bir tetikleyici) ve release'ine `vdlu-pack` + `vdlu-sign` ekle. İşlenmiş bir şablon için [`docs/QUICKSTART.md`](docs/QUICKSTART.md)'a bak.
+`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini`'yi `<module>/vdlu/` içine vendor et, **ham 32 baytlık açık anahtarını** `vdlu/keyring/<id>.pub` olarak göm, bir `config` (profil + kaynak) ekle, tetikleyicileri bağla (açılışta otomatik güncelleme için pre-zygote `post-fs-data.sh`, WebUI açılışında bir tetikleyici) ve release'ine `vdlu-pack` + `vdlu-sign` ekle. İşlenmiş bir şablon için [`docs/QUICKSTART.md`](docs/tr/QUICKSTART.md)'a bak.
 
 ## Güvenlik
 
@@ -82,7 +82,7 @@ Bunlar betik, derlenecek bir şey yok. Uçtan uca (üretici + motor birlikte):
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## Yapay zekâ ajanları
 
-Motor tamamen kabuk üzerinden sürülür (`sh engine/update.sh <check|run|resume|boot|status|cancel>` makine tarafından okunabilir bir durum yazdırır), böylece bir yapay zeka ajanı bir güncellemeyi arayüz olmadan denetleyebilir, uygulayabilir ve sürdürebilir. Bileşenler arasındaki ek sözleşmesi [`docs/INTERFACES.md`](docs/INTERFACES.md) içinde yer alır ve yapay zekadan gelen yamalar diğerleriyle aynı inceleme ölçütüne tabidir.
+Motor tamamen kabuk üzerinden sürülür (`sh engine/update.sh <check|run|resume|boot|status|cancel>` makine tarafından okunabilir bir durum yazdırır), böylece bir yapay zekâ ajanı bir güncellemeyi arayüz olmadan denetleyebilir, uygulayabilir ve sürdürebilir. Bileşenler arasındaki ek sözleşmesi [`docs/INTERFACES.md`](docs/tr/INTERFACES.md) içinde yer alır ve yapay zekadan gelen yamalar diğerleriyle aynı inceleme ölçütüne tabidir.
 
 ## Belgeler
 
-- [`INTERFACES.md`](docs/INTERFACES.md): bileşenler arasındaki ek yeri (seam) sözleşmesi (yakınsama yasası, değişmez olarak ele al).
-- [`ENGINE.md`](docs/ENGINE.md): cihaz tarafı motor (`update.sh`): sürdürülebilir DIFF -> FETCH -> APPLY -> COMMIT işlemi.
-- [`PRODUCER.md`](docs/PRODUCER.md): PC/sürüm tarafı: içerik adresli beslemeyi oluşturma ve imzalama (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): hazır Güncellemeler paneli widget'ı (ilerleme toast'ı, iptal, yeniden başlatma afişi).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): adım adım bir benimseme kılavuzu ve bağlama parçacıkları.
+- [`INTERFACES.md`](docs/tr/INTERFACES.md): bileşenler arasındaki ek yeri (seam) sözleşmesi (yakınsama yasası, değişmez olarak ele al).
+- [`ENGINE.md`](docs/tr/ENGINE.md): cihaz tarafı motor (`update.sh`): sürdürülebilir DIFF -> FETCH -> APPLY -> COMMIT işlemi.
+- [`PRODUCER.md`](docs/tr/PRODUCER.md): PC/sürüm tarafı: içerik adresli beslemeyi oluşturma ve imzalama (`vdlu-pack`, `vdlu-sign`).
+- [`WEBUI.md`](docs/tr/WEBUI.md): hazır Güncellemeler paneli widget'ı (ilerleme toast'ı, iptal, yeniden başlatma afişi).
+- [`docs/QUICKSTART.md`](docs/tr/QUICKSTART.md): adım adım bir benimseme kılavuzu ve bağlama parçacıkları.
 
 ## Ayrıca bakınız
 

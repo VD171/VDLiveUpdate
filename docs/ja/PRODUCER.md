@@ -46,7 +46,7 @@
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -56,7 +56,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 #    The slim device keyring holds ./keys/release-2026.pub.raw as keyring/release-2026.pub (RAW 32B).
 ```
 
-`vdlu-pack` はコンテンツアドレス型で重複排除する: `<sha256>` が既に存在する blob は書き直されないため、
+`vdlu-pack` はコンテンツアドレス型で重複排除する: `<sha256>` が既に存在する blob は、破損していない限り書き直されないため、
 公開は増分的で、変更のない / 復帰した内容は決して再プッシュされない。
 
 ### `enc` の決定 (vdlu-pack)
@@ -82,7 +82,12 @@ toybox `gunzip` (常に存在する) で展開するため、zstd は同梱さ�
 
 シンボリックリンクは**たどらない** (ツリー外の内容、例えば `/etc/shadow` へのリンクを決してリークしない) し、
 警告付きでスキップされる。manifest スキーマに symlink 型がないためである。通常ファイルでないもの (ディレクトリ、fifo、
-デバイス) はスキップされる。`built` は再現可能な manifest のために `SOURCE_DATE_EPOCH` を尊重する。
+デバイス) はスキップされる。グループやその他に対する書き込みビットは `mode` から取り除かれるため、ビルドマシンの
+umask がデバイスに及ぶことはない。
+スクリプト (`#!`) と ELF プログラムには、ディスク上のモードに関係なく常に実行ビットが付く。更新の後にそれを設定するインストーラーは動かないためである。
+
+`vdlu-pack` は、どのデバイスも適用できないものを拒否する: 128 MiB を超えるファイル (90% から警告する)、および `--prev` 使用時に、
+フォルダになったファイル、ファイルになったフォルダ、リンクになったファイル。`built` は再現可能な manifest のために `SOURCE_DATE_EPOCH` を尊重する。
 
 ### ベースライン (インストール seed): 署名なし、鍵なし
 
@@ -156,7 +161,7 @@ keyring は `<key_id>.pub` ファイルのディレクトリで、それぞれ *
 
 **複数鍵の keyring はモジュール鍵を固定しなければならない。** エンジンは、MODULE-UPDATE に署名できる `key_id` を config の `key_id` allowlist (INTERFACES §5/§6) に制限し、pubkey が選択される前に fail-closed でチェックする。単一鍵の keyring はデフォルトで安全 (その 1 つの鍵が受理される)。しかし keyring が信頼の低い鍵も保持するモジュール (例: release 鍵と並んで fingerprint-feed の鍵がある場合) は、その `config` がモジュール鍵を宣言するまで拒否される。例: `key_id=vd-2026` (ローテーション用にカンマ区切り、例: `key_id=vd-2026,vd-2027`)。これにより、漏洩した信頼の低い鍵が flashless root 更新に署名するのを防ぐ。
 
-`vdlu-pack` は**keyring と `verify/` バイナリをフィードから除外する** (信頼ルートはフラッシュ専用で、決してワイヤ越しに配信されない)。`baseline.json`、インストーラの足場 (`META-INF/`、`customize.sh`)、`.vd/` フラッシュゲート、CI が埋める `update.json`/`update-mmrl.json`、そしてファイルごとの `.sha256` 伴走ファイルも同様である。フィードで更新できるのはモジュール自身のコンテンツだけなので、manifest がデバイス上の信頼アンカーを書き換えることは決してできない。
+`vdlu-pack` は**keyring と `verify/` バイナリをフィードから除外する** (信頼ルートはフラッシュ専用で、決してネットワーク経由で配信されない)。`baseline.json`、インストーラの足場 (`META-INF/`、`customize.sh`)、`vdlu/omit`、`.vd/` フラッシュゲート、CI が埋める `update.json`/`update-mmrl.json`、そしてファイルごとの `.sha256` 伴走ファイルも同様である。フィードで更新できるのはモジュール自身のコンテンツだけなので、manifest がデバイス上の信頼アンカーを書き換えることは決してできない。
 
 <!-- doc-footer -->
 

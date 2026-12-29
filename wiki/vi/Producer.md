@@ -46,7 +46,7 @@ Luồng phát hành gồm ba bước, làm một lần cho mỗi bản phát hà
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 Nó ghi hai thứ vào `<out_dir>`:
@@ -87,7 +87,7 @@ Một vài điều mà `vdlu-pack` cố ý **không** làm:
 
 ### Danh sách `delete[]`
 
-Truyền `--prev <previous manifest.json>` và `vdlu-pack` tính `delete[]`: các đường dẫn tồn tại trong bản phát hành trước nhưng đã biến mất trong bản này, nên thiết bị gỡ bỏ chúng thay vì để lại các tệp mồ côi phía sau. Các đường dẫn bị loại trừ không bao giờ được phát ra như các lần xóa, ngay cả khi chúng xuất hiện trong manifest trước (xem [[Feed Format]] để biết ngữ nghĩa chính xác).
+Truyền `--prev <previous manifest.json>` và `vdlu-pack` tính `delete[]`: các đường dẫn tồn tại trong bản phát hành trước nhưng đã biến mất trong bản này, nên thiết bị gỡ bỏ chúng thay vì để lại các tệp mồ côi phía sau. Một tệp đã thành thư mục, một thư mục đã thành tệp và một tệp đã thành liên kết bị từ chối, vì không thiết bị nào có thể áp dụng chúng. Các đường dẫn bị loại trừ không bao giờ được phát ra như các lần xóa, ngay cả khi chúng xuất hiện trong manifest trước (xem [[Feed Format]] để biết ngữ nghĩa chính xác).
 
 ---
 
@@ -103,7 +103,7 @@ Nó ghi ba tệp:
 
 | Tệp | Nó là gì | Nó đi về đâu |
 |---|---|---|
-| `<id>.pem` | Khóa ký **riêng** (mode `0600`) | Ở lại trên máy phát hành của bạn. Không bao giờ. |
+| `<id>.pem` | Khóa ký **riêng** (mode `0600`) | Ở lại trên máy phát hành của bạn. Không bao giờ ở nơi khác. |
 | `<id>.pub` | Khóa công khai dạng PEM | Chỉ công cụ phía PC |
 | `<id>.pub.raw` | Khóa công khai dạng **thô 32 byte** | Được ship làm mục keyring trên thiết bị của module |
 
@@ -162,7 +162,7 @@ Một bản phát hành điển hình, từ đầu đến cuối:
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

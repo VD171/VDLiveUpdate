@@ -72,7 +72,7 @@ Kopiere die Engine, das Verify-Shim und das Per-ABI-Verifizierer-Binary in
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh   <module>/vdlu/update.sh
 cp engine/vdlu-verify <module>/vdlu/vdlu-verify
-cp -r verify/<abi>    <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
 ```
 
 Liefere nur die ABIs aus, die du unterstützt. Dein `customize.sh` kann `verify/` auf
@@ -116,7 +116,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 ```
@@ -136,7 +137,7 @@ eine `sepolicy.rule`) ohne zusätzlichen Neustart eingetauscht werden:
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -179,7 +180,7 @@ Schlüssel auf der Operator-Maschine, nie in CI:
 
 ```sh
 producer/vdlu-pack  <module>  ./out  <module> <versionCode> \
-                    --version-name v<versionCode> --channel stable \
+                    --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -197,7 +198,7 @@ Gerät "aktuell" geboren wird und seine eigene ausgelieferte Version nicht erneu
 den Signaturschlüssel zu berühren:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
@@ -224,6 +225,6 @@ esac
 
 ---
 
-Das ist die gesamte Übernahme. Bevor du ausliefern, muss `sh -n <module>/vdlu/update.sh`
+Das ist die gesamte Übernahme. Bevor du auslieferst, muss `sh -n <module>/vdlu/update.sh`
 bestehen, und du solltest den Producer und die Engine end-to-end testen, wie gezeigt in
 [[Contributing]] und [[Producer]].

@@ -30,7 +30,7 @@ la storia completa.
 
 ## Cosa significa "flashless"? Devo comunque flashare la prima volta?
 
-Si, flashi una volta. Il modulo viene installato nel modo normale (flasha lo zip nel
+Sì, flashi una volta. Il modulo viene installato nel modo normale (flasha lo zip nel
 tuo root manager). "Flashless" descrive ogni aggiornamento successivo a quello: VDLU scarica
 solo i file che sono cambiati e li applica in loco, così non riflashi mai uno zip
 completo solo per spedire poche righe modificate. Vedi [[Architecture]].
@@ -46,7 +46,7 @@ activate". Vedi [[Reboot Handling]].
 
 ## È sicuro se il feed è MITM'd o avvelenato?
 
-Si, su un feed `hardened`. Ogni campo del manifest è trattato come input ostile.
+Sì, su un feed `hardened`. Ogni campo del manifest è trattato come input ostile.
 Il manifest deve portare una firma ed25519 valida sulla sua forma canonica, e
 `validate_plan()` gira fail-closed **prima di qualsiasi download**: rifiuta l'intero
 manifest su un path assoluto o con `..`, un `sha256` che non ha 64 caratteri esadecimali,
@@ -115,7 +115,7 @@ KernelSU, APatch e Magisk allo stesso modo. Usa il bridge WebUI del root manager
 ## Quanto è grande l'impronta sul dispositivo?
 
 Piccola. L'engine è fatto di script. Gli unici binari sono il verificatore `ed25519-mini`
-per-ABI (minuscolo) e, per una sorgente `https`, un `curl` statico (~1MB) che viene
+per-ABI (minuscolo) e, per una sorgente `https`, un `curl` statico (~1.5MB) che viene
 scaricato una volta e messo in cache. Un modulo che già include il proprio `curl` lo riusa
-e non aggiunge alcun download. La cache dei blob Tier-2 contiene il contenuto verificato più
-le ultime 3 versioni di rollback. Vedi [[Engine]] e [[Architecture]].
+e non aggiunge alcun download. La cache dei blob Tier-2 viene svuotata quando un aggiornamento
+finisce, e i backup delle ultime 3 versioni restano. Vedi [[Engine]] e [[Architecture]].

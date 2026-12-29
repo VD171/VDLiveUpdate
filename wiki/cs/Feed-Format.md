@@ -47,7 +47,7 @@ Manifest je úplný popis jednoho vydání: každý soubor v cílovém stromu, c
   "schema": 1,
   "module": "demo",
   "version": 106,
-  "version_name": "v106",
+  "version_name": "v1.0.6",
   "built": "2026-11-19T12:00:00Z",
   "engine_min": 5,
   "channel": "stable",
@@ -74,7 +74,7 @@ Manifest je úplný popis jednoho vydání: každý soubor v cílovém stromu, c
 | `schema` | Verze formátu samotného manifestu (aktuálně `1`). |
 | `module` | Id modulu. Zařízení zamítne manifest, pokud neodpovídá jeho vlastnímu id modulu, takže platně podepsaný feed pro jiný modul nelze servírovat na jeho místě. |
 | `version` | Celočíselná verze. Engine aktualizuje jen vpřed, feed starší než zařízení je neškodný stav "ahead", ne chyba. |
-| `version_name` | Lidsky čitelný řetězec verze (například `v106`). |
+| `version_name` | Lidsky čitelný řetězec verze (například `v1.0.6`). |
 | `built` | Časové razítko buildu ISO 8601. Respektuje `SOURCE_DATE_EPOCH` pro reprodukovatelnost. |
 | `engine_min` | Minimální verze enginu požadovaná k aplikaci tohoto manifestu. |
 | `channel` | Kanál vydání (například `stable`). |
@@ -158,7 +158,8 @@ Feed nese **jen vlastní obsah modulu**. Pevná sada cest je záměrně držena 
 | Vyloučeno | Proč |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (kořen důvěry: syrové veřejné klíče + binární soubor ověřovače) | **Toto je základní bezpečnostní důvod.** Kotva důvěry je **flash-only**. Pokud by keyring nebo ověřovač byly dodatelné feedem, manifest by mohl přepsat právě tu věc, která ho ověřuje. Držení jich mimo drát znamená, že manifest nikdy nemůže přepsat kotvu důvěry na zařízení. Jako druhá, nezávislá pojistka (`ENGINE_VERSION` 5) engine navíc **ignoruje** každou cestu `vdlu/` ve staženém plánu, takže ani feed, který je nese, se nemůže kotvy dotknout. |
-| `vdlu/baseline.json` | Je to kopie podepsaného manifestu (semínko instalace), jeho balení by byla smyčka sebe-reference. |
+| `vdlu/omit` | Co vynechává lite nebo per-ABI `.zip`. Patří pouze k tomuto `.zip`. |
+| `vdlu/baseline.json` | Je to kopie manifestu vlastní verze (semínko instalace), jeho balení by byla smyčka sebe-reference. |
 | `.vd/` flash infrastruktura | Lešení flash-gate, které se dodává v zipu, nikdy aplikované naostro. |
 | `update.json`, `update-mmrl.json` | Jejich velikost/sha vyplňuje CI *poté*, co jsou zipy sestaveny, takže dodaná kopie se liší od jakékoli feed kopie. Jejich feedování by způsobilo fantomové stažení jednoho souboru při první samoaktualizaci každé instalace a na zařízení jsou stejně zbytkové (manager čte vzdálený syrový update JSON). |
 | `META-INF/`, `customize.sh` (instalační lešení) | Konzumováno managerem v čase **flashe** a neuchováváno v nainstalovaném modulu. Nejsou to obsah VDLU, jejich servírování plýtvá bloby a, kdyby se nějaký kdy změnil mezi verzemi, byl by zapsán jako instalační soubor do adresáře živého modulu. |

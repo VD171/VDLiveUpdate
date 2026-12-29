@@ -115,7 +115,7 @@ KernelSU, APatch dan Magisk sama saja. Ia memakai bridge WebUI root manager
 ## Seberapa besar footprint di perangkat?
 
 Kecil. Engine adalah skrip. Satu-satunya biner adalah verifier `ed25519-mini`
-per-ABI (mungil) dan, untuk sumber `https`, sebuah `curl` statis (~1MB) yang
+per-ABI (mungil) dan, untuk sumber `https`, sebuah `curl` statis (~1.5MB) yang
 diambil sekali dan di-cache. Modul yang sudah membundel `curl`-nya sendiri memakainya ulang
-dan tidak menambahkan download sama sekali. Blob cache Tier-2 menyimpan konten terverifikasi ditambah
-3 versi rollback terakhir. Lihat [[Engine]] dan [[Architecture]].
+dan tidak menambahkan download sama sekali. Blob cache Tier-2 dikosongkan ketika update
+selesai, dan backup 3 versi terakhir tetap disimpan. Lihat [[Engine]] dan [[Architecture]].

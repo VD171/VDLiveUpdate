@@ -77,9 +77,9 @@ Fetch, ağ politikasıyla kapılanır: bir feed yalnızca Wi-Fi'ye, yalnızca mo
 
 **APPLY.** Yalnızca `FETCHED`'den girilir. Her dosya için motor sınıfa göre hareket eder:
 
-- `live` ve `soft` dosyalar: mevcut dosyayı `rollback/<version>/<path>`'ye yedekle, yeni içeriği bir `.vdlu-tmp` kardeşine yaz, `chmod` et, hash'ini doğrula, ardından hedefin üzerine atomik olarak `rename` et. Zaten hedef hash'te olan bir dosya atlanır.
+- `live` ve `soft` dosyalar: mevcut dosyayı `rollback/<version>/<path>`'ye yedekle, yeni içeriği bir `.vdlu-tmp` kardeşine yaz, `chmod` et, hash'ini doğrula, ardından hedefin üzerine atomik olarak `rename` et. Zaten hedef hash'te olan bir dosya atlanır, sürüm değiştirdiyse yalnızca modu ayarlanır.
 - `reboot` dosyalar (bir `.so`, bir `/system` katmanı, bir `sepolicy.rule`): `staged/<path>.vdlu-new` içine maddeleştir. Canlı inode'a burada asla dokunulmaz. Bkz. [[Reboot Handling]].
-- silmeler: yedekle, ardından kaldır. Silmeler yalnızca en sonda, temiz bir `DONE`'da uygulanır, asla bir yeniden başlatma hâlâ beklerken değil.
+- silmeler: yedekle, ardından kaldır. Yalnızca dosyalar ve bağlantılar: dizin korunur, kullanıcının dosyalarını içerebilir. Silmeler yalnızca en sonda, temiz bir `DONE`'da uygulanır, asla bir yeniden başlatma hâlâ beklerken değil.
 
 **COMMIT.** Motor, dokunduğu her `live` ve `soft` dosyayı yeniden hashler. Yalnızca hepsi eşleştiğinde `current.json`'u yazar ve yeni sürümü fark temeli yapar. Herhangi bir yeniden başlatma sınıfı dosya aşamalanmışsa, durum `DONE` yerine `PENDING_REBOOT` olur. Değişim ve son yeniden doğrulama daha sonra `boot` komutu altında gerçekleşir.
 
@@ -95,6 +95,9 @@ Bunu gözetimsiz çalıştırmayı güvenli kılan garantiler:
 - **Temiz bir şekilde azalır.** Eksik bir ikili, çökmüş bir ağ veya dolu bir disk, modülü bozmadan stderr'de net bir hata ve günlükte `state:ERROR` üretir.
 - **Güven çıpası hariç tutulur (`ENGINE_VERSION` 5).** Motor, getirilen bir plandaki her `vdlu/` yolunu (kendi `update.sh`, `vdlu-verify`, `verify/` ikilileri, keyring ve config) yok sayar, bu yüzden bir feed doğrulayıcıyı veya imzalama anahtarını asla ağ üzerinden değiştiremez. Çıpa yalnızca tam imzalı bir yeniden-flaş ile değişir. Bkz. [[Security and Trust Model]].
 - **Modül meşgulken bir güncelleme ertelenir.** Opt-in `apply_busy_file`, host modülün kendi işlemleri sırasında dokunduğu mutlak bir yola (örneğin çalışan bir yedekleme) ayarlandığında, o yol var olduğu sürece APPLY bekler, bu yüzden dosyalar asla işlem ortasında değiştirilmez. Blob'lar zaten getirilmiştir, bu yüzden sonraki tetikleme yeniden indirme olmadan uygular.
+- **Yeniden başlatmayı bekleyen `.zip` dikkate alınır (`ENGINE_VERSION` 14).** Yönetici, kurulan bir `.zip`'i sonraki önyüklemede sürümleri karşılaştırmadan modülün yerine koyar. Canlı modülle aynıysa kaldırılır, yoksa güncellemeyi geri alırdı. Aynı değilse çalıştırma `DEFERRED` durumunda sona erer ve güncelleme yeniden başlatmadan sonra devam eder.
+- **Daha eski bir `.zip`'e dönmek hiçbir şey kaybettirmez (`ENGINE_VERSION` 14).** Yalnızca yeni sürümde bulunan bir dosya sonraki güncellemede yeniden alınır.
+- **Lite kurulum lite kalır (`ENGINE_VERSION` 14).** Dosyaları bilerek dışarıda bırakan bir `.zip`, onları `vdlu/omit` içinde listeler. Güncelleme, cihazda olmayanları atlar ve kurulu `updateJson` değerini korur.
 - **Boyut tavanları.** Bir dosya **128 MiB** ile ve manifest **2 MiB** ile sınırlıdır, her ikisi de hem `update.sh` hem de `vdlu-verify`'da okunmadan önce uygulanır (anti decompression-bomb / anti-OOM).
 - **Feed'in ilerisindeki bir modül asla geri alınmaz (`ENGINE_VERSION` 7).** Modülün kendi `module.prop` dosyasından okunan canlı kurulu `versionCode`, "from" sürümünün tabanını belirler, böylece eski bir feed'in ötesine elle güncellenmiş bir cihaz *ileride* olarak okunur: downgrade koruması zararsız döner, plan yok ve geri alma yok. `boot` ayrıca mevcut bir kurulumu kendi kendine onarır: hedefi kurulu sürümün altında olan kalıcı bir plan ya da `target <= 0` olan eski bir journal (`ENGINE_VERSION` 6), herhangi bir resume'den önce temizlenir.
 
@@ -130,7 +133,7 @@ Motorun tüm durumu `$VDLU_DIR` içinde yaşar (modül dizininin dışında), b�
 |---|---|
 | `config` | key=value ayarları (source, profile, channel, ağ politikası, önyükleme yeniden denemesi) |
 | `current.json` | etkin sürümün manifestosu, bu fark temelidir. Yokluğu asla güncellenmediği anlamına gelir |
-| `target.json` | devam eden işlemin sabitlenmiş manifestosu. Varlığı etkin bir işlemi işaretler; `DONE`'da `current.json` olur |
+| `target.json` | devam eden işlemin sabitlenmiş manifestosu. Varlığı etkin bir işlemi işaretler, `DONE`'da `current.json` olur |
 | `plan.tsv` / `plan.del` | dosya başına plan ve ilerleme ve silinecek yolların listesi |
 | `journal.json` | WebUI için ilerleme, her durum değişikliğinde yeniden yazılır |
 | `blobs/<sha256>` | doğrulanmış, açılmış orijinal içeriğin önbelleği, işlem tamamlandığında boşaltılır |

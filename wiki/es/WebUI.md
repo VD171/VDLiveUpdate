@@ -78,7 +78,7 @@ Renderiza una barra de progreso más una línea de `phase done/total · current 
 - **DONE** -> un toast verde, "vX aplicado · todo verificado".
 - **PENDING_REBOOT** -> un toast verde más un banner de reinicio persistente (abajo).
 - **ERROR** -> un toast rojo con la razón de `journal.error` o stderr, ofreciendo Retry. Nunca finge éxito.
-- **Cancelled** -> un toast ámbar, "Cancelado · N/M aplicados · reanudable", ofreciendo **Resume**.
+- **Cancelled** -> un toast ámbar, "Cancelado · N/M aplicados · reanudable", ofreciendo **Reanudar**.
 - **DEFERRED** -> un toast informativo azul suave, "Descarga aplazada · esperando la red permitida, se reanuda en la próxima comprobación". Esta es una espera benigna de política de red, no un error. Se reanuda en el siguiente check o arranque en la red correcta.
 
 El sondeo es defensivo. Un diario a medio escribir (el motor escribe de forma concurrente) se ignora en ese tick en vez de malinterpretarlo. Una actualización terminada siempre deja un diario DONE, así que si el diario desaparece después de que se vio progreso, el motor descartó la transacción: el widget ejecuta `check` y reporta lo que es cierto ahora, nunca un éxito que no puede demostrar. Si el diario está ausente desde el inicio durante 8 ticks, reporta "no response", salvo que el motor aún retenga su lock. Y si el diario se congela en los mismos valores durante 20 ticks, el widget comprueba el `lock.d` del motor y su pid: si el motor está vivo es solo un fetch lento de un único blob y el toast sigue esperando. Si está muerto, la ejecución murió a mitad de camino, así que el widget muestra un error con un botón Resume en vez de girar en "updating" para siempre.
@@ -87,9 +87,9 @@ El sondeo es defensivo. Un diario a medio escribir (el motor escribe de forma co
 
 ## El banner de reinicio
 
-Algunos archivos no se pueden intercambiar en un sistema en vivo: un `.so`, un overlay de `/system`, un `sepolicy.rule`. El motor prepara esos por etapas y marca la transacción como `PENDING_REBOOT`. El widget muestra entonces un **banner superior persistente**: "Reboot to activate the new `.so` (vX)". Permanece hasta que los archivos por etapas se intercambien en el siguiente arranque, salvo que el usuario lo cierre con la "x" (se recuerda para esa versión) o active **Silent update**. Al abrir la WebUI el banner se reevalúa desde el diario, de modo que un usuario que cierra y reabre la UI aún lo ve. Ver [[Reboot Handling]] para lo que sucede en el arranque.
+Algunos archivos no se pueden intercambiar en un sistema en vivo: un `.so`, un overlay de `/system`, un `sepolicy.rule`. El motor prepara esos y marca la transacción como `PENDING_REBOOT`. El widget muestra entonces un **banner superior persistente**: "Reboot to activate the new `.so` (vX)". Permanece hasta que los archivos preparados se intercambien en el siguiente arranque, salvo que el usuario lo cierre con la "x" (se recuerda para esa versión) o active **Actualización silenciosa**. Al abrir la WebUI el banner se reevalúa desde el diario, de modo que un usuario que cierra y reabre la UI aún lo ve. Ver [[Reboot Handling]] para lo que sucede en el arranque.
 
-Nota que el banner se activa por el estado terminal `PENDING_REBOOT`, no por la bandera `reboot_pending` (que se pone en true tan pronto como cualquier `.so` entra en el plan). Eso evita que el banner aparezca a mitad de ejecución antes de que nada esté realmente por etapas.
+Nota que el banner se activa por el estado terminal `PENDING_REBOOT`, no por la bandera `reboot_pending` (que se pone en true tan pronto como cualquier `.so` entra en el plan). Eso evita que el banner aparezca a mitad de ejecución antes de que nada esté realmente preparado.
 
 ---
 
@@ -98,19 +98,21 @@ Nota que el banner se activa por el estado terminal `PENDING_REBOOT`, no por la 
 `mountUpdatesPanel(el)` renderiza el panel de ajustes dentro de un `<div>` vacío que el anfitrión provee. Tiene tres secciones, y cada control es independiente y se guarda por su cuenta:
 
 **Actions**
-- **Check for updates** -> ejecuta `check`, muestra el resultado en línea (al día / más nuevo que el feed / actualización disponible con conteo de archivos y una etiqueta de reinicio).
-- **Update now** -> dispara `run` más el toast de progreso.
+- **Buscar actualizaciones** -> ejecuta `check`, muestra el resultado en línea (al día / más nuevo que el feed / actualización disponible con conteo de archivos y una etiqueta de reinicio).
+- **Actualizar ahora** -> dispara `run` más el toast de progreso.
 
 **Automation** (alternadores independientes, cada uno escrito en `config` en el momento en que se cambia)
-- **On WebUI open** (`auto_on_webui_open`) -> ejecutar una actualización silenciosa cuando se abre la UI.
-- **On reboot** (`auto_on_reboot`) -> aplicar en pre-zygote en el arranque.
-- **Silent update** (`silent_update`) -> aplicar en segundo plano sin mostrar la barra de reinicio.
-- **Boot retry every (s)** y **Boot retry up to (min)** -> campos numéricos para reintentar un fetch de manifiesto cuando el dispositivo arranca sin conexión.
+- **Al abrir la WebUI** (`auto_on_webui_open`) -> ejecutar una actualización silenciosa cuando se abre la UI.
+- **Al reiniciar** (`auto_on_reboot`) -> aplicar en pre-zygote en el arranque.
+- **Actualización silenciosa** (`silent_update`) -> aplicar en segundo plano sin mostrar la barra de reinicio.
+- **Reintento de arranque cada (s)** y **Reintento de arranque hasta (min)** -> campos numéricos para reintentar un fetch de manifiesto cuando el dispositivo arranca sin conexión.
 
 **Source**
-- `source` (la URL del feed), `channel` (stable / canary), `profile` (trusted / hardened), y un selector **Network** que mapea a `net_policy` (Wi-Fi + móvil / solo Wi-Fi / solo móvil).
+- `source` (la URL del feed), `channel` (stable / canary), `profile` (trusted / hardened), y un selector **Red** que mapea a `net_policy` (Wi-Fi + móvil / solo Wi-Fi / solo móvil).
 
 Los alternadores y los campos numéricos se guardan de inmediato y revierten visualmente si la escritura falla. Los campos de texto y de selección en la sección Source se marcan como modificados y se guardan juntos con un botón Save explícito. El panel solo reescribe las claves que el usuario tocó, de modo que cualquier clave de config desconocida o futura se preserva.
+
+El panel también avisa cuando el engine instalado es más antiguo que la pantalla. La pantalla puede llegar por el feed, pero el engine y todo lo demás bajo `vdlu/` solo vienen en el `.zip`, así que se pide al usuario que instale una vez el `.zip` actual.
 
 ### Comportamiento de auto-apertura
 

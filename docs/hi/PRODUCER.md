@@ -46,7 +46,7 @@
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -56,7 +56,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 #    The slim device keyring holds ./keys/release-2026.pub.raw as keyring/release-2026.pub (RAW 32B).
 ```
 
-`vdlu-pack` content-addressed और deduplicating है: एक blob जिसका `<sha256>` पहले से मौजूद है, पुनः नहीं लिखा जाता,
+`vdlu-pack` content-addressed और deduplicating है: एक blob जिसका `<sha256>` पहले से मौजूद है, क्षतिग्रस्त न हो तो पुनः नहीं लिखा जाता,
 इसलिए प्रकाशन incremental है और अपरिवर्तित / वापस की गई सामग्री कभी पुनः push नहीं की जाती।
 
 ### `enc` निर्णय (vdlu-pack)
@@ -82,7 +82,12 @@ path से व्युत्पन्न (INTERFACES §3)। केवल ड�
 
 Symlinks का **अनुसरण नहीं किया जाता** (वृक्ष के बाहर से सामग्री कभी लीक नहीं करता, उदा. `/etc/shadow` का एक link)
 और एक चेतावनी के साथ छोड़ दिए जाते हैं, क्योंकि manifest स्कीमा में कोई symlink प्रकार नहीं है।
-गैर-नियमित फ़ाइलें (dirs, fifos, devices) छोड़ दी जाती हैं। `built` पुनरुत्पादनीय manifests के लिए
+गैर-नियमित फ़ाइलें (dirs, fifos, devices) छोड़ दी जाती हैं। group या अन्य के लिए write bit `mode` से हटा दिया जाता है, ताकि
+build मशीन का umask डिवाइसों तक न पहुँचे।
+किसी script (`#!`) या ELF प्रोग्राम को हमेशा execute bit मिलता है, डिस्क पर उसका mode जो भी हो: अपडेट के बाद उसे सेट करने के लिए कोई installer नहीं चलता।
+
+`vdlu-pack` उसे अस्वीकार करता है जिसे कोई डिवाइस लागू नहीं कर सकता: 128 MiB से बड़ी फ़ाइल (90% से चेतावनी देता है), और, `--prev` के साथ,
+वह फ़ाइल जो फ़ोल्डर बन गई, वह फ़ोल्डर जो फ़ाइल बन गया, या वह फ़ाइल जो link बन गई। `built` पुनरुत्पादनीय manifests के लिए
 `SOURCE_DATE_EPOCH` का सम्मान करता है।
 
 ### Baseline (इंस्टॉल seed): अहस्ताक्षरित, keyless
@@ -158,7 +163,7 @@ PC-side `.pub` PEM से अधिलेखित नहीं करना च
 
 **बहु-कुंजी keyring को मॉड्यूल कुंजी पिन करनी ही चाहिए।** engine यह सीमित करता है कि कौन-सा `key_id` किसी MODULE-UPDATE पर हस्ताक्षर कर सकता है, config की `key_id` allowlist (INTERFACES §5/§6) तक, जो pubkey चुने जाने से पहले fail-closed जाँची जाती है। एकल-कुंजी keyring डिफ़ॉल्ट-सुरक्षित है (वही एक कुंजी स्वीकार होती है)। लेकिन ऐसा मॉड्यूल जिसका keyring एक कम-भरोसे वाली कुंजी भी रखता है (जैसे release कुंजी के साथ एक fingerprint-feed कुंजी) तब तक अस्वीकृत रहता है जब तक उसका `config` मॉड्यूल कुंजी घोषित न करे, जैसे `key_id=vd-2026` (rotation के लिए अल्पविराम से अलग, जैसे `key_id=vd-2026,vd-2027`)। यह एक लीक हुई कम-भरोसे वाली कुंजी को flashless root अपडेट पर हस्ताक्षर करने से रोकता है।
 
-`vdlu-pack` **keyring और `verify/` binaries को feed से बाहर करता है** (trust root केवल flash है, कभी नेटवर्क पर नहीं परोसा जाता), साथ ही `baseline.json`, installer स्कैफोल्डिंग (`META-INF/`, `customize.sh`), `.vd/` flash गेट, CI द्वारा भरे गए `update.json`/`update-mmrl.json`, और प्रति-फ़ाइल `.sha256` साथियों को भी। केवल मॉड्यूल की अपनी सामग्री feed से अपडेट करने योग्य है, इसलिए एक manifest कभी भी डिवाइस पर trust anchor को पुनः नहीं लिख सकता।
+`vdlu-pack` **keyring और `verify/` binaries को feed से बाहर करता है** (trust root केवल flash है, कभी नेटवर्क पर नहीं परोसा जाता), साथ ही `baseline.json`, installer स्कैफोल्डिंग (`META-INF/`, `customize.sh`), `vdlu/omit`, `.vd/` flash गेट, CI द्वारा भरे गए `update.json`/`update-mmrl.json`, और प्रति-फ़ाइल `.sha256` साथियों को भी। केवल मॉड्यूल की अपनी सामग्री feed से अपडेट करने योग्य है, इसलिए एक manifest कभी भी डिवाइस पर trust anchor को पुनः नहीं लिख सकता।
 
 <!-- doc-footer -->
 

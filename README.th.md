@@ -67,7 +67,7 @@
 
 ## นำไปใช้ในโมดูลของคุณ
 
-Vendor `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` เข้าไปใน `<module>/vdlu/`, ฝัง **กุญแจสาธารณะแบบ raw 32 ไบต์** ของคุณเป็น `vdlu/keyring/<id>.pub`, เพิ่ม `config` (profile + source), ต่อสาย triggers (`post-fs-data.sh` แบบ pre-zygote สำหรับการอัปเดตอัตโนมัติตอนบูต, trigger เมื่อเปิด WebUI) และเพิ่ม `vdlu-pack` + `vdlu-sign` เข้าไปในขั้นตอน release ของคุณ ดูเทมเพลตที่ทำไว้ให้แล้วได้ที่ [`docs/QUICKSTART.md`](docs/QUICKSTART.md)
+Vendor `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` เข้าไปใน `<module>/vdlu/`, ฝัง **กุญแจสาธารณะแบบ raw 32 ไบต์** ของคุณเป็น `vdlu/keyring/<id>.pub`, เพิ่ม `config` (profile + source), ต่อสาย triggers (`post-fs-data.sh` แบบ pre-zygote สำหรับการอัปเดตอัตโนมัติตอนบูต, trigger เมื่อเปิด WebUI) และเพิ่ม `vdlu-pack` + `vdlu-sign` เข้าไปในขั้นตอน release ของคุณ ดูเทมเพลตที่ทำไว้ให้แล้วได้ที่ [`docs/QUICKSTART.md`](docs/th/QUICKSTART.md)
 
 ## ความปลอดภัย
 
@@ -82,7 +82,7 @@ Vendor `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` เข�
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## เอเจนต์ AI
 
-เอนจินถูกควบคุมทั้งหมดจากเชลล์ (`sh engine/update.sh <check|run|resume|boot|status|cancel>` พิมพ์สถานะที่เครื่องอ่านได้) ดังนั้นเอเจนต์ AI จึงสามารถตรวจสอบ ใช้งาน และดำเนินการอัปเดตต่อได้โดยไม่ต้องมีส่วนติดต่อผู้ใช้ สัญญารอยต่อระหว่างส่วนประกอบอยู่ใน [`docs/INTERFACES.md`](docs/INTERFACES.md) และแพตช์จาก AI ต้องผ่านมาตรฐานการตรวจทานเดียวกับแพตช์อื่น ๆ
+เอนจินถูกควบคุมทั้งหมดจากเชลล์ (`sh engine/update.sh <check|run|resume|boot|status|cancel>` พิมพ์สถานะที่เครื่องอ่านได้) ดังนั้นเอเจนต์ AI จึงสามารถตรวจสอบ ใช้งาน และดำเนินการอัปเดตต่อได้โดยไม่ต้องมีส่วนติดต่อผู้ใช้ สัญญารอยต่อระหว่างส่วนประกอบอยู่ใน [`docs/INTERFACES.md`](docs/th/INTERFACES.md) และแพตช์จาก AI ต้องผ่านมาตรฐานการตรวจทานเดียวกับแพตช์อื่น ๆ
 
 ## เอกสาร
 
-- [`INTERFACES.md`](docs/INTERFACES.md): สัญญารอยต่อ (seam contract) ระหว่างคอมโพเนนต์ (กฎแห่งการบรรจบ, ให้ถือว่าเปลี่ยนแปลงไม่ได้)
-- [`ENGINE.md`](docs/ENGINE.md): engine ฝั่งอุปกรณ์ (`update.sh`): ทรานแซกชัน DIFF -> FETCH -> APPLY -> COMMIT ที่กลับมาทำต่อได้
-- [`PRODUCER.md`](docs/PRODUCER.md): ฝั่ง PC/release: การสร้างและเซ็นฟีดแบบระบุที่อยู่ด้วยเนื้อหา (`vdlu-pack`, `vdlu-sign`)
-- [`WEBUI.md`](docs/WEBUI.md): วิดเจ็ตแผง Updates แบบพร้อมใช้ (toast ความคืบหน้า, ยกเลิก, แบนเนอร์รีบูต)
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): คู่มือการนำไปใช้แบบทีละขั้นตอนและสคริปต์การต่อสาย
+- [`INTERFACES.md`](docs/th/INTERFACES.md): สัญญารอยต่อ (seam contract) ระหว่างคอมโพเนนต์ (กฎแห่งการบรรจบ, ให้ถือว่าเปลี่ยนแปลงไม่ได้)
+- [`ENGINE.md`](docs/th/ENGINE.md): engine ฝั่งอุปกรณ์ (`update.sh`): ทรานแซกชัน DIFF -> FETCH -> APPLY -> COMMIT ที่กลับมาทำต่อได้
+- [`PRODUCER.md`](docs/th/PRODUCER.md): ฝั่ง PC/release: การสร้างและเซ็นฟีดแบบระบุที่อยู่ด้วยเนื้อหา (`vdlu-pack`, `vdlu-sign`)
+- [`WEBUI.md`](docs/th/WEBUI.md): วิดเจ็ตแผง Updates แบบพร้อมใช้ (toast ความคืบหน้า, ยกเลิก, แบนเนอร์รีบูต)
+- [`docs/QUICKSTART.md`](docs/th/QUICKSTART.md): คู่มือการนำไปใช้แบบทีละขั้นตอนและสคริปต์การต่อสาย
 
 ## ดูเพิ่มเติม
 

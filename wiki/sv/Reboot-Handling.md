@@ -86,7 +86,7 @@ Så efter en körning som vidrörde en `.so` är du redan på den nya versionen 
 
 ## Bytet vid boot
 
-De förberedda filerna tillämpas av `boot`-kommandot, som värdmodulen kopplar in i `post-fs-data.sh` så att det körs synkront och **före zygote**, innan någon process kan mappa den nya `.so`.
+De förberedda filerna tillämpas av `boot`-kommandot, som värdmodulen kopplar in i `post-fs-data.sh` så att bytet sker **före zygote**, innan någon process kan mappa den nya `.so`: med förberedda filer väntar hooken på det, upp till 6 s, och utan några körs det i bakgrunden.
 
 `boot` gör ett `resume` (för att avsluta någon avbruten fas) och sedan bytet. För varje förberedd REBOOT-hard-fil gör den:
 
@@ -121,7 +121,7 @@ Ibland vill `boot` kontrollera flödet men enheten har inget nätverk ännu. VDL
 - före varje försök kontrollerar den om nätverket är tillåtet med en kärnruttsuppslagning som inte skickar något paket och inte väcker radion;
 - den försöker aldrig om ett deterministiskt fel som en dålig signatur eller en blockerad nedgradering, bara ett genuint nätverk-frånvarande-tillstånd.
 
-Manifestkontrollen själv förblir gratis på vilket nätverk som helst, så du får alltid veta att en uppdatering finns. Bara nedladdningen väntar på att nätverkspolicyn ska uppfyllas, och skjuts upp rent i stället för att ge fel.
+Manifestkontrollen själv begränsas inte av nätverkspolicyn, så du får alltid veta att en uppdatering finns. Bara nedladdningen väntar på att nätverkspolicyn ska uppfyllas, och skjuts upp rent i stället för att ge fel.
 
 ## Se även
 

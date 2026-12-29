@@ -35,7 +35,7 @@ VDLU est conçu pour être **intégré (vendored)** dans un module, déposé dan
 
 - **Mise à jour automatique sans flashage.** Mettre à jour un module installé sur place, par voie réseau, sans gestionnaire root, sans reflasher le `.zip` et sans perdre la variante installée.
 - **Incrémental par contenu.** Ne transférer que les blobs dont le contenu a changé. Un feed adressé par contenu (`manifest.json` + `blobs/<sha256>`) garantit que les fichiers inchangés ou revenus en arrière ne sont jamais retéléchargés.
-- **Sans redémarrage lorsque c'est sûr.** Appliquer les fichiers ordinaires en direct, immédiatement. Réserver un redémarrage échelonné uniquement aux rares fichiers qui l'exigent vraiment (un `.so`, un overlay `/system`, un `sepolicy.rule`).
+- **Sans redémarrage lorsque c'est sûr.** Appliquer les fichiers ordinaires en direct, immédiatement. Réserver un redémarrage préparé uniquement aux rares fichiers qui l'exigent vraiment (un `.so`, un overlay `/system`, un `sepolicy.rule`).
 - **Léger sur l'appareil.** `sh` POSIX pur, sans `jq`, sans `bash`, sans `openssl` sur l'appareil. La vérification repose sur un `ed25519-mini` embarqué. Le seul binaire téléchargé est un `curl` statique, utilisé uniquement pour les feeds `https`.
 - **Fail-closed et honnête.** Chaque champ du manifeste est traité comme une entrée hostile et validée avant tout téléchargement. Rien n'est jamais rapporté comme "terminé" à moins qu'un re-hachage ne le prouve, et rien n'est écrasé sans une sauvegarde préalable.
 
@@ -44,7 +44,7 @@ VDLU est conçu pour être **intégré (vendored)** dans un module, déposé dan
 Ce qui distingue VDLU d'un client OTA classique :
 
 - **Sans flashage et incrémental.** Diff / fetch / apply adressé par contenu avec déduplication : l'appareil calcule le delta par rapport au feed signé et ne récupère que les blobs manquants.
-- **Sans redémarrage lorsque c'est possible.** Les fichiers ordinaires s'appliquent en direct. Seuls les `.so`, les overlays `/system` et les fichiers `sepolicy.rule` sont échelonnés et échangés lors d'un unique redémarrage. Voir [[Reboot Handling]].
+- **Sans redémarrage lorsque c'est possible.** Les fichiers ordinaires s'appliquent en direct. Seuls les `.so`, les overlays `/system` et les fichiers `sepolicy.rule` sont préparés et échangés lors d'un unique redémarrage. Voir [[Reboot Handling]].
 - **`sh` POSIX sur l'appareil.** Fonctionne sous toybox / busybox / mksh. Sans `jq` (un aplatisseur `awk` de style `gron` analyse le JSON), sans `bash`ismes, sans runtime lourd.
 - **Vérification légère.** Un `ed25519-mini` embarqué vérifie les signatures. Il n'y a **pas d'`openssl` sur l'appareil**. La clé privée ne touche jamais un appareil ni la CI.
 - **Sécurité fail-closed.** `validate_plan()` rejette le manifeste **entier** au moindre champ invalide (un chemin absolu ou avec `..`, un `sha256` qui ne fait pas 64 caractères hex, un mode / class / encoding invalide). Deux profils, `trusted` et `hardened`, `hardened` étant fail-closed par inversion. Voir [[Security and Trust Model]].
@@ -55,7 +55,7 @@ Ce qui distingue VDLU d'un client OTA classique :
 | Si vous voulez... | Allez à |
 |---|---|
 | Adopter VDLU dans votre module, étape par étape | [[Quick Start]] |
-| Comprendre l'ensemble du système d'un coup d'oeil | [[Architecture]] |
+| Comprendre l'ensemble du système d'un coup d'œil | [[Architecture]] |
 | Apprendre le moteur côté appareil (`update.sh`) | [[Engine]] |
 | Construire et signer un feed sur votre PC | [[Producer]] |
 | Insérer le panneau Updates | [[WebUI]] |

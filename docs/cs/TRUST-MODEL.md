@@ -33,7 +33,7 @@ VDLiveUpdate (VDLU) aplikuje **flashless root aktualizace** na živý modul: zap
 do `/data/adb/modules/<mod>` a swapuje Zygisk `.so` při bootu. Každé pole
 staženého manifestu (`path`, `sha256`, `delete[]`, `mode`, ...) je **nepřátelský vstup**.
 Otrávený feed nebo MITM ho doručí. Tato stránka je model důvěry a politika odpovědného
-zveřejnění. Pro úplný kontrakt costury viz [`INTERFACES.md`](INTERFACES.md),
+zveřejnění. Pro úplný kontrakt švu viz [`INTERFACES.md`](INTERFACES.md),
 a interní mechaniku engine/producer v [`ENGINE.md`](ENGINE.md) a
 [`PRODUCER.md`](PRODUCER.md), wiki stránka **Security-and-Trust-Model** nese
 stejný model pro čtenáře mimo repo.
@@ -47,7 +47,8 @@ který žádá víc, než implementuje. Od starších vendorovaných enginů se 
 
 | ENGINE_VERSION | stav |
 |---|---|
-| 13 (aktuální) | podporováno: každý `run`/`resume` končí v koncovém stavu žurnálu (`ERROR` s důvodem, `DONE` nebo `DEFERRED`), požadavek na zrušení zaniká se svou transakcí a ochrany proti stejné verzi a downgradu platí i bez `current.json` |
+| 14 (aktuální) | podporováno: soubor, který přinesla novější verze, se po návratu ke staršímu `.zip` nainstaluje znovu, `.zip` čekající na restart se respektuje a ten, který už je živý, nemůže aktualizaci vrátit zpět, plný disk ani výpadek napájení nezpůsobí ztrátu čekající aktualizace ani useknutý soubor, `delete[]` nikdy neodstraní adresář a lite instalace zůstává lite (`vdlu/omit`) |
+| 13 | nahrazeno: každý `run`/`resume` končí v koncovém stavu žurnálu (`ERROR` s důvodem, `DONE` nebo `DEFERRED`), požadavek na zrušení zaniká se svou transakcí a ochrany proti stejné verzi a downgradu platí i bez `current.json` |
 | 12 | nahrazeno: `run` nebo `boot`, který nemá co použít, už nenechává žurnál ve stavu `DIFFING` a zámek, který právě získává jiný proces, se nikdy nepovažuje za zastaralý |
 | 11 | nahrazeno: feed, jehož `version` se rovná nainstalovanému `versionCode`, se nikdy znovu neaplikuje na živý strom (`validate_meta` vrací aktuální, pro profily trusted i hardened), takže feed se stejnou verzí nemůže znovu zhašovat a přepsat změnu v zařízení, vydání jsou neměnná a vždy zvyšují versionCode, takže feed se stejnou verzí nikdy není legitimní dopředná aktualizace |
 | 10 | nahrazeno: `clear_stale_journal` nyní běží i na začátku run/resume (nejen při bootu), takže modul přeflashovaný na vyšší `versionCode` neobnoví zastaralý downgrade plán před restartem (uzavírá okno vrácení před feedem před restartem) |
@@ -150,7 +151,7 @@ problém reprodukuje. Opravy se vydávají jako nový `ENGINE_VERSION` s položk
 
 ## Viz také
 
-- [`INTERFACES.md`](INTERFACES.md): neměnný kontrakt costury (§5 config, §6 podpis, §11 toolchain).
+- [`INTERFACES.md`](INTERFACES.md): neměnný kontrakt švu (§5 config, §6 podpis, §11 toolchain).
 - [`ENGINE.md`](ENGINE.md): engine na straně zařízení a jeho stavový automat.
 - [`PRODUCER.md`](PRODUCER.md): packing, podepisování, kanonikalizace, a rotace klíčů.
 - Wiki: **Security-and-Trust-Model**.

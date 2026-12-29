@@ -47,7 +47,7 @@ Manifest adalah deskripsi lengkap dari satu rilis: setiap file dalam tree target
   "schema": 1,
   "module": "demo",
   "version": 106,
-  "version_name": "v106",
+  "version_name": "v1.0.6",
   "built": "2026-11-19T12:00:00Z",
   "engine_min": 5,
   "channel": "stable",
@@ -74,7 +74,7 @@ Manifest adalah deskripsi lengkap dari satu rilis: setiap file dalam tree target
 | `schema` | Versi format dari manifest itu sendiri (saat ini `1`). |
 | `module` | Id modul. Perangkat menolak manifest jika ia tidak cocok dengan id modulnya sendiri, sehingga feed yang ditandatangani valid untuk modul berbeda tidak dapat disajikan sebagai gantinya. |
 | `version` | Versi integer. Engine memperbarui hanya maju, feed yang lebih lama dari perangkat adalah state "ahead" yang benign, bukan error. |
-| `version_name` | String versi yang terbaca manusia (misalnya `v106`). |
+| `version_name` | String versi yang terbaca manusia (misalnya `v1.0.6`). |
 | `built` | Timestamp build ISO 8601. Menghormati `SOURCE_DATE_EPOCH` untuk reproduksibilitas. |
 | `engine_min` | Versi engine minimum yang dibutuhkan untuk menerapkan manifest ini. |
 | `channel` | Channel rilis (misalnya `stable`). |
@@ -158,7 +158,8 @@ Feed membawa **hanya konten milik modul sendiri**. Sekumpulan path tetap dijauhk
 | Dikecualikan | Mengapa |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (trust root: raw public key + biner verifier) | **Ini adalah alasan keamanan inti.** Trust anchor bersifat **flash-only**. Jika keyring atau verifier dapat dikirim lewat feed, sebuah manifest dapat menimpa hal yang memvalidasinya. Menjauhkannya dari kabel berarti sebuah manifest tidak pernah dapat menulis ulang trust anchor di perangkat. Sebagai penjaga kedua yang independen (`ENGINE_VERSION` 5), engine juga **mengabaikan** setiap path `vdlu/` dalam sebuah plan yang diambil, sehingga bahkan feed yang membawanya tidak dapat menyentuh anchor. |
-| `vdlu/baseline.json` | Ia adalah salinan dari manifest yang ditandatangani (install seed), mem-pack-nya akan menjadi loop referensi-diri. |
+| `vdlu/omit` | Apa yang tidak disertakan `.zip` lite atau per-ABI. Ia hanya milik `.zip` itu. |
+| `vdlu/baseline.json` | Ia adalah salinan dari manifest versinya sendiri (install seed), mem-pack-nya akan menjadi loop referensi-diri. |
 | infrastruktur flash `.vd/` | Scaffolding flash-gate yang dikirim dalam zip, tidak pernah diterapkan live. |
 | `update.json`, `update-mmrl.json` | size/sha-nya diisi oleh CI *setelah* zip dibangun, jadi salinan yang dikirim berbeda dari salinan feed mana pun. Mem-feed-nya akan menyebabkan phantom single-file fetch pada setiap self-update pertama instalasi, dan keduanya vestigial di perangkat toh (manager membaca update JSON raw jarak jauh). |
 | `META-INF/`, `customize.sh` (scaffolding installer) | Dikonsumsi oleh manager pada saat **flash** dan tidak disimpan dalam modul yang terpasang. Keduanya bukan konten VDLU, menyajikannya memboroskan blob dan, jika salah satu pernah berubah antar versi, ia akan ditulis sebagai file installer ke dalam direktori modul live. |

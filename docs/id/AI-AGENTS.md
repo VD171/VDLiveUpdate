@@ -52,13 +52,13 @@ Selama pengembangan skrip yang sama berada di `engine/update.sh` dalam repositor
 | Verba | Melakukan | Mencetak |
 |------|------|--------|
 | `check` | DIFF hanya-baca terhadap feed, tidak mengubah apa pun | `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, atau `{"update":false,"ahead":true,"from":N,"to":M}` saat perangkat lebih maju dari feed (downgrade diblokir, jinak, rc 0) |
-| `run` | siklus LIVE penuh DIFF -> FETCH -> APPLY -> COMMIT, menerapkan berkas LIVE dan memanggungkan REBOOT-hard, menghormati `cancel` | kemajuan di `journal.json` |
+| `run` | siklus LIVE penuh DIFF -> FETCH -> APPLY -> COMMIT, menerapkan berkas LIVE dan menyiapkan REBOOT-hard, menghormati `cancel` | kemajuan di `journal.json` |
 | `resume` | melanjutkan transaksi tertunda dari fase saat ini, idempoten, tidak pernah menukar `.so` | `journal.json` terbarui |
-| `boot` | mode pre-zygote, `resume` ditambah penukaran `.so` yang dipanggungkan, menutup `PENDING_REBOOT` menjadi `DONE` | `journal.json` terbarui |
+| `boot` | mode pre-zygote, `resume` ditambah penukaran `.so` yang disiapkan, menutup `PENDING_REBOOT` menjadi `DONE` | `journal.json` terbarui |
 | `status` | snapshot hanya-baca, tidak mengubah apa pun | `journal.json`, atau `{"state":"idle"}` saat tidak ada transaksi aktif |
 | `cancel` | meminta penghentian, `run` yang berjalan berhenti di titik aman berikutnya | membuat `$VDLU_DIR/cancel` |
 
-Pembaruan headless adalah `check` untuk melihat apakah ada yang tertunda, `run` untuk menerapkan semua yang bisa menjadi live, lalu `boot` pada boot berikutnya untuk menukar setiap `.so` yang dipanggungkan (atau `resume` untuk mengulang unduhan yang ditangguhkan). Setiap verba aman dipanggil ulang, kerusakan atau jaringan putus di tengah siklus meninggalkan jurnal yang dapat dilanjutkan, tidak pernah modul yang separuh diterapkan.
+Pembaruan headless adalah `check` untuk melihat apakah ada yang tertunda, `run` untuk menerapkan semua yang bisa menjadi live, lalu `boot` pada boot berikutnya untuk menukar setiap `.so` yang disiapkan (atau `resume` untuk mengulang unduhan yang ditangguhkan). Setiap verba aman dipanggil ulang, kerusakan atau jaringan putus di tengah siklus meninggalkan jurnal yang dapat dilanjutkan, tidak pernah modul yang separuh diterapkan.
 
 ## JSON status
 
@@ -75,7 +75,7 @@ Pembaruan headless adalah `check` untuk melihat apakah ada yang tertunda, `run` 
 ```
 
 - `state` bergerak dalam urutan tetap: `DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDING_REBOOT | DONE)`.
-- `DONE` tercapai hanya setelah hash ulang atas segalanya cocok. Berkas REBOOT-hard yang dipanggungkan menghasilkan `PENDING_REBOOT`, tidak pernah `DONE` palsu, jalankan `boot` untuk menyelesaikannya.
+- `DONE` tercapai hanya setelah hash ulang atas segalanya cocok. Berkas REBOOT-hard yang disiapkan menghasilkan `PENDING_REBOOT`, tidak pernah `DONE` palsu, jalankan `boot` untuk menyelesaikannya.
 - `DEFERRED` berarti `net_policy` memblokir unduhan, keadaan jinak dan dapat dilanjutkan dan bukan error, rencana tetap ada dan `check`/`boot` berikutnya melanjutkan.
 - `ERROR` membawa alasan di `error`, berkas LIVE yang diterapkan dikembalikan dari `rollback/`, modul tidak pernah dibiarkan separuh diterapkan.
 - `cancelled:true` dengan `error:null` adalah penghentian bersih, jurnal tetap dapat dilanjutkan.

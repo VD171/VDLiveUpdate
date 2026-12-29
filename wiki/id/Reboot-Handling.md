@@ -86,7 +86,7 @@ Jadi setelah sebuah run yang menyentuh sebuah `.so`, Anda sudah berada di versi 
 
 ## Swap saat boot
 
-File yang di-stage diterapkan oleh perintah `boot`, yang disambungkan host module ke `post-fs-data.sh` sehingga ia berjalan secara sinkron dan **pre-zygote**, sebelum proses apa pun dapat memetakan `.so` baru.
+File yang di-stage diterapkan oleh perintah `boot`, yang disambungkan host module ke `post-fs-data.sh` sehingga swap selesai secara **pre-zygote**, sebelum proses apa pun dapat memetakan `.so` baru: bila ada file yang di-stage, hook menunggunya hingga 6 detik, dan bila tidak ada, ia berjalan di latar belakang.
 
 `boot` melakukan `resume` (untuk menyelesaikan fase yang terinterupsi apa pun) lalu swap. Untuk setiap file REBOOT-hard yang di-stage ia:
 
@@ -121,7 +121,7 @@ Terkadang `boot` ingin memeriksa feed tetapi perangkat belum punya jaringan. VDL
 - sebelum setiap percobaan ia memeriksa apakah jaringan diizinkan dengan kernel route lookup yang tidak mengirim paket dan tidak membangunkan radio;
 - ia tidak pernah mencoba ulang kegagalan deterministik seperti signature buruk atau downgrade yang diblokir, hanya kondisi jaringan-absen yang asli.
 
-Pemeriksaan manifest itu sendiri tetap gratis di jaringan apa pun, jadi Anda selalu tahu sebuah update ada. Hanya download yang menunggu kebijakan jaringan dipenuhi, menunda dengan rapi alih-alih error.
+Pemeriksaan manifest itu sendiri tidak dibatasi oleh kebijakan jaringan, jadi Anda selalu tahu sebuah update ada. Hanya download yang menunggu kebijakan jaringan dipenuhi, menunda dengan rapi alih-alih error.
 
 ## Lihat juga
 

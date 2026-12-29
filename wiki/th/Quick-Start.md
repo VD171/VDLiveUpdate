@@ -72,7 +72,7 @@ ABI ของอุปกรณ์ที่คุณส่ง (`arm64-v8a`, `arm
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh   <module>/vdlu/update.sh
 cp engine/vdlu-verify <module>/vdlu/vdlu-verify
-cp -r verify/<abi>    <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
 ```
 
 ส่งเฉพาะ ABI ที่คุณรองรับ `customize.sh` ของคุณสามารถตัด `verify/` ลงเหลือ
@@ -95,7 +95,7 @@ producer/vdlu-keygen <id> ./keys
 
 ## 3. ฝังคีย์สาธารณะดิบ
 
-keyring ของอุปกรณ์เก็บคีย์ **ดิบ 32 ไบต์** ไม่เคยเป็น PEM `ed25519-mini`
+keyring ของอุปกรณ์เก็บคีย์ **ดิบ 32 ไบต์** ต้องไม่ใช่ PEM `ed25519-mini`
 อ่าน PEM ไม่ได้ ดังนั้นการคัดลอก PEM มาที่นี่ทำลายการตรวจสอบบนอุปกรณ์:
 
 ```sh
@@ -116,7 +116,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 ```
@@ -136,7 +137,7 @@ pubkey_dir=keyring
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -175,11 +176,11 @@ fi
 ## 6. ลงลายเซ็นฟีดในเวิร์กโฟลว์รีลีสของคุณ
 
 ในแต่ละรีลีส pack ต้นไม้ไฟล์โมดูลสุดท้ายและลงลายเซ็น manifest เก็บคีย์ส่วนตัว
-ไว้บนเครื่องผู้ปฏิบัติงาน ไม่เคยใน CI:
+ไว้บนเครื่องผู้ปฏิบัติงาน ห้ามเก็บไว้ใน CI เด็ดขาด:
 
 ```sh
 producer/vdlu-pack  <module>  ./out  <module> <versionCode> \
-                    --version-name v<versionCode> --channel stable \
+                    --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -197,7 +198,7 @@ blob ที่ไม่เปลี่ยนจะไม่เคยถูกส
 แตะต้องคีย์ลงลายเซ็น:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 

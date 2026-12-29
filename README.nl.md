@@ -46,13 +46,13 @@
   <a href="docs/TRUST-MODEL.md">Trust model</a>
 </p>
 
-**VDLU** is een flashloze, incrementele zelf-updateengine voor **KernelSU- / APatch- / Magisk**-modules. Een geinstalleerde module werkt zichzelf bij door **alleen de bestanden die zijn gewijzigd** op te halen (content-geadresseerde blobs + een ondertekend manifest), past de live bestanden toe **zonder herstart**, en zet de paar bestanden die er wel een vereisen (een `.so`, een `/system`-overlay, een `sepolicy.rule`) klaar en markeert ze. Geen root-manager, geen volledige `.zip` opnieuw downloaden, geen herstart behalve voor die klaargezette bestanden.
+**VDLU** is een flashloze, incrementele zelf-updateengine voor **KernelSU- / APatch- / Magisk**-modules. Een geïnstalleerde module werkt zichzelf bij door **alleen de bestanden die zijn gewijzigd** op te halen (content-geadresseerde blobs + een ondertekend manifest), past de live bestanden toe **zonder herstart**, en zet de paar bestanden die er wel één vereisen (een `.so`, een `/system`-overlay, een `sepolicy.rule`) klaar en markeert ze. Geen root-manager, geen volledige `.zip` opnieuw downloaden, geen herstart behalve voor die klaargezette bestanden.
 
 Het is ontworpen om in een module te worden **gevendord** (geplaatst in `<module>/vdlu/`), niet om zelf als module te draaien.
 
 ## Waarom
 
-Een normale module-update levert de hele `.zip` opnieuw. Voor een grote module betekent dat een flinke herdownload voor een paar gewijzigde regels, en een statisch update-manifest kan maar naar een `zipUrl` wijzen, zodat het de flavor (ABI, full versus lite) die het apparaat werkelijk heeft niet kan leveren. VDLU vergelijkt de **geinstalleerde** boom met een ondertekende feed en haalt alleen de delta's op, zodat een arm64-full-installatie arm64-full blijft, een lite-installatie lite blijft, en de meeste updates live worden toegepast.
+Een normale module-update levert de hele `.zip` opnieuw. Voor een grote module betekent dat een flinke herdownload voor een paar gewijzigde regels, en een statisch update-manifest kan maar naar een `zipUrl` wijzen, zodat het de flavor (ABI, full versus lite) die het apparaat werkelijk heeft niet kan leveren. VDLU vergelijkt de **geïnstalleerde** boom met een ondertekende feed en haalt alleen de delta's op, zodat een arm64-full-installatie arm64-full blijft, een lite-installatie lite blijft, en de meeste updates live worden toegepast.
 
 ## Hoe het werkt
 
@@ -62,12 +62,12 @@ Een normale module-update levert de hele `.zip` opnieuw. Voor een grote module b
 
 ## Profielen
 
-- `trusted`: prive gebruik, `file://` of SSH-bron, best-effort verificatie (hash altijd).
+- `trusted`: privé gebruik, `file://` of SSH-bron, best-effort verificatie (hash altijd).
 - `hardened`: openbaar gebruik, **handtekening verplicht**, downgrade geblokkeerd. Het manifest is **gebonden aan de module-id**, en elk veld wordt fail-closed gevalideerd voordat er iets wordt gedownload.
 
 ## Neem het op in je module
 
-Vendor `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` in `<module>/vdlu/`, neem je **ruwe 32-byte publieke sleutel** mee als `vdlu/keyring/<id>.pub`, voeg een `config` toe (profiel + bron), bedraad de triggers (`post-fs-data.sh` pre-zygote voor automatische update bij het opstarten, een WebUI-open-trigger), en voeg `vdlu-pack` + `vdlu-sign` toe aan je release. Zie [`docs/QUICKSTART.md`](docs/QUICKSTART.md) voor een uitgewerkte sjabloon.
+Vendor `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` in `<module>/vdlu/`, neem je **ruwe 32-byte publieke sleutel** mee als `vdlu/keyring/<id>.pub`, voeg een `config` toe (profiel + bron), bedraad de triggers (`post-fs-data.sh` pre-zygote voor automatische update bij het opstarten, een WebUI-open-trigger), en voeg `vdlu-pack` + `vdlu-sign` toe aan je release. Zie [`docs/QUICKSTART.md`](docs/nl/QUICKSTART.md) voor een uitgewerkte sjabloon.
 
 ## Beveiliging
 
@@ -82,7 +82,7 @@ Het zijn scripts, er valt niets te compileren. End-to-end (producer + engine sam
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## AI-agents
 
-De engine wordt volledig vanuit de shell aangestuurd (`sh engine/update.sh <check|run|resume|boot|status|cancel>` drukt een machineleesbare status af), zodat een AI-agent een update kan controleren, toepassen en hervatten zonder interface. Het naadcontract tussen de componenten staat in [`docs/INTERFACES.md`](docs/INTERFACES.md), en patches van AI voldoen aan dezelfde reviewlat als alle andere.
+De engine wordt volledig vanuit de shell aangestuurd (`sh engine/update.sh <check|run|resume|boot|status|cancel>` drukt een machineleesbare status af), zodat een AI-agent een update kan controleren, toepassen en hervatten zonder interface. Het naadcontract tussen de componenten staat in [`docs/INTERFACES.md`](docs/nl/INTERFACES.md), en patches van AI voldoen aan dezelfde reviewlat als alle andere.
 
 ## Documentatie
 
-- [`INTERFACES.md`](docs/INTERFACES.md): het naadcontract tussen de componenten (de wet van convergentie, behandel het als onveranderlijk).
-- [`ENGINE.md`](docs/ENGINE.md): de engine aan de apparaatzijde (`update.sh`): de hervatbare transactie DIFF -> FETCH -> APPLY -> COMMIT.
-- [`PRODUCER.md`](docs/PRODUCER.md): de PC-/releasekant: het content-geadresseerde feed bouwen en ondertekenen (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): de kant-en-klare Updates-paneelwidget (voortgangstoast, annuleren, herstartbanner).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): een stapsgewijze adoptiegids en bedradingssnippets.
+- [`INTERFACES.md`](docs/nl/INTERFACES.md): het naadcontract tussen de componenten (de wet van convergentie, behandel het als onveranderlijk).
+- [`ENGINE.md`](docs/nl/ENGINE.md): de engine aan de apparaatzijde (`update.sh`): de hervatbare transactie DIFF -> FETCH -> APPLY -> COMMIT.
+- [`PRODUCER.md`](docs/nl/PRODUCER.md): de PC-/releasekant: het content-geadresseerde feed bouwen en ondertekenen (`vdlu-pack`, `vdlu-sign`).
+- [`WEBUI.md`](docs/nl/WEBUI.md): de kant-en-klare Updates-paneelwidget (voortgangstoast, annuleren, herstartbanner).
+- [`docs/QUICKSTART.md`](docs/nl/QUICKSTART.md): een stapsgewijze adoptiegids en bedradingssnippets.
 
 ## Zie ook
 
@@ -127,8 +127,8 @@ De engine wordt volledig vanuit de shell aangestuurd (`sh engine/update.sh <chec
 
 ## Licentie
 
-De eigen code van VDLiveUpdate is **Apache-2.0**, zie [LICENSE](LICENSE). Het vendort een kleine `ed25519-mini`-
-verifier en een statische `curl` voor de ophaalbootstrap, elk onder zijn eigen licentie, zie
+De eigen code van VDLiveUpdate is **Apache-2.0**, zie [LICENSE](LICENSE). Het vendort een kleine
+`ed25519-mini`-verifier en een statische `curl` voor de ophaalbootstrap, elk onder zijn eigen licentie, zie
 [NOTICE.md](NOTICE.md) en de `PROVENANCE.json`-bestanden naast de meegeleverde binaries.
 
 ## Handelsmerken

@@ -47,7 +47,7 @@ Manifest là mô tả đầy đủ của một bản phát hành: mọi tệp tr
   "schema": 1,
   "module": "demo",
   "version": 106,
-  "version_name": "v106",
+  "version_name": "v1.0.6",
   "built": "2026-11-19T12:00:00Z",
   "engine_min": 5,
   "channel": "stable",
@@ -74,7 +74,7 @@ Manifest là mô tả đầy đủ của một bản phát hành: mọi tệp tr
 | `schema` | Phiên bản định dạng của chính manifest (hiện là `1`). |
 | `module` | Id module. Thiết bị từ chối manifest nếu nó không khớp với id module của chính nó, nên một feed được ký hợp lệ cho một module khác không thể được phục vụ thay thế. |
 | `version` | Phiên bản dạng số nguyên. Engine chỉ cập nhật tiến tới, một feed cũ hơn thiết bị là một trạng thái "ahead" lành tính, không phải lỗi. |
-| `version_name` | Chuỗi phiên bản dễ đọc cho người (ví dụ `v106`). |
+| `version_name` | Chuỗi phiên bản dễ đọc cho người (ví dụ `v1.0.6`). |
 | `built` | Dấu thời gian build ISO 8601. Tôn trọng `SOURCE_DATE_EPOCH` để tái lập. |
 | `engine_min` | Phiên bản engine tối thiểu cần để áp dụng manifest này. |
 | `channel` | Kênh phát hành (ví dụ `stable`). |
@@ -97,7 +97,7 @@ Manifest là mô tả đầy đủ của một bản phát hành: mọi tệp tr
 json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 ```
 
-**Bước 2: chỉ lột đi `sig`.** Dạng chuẩn tắc là chính xác văn bản đó với **chỉ trường `"sig"` bị gỡ bỏ**. Vì các khóa đã được sắp xếp, `sig` luôn xuất hiện dưới dạng `,"sig":"<value>",` được kẹp bởi `"schema"` trước nó và `"version"` sau nó (cả hai luôn có mặt), nên gỡ bỏ nó để lại văn bản đúng cú pháp. JSON escape mọi `"` bên trong một giá trị chuỗi thành `\"`, nên token cấu trúc `"sig":"` là không mập mờ ngay cả so với một tên tệp chứa theo nghĩa đen `"sig":"`.
+**Bước 2: chỉ lột đi `sig`.** Dạng chuẩn tắc là chính xác văn bản đó với **chỉ trường `"sig"` bị gỡ bỏ**. Vì các khóa đã được sắp xếp, `sig` luôn xuất hiện dưới dạng `,"sig":"<value>",` được kẹp bởi `"schema"` trước nó và `"version"` sau nó (cả hai luôn có mặt), nên gỡ bỏ nó để lại văn bản đúng cú pháp. JSON escape mọi `"` bên trong một giá trị chuỗi thành `\"`, nên token cấu trúc `"sig":"` là không mập mờ ngay cả so với một tên tệp chứa đúng chuỗi `"sig":"`.
 
 Việc gỡ bỏ là một nhúm các phép mở rộng tham số POSIX, giống hệt nhau ở bộ ký và bộ xác minh, không có `sed` và không có `jq`:
 
@@ -136,7 +136,7 @@ Các thuộc tính chính:
 - Nó **không được xác minh**. Engine coi nó như một mầm tin cậy cục bộ vì nó đến bên trong zip đã flash, chính là ranh giới tin cậy khi cài. Chỉ một manifest *được fetch từ feed* mới đi qua việc xác minh chữ ký.
 - Vì nó không cần chữ ký, **CI có thể tạo nó không khóa**, chính điều đó giữ cho khóa ký hoàn toàn nằm ngoài CI (xem [[Producer]]).
 - `vdlu-pack` **loại trừ `baseline.json` khỏi manifest của chính nó**, nên manifest không bao giờ tham chiếu baseline (điều đó sẽ là một vòng lặp tự tham chiếu: manifest tới baseline tới manifest).
-- Nó **không gây tử vong nếu vắng mặt**. Không có nó, thiết bị đơn giản bắt đầu từ `from:0` ở lần cập nhật đầu tiên và fetch những gì nó cần. Không bao giờ hỏng, chỉ là kém tối ưu hơn.
+- Nó **không nghiêm trọng nếu vắng mặt**. Không có nó, thiết bị đơn giản bắt đầu từ `from:0` ở lần cập nhật đầu tiên và fetch những gì nó cần. Không bao giờ hỏng, chỉ là kém tối ưu hơn.
 
 ---
 
@@ -158,7 +158,8 @@ Feed chỉ mang **nội dung của riêng module**. Một tập hợp đường 
 | Bị loại trừ | Tại sao |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (trust root: các khóa công khai thô + nhị phân bộ xác minh) | **Đây là lý do bảo mật cốt lõi.** Mỏ neo tin cậy (trust anchor) là **chỉ-qua-flash**. Nếu keyring hoặc bộ xác minh có thể được giao qua feed, một manifest có thể ghi đè chính thứ xác thực nó. Giữ chúng ngoài đường truyền nghĩa là một manifest không bao giờ có thể viết lại mỏ neo tin cậy trên thiết bị. Như một lớp bảo vệ thứ hai, độc lập (`ENGINE_VERSION` 5), engine cũng **bỏ qua** mọi path `vdlu/` trong một kế hoạch được tải về, nên ngay cả một feed mang chúng cũng không thể chạm tới mỏ neo. |
-| `vdlu/baseline.json` | Nó là một bản sao của manifest đã ký (mầm cài đặt), pack nó sẽ là một vòng lặp tự tham chiếu. |
+| `vdlu/omit` | Những gì một `.zip` lite hoặc theo từng ABI bỏ ra. Nó chỉ thuộc về riêng `.zip` đó. |
+| `vdlu/baseline.json` | Nó là một bản sao của manifest của chính phiên bản đó (mầm cài đặt), pack nó sẽ là một vòng lặp tự tham chiếu. |
 | hạ tầng flash `.vd/` | Giàn giáo flash-gate được ship trong zip, không bao giờ áp dụng live. |
 | `update.json`, `update-mmrl.json` | Kích thước/sha của chúng được CI điền *sau khi* các zip được dựng, nên bản sao được ship khác với bất kỳ bản sao feed nào. Feed chúng sẽ gây một lần fetch một-tệp bóng ma ở mỗi lần tự cập nhật đầu tiên của mỗi bản cài, và dù sao chúng cũng là vết tích trên thiết bị (manager đọc JSON cập nhật thô từ xa). |
 | `META-INF/`, `customize.sh` (giàn giáo installer) | Được manager tiêu thụ lúc **flash** và không được giữ trong module đã cài. Chúng không phải nội dung VDLU, phục vụ chúng lãng phí các blob và, nếu một cái từng thay đổi giữa các phiên bản, nó sẽ bị ghi như một tệp installer vào thư mục module đang sống. |

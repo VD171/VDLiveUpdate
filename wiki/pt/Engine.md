@@ -53,9 +53,9 @@ O código de saída `0` significa sucesso. Qualquer outro código significa um e
 | Comando | O que faz |
 |---|---|
 | `check` | Diff somente leitura. Baixa o manifesto, compara com o que está instalado e imprime um resumo JSON de uma linha: `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`. Não altera nada no disco. Se o dispositivo for mais novo que o feed (um downgrade bloqueado) reporta `{"update":false,"ahead":true,...}` com saída `0`, não um erro. |
-| `run` | O ciclo ao vivo completo: DIFF, FETCH, APPLY, COMMIT. Aplica todo arquivo ao vivo imediatamente e estagia os poucos arquivos de classe reboot. Respeita `cancel`. Grava o progresso em `journal.json`. |
-| `resume` | Continua uma transação que foi interrompida, partindo de qualquer fase em que ela estava. Idempotente. Ele **não** troca um `.so` estagiado (isso é reservado para `boot`). |
-| `boot` | O caminho pré-zygote. Faz um `resume` e então troca quaisquer arquivos `*.vdlu-new` estagiados para o lugar, fechando `PENDING_REBOOT` para `DONE`. Se não há transação pendente, roda um ciclo novo e aplica tudo, incluindo o `.so`, naquele único boot. |
+| `run` | O ciclo ao vivo completo: DIFF, FETCH, APPLY, COMMIT. Aplica todo arquivo ao vivo imediatamente e prepara os poucos arquivos de classe reboot. Respeita `cancel`. Grava o progresso em `journal.json`. |
+| `resume` | Continua uma transação que foi interrompida, partindo de qualquer fase em que ela estava. Idempotente. Ele **não** troca um `.so` preparado (isso é reservado para `boot`). |
+| `boot` | O caminho pré-zygote. Faz um `resume` e então troca quaisquer arquivos `*.vdlu-new` preparados para o lugar, fechando `PENDING_REBOOT` para `DONE`. Se não há transação pendente, roda um ciclo novo e aplica tudo, incluindo o `.so`, naquele único boot. |
 | `status` | Imprime `journal.json`, ou `{"state":"idle"}` quando não há nada em andamento. |
 | `cancel` | Cria um marcador `cancel`. Um `run` em progresso para de forma limpa no próximo ponto seguro. |
 
@@ -73,21 +73,21 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 
 **FETCH.** Para cada arquivo ainda necessário, o motor baixa seu blob endereçado por conteúdo de `<source>/blobs/<sha>` (ou `<sha>.gz` quando comprimido), em um arquivo `.part`. Se o blob for gzipado ele é descomprimido, depois seu SHA-256 é conferido contra o manifesto. Apenas em uma correspondência ele é `mv`-ado atomicamente para `blobs/<sha>`. Um blob já em cache com hash correto é pulado inteiramente, e um arquivo local inalterado pode semear o cache sem nenhum download. Três falhas no mesmo blob abortam a fase sem nada aplicado. A fase alcança `FETCHED` apenas após todo blob do plano estar presente e verificado. Para o [[Feed Format]] de onde esses blobs vêm, veja aquela página. Na configuração da toolchain o motor loga a confiança TLS resolvida (o path da CA e se ele é legível, mais o tamanho do bundle e a contagem de certificados) para que um curl `rc 77` em tempo de boot seja autoexplicativo no `boot.log` (ele distingue um trust store vazio de um ilegível, o caso de contexto SELinux no boot).
 
-O fetch é controlado pela política de rede: um feed pode ser restrito a apenas Wi-Fi, apenas mobile ou qualquer rede. Quando a rede atual não é permitida, o fetch não falha. Ele entra no estado benigno `DEFERRED`, mantém o plano e o alvo fixados, e resume no próximo check ou boot assim que a rede certa aparecer. Nenhum dado é gasto no meio-tempo.
+O fetch é controlado pela política de rede: um feed pode ser restrito a apenas Wi-Fi, apenas mobile ou qualquer rede. Quando a rede atual não é permitida, o fetch não falha. Ele entra no estado benigno `DEFERRED`, mantém o plano e o alvo fixados, e retoma no próximo check ou boot assim que a rede certa aparecer. Nenhum dado é gasto no meio-tempo.
 
 **APPLY.** Só entra a partir de `FETCHED`. Para cada arquivo o motor age por classe:
 
-- arquivos `live` e `soft`: faz backup do arquivo atual para `rollback/<version>/<path>`, grava o novo conteúdo em um irmão `.vdlu-tmp`, dá `chmod`, verifica seu hash e então faz `rename` atômico sobre o alvo. Um arquivo já no hash alvo é pulado.
+- arquivos `live` e `soft`: faz backup do arquivo atual para `rollback/<version>/<path>`, grava o novo conteúdo em um irmão `.vdlu-tmp`, dá `chmod`, verifica seu hash e então faz `rename` atômico sobre o alvo. Um arquivo já no hash alvo é pulado, só o modo é ajustado quando a versão o mudou.
 - arquivos `reboot` (um `.so`, um overlay de `/system`, um `sepolicy.rule`): materializa em `staged/<path>.vdlu-new`. O inode ao vivo nunca é tocado aqui. Veja [[Reboot Handling]].
-- deleções: backup, depois remove. Deleções só são aplicadas no fim de tudo, em um `DONE` limpo, nunca enquanto um reinício ainda está pendente.
+- deleções: backup, depois remove. Só arquivos e links: um diretório é mantido, pode guardar arquivos do usuário. Deleções só são aplicadas no fim de tudo, em um `DONE` limpo, nunca enquanto um reinício ainda está pendente.
 
-**COMMIT.** O motor re-hasha todo arquivo live e soft que tocou. Apenas quando todos eles batem ele grava `current.json`, tornando a nova versão a base do diff. Se algum arquivo de classe reboot foi estagiado, o estado vira `PENDING_REBOOT` em vez de `DONE`, e a troca e a re-verificação final acontecem depois sob o comando `boot`.
+**COMMIT.** O motor re-hasha todo arquivo live e soft que tocou. Apenas quando todos eles batem ele grava `current.json`, tornando a nova versão a base do diff. Se algum arquivo de classe reboot foi preparado, o estado vira `PENDING_REBOOT` em vez de `DONE`, e a troca e a re-verificação final acontecem depois sob o comando `boot`.
 
 ## A prova de falhas por construção
 
 As garantias que tornam isso seguro para rodar sem supervisão:
 
-- **Nada é marcado como `DONE` sem um re-hash correspondente.** `DONE` só é alcançado depois que todo arquivo aplicado foi relido e seu SHA-256 comparado ao manifesto. Um arquivo de reboot estagiado força `PENDING_REBOOT`, nunca um `DONE` falso.
+- **Nada é marcado como `DONE` sem um re-hash correspondente.** `DONE` só é alcançado depois que todo arquivo aplicado foi relido e seu SHA-256 comparado ao manifesto. Um arquivo de reboot preparado força `PENDING_REBOOT`, nunca um `DONE` falso.
 - **Nada é perdido.** Todo arquivo é salvo em backup para `rollback/<version>/` antes de ser sobrescrito, e as últimas três versões são mantidas. Se um apply falha, os arquivos ao vivo são revertidos do backup, e o módulo nunca é deixado meio aplicado mentindo sobre isso. `apply_live` aborta de imediato se o passo de backup falha, em vez de sobrescrever sem volta.
 - **Tudo é atômico.** O novo conteúdo aterrissa via `rename`/`mv` sobre o alvo, de modo que um leitor sempre vê ou o arquivo antigo ou o novo, nunca uma gravação truncada.
 - **Resumível após um crash ou kill.** Um crash, uma rede perdida ou um reinício no meio deixam um journal válido, e `resume` (ou `boot`) continua da fase registrada. O design assume que será interrompido.
@@ -95,6 +95,9 @@ As garantias que tornam isso seguro para rodar sem supervisão:
 - **Degrada de forma limpa.** Um binário faltando, uma rede caída ou um disco cheio produzem um erro claro no stderr e `state:ERROR` no journal, sem corromper o módulo.
 - **A âncora de confiança é excluída (`ENGINE_VERSION` 5).** O motor ignora todo path `vdlu/` em um plano buscado (seu próprio `update.sh`, `vdlu-verify`, os binários `verify/`, o keyring e a config), então um feed nunca pode trocar o verificador ou a chave de assinatura pela rede. A âncora muda apenas por um re-flash assinado completo. Veja [[Security and Trust Model]].
 - **Uma atualização adia enquanto o módulo está ocupado.** Com o opt-in `apply_busy_file` definido para um path absoluto que o módulo host toca durante suas próprias operações (por exemplo um backup em andamento), o APPLY espera enquanto esse path existe, então arquivos nunca são trocados no meio de uma operação. Os blobs já estão buscados, então o próximo trigger aplica sem re-download.
+- **Um `.zip` à espera do reinício é respeitado (`ENGINE_VERSION` 14).** O gerenciador põe um `.zip` instalado no lugar do módulo no próximo boot, sem comparar versões. Se for idêntico ao módulo ao vivo, ele é removido, senão desfaria a atualização. Se não for, o run termina em `DEFERRED` e a atualização segue depois do reinício.
+- **Voltar a um `.zip` antigo não perde nada (`ENGINE_VERSION` 14).** Um arquivo que só a versão mais nova tem é buscado de novo na próxima atualização.
+- **Uma instalação enxuta (lite) continua lite (`ENGINE_VERSION` 14).** Um `.zip` que deixa arquivos de fora de propósito os lista em `vdlu/omit`. Uma atualização pula os que não estão no dispositivo e mantém o `updateJson` instalado.
 - **Tetos de tamanho.** Um arquivo é limitado a **128 MiB** e o manifesto a **2 MiB**, impostos antes de qualquer um ser lido tanto em `update.sh` quanto em `vdlu-verify` (anti bomba-de-descompressão / anti-OOM).
 - **Um módulo à frente do feed nunca é revertido (`ENGINE_VERSION` 7).** O `versionCode` instalado ao vivo, lido do próprio `module.prop` do módulo, serve de piso para a versão "from", então um dispositivo atualizado manualmente além de um feed obsoleto é lido como *à frente*: a guarda de downgrade retorna benigna, sem plano e sem reversão. O `boot` também faz auto-reparo de uma instalação existente: um plano persistido cujo target está abaixo da versão instalada, ou um journal obsoleto com `target <= 0` (`ENGINE_VERSION` 6), é limpo antes de qualquer resume.
 
@@ -142,7 +145,7 @@ Todo o estado do motor vive em `$VDLU_DIR` (fora do diretório do módulo), de m
 
 ## Veja também
 
-- [[Reboot Handling]]: como o sistema de classes mantém a maioria das atualizações sem reinício, e como um `.so` estagiado é trocado pré-zygote.
+- [[Reboot Handling]]: como o sistema de classes mantém a maioria das atualizações sem reinício, e como um `.so` preparado é trocado pré-zygote.
 - [[Security and Trust Model]]: os dois perfis, a validação fail-closed e a cadeia ed25519 de chave bruta.
 - [[Feed Format]]: o manifesto e os blobs endereçados por conteúdo que o motor consome.
 - [[Architecture]]: como o motor, o producer e a WebUI se encaixam.

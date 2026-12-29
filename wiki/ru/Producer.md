@@ -46,7 +46,7 @@
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 Он записывает в `<out_dir>` две вещи:
@@ -87,7 +87,7 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 ### Список `delete[]`
 
-Передайте `--prev <previous manifest.json>`, и `vdlu-pack` вычислит `delete[]`: пути, которые существовали в предыдущем релизе, но исчезли в этом, чтобы устройство удалило их вместо того, чтобы оставлять сирот. Исключённые пути никогда не выдаются как удаления, даже когда они фигурируют в предыдущем манифесте (точную семантику см. в [[Feed Format]]).
+Передайте `--prev <previous manifest.json>`, и `vdlu-pack` вычислит `delete[]`: пути, которые существовали в предыдущем релизе, но исчезли в этом, чтобы устройство удалило их вместо того, чтобы оставлять сирот. Файл, ставший каталогом, каталог, ставший файлом, и файл, ставший ссылкой, отклоняются, потому что ни одно устройство не смогло бы их применить. Исключённые пути никогда не выдаются как удаления, даже когда они фигурируют в предыдущем манифесте (точную семантику см. в [[Feed Format]]).
 
 ---
 
@@ -103,7 +103,7 @@ vdlu-keygen <id> <out_dir>
 
 | Файл | Что это | Куда идёт |
 |---|---|---|
-| `<id>.pem` | **Приватный** ключ подписи (mode `0600`) | Остаётся на вашей релизной машине. Никогда. |
+| `<id>.pem` | **Приватный** ключ подписи (mode `0600`) | Остаётся на вашей релизной машине. И нигде больше. |
 | `<id>.pub` | Публичный ключ в формате PEM | Только для инструментов на стороне ПК |
 | `<id>.pub.raw` | Публичный ключ как **сырые 32 байта** | Поставляется как запись связки ключей (keyring) на устройстве |
 
@@ -162,7 +162,7 @@ vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

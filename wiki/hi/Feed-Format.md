@@ -47,7 +47,7 @@ manifest एक release का पूरा विवरण है: target tree 
   "schema": 1,
   "module": "demo",
   "version": 106,
-  "version_name": "v106",
+  "version_name": "v1.0.6",
   "built": "2026-11-19T12:00:00Z",
   "engine_min": 5,
   "channel": "stable",
@@ -74,7 +74,7 @@ manifest एक release का पूरा विवरण है: target tree 
 | `schema` | manifest का खुद का Format version (वर्तमान में `1`)। |
 | `module` | module id। अगर यह उसके अपने module id से मेल नहीं खाता तो device manifest को अस्वीकार कर देता है, तो एक अलग module के लिए एक वैध रूप से signed feed इसके बदले परोसा नहीं जा सकता। |
 | `version` | Integer version। engine सिर्फ आगे की ओर update करता है, device से पुराना एक feed एक सौम्य "ahead" state है, कोई error नहीं। |
-| `version_name` | मानव-पठनीय version string (उदाहरण के लिए `v106`)। |
+| `version_name` | मानव-पठनीय version string (उदाहरण के लिए `v1.0.6`)। |
 | `built` | ISO 8601 build timestamp। reproducibility के लिए `SOURCE_DATE_EPOCH` का सम्मान करता है। |
 | `engine_min` | इस manifest को लागू करने के लिए आवश्यक न्यूनतम engine version। |
 | `channel` | Release channel (उदाहरण के लिए `stable`)। |
@@ -158,7 +158,8 @@ feed **सिर्फ module का अपना content** ढोता है�
 | Excluded | क्यों |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (trust root: raw public keys + verifier binary) | **यही मूल सुरक्षा कारण है।** trust anchor **flash-only** है। अगर keyring या verifier feed-deliverable होते, तो एक manifest उसी चीज़ को overwrite कर सकता था जो उसे validate करती है। उन्हें wire से बाहर रखने का मतलब है एक manifest कभी on-device trust anchor को दोबारा नहीं लिख सकता। एक दूसरे, स्वतंत्र guard के रूप में (`ENGINE_VERSION` 5), engine एक fetch किए गए plan में हर `vdlu/` path को भी **अनदेखा** करता है, तो एक feed जो उन्हें ढोता है वह भी anchor को छू नहीं सकता। |
-| `vdlu/baseline.json` | यह signed manifest की एक copy है (install seed), इसे pack करना एक self-reference loop होता। |
+| `vdlu/omit` | वह जो एक lite या per-ABI `.zip` छोड़ता है। यह सिर्फ उसी `.zip` का है। |
+| `vdlu/baseline.json` | यह अपने ही version के manifest की एक copy है (install seed), इसे pack करना एक self-reference loop होता। |
 | `.vd/` flash infrastructure | Flash-gate scaffolding जो zip में भेजी जाती है, कभी live लागू नहीं होती। |
 | `update.json`, `update-mmrl.json` | इनका size/sha CI द्वारा zips बनने के *बाद* भरा जाता है, तो भेजी गई copy किसी भी feed copy से अलग होती है। इन्हें feed करना हर install के पहले self-update पर एक phantom single-file fetch पैदा करता, और वे on-device वैसे भी vestigial हैं (manager remote raw update JSON पढ़ता है)। |
 | `META-INF/`, `customize.sh` (installer scaffolding) | **flash** time पर manager द्वारा consume होती हैं और इंस्टॉल किए हुए module में नहीं रखी जातीं। वे VDLU content नहीं हैं, उन्हें serve करना blobs बर्बाद करता है और, अगर कोई कभी versions के बीच बदल गई, तो वह live module directory में एक installer file के रूप में लिख दी जाती। |

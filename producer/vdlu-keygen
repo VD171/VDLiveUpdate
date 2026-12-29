@@ -33,10 +33,9 @@ pub="$out/$id.pub"
 
 mkdir -p "$out"
 
-if [ -e "$priv" ]; then
-	echo "vdlu-keygen: refusing to overwrite existing $priv" >&2
-	exit 1
-fi
+for f in "$priv" "$pub" "$pub.raw"; do    # a public key alone may be the only copy of what the devices trust
+	[ ! -e "$f" ] || { echo "vdlu-keygen: refusing to overwrite existing $f" >&2; exit 1; }
+done
 
 umask 077
 openssl genpkey -algorithm ed25519 -out "$priv"

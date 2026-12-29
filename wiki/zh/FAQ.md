@@ -112,7 +112,7 @@ KernelSU、APatch 和 Magisk 上一样运行。它使用 root 管理器的 WebUI
 ## 设备上的占用有多大？
 
 很小。引擎是脚本。唯一的二进制是每个 ABI 的 `ed25519-mini`
-校验器（微小）以及，对一个 `https` 源，一个被拉取一次并缓存的静态 `curl`（约 1MB）。
+校验器（微小）以及，对一个 `https` 源，一个被拉取一次并缓存的静态 `curl`（约 1.5MB）。
 一个已经捆绑了自己 `curl` 的模块会复用它，
-完全不增加任何下载。Tier-2 blob 缓存保存已验证的内容外加
-最近 3 个回滚版本。参见 [[Engine]] 和 [[Architecture]]。
+完全不增加任何下载。Tier-2 blob 缓存在更新完成后清空，
+最近 3 个版本的备份会保留。参见 [[Engine]] 和 [[Architecture]]。

@@ -67,7 +67,8 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 เป็น `DONE` ปลอม) `ERROR` เมื่อล้มเหลวใด ๆ, โดยไม่ทำให้โมดูลเสียหาย (ไฟล์ LIVE ที่ apply ไปแล้วจะถูกย้อนกลับ
 จาก `rollback/<v>/`, ไม่มี "ที่ apply ไปครึ่งเดียวแล้วโกหกว่าเสร็จ") ทางออกที่ไม่เป็นอันตรายของเฟส `fetch` คือ **`DEFERRED`**:
 การดาวน์โหลดถูกเลื่อนโดย `net_policy` (เครือข่ายไม่อนุญาต), plan/target ยังคงอยู่และกลับมาทำต่อในการ
-check/boot ครั้งถัดไป (WebUI แสดง toast info สีน้ำเงิน "waiting for X network", ไม่ใช่ error)
+check/boot ครั้งถัดไป (WebUI แสดง toast info สีน้ำเงิน "waiting for X network", ไม่ใช่ error) `.zip` ของโมดูลที่รอการรีบูต
+หรือโมดูลที่ไม่ว่าง ก็จบที่ `DEFERRED` เช่นกัน
 
 ## การรับประกันความเข้มงวด
 
@@ -82,7 +83,8 @@ check/boot ครั้งถัดไป (WebUI แสดง toast info สี�
   (กรณี SELinux-context ตอน boot)
 - **APPLY** (เฉพาะจาก `FETCHED`): `live`/`soft` -> backup ไปยัง `rollback/<v>/` -> `.vdlu-tmp` -> `chmod` -> verify ->
   `rename` แบบ atomic `reboot` -> สร้างชิ้นเข้าไปใน `staged/<path>.vdlu-new` (ไม่ แตะ inode ของ live)
-  `delete[]` -> backup -> ลบ idempotent (ไฟล์ที่อยู่ที่ hash เป้าหมายแล้วจะถูกข้าม)
+  `delete[]` -> backup -> ลบ (ไฟล์และลิงก์ ไม่เคยลบไดเรกทอรี) idempotent (ไฟล์ที่อยู่ที่ hash เป้าหมายแล้วจะถูกข้าม
+  โดยตั้งเฉพาะ mode เมื่อเวอร์ชันนั้นเปลี่ยน mode) หากล้มเหลวจะย้อนสิ่งที่ apply ไปแล้ว ทีละไฟล์ด้วยการคัดลอกและ rename
 - **COMMIT:** re-hash ของทุก `live`/`soft`, แล้วจึงเขียน `current.json` หากมีไฟล์ที่ stage =>
   `PENDING_REBOOT` `boot` ทำ `mv -f staged/....vdlu-new $MODULE_DIR/<path>` (pre-zygote) + re-verify +
   `DONE`
@@ -91,9 +93,9 @@ check/boot ครั้งถัดไป (WebUI แสดง toast info สี�
 - **mkdir-lock `$VDLU_DIR/lock.d`** ทำให้ทำงานแบบ serial (flock ใช้ไม่ได้บน toybox, stale-recovery ด้วย PID) boot-retry
   แบบ PATIENT ไม่ยึด lock ขณะรอ (`acquire_lock_try`+release ระหว่างรอบ) และไม่ยึด
   wakelock จึงประหยัดแบตเตอรี่ crash/network/reboot กลางทาง -> `resume`/`boot` ทำต่อ
-- `boot` ทำงานแบบ **synchronous** ใน post-fs-data (pre-zygote ซึ่งจำเป็นเพื่อให้การ swap `.so` เสร็จก่อนที่โปรเซสใด ๆ
-  จะ map มัน) boot-retry แบบอดทนจะทำงานก็ต่อเมื่อ source ไม่ใช่ file (เป็น http) และ
-  `boot_retry_minutes>0` เท่านั้น โอกาสแฝงที่ boot จะหน่วงมีอยู่เฉพาะในการตั้งค่านั้น
+- `boot` ถูกเริ่มโดย post-fs-data ในช่วง pre-zygote เมื่อมีไฟล์ที่ stage ไว้ hook จะรอมันสูงสุด 6 วินาที เพื่อให้การ swap `.so`
+  เสร็จก่อนที่โปรเซสใด ๆ จะ map มัน เมื่อไม่มีอะไรที่ stage ไว้ มันจะทำงานในพื้นหลัง boot-retry แบบอดทนจะทำงานก็ต่อเมื่อ
+  source ไม่ใช่ file (เป็น http) และ `boot_retry_minutes>0` เท่านั้น และทำงานในพื้นหลัง
 - **profile=hardened** => `vdlu-verify` จำเป็นบน manifest ก่อนใช้งาน, ล้มเหลว = abort, downgrade ถูกบล็อก
   (version แบบ monotonic) **trusted** => verify เป็น best-effort, แต่ hash ของทุก blob ถูกตรวจสอบ เสมอ
   การลดเวอร์ชันถูกบล็อกที่นี่เช่นกัน หากต้องการย้อนกลับ ให้ติดตั้งไฟล์ `.zip` เก่า
@@ -106,6 +108,9 @@ check/boot ครั้งถัดไป (WebUI แสดง toast info สี�
   ระหว่างการทำงานของตัวเอง เช่น backup ที่กำลังทำงาน), APPLY จะถูกเลื่อนออกไปตราบที่ path นั้นยังอยู่ ดังนั้นการ
   อัปเดตจะไม่เคย swap ไฟล์โมดูลกลางการทำงาน blob ถูก fetch มาแล้ว ดังนั้น trigger ครั้งถัดไปจึง apply โดยไม่
   ต้องดาวน์โหลดซ้ำ
+- **`.zip` ที่รอการรีบูต:** ตัวจัดการเก็บ `.zip` ที่ติดตั้งไว้ใน `modules_update/<id>` และนำมันมาแทนที่โมดูลในการบูตครั้งถัดไปโดยไม่เปรียบเทียบเวอร์ชัน `run` จะตรวจดูมันก่อน หากเหมือนกับโมดูล live (installer เปิดใช้งานมันทันที) => ลบมันออก มิฉะนั้นมันจะยกเลิกการอัปเดต หากต่างกัน => `DEFERRED` และการอัปเดตจะดำเนินต่อหลังการรีบูต
+- **ย้อนกลับไปใช้ `.zip` เก่า:** ไฟล์ที่ไม่มีอยู่ ไม่เปลี่ยนแปลงตั้งแต่ `current.json` และไม่อยู่ในรายการของ `vdlu/baseline.json` คือไฟล์ที่มาทางฟีดและหายไปตอนแฟลช จึงถูกดึงมาใหม่ ส่วนไฟล์ที่ baseline ระบุไว้คือไฟล์ที่ installer ลบออก และจะไม่ถูกนำกลับมา
+- **การติดตั้งแบบ lite:** `vdlu/omit` ระบุสิ่งที่ `.zip` นี้ไม่ได้รวมไว้ ดู INTERFACES §3
 - **เพดานขนาด:** 128 MiB ต่อไฟล์ (`MAX_FILE_BYTES`) และ 2 MiB ต่อ manifest (`MAX_MANIFEST_BYTES`),
   บังคับใช้ก่อนการอ่านในทั้ง `update.sh` และ `vdlu-verify` (anti decompression-bomb / anti-OOM)
 - ลดระดับอย่างนุ่มนวล: ไบนารีขาด / เครือข่ายล่ม / ดิสก์เต็ม -> error ที่ชัดเจนบน stderr + `state:ERROR` ใน
@@ -128,10 +133,11 @@ Flattener สไตล์ gron ใน `awk` (pure POSIX: `substr`/`index`/`gsub`
 | `target.json` | manifest ที่ปักไว้ของทรานแซกชันที่กำลังดำเนินอยู่ (presence = active transaction), กลายเป็น `current.json` เมื่อ `DONE` |
 | `plan.tsv` / `plan.del` | plan + ความคืบหน้าต่อไฟล์ (st) / path ที่จะลบ |
 | `journal.json` | ความคืบหน้าสำหรับ WebUI (สร้างใหม่ในทุกการเปลี่ยนสถานะ) |
-| `blobs/<sha256>` | cache ของเนื้อหาต้นฉบับที่ verified แล้ว |
+| `blobs/<sha256>` | cache ของเนื้อหาต้นฉบับที่ verified แล้ว ถูกล้างเมื่อทรานแซกชันเป็น `DONE` |
 | `rollback/<version>/<path>` | backup ของไฟล์ที่ถูกเขียนทับ (undo, เก็บ 3 ตัวสุดท้าย) |
 | `staged/<path>.vdlu-new` | REBOOT-hard ที่รอ swap ตอน boot |
 | `lock.d/` | mkdir-lock (flock ใช้ไม่ได้บน toybox, stale-recovery ด้วย PID) |
+| `prop.kept` | `module.prop` ที่ติดตั้งอยู่ตรงกับ `module.prop` ที่เผยแพร่ตัวใด เมื่อ `vdlu/omit` คง `updateJson` ของมันไว้ |
 | `tools/<abi>/curl` | curl แบบ static ที่ดึงมา (slim bootstrap), คงอยู่ข้ามการอัปเดต |
 | `cancel` | คำขอยกเลิก |
 

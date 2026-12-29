@@ -47,7 +47,7 @@ The manifest is the complete description of one release: every file in the targe
   "schema": 1,
   "module": "demo",
   "version": 106,
-  "version_name": "v106",
+  "version_name": "v1.0.6",
   "built": "2026-11-19T12:00:00Z",
   "engine_min": 5,
   "channel": "stable",
@@ -74,7 +74,7 @@ The manifest is the complete description of one release: every file in the targe
 | `schema` | Format version of the manifest itself (currently `1`). |
 | `module` | The module id. The device rejects the manifest if it does not match its own module id, so a validly signed feed for a different module cannot be served in its place. |
 | `version` | Integer version. The engine updates forward only, a feed older than the device is a benign "ahead" state, not an error. |
-| `version_name` | Human-readable version string (for example `v106`). |
+| `version_name` | Human-readable version string (for example `v1.0.6`). |
 | `built` | ISO 8601 build timestamp. Honors `SOURCE_DATE_EPOCH` for reproducibility. |
 | `engine_min` | The minimum engine version required to apply this manifest. |
 | `channel` | Release channel (for example `stable`). |
@@ -158,7 +158,8 @@ The feed carries **only the module's own content**. A fixed set of paths is kept
 | Excluded | Why |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (the trust root: raw public keys + the verifier binary) | **This is the core security reason.** The trust anchor is **flash-only**. If the keyring or verifier were feed-deliverable, a manifest could overwrite the very thing that validates it. Keeping them off the wire means a manifest can never rewrite the on-device trust anchor. As a second, independent guard (`ENGINE_VERSION` 5), the engine also **ignores** every `vdlu/` path in a fetched plan, so even a feed that carries them cannot touch the anchor. |
-| `vdlu/baseline.json` | It is a copy of the signed manifest (the install seed), packing it would be a self-reference loop. |
+| `vdlu/omit` | What a lite or per-ABI `.zip` leaves out. It belongs to that `.zip` alone. |
+| `vdlu/baseline.json` | It is a copy of the manifest of its own version (the install seed), packing it would be a self-reference loop. |
 | `.vd/` flash infrastructure | Flash-gate scaffolding that ships in the zip, never applied live. |
 | `update.json`, `update-mmrl.json` | Their size/sha are filled in by CI *after* the zips are built, so the shipped copy differs from any feed copy. Feeding them would cause a phantom single-file fetch on every install's first self-update, and they are vestigial on-device anyway (the manager reads the remote raw update JSON). |
 | `META-INF/`, `customize.sh` (installer scaffolding) | Consumed by the manager at **flash** time and not kept in the installed module. They are not VDLU content, serving them wastes blobs and, if one ever changed between versions, it would get written as an installer file into the live module directory. |

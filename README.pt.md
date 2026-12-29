@@ -46,7 +46,7 @@
   <a href="docs/TRUST-MODEL.md">Trust model</a>
 </p>
 
-O **VDLU** é um motor de autoatualização incremental e sem flash para módulos **KernelSU / APatch / Magisk**. Um módulo instalado se atualiza sozinho baixando **apenas os arquivos que mudaram** (blobs endereçados por conteúdo + um manifesto assinado), aplica os que são aplicáveis ao vivo **sem reboot** e prepara e sinaliza os poucos que realmente precisam de um (um `.so`, um overlay de `/system`, uma `sepolicy.rule`). Sem gerenciador de root, sem rebaixar o `.zip` inteiro, sem reboot a não ser pelos arquivos preparados.
+O **VDLU** é um motor de autoatualização incremental e sem flash para módulos **KernelSU / APatch / Magisk**. Um módulo instalado se atualiza sozinho baixando **apenas os arquivos que mudaram** (blobs endereçados por conteúdo + um manifesto assinado), aplica os que são aplicáveis ao vivo **sem reboot** e prepara e sinaliza os poucos que realmente precisam de um (um `.so`, um overlay de `/system`, uma `sepolicy.rule`). Sem gerenciador de root, sem baixar de novo o `.zip` inteiro, sem reboot a não ser pelos arquivos preparados.
 
 Ele foi feito para ser **vendorizado** dentro de um módulo (copiado para `<module>/vdlu/`), e não para rodar como um módulo em si.
 
@@ -67,7 +67,7 @@ Uma atualização normal de módulo entrega o `.zip` inteiro de novo. Para um m�
 
 ## Adote no seu módulo
 
-Vendorize `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` em `<module>/vdlu/`, embarque sua **chave pública raw de 32 bytes** como `vdlu/keyring/<id>.pub`, adicione um `config` (perfil + fonte), ligue os gatilhos (`post-fs-data.sh` pré-zygote para autoatualização no boot, um gatilho de abertura da WebUI) e adicione `vdlu-pack` + `vdlu-sign` ao seu release. Veja [`docs/QUICKSTART.md`](docs/QUICKSTART.md) para um template pronto.
+Vendorize `engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` em `<module>/vdlu/`, embarque sua **chave pública raw de 32 bytes** como `vdlu/keyring/<id>.pub`, adicione um `config` (perfil + fonte), ligue os gatilhos (`post-fs-data.sh` pré-zygote para autoatualização no boot, um gatilho de abertura da WebUI) e adicione `vdlu-pack` + `vdlu-sign` ao seu release. Veja [`docs/QUICKSTART.md`](docs/pt/QUICKSTART.md) para um template pronto.
 
 ## Segurança
 
@@ -82,7 +82,7 @@ São scripts, nada a compilar. Ponta a ponta (produtor + motor juntos):
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # então run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # então run 
 
 ## Agentes de IA
 
-O engine é controlado inteiramente pela shell (`sh engine/update.sh <check|run|resume|boot|status|cancel>` imprime um status legível por máquina), então um agente de IA pode verificar, aplicar e retomar uma atualização sem interface. O contrato de interface entre os componentes está em [`docs/INTERFACES.md`](docs/INTERFACES.md), e patches de IA passam pelo mesmo nível de revisão que qualquer outro.
+O engine é controlado inteiramente pela shell (`sh engine/update.sh <check|run|resume|boot|status|cancel>` imprime um status legível por máquina), então um agente de IA pode verificar, aplicar e retomar uma atualização sem interface. O contrato de interface entre os componentes está em [`docs/INTERFACES.md`](docs/pt/INTERFACES.md), e patches de IA passam pelo mesmo nível de revisão que qualquer outro.
 
 ## Documentação
 
-- [`INTERFACES.md`](docs/INTERFACES.md): o contrato de interface entre os componentes (a lei da convergência, trate-o como imutável).
-- [`ENGINE.md`](docs/ENGINE.md): o engine do lado do dispositivo (`update.sh`): a transação retomável DIFF -> FETCH -> APPLY -> COMMIT.
-- [`PRODUCER.md`](docs/PRODUCER.md): o lado do PC/release: construir e assinar o feed endereçado por conteúdo (`vdlu-pack`, `vdlu-sign`).
-- [`WEBUI.md`](docs/WEBUI.md): o widget encaixável do painel de Atualizações (toast de progresso, cancelar, banner de reboot).
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): um guia de adoção passo a passo e os trechos de integração.
+- [`INTERFACES.md`](docs/pt/INTERFACES.md): o contrato de interface entre os componentes (a lei da convergência, trate-o como imutável).
+- [`ENGINE.md`](docs/pt/ENGINE.md): o engine do lado do dispositivo (`update.sh`): a transação retomável DIFF -> FETCH -> APPLY -> COMMIT.
+- [`PRODUCER.md`](docs/pt/PRODUCER.md): o lado do PC/release: construir e assinar o feed endereçado por conteúdo (`vdlu-pack`, `vdlu-sign`).
+- [`WEBUI.md`](docs/pt/WEBUI.md): o widget encaixável do painel de Atualizações (toast de progresso, cancelar, banner de reboot).
+- [`docs/QUICKSTART.md`](docs/pt/QUICKSTART.md): um guia de adoção passo a passo e os trechos de integração.
 
 ## Veja também
 
@@ -108,7 +108,7 @@ O engine é controlado inteiramente pela shell (`sh engine/update.sh <check|run|
 - **[VDdropbear](https://github.com/VD171/VD-dropbear)**: um daemon SSH independente com root (Dropbear).
 - **[VDGoogle](https://github.com/VD171/VD-Google)**: seus serviços Google (RCS, Wallet, atestações do Play Integrity), lidos no seu aparelho via root.
 - **[VDInstaller](https://github.com/VD171/VD-Installer)**: um instalador root de sideload sem fricção para APKs únicos, em lote e split, com interruptor do verificador do Play Protect e spoofing da fonte de instalação.
-- **[VDInfos](https://github.com/VD171/VD-Infos)**: um depurador de métodos do aparelho que lê cada item por todos os métodos que conseguem lê-lo e compara lado a lado.
+- **[VDInfos](https://github.com/VD171/VD-Infos)**: um depurador de métodos do aparelho que lê cada item por todos os métodos que conseguem lê-lo e os compara lado a lado.
 - **[VDModules](https://github.com/VD171/VD-Modules)**: o lar e catálogo do ecossistema Android do VD171.
 - **[@VictorGabriel7Dev/build.prop](https://github.com/VictorGabriel7Dev/build.prop)**: um conjunto de dados de fingerprints de `build.prop` de Pixel (fork de [@T3SL4](https://github.com/0x11DFE)).
 - **[@VictorGabriel7Dev/mtproto-store](https://github.com/VictorGabriel7Dev/mtproto-store)**: use o Telegram como object store a partir de um CLI Go pequeno.

@@ -78,7 +78,7 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 - **DONE** -> 一个绿色 toast，"vX 已应用 · 全部已校验"。
 - **PENDING_REBOOT** -> 一个绿色 toast，外加一个持久的重启横幅（见下文）。
 - **ERROR** -> 一个红色 toast，带来自 `journal.error` 或 stderr 的原因，并提供 Retry。它从不伪造成功。
-- **Cancelled** -> 一个琥珀色 toast，"已取消 · N/M 已应用 · 可恢复"，并提供 **Resume**。
+- **Cancelled** -> 一个琥珀色 toast，"已取消 · N/M 已应用 · 可恢复"，并提供 **恢复**。
 - **DEFERRED** -> 一个柔和的蓝色信息 toast，"已推迟下载 · 正在等待允许的网络，将在下次检查时恢复"。这是一次良性的网络策略等待，不是错误。它会在正确网络上的下一次 check 或 boot 时续传。
 
 轮询是防御性的。一个写了一半的日志（引擎并发写入）会在那一拍（tick）被忽略，而不是被错误解析。完成的更新总会留下一个 DONE 日志，因此在看到进度之后消失的日志意味着引擎放弃了该事务：小部件会运行 `check` 并报告当前的真实情况，绝不报告它无法证明的成功。如果日志从一开始就缺席达 8 拍，它报告 "no response"，除非引擎仍持有它的锁。而如果日志在相同的值上冻结达 20 拍，小部件会检查引擎的 `lock.d` 及其 pid：如果引擎还活着，那只是一次缓慢的单 blob 拉取，toast 继续等待。如果它已死，说明运行在中途死掉了，于是小部件浮现一个带 Resume 按钮的错误，而不是永远在 "updating" 上打转。
@@ -87,7 +87,7 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 
 ## 重启横幅
 
-有些文件无法在运行中的系统上交换：一个 `.so`、一个 `/system` overlay、一个 `sepolicy.rule`。引擎把这些 staged 并把事务标记为 `PENDING_REBOOT`。小部件随后显示一个**持久的顶部横幅**："Reboot to activate the new `.so` (vX)"。它会一直留到那些 staged 文件在下一次启动时被交换，除非用户用 "x" 关闭它（会针对该版本记住）或开启 **Silent update**。在 WebUI 打开时，横幅会从日志重新评估，因此关闭并重新打开 UI 的用户仍然能看到它。关于启动时会发生什么，参见 [[Reboot Handling]]。
+有些文件无法在运行中的系统上交换：一个 `.so`、一个 `/system` overlay、一个 `sepolicy.rule`。引擎把这些 staged 并把事务标记为 `PENDING_REBOOT`。小部件随后显示一个**持久的顶部横幅**："Reboot to activate the new `.so` (vX)"。它会一直留到那些 staged 文件在下一次启动时被交换，除非用户用 "x" 关闭它（会针对该版本记住）或开启 **静默更新**。在 WebUI 打开时，横幅会从日志重新评估，因此关闭并重新打开 UI 的用户仍然能看到它。关于启动时会发生什么，参见 [[Reboot Handling]]。
 
 注意横幅是依据终止状态 `PENDING_REBOOT`，而不是依据 `reboot_pending` 标志（该标志在任何 `.so` 进入计划的那一刻就变为真）。这使横幅不会在运行中途、在真正有东西被 staged 之前出现。
 
@@ -98,19 +98,21 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 `mountUpdatesPanel(el)` 把设置面板渲染进宿主提供的一个空 `<div>`。它有三个区段，每个控件都是独立的并各自保存：
 
 **Actions**
-- **Check for updates** -> 运行 `check`，就地显示结果（已是最新 / 比 feed 新 / 有可用更新，带文件数量和一个 reboot 标记）。
-- **Update now** -> 触发 `run` 外加进度 toast。
+- **检查更新** -> 运行 `check`，就地显示结果（已是最新 / 比 feed 新 / 有可用更新，带文件数量和一个 reboot 标记）。
+- **立即更新** -> 触发 `run` 外加进度 toast。
 
 **Automation**（独立开关，每个在被切换的那一刻就写入 `config`）
-- **On WebUI open**（`auto_on_webui_open`）-> 在 UI 打开时运行一次静默更新。
-- **On reboot**（`auto_on_reboot`）-> 在启动时于 pre-zygote 应用。
-- **Silent update**（`silent_update`）-> 在后台应用，不显示重启栏。
-- **Boot retry every (s)** 和 **Boot retry up to (min)** -> 数字字段，用于在设备离线启动时重试一次清单拉取。
+- **打开 WebUI 时**（`auto_on_webui_open`）-> 在 UI 打开时运行一次静默更新。
+- **重启时**（`auto_on_reboot`）-> 在启动时于 pre-zygote 应用。
+- **静默更新**（`silent_update`）-> 在后台应用，不显示重启栏。
+- **启动重试间隔（秒）** 和 **启动重试上限（分钟）** -> 数字字段，用于在设备离线启动时重试一次清单拉取。
 
 **Source**
-- `source`（feed URL）、`channel`（stable / canary）、`profile`（trusted / hardened），以及一个映射到 `net_policy` 的 **Network** 选择（Wi-Fi + mobile / Wi-Fi only / mobile only）。
+- `source`（feed URL）、`channel`（stable / canary）、`profile`（trusted / hardened），以及一个映射到 `net_policy` 的 **网络** 选择（Wi-Fi + mobile / Wi-Fi only / mobile only）。
 
 开关和数字字段会立即保存，并在写入失败时在视觉上回退。Source 区段中的文本和选择字段会把自己标记为脏（dirty），并在一个显式的 Save 按钮上一起保存。面板始终只重写用户触碰过的那些键，因此任何未知或将来的配置键都会被保留。
+
+当已安装的引擎比界面旧时，面板也会发出警告。界面可以经 feed 到达，但引擎以及 `vdlu/` 下的其他所有内容只随 `.zip` 提供，因此会请用户安装一次当前的 `.zip`。
 
 ### 自动打开行为
 

@@ -57,13 +57,13 @@ la publicación de un adoptante lo hace:
 producer/vdlu-keygen demo /tmp/k
 
 # 2. pack a module tree into a feed
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 
 # 3. sign the manifest in place
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 
-# 4. verify the manifest the way the device will (RAW 32B keyring)
-engine/vdlu-verify /tmp/feed/manifest.json /tmp/keyring
+# 4. the signature chain, with the verifier built for the PC (needs openssl and a C compiler)
+sh tools/signature-test.sh
 
 # 5. drive the engine against the feed (source=file:///tmp/feed in the config)
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
@@ -85,7 +85,7 @@ y el banner de reinicio sin dispositivo. Ver [[WebUI]].
 - **`sh` POSIX en el dispositivo.** Sin bashismos más allá de `local`, y sin `jq`. Tiene que
   correr en toybox / busybox.
 - **La seguridad es innegociable.** Cada campo del manifiesto es entrada hostil.
-  `validate_plan()` se mantiene a prueba de fallos, y la clave de firma privada nunca toca
+  `validate_plan()` se mantiene fail-closed, y la clave de firma privada nunca toca
   CI ni un dispositivo. No aflojes una comprobación para hacer pasar una prueba.
 - **Rigor ante el fallo.** Mantén la transacción reanudable: nada reporta "done"
   sin un re-hash coincidente, nada se sobrescribe sin un respaldo, y los

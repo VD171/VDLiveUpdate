@@ -46,7 +46,7 @@ De release-flow is drie stappen, eenmaal per release gedaan: **packen, dan signe
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 Het schrijft twee dingen in `<out_dir>`:
@@ -76,7 +76,7 @@ De `sha256` in het manifest is **altijd** van de originele inhoud. `enc` benoemt
 
 ### Herstartklasse en veiligheid
 
-`vdlu-pack` tagt elk bestand ook met een herstart-`class` (`live`, `soft`, `reboot`) afgeleid van zijn pad, zodat de engine weet wat zonder herstart kan worden toegepast en wat moet worden gefaseerd. De regels en wat het apparaat met elke class doet worden behandeld in [[Reboot Handling]].
+`vdlu-pack` tagt elk bestand ook met een herstart-`class` (`live`, `soft`, `reboot`) afgeleid van zijn pad, zodat de engine weet wat zonder herstart kan worden toegepast en wat moet worden klaargezet. De regels en wat het apparaat met elke class doet worden behandeld in [[Reboot Handling]].
 
 Een paar dingen die `vdlu-pack` bewust **niet** doet:
 
@@ -87,7 +87,7 @@ Een paar dingen die `vdlu-pack` bewust **niet** doet:
 
 ### De `delete[]`-lijst
 
-Geef `--prev <previous manifest.json>` door en `vdlu-pack` berekent `delete[]`: de paden die in de vorige release bestonden maar in deze weg zijn, zodat het apparaat ze verwijdert in plaats van wezen achter te laten. Uitgesloten paden worden nooit als deletes uitgezonden, zelfs niet wanneer ze in het vorige manifest voorkomen (zie [[Feed Format]] voor de exacte semantiek).
+Geef `--prev <previous manifest.json>` door en `vdlu-pack` berekent `delete[]`: de paden die in de vorige release bestonden maar in deze weg zijn, zodat het apparaat ze verwijdert in plaats van wezen achter te laten. Een bestand dat een map werd, een map die een bestand werd en een bestand dat een link werd, worden geweigerd, omdat geen enkel apparaat ze zou kunnen toepassen. Uitgesloten paden worden nooit als deletes uitgezonden, zelfs niet wanneer ze in het vorige manifest voorkomen (zie [[Feed Format]] voor de exacte semantiek).
 
 ---
 
@@ -103,7 +103,7 @@ Het schrijft drie bestanden:
 
 | Bestand | Wat het is | Waar het heen gaat |
 |---|---|---|
-| `<id>.pem` | De **private** signeringssleutel (mode `0600`) | Blijft op je release-machine. Nooit. |
+| `<id>.pem` | De **private** signeringssleutel (mode `0600`) | Blijft op je release-machine. Nooit ergens anders. |
 | `<id>.pub` | De publieke sleutel als PEM | Alleen pc-zijdige tooling |
 | `<id>.pub.raw` | De publieke sleutel als **rauwe 32 bytes** | Meegeleverd als de keyring-entry op het apparaat van de module |
 
@@ -162,7 +162,7 @@ Een typische release, van begin tot eind:
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

@@ -115,7 +115,7 @@ KernelSU, APatch và Magisk như nhau. Nó dùng cầu nối WebUI của root ma
 ## Dấu chân trên thiết bị lớn cỡ nào?
 
 Nhỏ. Engine là các script. Các nhị phân duy nhất là bộ xác minh `ed25519-mini`
-theo từng ABI (tí hon) và, cho một nguồn `https`, một `curl` tĩnh (~1MB) được
+theo từng ABI (tí hon) và, cho một nguồn `https`, một `curl` tĩnh (~1.5MB) được
 fetch một lần và cache. Một module đã bó sẵn `curl` của riêng nó sẽ tái sử dụng nó
-và không thêm lần tải nào cả. Cache blob Tier-2 giữ nội dung đã xác minh cộng với
-3 phiên bản rollback gần nhất. Xem [[Engine]] và [[Architecture]].
+và không thêm lần tải nào cả. Cache blob Tier-2 được làm trống khi một bản cập nhật
+hoàn tất, và các bản sao lưu của 3 phiên bản gần nhất được giữ lại. Xem [[Engine]] và [[Architecture]].

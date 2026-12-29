@@ -86,7 +86,7 @@ Yani bir `.so`'ya dokunan bir çalıştırmadan sonra, her canlı dosya için za
 
 ## Önyüklemedeki değişim
 
-Aşamalanmış dosyalar, ana modülün senkron ve **zygote öncesi** çalışması için `post-fs-data.sh`'ye bağladığı `boot` komutu tarafından uygulanır, herhangi bir süreç yeni `.so`'yu eşleyemeden önce.
+Aşamalanmış dosyalar, ana modülün `post-fs-data.sh`'ye bağladığı `boot` komutu tarafından uygulanır, böylece değişim **zygote öncesi**, herhangi bir süreç yeni `.so`'yu eşleyemeden önce gerçekleşir: aşamalanmış dosya varsa hook onu en çok 6 sn bekler, yoksa komut arka planda çalışır.
 
 `boot` bir `resume` yapar (kesintiye uğramış herhangi bir aşamayı bitirmek için) ve ardından değişimi yapar. Aşamalanmış her REBOOT-hard dosyası için şunları yapar:
 
@@ -121,7 +121,7 @@ Bazen `boot` feed'i kontrol etmek ister ama cihazın henüz ağı yoktur. VDLU o
 - her denemeden önce, hiçbir paket göndermeyen ve radyoyu uyandırmayan bir çekirdek rota araması ile ağa izin verilip verilmediğini kontrol eder;
 - kötü bir imza veya engellenmiş bir alt sürüm gibi belirlenimci bir başarısızlığı asla yeniden denemez, yalnızca gerçek bir ağ-yokluğu durumunu.
 
-Manifesto kontrolünün kendisi herhangi bir ağda ücretsiz kalır, böylece bir güncellemenin var olduğunu her zaman öğrenirsiniz. Yalnızca indirme, ağ politikasının karşılanmasını bekler, hata vermek yerine temiz bir şekilde erteler.
+Manifesto kontrolünün kendisi ağ politikasıyla kısıtlanmaz, böylece bir güncellemenin var olduğunu her zaman öğrenirsiniz. Yalnızca indirme, ağ politikasının karşılanmasını bekler, hata vermek yerine temiz bir şekilde erteler.
 
 ## Ayrıca bakınız
 

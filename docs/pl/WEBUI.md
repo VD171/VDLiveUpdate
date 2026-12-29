@@ -116,6 +116,8 @@ pokazuje **pasek + `phase done/total · current · bytes`**. Terminale:
 - **`ERROR`** → czerwony toast z powodem (`journal.error`/stderr). Nigdy nie udaje sukcesu.
 - **Anulowano** → "Anulowano · N/M zastosowano · wznawialne" + przycisk **Resume**.
 
+Panel ostrzega też, gdy zainstalowany engine jest starszy niż ekran. Ekran może przyjść przez feed, ale engine i wszystko inne w `vdlu/` jest dostarczane tylko w `.zip`, więc użytkownik jest proszony o jednorazowe zainstalowanie bieżącego `.zip`.
+
 ## Uruchamianie demo
 
 Otwórz `demo.html` w przeglądarce (`xdg-open webui/demo.html`). Zamockowany `ksu.exec` symuluje ewolucję `update.sh` i

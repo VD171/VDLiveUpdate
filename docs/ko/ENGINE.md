@@ -66,7 +66,8 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 `DONE`이 아님). 어떤 실패에서도 `ERROR`. 단 모듈은 손상시키지 않는다 (적용된 LIVE 파일은 `rollback/<v>/`에서
 되돌려진다. "반쯤 적용해놓고 거짓말하는" 것 없음). `fetch` 단계에는 양성 출구 **`DEFERRED`**도 있다.
 `net_policy`가 다운로드를 연기함 (네트워크 비허용). plan/target은 유지되며 다음 check/boot에서 재개한다
-(WebUI는 에러가 아니라 파란 정보 토스트 "waiting for X network"를 표시함).
+(WebUI는 에러가 아니라 파란 정보 토스트 "waiting for X network"를 표시함). 모듈의 `.zip`이 재부팅을 기다리고 있거나
+모듈이 사용 중인 경우에도 `DEFERRED`로 끝난다.
 
 ## 엄격성 보장
 
@@ -80,7 +81,8 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
   된다. 빈 저장소와 읽을 수 없는 저장소 (boot의 SELinux 컨텍스트 경우)를 구별한다.
 - **APPLY** (`FETCHED`에서만): `live`/`soft` → `rollback/<v>/`에 백업 → `.vdlu-tmp` → `chmod` → 검증 →
   원자적 `rename`. `reboot` → `staged/<path>.vdlu-new`로 실체화한다 (라이브 inode는 건드리지 않음).
-  `delete[]` → 백업 → 제거. 멱등 (이미 타겟 해시인 파일은 건너뜀).
+  `delete[]` → 백업 → 제거 (파일과 링크만, 디렉터리는 결코 제거하지 않음). 멱등 (이미 타겟 해시인 파일은 건너뛰며,
+  버전이 모드를 바꾼 경우에만 모드를 설정함). 실패하면 적용된 것을 파일마다 복사와 rename으로 되돌린다.
 - **COMMIT:** 모든 `live`/`soft`의 재해시. 그 뒤에야 `current.json`을 쓴다. 스테이징된 파일이 있으면 ⇒
   `PENDING_REBOOT`. `boot`은 `mv -f staged/....vdlu-new $MODULE_DIR/<path>` (pre-zygote) + 재검증 +
   `DONE`을 수행한다.
@@ -89,15 +91,18 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 - **mkdir-lock `$VDLU_DIR/lock.d`**가 직렬화한다 (flock은 toybox에서 동작 불가. stale 복구는 PID로). 
   인내심 있는 boot-retry는 대기 중에 락을 보유하지 않고 (`acquire_lock_try`+release를 시도 사이에 함) wakelock도
   없어 배터리 안전하다. 중간의 크래시/네트워크/reboot → `resume`/`boot`이 계속한다.
-- `boot`은 post-fs-data에서 **동기적으로** 실행된다 (pre-zygote. 어떤 프로세스든 `.so`를 매핑하기 전에 swap이 끝나야 하므로 필수).
-  인내심 있는 boot-retry는 file이 아닌 (http) 소스이면서 **동시에** `boot_retry_minutes>0`일 때만 작동한다.
-  boot이 지연될 잠재적 가능성은 그 설정에만 존재한다.
+- `boot`은 post-fs-data가 pre-zygote에서 시작한다. 스테이징된 파일이 있으면 훅이 최대 6초까지 기다리므로, 어떤 프로세스도
+  매핑하기 전에 `.so` swap이 끝난다. 스테이징된 것이 없으면 백그라운드에서 실행된다. 인내심 있는 boot-retry는 file이 아닌 (http)
+  소스**이면서** `boot_retry_minutes>0`일 때만 작동하며, 백그라운드에서 실행된다.
 - **profile=hardened** ⇒ 사용 **전에** manifest에 대한 `vdlu-verify` 필수. 실패 = 중단. 다운그레이드 차단
   (단조 버전). **trusted** ⇒ 검증은 best-effort이지만, 모든 blob의 해시는 **항상** 검사된다.
   여기서도 다운그레이드는 차단됩니다. 되돌리려면 이전 `.zip`을 설치하세요.
 - **module-update 키 allowlist (두 profiles 모두):** `verify_manifest`는 `key_id`가 구성된 `key_id` allowlist (INTERFACES §5/§6 참조)에 없는 manifest를 pubkey가 선택되기 전에 fail-closed로 거부한다. 따라서 단지 keyring에 들어 있을 뿐인 신뢰도가 낮은 키 (예: fingerprint-feed 키)는 결코 flashless root 업데이트에 서명할 수 없다. 미설정 시 기본 안전: 단일 키 keyring = 그 하나의 키만, 다중 키 keyring = `key_id`가 고정될 때까지 거부.
-- **신뢰 앵커 제외 (VDLU#2):** 엔진은 가져온 plan 안의 모든 `vdlu/` 경로 (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config)를 **무시한다**. 서명된 피드가 그것들을 담고 있어도 결코 가져오거나, 적용하거나, 삭제하지 않는다. 피드는 결코 기기 상의 verifier나 서명 키를 교체할 수 없으며, 신뢰 앵커는 완전한 서명된 재플래시로만 바뀌므로, 유출된 단일 서명 키가 유선으로 root를 지속시킬 수 없다.
+- **신뢰 앵커 제외 (VDLU#2):** 엔진은 가져온 plan 안의 모든 `vdlu/` 경로 (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config)를 **무시한다**. 서명된 피드가 그것들을 담고 있어도 결코 가져오거나, 적용하거나, 삭제하지 않는다. 피드는 결코 기기 상의 verifier나 서명 키를 교체할 수 없으며, 신뢰 앵커는 완전한 서명된 재플래시로만 바뀌므로, 유출된 단일 서명 키가 네트워크를 통해 root를 지속시킬 수 없다.
 - **비지 지연 (옵트인 `apply_busy_file`):** `apply_busy_file`이 설정되면 (호스트 모듈이 자신의 작업 중에 touch하는 절대 경로, 예: 실행 중인 백업), 그 경로가 존재하는 동안 APPLY가 지연된다. 업데이트가 작업 도중에 모듈 파일을 교체하는 일은 결코 없다. blob은 이미 가져와 있으므로, 다음 트리거는 재다운로드 없이 적용한다.
+- **재부팅을 기다리는 `.zip`:** 매니저는 설치된 `.zip`을 `modules_update/<id>`에 보관하고, 다음 부팅 때 버전을 비교하지 않고 모듈 자리에 넣는다. `run`은 이것을 가장 먼저 확인한다. 라이브 모듈과 동일함 (인스톨러가 즉시 활성화함) ⇒ 제거한다. 그대로 두면 업데이트를 되돌리기 때문이다. 다름 ⇒ `DEFERRED`이며, 업데이트는 재부팅 후 계속된다.
+- **이전 `.zip`으로 되돌리기:** 존재하지 않고, `current.json` 이후 변경되지 않았으며, `vdlu/baseline.json`에 없는 파일은 피드로 전달되었다가 플래시로 사라진 것이므로 다시 가져온다. baseline에 있는 파일은 인스톨러가 제거한 것이므로 제외된 채로 둔다.
+- **lite 설치:** `vdlu/omit`은 이 `.zip`이 빼놓은 것을 나열한다. INTERFACES §3 참조.
 - **크기 상한:** 파일당 128 MiB (`MAX_FILE_BYTES`)와 manifest당 2 MiB (`MAX_MANIFEST_BYTES`)로, `update.sh`와 `vdlu-verify` 양쪽 모두에서 읽기 전에 강제된다 (anti 압축 해제 폭탄 / anti-OOM).
 - 우아하게 저하됨: 바이너리 누락 / 네트워크 끊김 / 디스크 가득 → stderr에 명확한 에러 + journal의 `state:ERROR`.
   모듈은 손상시키지 않음.
@@ -119,10 +124,11 @@ JSON에 대해 견고함. `sh`는 `grep`/`cut`로 그것을 소비한다. 파일
 | `target.json` | 진행 중 트랜잭션의 고정된 manifest (존재 = 활성 트랜잭션). `DONE`에서 `current.json`이 됨 |
 | `plan.tsv` / `plan.del` | plan + 파일별 진행 (st) / 삭제할 경로 |
 | `journal.json` | WebUI용 진행 상황 (각 전이마다 재생성됨) |
-| `blobs/<sha256>` | 검증된 원본 내용의 캐시 |
+| `blobs/<sha256>` | 검증된 원본 내용의 캐시. 트랜잭션이 `DONE`이 되면 비워진다 |
 | `rollback/<version>/<path>` | 덮어쓴 파일의 백업 (undo. 마지막 3개를 보관함) |
 | `staged/<path>.vdlu-new` | boot에서의 swap을 기다리는 REBOOT-hard |
 | `lock.d/` | mkdir-lock (flock은 toybox에서 동작 불가. stale 복구는 PID로) |
+| `prop.kept` | `vdlu/omit`이 `updateJson`을 유지할 때, 설치된 `module.prop`이 게시된 어느 `module.prop`에 해당하는지 |
 | `tools/<abi>/curl` | 가져온 정적 curl (슬림 부트스트랩). 업데이트를 가로질러 지속됨 |
 | `cancel` | 취소 요청 |
 

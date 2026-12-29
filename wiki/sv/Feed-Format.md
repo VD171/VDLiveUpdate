@@ -47,7 +47,7 @@ Manifestet är den fullständiga beskrivningen av en release: varje fil i måltr
   "schema": 1,
   "module": "demo",
   "version": 106,
-  "version_name": "v106",
+  "version_name": "v1.0.6",
   "built": "2026-11-19T12:00:00Z",
   "engine_min": 5,
   "channel": "stable",
@@ -74,7 +74,7 @@ Manifestet är den fullständiga beskrivningen av en release: varje fil i måltr
 | `schema` | Formatversion av själva manifestet (för närvarande `1`). |
 | `module` | Modulens id. Enheten förkastar manifestet om det inte matchar dess eget modul-id, så ett giltigt signerat flöde för en annan modul kan inte serveras i dess ställe. |
 | `version` | Heltalsversion. Motorn uppdaterar bara framåt, ett flöde äldre än enheten är ett ofarligt "ahead"-tillstånd, inte ett fel. |
-| `version_name` | Människoläsbar versionssträng (till exempel `v106`). |
+| `version_name` | Människoläsbar versionssträng (till exempel `v1.0.6`). |
 | `built` | ISO 8601-byggtidsstämpel. Respekterar `SOURCE_DATE_EPOCH` för reproducerbarhet. |
 | `engine_min` | Den minsta motorversion som krävs för att tillämpa detta manifest. |
 | `channel` | Releasekanal (till exempel `stable`). |
@@ -158,7 +158,8 @@ Flödet bär **bara modulens eget innehåll**. En fast uppsättning sökvägar h
 | Uteslutet | Varför |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (förtroenderoten: råa publika nycklar + verifierarbinären) | **Detta är kärnans säkerhetsskäl.** Förtroendeankaret är **flash-only**. Om nyckelringen eller verifieraren vore flödesleveranserbara skulle ett manifest kunna skriva över just det som validerar det. Att hålla dem borta från tråden betyder att ett manifest aldrig kan skriva om förtroendeankaret på enheten. Som en andra, oberoende vakt (`ENGINE_VERSION` 5) **ignorerar** engine också varje `vdlu/`-sökväg i en hämtad plan, så att inte ens ett flöde som bär dem kan röra ankaret. |
-| `vdlu/baseline.json` | Det är en kopia av det signerade manifestet (installationsseed), att packa det skulle vara en självreferensloop. |
+| `vdlu/omit` | Vad en avskalad (lite) eller ABI-specifik `.zip` utelämnar. Den hör bara till den `.zip`-filen. |
+| `vdlu/baseline.json` | Det är en kopia av manifestet för sin egen version (installationsseed), att packa det skulle vara en självreferensloop. |
 | `.vd/`-flashinfrastruktur | Flash-gate-ställning som levereras i zippen, aldrig tillämpad i realtid. |
 | `update.json`, `update-mmrl.json` | Deras storlek/sha fylls i av CI *efter* att zippfilerna byggts, så att den levererade kopian skiljer sig från varje flödeskopia. Att mata dem skulle orsaka en fantom-hämtning av en enda fil vid varje installations första självuppdatering, och de är ändå rudimentära på enheten (hanteraren läser den fjärranslutna råa uppdaterings-JSON:en). |
 | `META-INF/`, `customize.sh` (installationsställning) | Konsumeras av hanteraren vid **flash**tid och behålls inte i den installerade modulen. De är inte VDLU-innehåll, att servera dem slösar blobbar och, om en någonsin ändrades mellan versioner, skulle den skrivas som en installationsfil in i den aktiva modulkatalogen. |

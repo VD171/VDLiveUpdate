@@ -30,11 +30,11 @@
 # Швидкий старт із впровадження VDLU
 
 Чек-лист для копіювання-вставляння задля вендоризації **VDLiveUpdate** у модуль. VDLU не є модулем сам по
-собі: його кладуть у `<module>/vdlu/` і він ship-иться всередині zip вашого модуля. Щодо повного обґрунтування
+собі: його кладуть у `<module>/vdlu/` і він постачається всередині zip вашого модуля. Щодо повного обґрунтування
 див. [`INTERFACES.md`](INTERFACES.md) (seam-контракт), [`ENGINE.md`](ENGINE.md), [`PRODUCER.md`](PRODUCER.md)
 та [`WEBUI.md`](WEBUI.md).
 
-Замініть `<id>` на id вашого ключа підпису, `<abi>` на ABI пристрою, які ви ship-ите (`arm64-v8a`,
+Замініть `<id>` на id вашого ключа підпису, `<abi>` на ABI пристрою, які ви постачаєте (`arm64-v8a`,
 `armeabi-v7a`, `x86_64`, `x86`), а `<module>` на дерево вашого модуля.
 
 ## Цільовий layout
@@ -69,10 +69,10 @@ module dir, `config.default` засіває його на першому зап�
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh      <module>/vdlu/update.sh
 cp engine/vdlu-verify    <module>/vdlu/vdlu-verify
-cp -r verify/<abi>       <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
 ```
 
-Ship-те лише ABI, які ви підтримуєте, `customize.sh` може обрізати `verify/` до ABI пристрою під час установки.
+Постачайте лише ABI, які ви підтримуєте, `customize.sh` може обрізати `verify/` до ABI пристрою під час установки.
 
 ## 2. Згенеруйте ключ підпису (одноразово)
 
@@ -97,14 +97,15 @@ Keyring стабільний між релізами (він змінюєтьс�
 
 ## 4. Напишіть config
 
-Ship-те `config.default` у `<module>/vdlu/` (засіває Tier-2 `config` на першому запуску):
+Постачайте `config.default` у `<module>/vdlu/` (засіває Tier-2 `config` на першому запуску):
 
 ```
 auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 # apply_busy_file=/data/adb/<modid>/.busy   # OPT-IN: defer APPLY while this path exists (e.g. a running backup)
@@ -123,7 +124,7 @@ pubkey_dir=keyring
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -164,25 +165,27 @@ fi
 оператора, ніколи в CI:
 
 ```sh
-producer/vdlu-pack  <module>  ./out  <module> <versionCode> --version-name v<versionCode> --channel stable \
+producer/vdlu-pack  <module>  ./out  <module> <versionCode> --channel stable \
                     [--prev ./prev/manifest.json]        # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
 ```
 
-## 7. Ship-те baseline
+## 7. Постачайте baseline
 
-Згенеруйте `baseline.json` над ship-нутим деревом і розмістіть його за `<module>/vdlu/baseline.json`. Воно
+Згенеруйте `baseline.json` над деревом, що постачається, і розмістіть його за `<module>/vdlu/baseline.json`. Воно
 засіває `current.json` на свіжій установці, тож пристрій народжується "актуальним" (без re-fetch). Це
 **локальне довірене насіння**: непідписане й без ключа, тож CI може збудувати його, жодного разу не торкнувшись
 ключа підпису:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 Його відсутність не фатальна (пристрій просто стартує з `0` на першому оновленні).
+
+Якщо ви також публікуєте lite-`.zip` або `.zip` для одного ABI, додайте до нього `vdlu/omit` зі шляхами, яких у ньому немає, по одному на рядок, щоб оновлення через стрічку залишало його lite. Див. [`INTERFACES.md`](INTERFACES.md), розділ 3.
 
 ## 8. Очищення під час видалення
 
@@ -206,7 +209,7 @@ esac
 ---
 
 Це і є все впровадження. `sh -n <module>/vdlu/update.sh` мусить пройти, протестуйте producer і engine
-end-to-end, як показано в [`PRODUCER.md`](PRODUCER.md) і кореневому README, перш ніж ship-ити.
+end-to-end, як показано в [`PRODUCER.md`](PRODUCER.md) і кореневому README, перш ніж постачати.
 
 <!-- doc-footer -->
 

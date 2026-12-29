@@ -77,9 +77,9 @@ fetch को network policy द्वारा gate किया जाता �
 
 **APPLY.** सिर्फ `FETCHED` से ही प्रवेश किया जाता है। हर file के लिए engine class के हिसाब से काम करता है:
 
-- `live` और `soft` files: मौजूदा file को `rollback/<version>/<path>` में backup करो, नया content एक `.vdlu-tmp` sibling में लिखो, उसे `chmod` करो, उसका hash verify करो, फिर उसे atomically target के ऊपर `rename` करो। पहले से target hash पर मौजूद एक file skip कर दी जाती है।
+- `live` और `soft` files: मौजूदा file को `rollback/<version>/<path>` में backup करो, नया content एक `.vdlu-tmp` sibling में लिखो, उसे `chmod` करो, उसका hash verify करो, फिर उसे atomically target के ऊपर `rename` करो। पहले से target hash पर मौजूद एक file skip कर दी जाती है, सिर्फ उसका mode सेट होता है जब version ने उसे बदला हो।
 - `reboot` files (एक `.so`, एक `/system` overlay, एक `sepolicy.rule`): `staged/<path>.vdlu-new` में materialize करो। live inode को यहाँ कभी नहीं छुआ जाता। देखें [[Reboot Handling]]।
-- deletions: backup, फिर हटाओ। Deletions सिर्फ बिल्कुल अंत में लागू होती हैं, एक साफ `DONE` पर, कभी भी जब एक reboot अभी भी pending हो तब नहीं।
+- deletions: backup, फिर हटाओ। सिर्फ files और links: directory रखी जाती है, उसमें user की files हो सकती हैं। Deletions सिर्फ बिल्कुल अंत में लागू होती हैं, एक साफ `DONE` पर, कभी भी जब एक reboot अभी भी pending हो तब नहीं।
 
 **COMMIT.** Engine हर live और soft file को re-hash करता है जिसे उसने छुआ। सिर्फ तभी जब वे सब मेल खाते हैं, यह `current.json` लिखता है, नए version को diff base बनाते हुए। अगर कोई reboot-class file staged हुई थी, तो state `DONE` के बजाय `PENDING_REBOOT` बन जाता है। swap और अंतिम re-verify बाद में `boot` command के तहत होते हैं।
 
@@ -95,6 +95,9 @@ fetch को network policy द्वारा gate किया जाता �
 - **साफ-सुथरे degrade होता है।** एक गायब binary, एक down network, या एक full disk stderr पर एक स्पष्ट error और journal में `state:ERROR` पैदा करता है, बिना module को corrupt किए।
 - **trust anchor बाहर रखा गया है (`ENGINE_VERSION` 5)।** engine एक fetch किए गए plan में हर `vdlu/` path को अनदेखा करता है (इसका अपना `update.sh`, `vdlu-verify`, `verify/` binaries, keyring और config), तो एक feed कभी verifier या signing key को wire पर swap नहीं कर सकता। anchor सिर्फ एक पूर्ण signed re-flash से बदलता है। देखें [[Security and Trust Model]]।
 - **module के busy रहने के दौरान एक update स्थगित हो जाता है।** opt-in `apply_busy_file` को एक ऐसे absolute path पर सेट करने पर जिसे host module अपने खुद के operations के दौरान touch करता है (उदाहरण के लिए एक चल रहा backup), जब तक वह path मौजूद है तब तक APPLY इंतज़ार करता है, तो files कभी किसी operation के बीच में swap नहीं होतीं। blobs पहले से fetch किए जा चुके होते हैं, तो अगला trigger बिना re-download के apply करता है।
+- **reboot की प्रतीक्षा कर रहे `.zip` का सम्मान किया जाता है (`ENGINE_VERSION` 14)।** manager अगले boot पर इंस्टॉल किए गए `.zip` को, versions की तुलना किए बिना, module की जगह रख देता है। अगर वह live module के समान है, तो उसे हटा दिया जाता है, वरना वह update को undo कर देता। अगर नहीं, तो run `DEFERRED` में समाप्त होता है और update reboot के बाद जारी रहता है।
+- **पुराने `.zip` पर वापस जाने से कुछ नहीं खोता (`ENGINE_VERSION` 14)।** जो file सिर्फ नए version में है, वह अगले update पर फिर से fetch की जाती है।
+- **lite install lite ही रहता है (`ENGINE_VERSION` 14)।** जो `.zip` जानबूझकर files छोड़ता है, वह उन्हें `vdlu/omit` में सूचीबद्ध करता है। update उनमें से जो device पर नहीं हैं उन्हें skip करता है और इंस्टॉल किया गया `updateJson` बनाए रखता है।
 - **Size ceilings।** एक file **128 MiB** पर और manifest **2 MiB** पर सीमित है, दोनों `update.sh` और `vdlu-verify` में किसी के भी पढ़े जाने से पहले लागू (anti decompression-bomb / anti-OOM)।
 - **फ़ीड से आगे का मॉड्यूल कभी वापस नहीं लौटाया जाता (`ENGINE_VERSION` 7).** मॉड्यूल के अपने `module.prop` से पढ़ा गया लाइव इंस्टॉल किया हुआ `versionCode` "from" संस्करण की निचली सीमा तय करता है, इसलिए किसी पुराने फ़ीड से आगे मैन्युअल रूप से अपडेट किया गया डिवाइस *आगे* के रूप में पढ़ा जाता है: downgrade गार्ड सौम्य परिणाम लौटाता है, न कोई प्लान और न कोई रिवर्ट। `boot` मौजूदा इंस्टॉल को भी स्वयं ठीक करता है: ऐसा संचित प्लान जिसका target इंस्टॉल किए गए संस्करण से नीचे है, या `target <= 0` वाला पुराना journal (`ENGINE_VERSION` 6), किसी भी resume से पहले साफ़ कर दिया जाता है।
 

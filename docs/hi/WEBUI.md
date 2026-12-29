@@ -115,6 +115,8 @@ toast **एक बार + `phase done/total · current · bytes`** दिखा
 - **`ERROR`** → कारण के साथ लाल toast (`journal.error`/stderr)। कभी सफलता का दिखावा नहीं करता।
 - **Cancelled** → `रद्द किया गया · N/M लागू · फिर से शुरू करने योग्य` + एक **Resume** बटन।
 
+जब इंस्टॉल किया गया engine स्क्रीन से पुराना हो, तब भी panel चेतावनी देता है। स्क्रीन feed से आ सकती है, लेकिन engine और `vdlu/` के अंतर्गत बाकी सब कुछ केवल `.zip` में आता है, इसलिए user से मौजूदा `.zip` एक बार इंस्टॉल करने को कहा जाता है।
+
 ## डेमो चलाना
 
 `demo.html` को एक browser में खोलें (`xdg-open webui/demo.html`)। mocked `ksu.exec` `update.sh` और

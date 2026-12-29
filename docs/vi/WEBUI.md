@@ -116,6 +116,8 @@ Toast hiện **một thanh + `phase done/total · current · bytes`**. Các tr�
 - **`ERROR`** → toast đỏ với lý do (`journal.error`/stderr). Không bao giờ giả vờ thành công.
 - **Cancelled** → `Đã hủy · N/M đã áp dụng · có thể tiếp tục` + một nút **Resume**.
 
+Bảng cũng cảnh báo khi engine đã cài cũ hơn màn hình. Màn hình có thể đến qua feed, nhưng engine và mọi thứ khác dưới `vdlu/` chỉ có trong `.zip`, nên người dùng được yêu cầu cài `.zip` hiện tại một lần.
+
 ## Chạy demo
 
 Mở `demo.html` trong trình duyệt (`xdg-open webui/demo.html`). `ksu.exec` được mock mô phỏng `update.sh` và

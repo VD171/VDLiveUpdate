@@ -71,7 +71,7 @@ Copia l'engine, lo shim di verifica e il verificatore per-ABI in `<module>/vdlu/
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh      <module>/vdlu/update.sh
 cp engine/vdlu-verify    <module>/vdlu/vdlu-verify
-cp -r verify/<abi>       <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
 ```
 
 Spedisci solo le ABI che supporti, `customize.sh` può potare `verify/` all'ABI del
@@ -110,7 +110,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # feed pubblico: firma obbligatoria, downgrade bloccato
+# feed pubblico: firma obbligatoria, downgrade bloccato
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 # apply_busy_file=/data/adb/<modid>/.busy   # OPT-IN: defer APPLY while this path exists (e.g. a running backup)
@@ -130,7 +131,7 @@ senza un reboot in più:
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -172,7 +173,7 @@ Ad ogni release, pacchettizza l'albero finale del modulo e firma il manifest. Ti
 chiave privata sulla macchina dell'operatore, mai in CI:
 
 ```sh
-producer/vdlu-pack  <module>  ./out  <module> <versionCode> --version-name v<versionCode> --channel stable \
+producer/vdlu-pack  <module>  ./out  <module> <versionCode> --channel stable \
                     [--prev ./prev/manifest.json]        # delete[] = path spariti da prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # pubblica ./out/{manifest.json,blobs/} su <source>
@@ -186,11 +187,13 @@ dispositivo nasce "corrente" (niente re-fetch). È un **seme locale fidato**: no
 senza chiave, così la CI può costruirla senza mai toccare la chiave di firma:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 Non è fatale se assente (il dispositivo parte semplicemente da `0` al primo aggiornamento).
+
+Se pubblichi anche uno `.zip` ridotto (lite) o per-ABI, aggiungici `vdlu/omit` con i path che lascia fuori, uno per riga, così un aggiornamento via feed lo mantiene lite. Vedi [`INTERFACES.md`](INTERFACES.md) sezione 3.
 
 ## 8. Pulisci alla disinstallazione
 

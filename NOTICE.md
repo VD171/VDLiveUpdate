@@ -35,15 +35,15 @@ Daniel J. Bernstein, Bernard van Gassel, Wesley Janssen, et al., which its autho
 public domain. See https://tweetnacl.cr.yp.to/. Only the thin `main.c` wrapper around it is
 VDLiveUpdate's own code (Apache-2.0).
 
-## curl 8.11.1 (curl license)
+## curl 8.24.0 (curl license)
 
-The static `tools/curl/<abi>/curl` TLS fetch helper is an unmodified build of curl 8.11.1
+The static `tools/curl/<abi>/curl` TLS fetch helper is an unmodified build of curl 8.24.0
 (https://curl.se/), used under the curl license (an MIT/X-derivative). See
 https://curl.se/docs/copyright.html.
 
-## Mbed TLS 3.6.7 (Apache-2.0)
+## Mbed TLS 3.6.8 (Apache-2.0)
 
-The bundled curl is statically linked against Mbed TLS 3.6.7
+The bundled curl is statically linked against Mbed TLS 3.6.8
 (https://github.com/Mbed-TLS/mbedtls), used under the Apache License 2.0.
 
 ## `.github/scripts/gen-doc-nav.py` (AGPL-3.0-or-later)

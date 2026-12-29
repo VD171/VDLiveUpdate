@@ -5,13 +5,13 @@
   "binaries": [
     {
       "file": "curl",
-      "source": "https://curl.se/download/curl-8.11.1.tar.xz (curl 8.11.1 + mbedTLS 3.6.7 linked static)",
-      "version": "curl 8.11.1 / mbedTLS 3.6.7",
-      "commit": "n/a (release tarball; curl sha256 c7ca7db48b0909743eaef34250da02c19bc61d4f1dcedd6603f109409536ab56)",
+      "source": "https://curl.se/download/curl-8.24.0.tar.xz (curl 8.24.0 + mbedTLS 3.6.8 linked static)",
+      "version": "curl 8.24.0 / mbedTLS 3.6.8",
+      "commit": "n/a (release tarball; curl sha256 fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174)",
       "license": "curl (MIT/X derivative)",
-      "sha256": "0330fcb6c1e7dfb3f87b2ad13a7f17da1b5a57c794152bd36f45dea7497b6f1f",
+      "sha256": "cfa025366eccbec2b3d99c5017d44821ef7b8211442ff5cb151811bbc2ade880",
       "build_flags": "HTTP_ONLY, mbedTLS backend, MinSizeRel, stripped; no http2/3/ssh/ldap/psl/idn2/zlib/brotli/zstd",
-      "toolchain": "Android NDK r29 clang, api 28, cmake",
+      "toolchain": "Android NDK r29 clang, api 26, cmake",
       "reproduce": "tools/curl/build.sh"
     }
   ]

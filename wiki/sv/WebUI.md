@@ -78,7 +78,7 @@ Den renderar en förloppsindikator plus en rad med `phase done/total · current 
 - **DONE** -> en grön toast, "vX tillämpad · allt verifierat".
 - **PENDING_REBOOT** -> en grön toast plus en bestående omstartsbanner (nedan).
 - **ERROR** -> en röd toast med orsaken från `journal.error` eller stderr, som erbjuder Retry. Den fejkar aldrig framgång.
-- **Cancelled** -> en gul toast, "Avbruten · N/M tillämpade · kan återupptas", som erbjuder **Resume**.
+- **Cancelled** -> en gul toast, "Avbruten · N/M tillämpade · kan återupptas", som erbjuder **Återuppta**.
 - **DEFERRED** -> en mjuk blå info-toast, "Nedladdning uppskjuten · väntar på tillåtet nätverk, återupptas vid nästa kontroll". Detta är en ofarlig väntan på grund av nätverkspolicyn, inte ett fel. Det återupptas vid nästa kontroll eller boot på rätt nätverk.
 
 Pollningen är defensiv. En halvskriven journal (motorn skriver samtidigt) ignoreras för den tickningen i stället för att feltolkas. En slutförd uppdatering lämnar alltid en DONE-journal, så en journal som försvinner efter att förlopp setts betyder att motorn släppte transaktionen: widgeten kör `check` och rapporterar vad som gäller nu, aldrig en framgång den inte kan bevisa. Om journalen är frånvarande från start i 8 tickningar rapporterar den "no response", såvida inte motorn fortfarande håller sitt lås. Och om journalen fryser på samma värden i 20 tickningar kontrollerar widgeten motorns `lock.d` och dess pid: om motorn lever är det bara en långsam hämtning av en enda blob och toasten fortsätter vänta. Om den är död dog körningen mitt i, så widgeten lyfter fram ett fel med en Resume-knapp i stället för att snurra på "updating" för alltid.
@@ -87,7 +87,7 @@ Pollningen är defensiv. En halvskriven journal (motorn skriver samtidigt) ignor
 
 ## Omstartsbannern
 
-Vissa filer kan inte bytas ut på ett aktivt system: en `.so`, ett `/system`-överlägg, en `sepolicy.rule`. Motorn förbereder dessa och markerar transaktionen `PENDING_REBOOT`. Widgeten visar sedan en **bestående toppbanner**: "Reboot to activate the new `.so` (vX)". Den stannar tills de förberedda filerna byts in vid nästa boot, om inte användaren stänger den med "x" (det sparas för den versionen) eller slår på **Silent update**. Vid WebUI-öppning omvärderas bannern från journalen, så att en användare som stänger och öppnar gränssnittet igen fortfarande ser den. Se [[Reboot Handling]] för vad som händer vid boot.
+Vissa filer kan inte bytas ut på ett aktivt system: en `.so`, ett `/system`-överlägg, en `sepolicy.rule`. Motorn förbereder dessa och markerar transaktionen `PENDING_REBOOT`. Widgeten visar sedan en **bestående toppbanner**: "Reboot to activate the new `.so` (vX)". Den stannar tills de förberedda filerna byts in vid nästa boot, om inte användaren stänger den med "x" (det sparas för den versionen) eller slår på **Tyst uppdatering**. Vid WebUI-öppning omvärderas bannern från journalen, så att en användare som stänger och öppnar gränssnittet igen fortfarande ser den. Se [[Reboot Handling]] för vad som händer vid boot.
 
 Notera att bannern utgår från sluttillståndet `PENDING_REBOOT`, inte från `reboot_pending`-flaggan (som blir sann så fort någon `.so` kommer in i planen). Det håller bannern från att dyka upp mitt i körningen innan något faktiskt är förberett.
 
@@ -98,19 +98,21 @@ Notera att bannern utgår från sluttillståndet `PENDING_REBOOT`, inte från `r
 `mountUpdatesPanel(el)` renderar inställningspanelen in i en tom `<div>` som värden tillhandahåller. Den har tre sektioner, och varje kontroll är oberoende och sparar på egen hand:
 
 **Åtgärder**
-- **Check for updates** -> kör `check`, visar resultatet inline (aktuell / nyare än flödet / uppdatering tillgänglig med filantal och en omstartstagg).
-- **Update now** -> avfyrar `run` plus förloppstoasten.
+- **Sök efter uppdateringar** -> kör `check`, visar resultatet inline (aktuell / nyare än flödet / uppdatering tillgänglig med filantal och en omstartstagg).
+- **Uppdatera nu** -> avfyrar `run` plus förloppstoasten.
 
 **Automatisering** (oberoende växlingar, var och en skriven till `config` i det ögonblick den vänds)
-- **On WebUI open** (`auto_on_webui_open`) -> kör en tyst uppdatering när gränssnittet öppnas.
-- **On reboot** (`auto_on_reboot`) -> tillämpa före zygote vid boot.
-- **Silent update** (`silent_update`) -> tillämpa i bakgrunden utan att visa omstartsfältet.
-- **Boot retry every (s)** och **Boot retry up to (min)** -> numeriska fält för att försöka hämta ett manifest igen när enheten bootar offline.
+- **När WebUI öppnas** (`auto_on_webui_open`) -> kör en tyst uppdatering när gränssnittet öppnas.
+- **Vid omstart** (`auto_on_reboot`) -> tillämpa före zygote vid boot.
+- **Tyst uppdatering** (`silent_update`) -> tillämpa i bakgrunden utan att visa omstartsfältet.
+- **Nytt försök vid start var (s)** och **Nytt försök vid start upp till (min)** -> numeriska fält för att försöka hämta ett manifest igen när enheten bootar offline.
 
 **Källa**
-- `source` (flödets URL), `channel` (stable / canary), `profile` (trusted / hardened), och ett **Network**-val som mappar till `net_policy` (Wi-Fi + mobildata / endast Wi-Fi / endast mobildata).
+- `source` (flödets URL), `channel` (stable / canary), `profile` (trusted / hardened), och ett **Nätverk**-val som mappar till `net_policy` (Wi-Fi + mobildata / endast Wi-Fi / endast mobildata).
 
 Växlingar och numeriska fält sparar omedelbart och återställs visuellt om skrivningen misslyckas. Text- och valfälten i Källa-sektionen markerar sig själva som ändrade och sparar tillsammans vid en uttrycklig Save-knapp. Panelen skriver bara någonsin om de nycklar användaren vidrörde, så alla okända eller framtida konfigurationsnycklar bevaras.
+
+Panelen varnar också när den installerade motorn är äldre än skärmen. Skärmen kan komma via flödet, men motorn och allt annat under `vdlu/` kommer bara i `.zip`-filen, så användaren ombeds att installera den aktuella `.zip`-filen en gång.
 
 ### Beteende vid automatisk öppning
 

@@ -35,19 +35,19 @@ VDLU está pensado para ser **incorporado (vendored)** dentro de un módulo, col
 
 - **Autoactualización sin flasheo.** Actualizar un módulo instalado en su sitio, por aire, sin gestor de root, sin reflashear el `.zip` y sin perder el sabor instalado.
 - **Incremental por contenido.** Transferir solo los blobs cuyo contenido cambió. Un feed direccionado por contenido (`manifest.json` + `blobs/<sha256>`) hace que los archivos sin cambios o revertidos nunca se vuelvan a descargar.
-- **Sin reinicio donde es seguro.** Aplicar los archivos corrientes en vivo, de inmediato. Reservar un reinicio por etapas solo para los pocos archivos que realmente lo necesitan (un `.so`, un overlay de `/system`, un `sepolicy.rule`).
+- **Sin reinicio donde es seguro.** Aplicar los archivos corrientes en vivo, de inmediato. Reservar un reinicio con archivos preparados solo para los pocos archivos que realmente lo necesitan (un `.so`, un overlay de `/system`, un `sepolicy.rule`).
 - **Ligero en el dispositivo.** `sh` POSIX puro, sin `jq`, sin `bash`, sin `openssl` en el dispositivo. La verificación se apoya en un `ed25519-mini` embebido. El único binario que se descarga es un `curl` estático, usado solo para feeds `https`.
-- **A prueba de fallos y honesto.** Cada campo del manifiesto se trata como entrada hostil y se valida antes de descargar nada. Nada se reporta como "hecho" a menos que un re-hash lo demuestre, y nada se sobrescribe sin un respaldo previo.
+- **Fail-closed y honesto.** Cada campo del manifiesto se trata como entrada hostil y se valida antes de descargar nada. Nada se reporta como "hecho" a menos que un re-hash lo demuestre, y nada se sobrescribe sin un respaldo previo.
 
 ## Particularidades
 
 Lo que hace a VDLU distinto de un cliente OTA típico:
 
 - **Sin flasheo e incremental.** Diff / fetch / apply direccionado por contenido con deduplicación: el dispositivo calcula el delta contra el feed firmado y descarga solo los blobs que faltan.
-- **Sin reinicio donde es posible.** Los archivos corrientes se aplican en vivo. Solo los `.so`, los overlays de `/system` y los archivos `sepolicy.rule` se preparan por etapas y se intercambian en un único reinicio. Ver [[Reboot Handling]].
+- **Sin reinicio donde es posible.** Los archivos corrientes se aplican en vivo. Solo los `.so`, los overlays de `/system` y los archivos `sepolicy.rule` se preparan y se intercambian en un único reinicio. Ver [[Reboot Handling]].
 - **`sh` POSIX en el dispositivo.** Corre bajo toybox / busybox / mksh. Sin `jq` (un aplanador estilo `gron` en `awk` analiza el JSON), sin `bash`ismos, sin runtime pesado.
 - **Verificación ligera.** Un `ed25519-mini` embebido verifica las firmas. **No hay `openssl` en el dispositivo**. La clave privada nunca toca un dispositivo ni CI.
-- **Seguridad a prueba de fallos.** `validate_plan()` rechaza el manifiesto **entero** ante cualquier campo malo (una ruta absoluta o con `..`, un `sha256` que no sean 64 caracteres hex, un mode / class / encoding inválido). Dos perfiles, `trusted` y `hardened`, con `hardened` a prueba de fallos por inversión. Ver [[Security and Trust Model]].
+- **Seguridad fail-closed.** `validate_plan()` rechaza el manifiesto **entero** ante cualquier campo malo (una ruta absoluta o con `..`, un `sha256` que no sean 64 caracteres hex, un mode / class / encoding inválido). Dos perfiles, `trusted` y `hardened`, con `hardened` fail-closed por inversión. Ver [[Security and Trust Model]].
 - **Reanudable y atómico.** Un diario hace que cada transacción sea segura ante caídas. Las escrituras usan `rename` / `mv`, y se toma un respaldo antes de cualquier sobrescritura, de modo que un apply fallido revierte en vez de corromper el módulo.
 
 ## Empieza aquí

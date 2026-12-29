@@ -46,7 +46,7 @@ Il flusso di release è di tre passi, fatto una volta per release: **pack, poi s
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 Scrive due cose in `<out_dir>`:
@@ -60,7 +60,7 @@ Ogni blob è nominato dallo **sha256 del suo contenuto originale (non compresso)
 
 - Un file che non è cambiato mantiene lo stesso nome di blob, e non viene mai riscritto o ri-pushato.
 - Due file diversi con contenuto identico condividono un solo blob.
-- Un file ripristinato riusa il blob che era già li da prima.
+- Un file ripristinato riusa il blob che era già lì da prima.
 
 La pubblicazione è quindi **incrementale per costruzione**: fra le release, `blobs/` cresce solo, e viene aggiunto solo contenuto genuinamente nuovo. Il dispositivo scarica per gli stessi hash, quindi scarica solo i blob che non possiede già.
 
@@ -87,7 +87,7 @@ Alcune cose che `vdlu-pack` deliberatamente **non** fa:
 
 ### La lista `delete[]`
 
-Passa `--prev <previous manifest.json>` e `vdlu-pack` calcola `delete[]`: i path che esistevano nella release precedente ma sono spariti in questa, così il dispositivo li rimuove invece di lasciare orfani dietro di se. I path esclusi non vengono mai emessi come delete, anche quando compaiono nel manifest precedente (vedi [[Feed Format]] per la semantica esatta).
+Passa `--prev <previous manifest.json>` e `vdlu-pack` calcola `delete[]`: i path che esistevano nella release precedente ma sono spariti in questa, così il dispositivo li rimuove invece di lasciare orfani dietro di sé. Un file diventato cartella, una cartella diventata file e un file diventato link vengono rifiutati, perché nessun dispositivo potrebbe applicarli. I path esclusi non vengono mai emessi come delete, anche quando compaiono nel manifest precedente (vedi [[Feed Format]] per la semantica esatta).
 
 ---
 
@@ -162,7 +162,7 @@ Una release tipica, da capo a fine:
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

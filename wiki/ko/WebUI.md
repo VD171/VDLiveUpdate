@@ -78,7 +78,7 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 - **DONE** -> 녹색 토스트, "vX 적용됨 · 모두 검증됨".
 - **PENDING_REBOOT** -> 녹색 토스트에 더해 지속적인 재부팅 배너(아래).
 - **ERROR** -> `journal.error`나 stderr의 이유와 함께 빨간 토스트, Retry 제공. 절대 성공을 꾸며 내지 않음.
-- **Cancelled** -> 호박색 토스트, "취소됨 · N/M 적용됨 · 재개 가능", **Resume** 제공.
+- **Cancelled** -> 호박색 토스트, "취소됨 · N/M 적용됨 · 재개 가능", **재개** 제공.
 - **DEFERRED** -> 부드러운 파란 정보 토스트, "다운로드 연기됨 · 허용된 네트워크 대기 중, 다음 확인 시 재개됩니다". 이것은 오류가 아니라 무해한 네트워크 정책 대기이며, 올바른 네트워크에서 다음 check나 boot에 재개됨.
 
 폴링은 방어적입니다. 절반만 쓰인 저널(엔진이 동시에 씀)은 잘못 파싱되는 대신 그 틱에서 무시됩니다. 완료된 업데이트는 항상 DONE 저널을 남기므로, 진행 상황이 관찰된 뒤 저널이 사라졌다면 엔진이 트랜잭션을 폐기했다는 뜻입니다. 이때 위젯은 `check`를 실행하여 현재의 실제 상태를 보고하며, 증명할 수 없는 성공은 절대 보고하지 않습니다. 저널이 처음부터 8틱 동안 없으면, 엔진이 아직 잠금을 쥐고 있는 경우가 아닌 한 "no response"를 보고합니다. 그리고 저널이 20틱 동안 같은 값에 얼어붙으면, 위젯은 엔진의 `lock.d`와 그 pid를 확인합니다: 엔진이 살아 있으면 느린 단일 블롭 fetch일 뿐이므로 토스트는 계속 기다리고, 엔진이 죽었으면 실행이 도중에 죽은 것이므로, 위젯은 "updating"에서 영원히 돌아가는 대신 Resume 버튼과 함께 오류를 드러냅니다.
@@ -87,7 +87,7 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 
 ## 재부팅 배너
 
-어떤 파일은 라이브 시스템에서 교체할 수 없습니다: `.so`, `/system` 오버레이, `sepolicy.rule`. 엔진은 그것들을 스테이징하고 트랜잭션을 `PENDING_REBOOT`로 표시합니다. 그러면 위젯은 **지속적인 상단 배너**를 보여 줍니다: "Reboot to activate the new `.so` (vX)". 스테이징된 파일이 다음 부팅에서 교체될 때까지 남아 있습니다. 단, 사용자가 "x"로 닫거나(해당 버전에 대해 기억됨) **Silent update**를 켜면 표시되지 않습니다. WebUI를 열 때 배너는 저널에서 다시 평가되므로, UI를 닫았다 다시 연 사용자도 여전히 그것을 봅니다. 부팅에서 무슨 일이 일어나는지는 [[Reboot Handling]]을 참조하세요.
+어떤 파일은 라이브 시스템에서 교체할 수 없습니다: `.so`, `/system` 오버레이, `sepolicy.rule`. 엔진은 그것들을 스테이징하고 트랜잭션을 `PENDING_REBOOT`로 표시합니다. 그러면 위젯은 **지속적인 상단 배너**를 보여 줍니다: "Reboot to activate the new `.so` (vX)". 스테이징된 파일이 다음 부팅에서 교체될 때까지 남아 있습니다. 단, 사용자가 "x"로 닫거나(해당 버전에 대해 기억됨) **조용한 업데이트**를 켜면 표시되지 않습니다. WebUI를 열 때 배너는 저널에서 다시 평가되므로, UI를 닫았다 다시 연 사용자도 여전히 그것을 봅니다. 부팅에서 무슨 일이 일어나는지는 [[Reboot Handling]]을 참조하세요.
 
 배너는 (어떤 `.so`가 계획에 들어오는 즉시 true가 되는) `reboot_pending` 플래그가 아니라 종단 상태 `PENDING_REBOOT`에 맞춰 동작함에 유의하세요. 이것이 아무것도 실제로 스테이징되기 전에 실행 도중 배너가 나타나는 것을 막습니다.
 
@@ -98,19 +98,21 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 `mountUpdatesPanel(el)`은 호스트가 제공하는 빈 `<div>`에 설정 패널을 렌더링합니다. 세 섹션이 있고, 각 컨트롤은 독립적이며 자기 혼자 저장합니다:
 
 **Actions**
-- **Check for updates** -> `check`을 실행하여 결과를 인라인으로 보여 줌(up to date / 피드보다 최신 / 파일 개수와 reboot 태그가 있는 update available).
-- **Update now** -> `run`과 진행 토스트를 발동.
+- **업데이트 확인** -> `check`을 실행하여 결과를 인라인으로 보여 줌(up to date / 피드보다 최신 / 파일 개수와 reboot 태그가 있는 update available).
+- **지금 업데이트** -> `run`과 진행 토스트를 발동.
 
 **Automation**(독립 토글, 각각 뒤집히는 순간 `config`에 쓰임)
-- **On WebUI open**(`auto_on_webui_open`) -> UI가 열릴 때 조용한 업데이트를 실행.
-- **On reboot**(`auto_on_reboot`) -> 부팅 시 pre-zygote에서 적용.
-- **Silent update**(`silent_update`) -> 재부팅 바를 표시하지 않고 백그라운드에서 적용.
-- **Boot retry every (s)**와 **Boot retry up to (min)** -> 기기가 오프라인으로 부팅할 때 매니페스트 fetch를 재시도하기 위한 숫자 필드.
+- **WebUI 열 때**(`auto_on_webui_open`) -> UI가 열릴 때 조용한 업데이트를 실행.
+- **재부팅 시**(`auto_on_reboot`) -> 부팅 시 pre-zygote에서 적용.
+- **조용한 업데이트**(`silent_update`) -> 재부팅 바를 표시하지 않고 백그라운드에서 적용.
+- **부팅 시 재시도 간격(초)**와 **부팅 시 재시도 최대(분)** -> 기기가 오프라인으로 부팅할 때 매니페스트 fetch를 재시도하기 위한 숫자 필드.
 
 **Source**
-- `source`(피드 URL), `channel`(stable / canary), `profile`(trusted / hardened), 그리고 `net_policy`(Wi-Fi + mobile / Wi-Fi only / mobile only)에 매핑되는 **Network** 선택.
+- `source`(피드 URL), `channel`(stable / canary), `profile`(trusted / hardened), 그리고 `net_policy`(Wi-Fi + mobile / Wi-Fi only / mobile only)에 매핑되는 **네트워크** 선택.
 
 토글과 숫자 필드는 즉시 저장되고 쓰기가 실패하면 시각적으로 되돌아갑니다. Source 섹션의 텍스트 및 선택 필드는 스스로를 dirty로 표시하고 명시적인 Save 버튼에서 함께 저장됩니다. 패널은 언제나 사용자가 건드린 키만 다시 쓰므로, 알 수 없거나 미래의 config 키는 보존됩니다.
+
+설치된 엔진이 화면보다 오래된 경우에도 패널이 경고합니다. 화면은 피드로 전달될 수 있지만, 엔진과 `vdlu/` 아래의 나머지는 모두 `.zip`으로만 전달되므로, 사용자에게 현재 `.zip`을 한 번 설치하도록 요청합니다.
 
 ### 자동 열기 동작
 

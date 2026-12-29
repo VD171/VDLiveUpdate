@@ -51,7 +51,7 @@ A cada archivo en el feed se le asigna una clase. El productor puede establecerl
 - archivos de overlay de `/system`, porque el overlay se monta en el arranque;
 - archivos `sepolicy.rule`, porque la política SELinux se carga temprano.
 
-Un archivo REBOOT-hard nunca se escribe sobre su inode en vivo mientras el sistema está arriba. Sobrescribir un `.so` que zygote ya ha mapeado es cómo se obtienen caídas y estado inconsistente. En cambio, el nuevo contenido se **prepara por etapas** junto al directorio de estado y se intercambia en el siguiente arranque, antes de que nada pueda mapearlo.
+Un archivo REBOOT-hard nunca se escribe sobre su inode en vivo mientras el sistema está arriba. Sobrescribir un `.so` que zygote ya ha mapeado es cómo se obtienen caídas y estado inconsistente. En cambio, el nuevo contenido se **prepara** junto al directorio de estado y se intercambia en el siguiente arranque, antes de que nada pueda mapearlo.
 
 ## De ruta a clase, de un vistazo
 
@@ -59,9 +59,9 @@ El motor deriva la clase de la ruta así:
 
 | Patrón de ruta | Clase | Aplicado |
 |---|---|---|
-| `zygisk/**`, `**/zygisk/**` (los archivos `.so`) | REBOOT-hard | por etapas, intercambiado pre-zygote en el arranque |
-| `system/**` (overlay) | REBOOT-hard | por etapas, intercambiado en el arranque |
-| `*.rule` (sepolicy) | REBOOT-hard | por etapas, intercambiado en el arranque |
+| `zygisk/**`, `**/zygisk/**` (los archivos `.so`) | REBOOT-hard | preparado, intercambiado pre-zygote en el arranque |
+| `system/**` (overlay) | REBOOT-hard | preparado, intercambiado en el arranque |
+| `*.rule` (sepolicy) | REBOOT-hard | preparado, intercambiado en el arranque |
 | `service.sh`, `post-fs-data.sh`, `boot-completed.sh` | SOFT | escrito en vivo, corre en el siguiente arranque |
 | `webroot/**`, `bin/**`, `lib/**`, configs, `module.prop`, todo lo demás | LIVE | escrito en vivo, efectivo de inmediato |
 
@@ -82,33 +82,33 @@ run:
        +-- something staged --> PENDING_REBOOT  (reboot banner in the WebUI)
 ```
 
-Así que después de una ejecución que tocó un `.so`, ya estás en la nueva versión para cada archivo en vivo, y solo las piezas por etapas están esperando. El diario reporta `reboot_pending`, y la WebUI muestra un banner persistente invitando a un reinicio para activar los archivos por etapas. No hay un "done" falso: una ejecución con archivos por etapas termina en `PENDING_REBOOT`, no en `DONE`.
+Así que después de una ejecución que tocó un `.so`, ya estás en la nueva versión para cada archivo en vivo, y solo las piezas preparadas están esperando. El diario reporta `reboot_pending`, y la WebUI muestra un banner persistente invitando a un reinicio para activar los archivos preparados. No hay un "done" falso: una ejecución con archivos preparados termina en `PENDING_REBOOT`, no en `DONE`.
 
 ## El intercambio en el arranque
 
-Los archivos por etapas se aplican mediante el comando `boot`, que el módulo anfitrión conecta a `post-fs-data.sh` para que corra de forma síncrona y **pre-zygote**, antes de que ningún proceso pueda mapear el nuevo `.so`.
+Los archivos preparados se aplican mediante el comando `boot`, que el módulo anfitrión conecta a `post-fs-data.sh` para que el intercambio ocurra **pre-zygote**, antes de que ningún proceso pueda mapear el nuevo `.so`: con archivos preparados el hook lo espera, hasta 6 s, y sin ninguno corre en segundo plano.
 
-`boot` hace un `resume` (para terminar cualquier fase interrumpida) y luego el intercambio. Por cada archivo REBOOT-hard por etapas:
+`boot` hace un `resume` (para terminar cualquier fase interrumpida) y luego el intercambio. Por cada archivo REBOOT-hard preparado:
 
-1. confirma que la ruta por etapas se queda dentro del directorio del módulo (una comprobación de contención);
+1. confirma que la ruta preparada se queda dentro del directorio del módulo (una comprobación de contención);
 2. vuelve a hashear `staged/<path>.vdlu-new` contra el hash del manifiesto;
 3. respalda el archivo en vivo actual;
-4. hace `mv -f` del archivo por etapas sobre el en vivo y le hace `chmod`;
+4. hace `mv -f` del archivo preparado sobre el en vivo y le hace `chmod`;
 5. vuelve a hashear el archivo ahora en su sitio, para confirmar que el intercambio aterrizó correctamente;
 6. lo marca como aplicado.
 
-Solo una vez que cada archivo por etapas ha sido intercambiado y reverificado, la transacción se cierra de `PENDING_REBOOT` a `DONE`. Si algún paso falla, el diario registra el error y el módulo conserva sus archivos previos. Nada queda intercambiado a medias.
+Solo una vez que cada archivo preparado ha sido intercambiado y reverificado, la transacción se cierra de `PENDING_REBOOT` a `DONE`. Si algún paso falla, el diario registra el error y el módulo conserva sus archivos previos. Nada queda intercambiado a medias.
 
-Como el intercambio es una secuencia de re-hashes y renames atómicos, ejecutar `boot` es seguro incluso si fue interrumpido la vez anterior. Simplemente retoma los archivos por etapas.
+Como el intercambio es una secuencia de re-hashes y renames atómicos, ejecutar `boot` es seguro incluso si fue interrumpido la vez anterior. Simplemente retoma los archivos preparados.
 
 ## auto_on_reboot
 
 Las etapas son solo la mitad de una sensación sin reinicio. La otra mitad es que el usuario nunca debería tener que recordar ejecutar el intercambio. Con `auto_on_reboot=1` en la config, el `post-fs-data.sh` del módulo anfitrión llama a `update.sh boot` en cada arranque. Eso significa:
 
-- si una transacción está pendiente de reinicio, los archivos por etapas se intercambian automáticamente antes de que zygote inicie, y el usuario simplemente se encuentra plenamente en la nueva versión;
+- si una transacción está pendiente de reinicio, los archivos preparados se intercambian automáticamente antes de que zygote inicie, y el usuario simplemente se encuentra plenamente en la nueva versión;
 - si no hay nada pendiente, `boot` puede ejecutar un ciclo nuevo y aplicar todo, incluido un `.so`, en ese único arranque, dado que ya está corriendo pre-zygote.
 
-En otras palabras, un `.so` por etapas no le cuesta al usuario nada más allá de un reinicio que iba a hacer de todos modos. No tiene que tocar nada la segunda vez.
+En otras palabras, un `.so` preparado no le cuesta al usuario nada más allá de un reinicio que iba a hacer de todos modos. No tiene que tocar nada la segunda vez.
 
 Con `auto_on_reboot=0` el módulo no busca actualizaciones en el arranque, pero un intercambio ya preparado se completa igualmente: el usuario pidió esa actualización y, de lo contrario, los archivos esperarían para siempre.
 
@@ -121,7 +121,7 @@ A veces `boot` quiere comprobar el feed pero el dispositivo aún no tiene red. V
 - antes de cada intento comprueba si la red está permitida con una búsqueda de ruta del kernel que no envía ningún paquete y no despierta la radio;
 - nunca reintenta un fallo determinista como una firma mala o un downgrade bloqueado, solo una condición genuina de ausencia de red.
 
-La comprobación del manifiesto en sí se mantiene gratis en cualquier red, de modo que siempre te enteras de que existe una actualización. Solo la descarga espera a que la política de red se satisfaga, difiriendo limpiamente en vez de dar error.
+La comprobación del manifiesto en sí no está limitada por la política de red, de modo que siempre te enteras de que existe una actualización. Solo la descarga espera a que la política de red se satisfaga, difiriendo limpiamente en vez de dar error.
 
 ## Ver también
 

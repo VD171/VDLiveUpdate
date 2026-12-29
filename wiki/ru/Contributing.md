@@ -25,7 +25,7 @@
 
 # Contributing
 
-Вклад приветствуется. VDLU является бесшовным, инкрементальным движком самообновления,
+Вклад приветствуется. VDLU является flashless, инкрементальным движком самообновления,
 встраиваемым в модули KernelSU / APatch / Magisk. Эта страница представляет собой практический рабочий процесс
 разработчика. О том, как части сочетаются, сначала прочитайте [[Architecture]], [[Engine]] и
 [[Producer]].
@@ -57,13 +57,13 @@ WebUI), поэтому шага сборки нет. Вы проверяете �
 producer/vdlu-keygen demo /tmp/k
 
 # 2. pack a module tree into a feed
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 
 # 3. sign the manifest in place
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 
-# 4. verify the manifest the way the device will (RAW 32B keyring)
-engine/vdlu-verify /tmp/feed/manifest.json /tmp/keyring
+# 4. the signature chain, with the verifier built for the PC (needs openssl and a C compiler)
+sh tools/signature-test.sh
 
 # 5. drive the engine against the feed (source=file:///tmp/feed in the config)
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
@@ -85,7 +85,7 @@ node --check webui/vdlu.js   # WebUI JS syntax
 - **POSIX sh на устройстве.** Без bash-измов, кроме `local`, и без `jq`. Оно должно
   работать на toybox / busybox.
 - **Безопасность не подлежит обсуждению.** Каждое поле манифеста является враждебным вводом.
-  `validate_plan()` остаётся отказоустойчивым, а приватный ключ подписи никогда не касается
+  `validate_plan()` остаётся fail-closed, а приватный ключ подписи никогда не касается
   CI или устройства. Не ослабляйте проверку, чтобы пройти тест.
 - **Строгость при сбое.** Держите транзакцию возобновляемой: ничто не сообщает "done"
   без совпавшего повторного хеширования, ничто не перезаписывается без резервной копии, и

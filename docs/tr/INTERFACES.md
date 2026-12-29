@@ -29,7 +29,7 @@
 
 # VDLU arayüz sözleşmesi (bileşenler arasındaki ek yeri)
 
-**Yakınsama yasası:** her bileşen bu dosyaya uyar. 4 ajandan gelen parçaların birbirine **uyması** gerekir.
+**Yakınsama yasası:** her bileşen bu dosyaya uyar. Parçaların birbirine **uyması** gerekir.
 Aşağıdaki CLI imzaları, dosya adları ve JSON anahtarları **değişmezdir** (bir değişiklik önce burada hizalama anlamına
 gelir).
 
@@ -54,6 +54,7 @@ $VDLU_DIR = /data/adb/<module>/vdlu
   staged/<path>.vdlu-new      # REBOOT-hard awaiting swap at boot
   target.json          # PINNED manifest of the in-flight transaction (presence = active transaction; becomes current.json on DONE)
   plan.tsv  plan.del   # engine's internal plan (progress); the WebUI IGNORES it (reads only journal/config/current)
+  prop.kept            # published + installed hash of module.prop, when vdlu/omit keeps its updateJson
   target.bak  plan.settled  repair   # target copy, 'live files verified' mark, version to finish after both copies are lost
 ```
 Günlükteki `cancelled:true` = motor bir iptalde durdu (terminal olmayan, devam ettirilebilir bir durum, `error`
@@ -64,11 +65,11 @@ Modülde vendor edilen motor: `$MODULE_DIR/vdlu/update.sh` (+ `vdlu-verify`). `$
 
 ## 2. Motor CLI (ENGINE bileşeni)
 
-`sh update.sh <cmd>` rc 0 = tamam, !=0 = hata döndürür (stderr'de sebep bulunur):
+`sh update.sh <cmd>` rc 0 = tamam, !=0 = hata döndürür (stderr'de sebep bulunur). `check` her zaman 0 döndürür ve yapılamayan bir denetim `{"ok":false,"error":"busy|offline|check_failed"}` yazdırır:
 
 | cmd | yapar |
 |---|---|
-| `check` | DIFF: manifesti indirir, karşılaştırır, 1 satırlık bir JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}` yazdırır, hiçbir şeyi değiştirmez. Cihaz beslemenin İLERİSİNDE (indirgeme engellendi) = İYİ HUYLU bir durum: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (asla "check failed" değil). do_diff rc: 2 fetch/parse, 3 verify/meta, 4 ahead |
+| `check` | DIFF: manifesti indirir, karşılaştırır, 1 satırlık bir JSON `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}` yazdırır, hiçbir şeyi değiştirmez. Cihaz beslemenin İLERİSİNDE (indirgeme engellendi) = İYİ HUYLU bir durum: `{"update":false,"ahead":true,"from":N,"to":M}` + rc0 (asla "check failed" değil). do_diff rc: 2 fetch/parse, 3 verify/meta, 4 ahead, 5 aynı sürüm, 6 plan yazılamadı, 7 kurulu sürüm okunamıyor |
 | `run` | tam döngü: DIFF→FETCH→APPLY→COMMIT; `cancel`'ı dikkate alır, ilerlemeyi `journal.json`'a yazar, LIVE uygular, REBOOT-hard'ı hazırlar |
 | `resume` | `journal.json` işlemini mevcut aşamadan devam ettirir (idempotent) |
 | `boot` | pre-zygote modu: `resume` + `staged/*.vdlu-new`'in TAKASINI yapar (`.so`'yu uygular), `PENDING_REBOOT`→`DONE` kapatır |
@@ -101,6 +102,8 @@ Blob/manifest kaynağı: yapılandırmadan `source`. `<source>` + `/manifest.jso
 - **ABI başına plan küçültme (engine tarafı, VDLU#3):** besleme, evrensel tam zip'ten paketlenir (4 ABI'nin tümü: `arm64-v8a`/`armeabi-v7a`/`x86`/`x86_64`), ancak `customize.sh` her kurulumu cihazın kullandığı TEK ABI'ye indirger. Engine, cihazdaki bu tek ABI'yi algılar (`MODULE_DIR` altında `bin/<abi>`, `vdlu/verify/<abi>`, `verify/<abi>`, `lib/<abi>` veya `zygisk/<abi>.so` olarak bulunan, yoksa `getprop ro.product.cpu.abi`) ve bilinen bir ABI bölümü taşıyan ama cihaza ait OLMAYAN her yolu plandan DÜŞÜRÜR, böylece tek ABI'ye budanmış bir kurulum yeniden evrensel tam ağaca (~255 MiB) doğru itilmez. ⛔ **SERT: bu yalnızca bir plan KÜÇÜLTMESİDİR (asla yol eklemez veya değiştirmez) ve `validate_plan`'dan SONRA çalışır, bu yüzden güvenlik kontrolleri her zaman TAM manifesti görür**. Cihazın kendi ABI'sine ait veya ABI'den bağımsız dosyaların kötü niyetli bir güncellemesini gizleyemez. **Fail-SAFE:** ABI algılanamazsa hiçbir şey düşürülmez (önceki gibi davranır). Besleme evrensel ve tam olarak paketlenmeye devam eder (`vdlu-pack` değişmez).
   Cihazın ayrıca çalıştırdığı ikinci bir ABI (`ro.product.cpu.abilist`), yalnızca sistemin kitaplığı her uygulamaya yüklediği `zygisk/` altında planda kalır, böylece 64 bit sürümün yanındaki 32 bit Zygisk kitaplığı da güncellenir.
 
+**Lite ve ABI başına `.zip`'ler (`vdlu/omit`).** Besleme tam ağaçtan paketlenir. Dosyaları bilerek dışarıda bırakan bir `.zip`, her satırda bir yol veya kabuk kalıbı olacak şekilde `vdlu/omit` içerir (`#` bir yorum başlatır). Besleme üzerinden gelen bir güncelleme, listelenen dosyalardan cihazda olmayanları atlar, olanları günceller ve `module.prop` içindeki kurulu `updateJson` değerini korur. Boş veya yalnızca yorum içeren bir liste sadece `updateJson` değerini korur. `vdlu/` altındaki her şey gibi yalnızca flaşla değişir ve `vdlu-pack` onu asla beslemeye koymaz.
+
 ## 4. journal.json (ENGINE yazar, WEBUI okur, ilerleme sözleşmesi)
 
 ```json
@@ -114,7 +117,8 @@ Blob/manifest kaynağı: yapılandırmadan `source`. `<source>` + `/manifest.jso
 Durum makinesi (sabit sıra): `DIFFING→PLANNED→FETCHING→FETCHED→APPLYING→APPLIED_LIVE→(PENDING_REBOOT|DONE)`.
 `DONE` yalnızca HER ŞEYİN yeniden hash'i eşleştiğinde. Hazırlanmış bir REBOOT-hard ⇒ `PENDING_REBOOT` (`DONE`
 değil). `fetch` aşamasından çıkışlar: `ERROR` (sert başarısızlık) veya `DEFERRED` (net_policy indirmeyi engelledi,
-iyi huylu/devam ettirilebilir, bir hata değil).
+iyi huylu/devam ettirilebilir, bir hata değil). Modül meşgulken (`current` = `module busy`) veya bir `.zip`'i yeniden
+başlatmayı beklerken (`current` = `zip waiting for the reboot`) de çalıştırma `DEFERRED` ile sona erer.
 
 Her `run`/`resume`, diff aşamasında dursa bile bir bitiş durumunda sona erer: `ERROR` (`error` değeri `offline` veya nedendir) ya da uygulanacak bir şey yoksa `phase:"diff"` ile `DONE`. Meşgul modül (`apply_busy_file`) `DEFERRED` durumunda sona erer.
 
@@ -125,25 +129,37 @@ auto_on_webui_open=0
 auto_on_reboot=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=trusted        # trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed, 9a9a824)
-net_policy=any         # any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
-allow_metered=0        # ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
-silent_update=0        # WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
-                       # the update still applies in the background. The bar's per-version "x" dismissal is
-                       # persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
-pubkey_dir=keyring     # relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
-key_id=                # ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
-                       # UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
-                       # keyring (one that also ships a fingerprint-feed key) MUST pin its module key here.
-ca_path=               # empty = auto-detect of the Android trust store; set a path to override
-ca_cert=               # empty = auto-build a CA bundle from the trust store; set a path to a bundle to override
-tools_source=          # empty = derived from source (.../vdlu-tools); feed of the static curl
-apply_busy_file=       # OPT-IN: absolute path the host module touches during its own operations (e.g. a
-                       # backup). While it EXISTS, APPLY is deferred to the next trigger (blobs already
-                       # fetched, no re-download) so an update never swaps module files mid-operation. UNSET = off.
-boot_retry_interval=30 # seconds between probes when BOOT finds the device offline (floor 5s)
-boot_retry_minutes=0   # ceiling of the PATIENT retry (AWAKE-time) only at boot; 0 = off. Battery-safe (no wakelock,
-                       # no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
+# trusted | hardened. CODE DEFAULT (line absent) = hardened (fail-closed)
+profile=trusted
+# any (Wi-Fi+mobile) | wifi (Wi-Fi only) | mobile (mobile only) - gates the DOWNLOAD by network type
+net_policy=any
+# ⚠️ SUPERSEDED by net_policy (not consumed by the engine)
+allow_metered=0
+# WEBUI-ONLY (not consumed by the engine): 1 = suppress the update bar (reboot banner);
+# the update still applies in the background. The bar's per-version "x" dismissal is
+# persisted WebUI-side (localStorage, per-module), so it survives a WebUI restart.
+silent_update=0
+# relative to $MODULE_DIR/vdlu (keyring of pubkeys for verify)
+pubkey_dir=keyring
+# ALLOWLIST of accepted MODULE-UPDATE signing key id(s), comma-separated (rotation).
+# UNSET = default-safe: a single-key keyring accepts only that one key; a MULTI-key
+# keyring (one that also ships a fingerprint-feed key) MUST pin its module key here.
+key_id=
+# empty = auto-detect of the Android trust store; set a path to override
+ca_path=
+# empty = auto-build a CA bundle from the trust store; set a path to a bundle to override
+ca_cert=
+# empty = derived from source (.../vdlu-tools); feed of the static curl
+tools_source=
+# OPT-IN: absolute path the host module touches during its own operations (e.g. a
+# backup). While it EXISTS, APPLY is deferred to the next trigger (blobs already
+# fetched, no re-download) so an update never swaps module files mid-operation. UNSET = off.
+apply_busy_file=
+# seconds between probes when BOOT finds the device offline (floor 5s)
+boot_retry_interval=30
+# ceiling of the PATIENT retry (AWAKE-time) only at boot; 0 = off. Battery-safe (no wakelock,
+# no held lock, route probe never wakes the radio) -> a generous ceiling is ~free
+boot_retry_minutes=0
 ```
 
 **Boot yeniden deneme (çevrimdışı), SABIRLI ve pil dostu:** yalnızca `boot`'ta (asla check/auto-open'da değil).
@@ -158,21 +174,20 @@ tüketmeyen** bir tasarım:
   politika-yönlendirmesine saygı duyan bir çekirdek rota araması, paket yok) geçitler, böylece yalnızca ağ ortaya çıktığında
   bir getirme harcar.
 - Deterministik bir başarısızlığı (manifest/sig/indirgeme) ASLA yeniden denemez. Getirmede `--connect-timeout 15`
-  (bir captive portal'da takılmaz). `boot`'un kendisi post-fs-data'da senkrondur (`.so` değişimi bunu gerektirir), bu yüzden
-  `boot_retry_minutes>0`, http kaynak ve ağ yokken önyükleme bu tavana kadar BEKLER. Bu bekleme kabul edilebilir
-  değilse 0'da bırakın.
-- ⛔ **SERT: `boot_retry_minutes>0` açmak SABIRLI motoru gerektirir** (`net_allowed`+`acquire_lock_try` olan,
-  kanonik `da7115f4`+). ÖNCEKİ boot-yeniden-deneme (tüm pencere boyunca kilidi tutar + çevrimdışı kör curl'u yeniden
+  (bir captive portal'da takılmaz). `boot`, `.so` değişimini zygote'tan önce bitirir (hook onu en çok 6 sn bekler), bu yüzden
+  `boot_retry_minutes>0`, http kaynak ve ağ yokken motor bu süre boyunca arka planda denemeye devam eder ve cihazın
+  önyüklemesi onu beklemez.
+- ⛔ **SERT: `boot_retry_minutes>0` açmak SABIRLI motoru gerektirir** (`net_allowed`+`acquire_lock_try` olan). ÖNCEKİ boot-yeniden-deneme (tüm pencere boyunca kilidi tutar + çevrimdışı kör curl'u yeniden
   dener) **pili TÜKETİR/radyoyu uyandırır**. Yeniden denemeyi eski bir motorda açmak bir ayak kurşunudur.
   Etkinleştirirken mevcut motoru vendor et.
 
 **`net_policy` (any|wifi|mobile):** **İNDİRMEYİ** ağ türüne göre geçitler. `net_type()` `ip route get`'in çıkışını
 sınıflandırır (hücresel arayüz `rmnet`/`ccmni` = mobile, diğer her şey = wifi, bir `v4-<iface>` clat ise temel arayüzü olarak sayılır, çekirdek araması, paket yok).
 `net_allowed()` `net_policy`'ye karşı karşılaştırır ve `do_fetch`'i (bloblar) + sabırlı boot-yeniden-deneme sondasını
-geçitler. **Manifest kontrolü ücretsiz kalır** (küçük → arayüz herhangi bir ağda bir güncelleme bildirir), yalnızca
+geçitler. **Manifest kontrolü kısıtlanmaz** (küçük → arayüz herhangi bir ağda bir güncelleme bildirir), yalnızca
 indirme izin verilen ağı bekler. İzin verilmeyen bir ağda bir indirme = günlükteki **`DEFERRED`** durumu (ERROR
 DEĞİL, nazik mavi bir INFO toast "waiting for X network", plan/target kalıcıdır, doğru ağda bir sonraki check/boot'ta
-devam eder). `net_policy` `allow_metered`'ı **geçersiz kılar** (ki asla tüketilmedi). Motor `97baf887`+ (`file://`
+devam eder). `net_policy` `allow_metered`'ı **geçersiz kılar** (ki asla tüketilmedi). (`file://`
 asla geçitlenmez).
 
 ## 6. İmza (PRODUCER PC'de openssl aracılığıyla imzalar, ENGINE cihazda ed25519-mini aracılığıyla doğrular)
@@ -202,7 +217,7 @@ bulunan bir blob = indirmeyi atlar.
   hedefin üzerine atomik `rename`. Hedef hash'inde zaten = atla. (Zygisk varyantında yazma monte edilmiş dizine gider
   = dosya başına birleştirme, asla dizinin `rm -rf`'i değil.)
 - `reboot`: `$VDLU_DIR/staged/<path>.vdlu-new`'e maddeleştirir (canlı olana DOKUNMAZ). Takas `boot`'tadır.
-- `delete[]`: yedekle → kaldır.
+- `delete[]`: yedekle → kaldır. Yalnızca dosyalar ve bağlantılar: dizin korunur, kullanıcının dosyalarını içerebilir.
 
 ## 9. WEBUI ↔ ENGINE (WEBUI bileşeni)
 
@@ -230,19 +245,19 @@ verify/<abi>/ed25519-mini, baseline.json}`. **HAYIR** `bin/` (openssl/curl/zstd)
 ABI'sine kadar budayabilir (`vdlu-verify` mini'yi `<dir>/ed25519-mini` VEYA `<dir>/verify/<abi>/ed25519-mini`'de bulur).
 
 **ed25519-mini** (gömülü ikili, yalnızca doğrulama): `ed25519-mini <pubkey32> <msg> <sig64>` → rc 0=geçerli,
-1=geçersiz, 2=kullanım/IO. msg = tam imzalanan baytlar (yeniden hash'LEMEZ). TweetNaCl PD, ABI başına statik, PROVENANCE.
+1=geçersiz, 2=kullanım/IO. msg = tam imzalanan baytlar (yeniden hash'LEMEZ). TweetNaCl PD, ABI başına yalnızca bionic'e bağlanan tek bir ikili, PROVENANCE.
 
 **tools-feed** (yalnızca public/https profili): `<tools_source>`'ta sunulur (varsayılan türetilir: `source`'un son
 segmentini `vdlu-tools` ile değiştirir, ör. `https://<user>.github.io/<repo>/vdlu-tools`). İçerir:
 - `tools-manifest.json`: `<abi>/curl` ağacı üzerinde İMZALI bir `vdlu-pack` manifesti, her curl'un `sha256`'sını
   sabitler (aynı `release-2026` anahtarı).
-- `<abi>/curl`: HAM **statik** curl (kendi kendine yeten, ~1MB, curl 8.11.1 + mbedTLS). 🪤 mbedTLS bir CA paketi
+- `<abi>/curl`: HAM **statik** curl (kendi kendine yeten, ~1.5MB, curl 8.24.0 + mbedTLS, API 26). 🪤 mbedTLS bir CA paketi
   TAŞIMAZ: `fetch_url` `--capath` geçirir (Android güven deposunun otomatik algılanması: `/system/etc/security/cacerts`
   → APEX conscrypt, `ca_path` geçersiz kılar). capath yok = hata 60. Bütünlük ed25519'dur, sertifika kontrolü derinlemesine savunmadır.
 
 **install-tool** (ENGINE): `update.sh install-tool <abi>` `$VDLU_DIR/.work/{tools-manifest.json, tool.<abi>}`'i okur
 (WEBUI bunu `fetch()` aracılığıyla indirir ve oraya yazar), **tools-manifest imzasını doğrular (ed25519-mini,
-herhangi bir profilde ZORUNLU)** + curl'un hash'i == manifest, ve yalnızca o zaman onu `$VDLU_DIR/tools/<abi>/curl`'a (0755) kurar.
+herhangi bir profilde ZORUNLU)** + curl'un hash'i == manifest + bu cihazda çalıştığını, ve yalnızca o zaman onu `$VDLU_DIR/tools/<abi>/curl`'a (0755) kurar.
 curl root olarak çalışır → exec'ten önce sig+hash RCE'yi kapatır. Tier-2'de kalıcıdır: asla yeniden indirilmez (kaldırma hariç).
 
 **fetch-bootstrap** (WEBUI, `ensureToolchain()`): check/run/resume'den önce çalışır. `file://` = işlem yok, curl ZATEN
@@ -254,8 +269,8 @@ mevcut (Tier-2, VEYA **kendi kendine paketlenmiş** bir modülden `module/bin/<a
 > paketler) ~2MB'a **inmez** ve curl indirmez. VDLU ince motoru benimser (gz, mini, baseline, düzeltmeler) ve gömülü
 > araç zincirini **yeniden kullanır**. Yalnızca kendi araç zinciri olmayan modüller ~2MB kazanır.
 
-**baseline.json** (from:0 düzeltmesi): release gönderilen sürümün İMZALI `manifest.json`'ını `vdlu/baseline.json`'a
-kopyalar, yeni bir kurulumda motor `current.json`'ı ondan tohumlar (`init_paths`, yalnızca yoksa) → cihaz "güncel"
+**baseline.json** (from:0 düzeltmesi): release gönderilen sürümün İMZASIZ `manifest.json`'ını `vdlu/baseline.json`'a
+kopyalar (flaşlanan `.zip` içinde geldiği için anahtar gerektirmez), yeni bir kurulumda motor `current.json`'ı ondan tohumlar (`init_paths`, yalnızca yoksa) → cihaz "güncel"
 doğar, kendisinin otomatik güncellemesi olmadan ve yeniden getirme olmadan.
 
 <!-- doc-footer -->

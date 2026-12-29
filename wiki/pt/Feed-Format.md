@@ -47,7 +47,7 @@ O manifesto é a descrição completa de um release: todo arquivo na árvore alv
   "schema": 1,
   "module": "demo",
   "version": 106,
-  "version_name": "v106",
+  "version_name": "v1.0.6",
   "built": "2026-11-19T12:00:00Z",
   "engine_min": 5,
   "channel": "stable",
@@ -74,7 +74,7 @@ O manifesto é a descrição completa de um release: todo arquivo na árvore alv
 | `schema` | Versão do formato do próprio manifesto (atualmente `1`). |
 | `module` | O id do módulo. O dispositivo rejeita o manifesto se ele não corresponde ao seu próprio id de módulo, de modo que um feed validamente assinado para um módulo diferente não pode ser servido em seu lugar. |
 | `version` | Versão inteira. O motor atualiza apenas para frente, um feed mais antigo que o dispositivo é um estado benigno de "ahead", não um erro. |
-| `version_name` | String de versão legível por humanos (por exemplo `v106`). |
+| `version_name` | String de versão legível por humanos (por exemplo `v1.0.6`). |
 | `built` | Timestamp de build ISO 8601. Respeita `SOURCE_DATE_EPOCH` para reprodutibilidade. |
 | `engine_min` | A versão mínima do motor necessária para aplicar este manifesto. |
 | `channel` | Canal de release (por exemplo `stable`). |
@@ -158,7 +158,8 @@ O feed carrega **apenas o conteúdo próprio do módulo**. Um conjunto fixo de c
 | Excluído | Por que |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (a raiz de confiança: chaves públicas brutas + o binário verificador) | **Esta é a razão de segurança central.** O âncora de confiança é **flash-only**. Se o keyring ou o verificador fossem entregáveis por feed, um manifesto poderia sobrescrever exatamente a coisa que o valida. Mantê-los fora do fio significa que um manifesto nunca pode reescrever o âncora de confiança no dispositivo. Como uma segunda guarda, independente (`ENGINE_VERSION` 5), o engine também **ignora** todo path `vdlu/` em um plano buscado, então mesmo um feed que os carrega não pode tocar o âncora. |
-| `vdlu/baseline.json` | É uma cópia do manifesto assinado (o seed de instalação), empacotá-lo seria um loop de auto-referência. |
+| `vdlu/omit` | O que um `.zip` enxuto (lite) ou por ABI deixa de fora. Pertence só àquele `.zip`. |
+| `vdlu/baseline.json` | É uma cópia do manifesto da própria versão (o seed de instalação), empacotá-lo seria um loop de auto-referência. |
 | `.vd/` infraestrutura de flash | Scaffolding de flash-gate que vem no zip, nunca aplicado ao vivo. |
 | `update.json`, `update-mmrl.json` | Seu size/sha são preenchidos pelo CI *depois* que os zips são construídos, então a cópia enviada difere de qualquer cópia de feed. Alimentá-los causaria um fetch fantasma de arquivo único na primeira autoatualização de toda instalação, e eles são vestigiais no dispositivo de qualquer forma (o manager lê o JSON de update remoto bruto). |
 | `META-INF/`, `customize.sh` (scaffolding do instalador) | Consumidos pelo manager no momento do **flash** e não mantidos no módulo instalado. Eles não são conteúdo do VDLU, servi-los desperdiça blobs e, se um algum dia mudasse entre versões, ele seria gravado como um arquivo de instalador no diretório do módulo ao vivo. |

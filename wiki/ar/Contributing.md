@@ -57,13 +57,13 @@ WebUI)، فلا توجد خطوة بناء. تتحقّق من تغيير بتش�
 producer/vdlu-keygen demo /tmp/k
 
 # 2. pack a module tree into a feed
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 
 # 3. sign the manifest in place
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 
-# 4. verify the manifest the way the device will (RAW 32B keyring)
-engine/vdlu-verify /tmp/feed/manifest.json /tmp/keyring
+# 4. the signature chain, with the verifier built for the PC (needs openssl and a C compiler)
+sh tools/signature-test.sh
 
 # 5. drive the engine against the feed (source=file:///tmp/feed in the config)
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
@@ -85,7 +85,7 @@ node --check webui/vdlu.js   # WebUI JS syntax
 - **POSIX sh على الجهاز.** لا تعبيرات bash تتجاوز `local`، ولا `jq`. يجب أن
   يعمل على toybox / busybox.
 - **الأمان غير قابل للتفاوض.** كل حقل بيان مدخل عدائي.
-  يبقى `validate_plan()` فاشلًا مغلقًا، ومفتاح التوقيع الخاص لا يلمس
+  يبقى `validate_plan()` مغلقًا عند الفشل، ومفتاح التوقيع الخاص لا يلمس
   CI ولا جهازًا أبدًا. لا تُرخِ فحصًا لتمرير اختبار.
 - **صرامة عند الإخفاق.** أبقِ المعاملة قابلة للاستئناف: لا شيء يبلّغ "done"
   دون إعادة تجزئة متطابقة، ولا شيء يُكتب فوقه دون نسخة احتياطية، و
@@ -96,7 +96,7 @@ node --check webui/vdlu.js   # WebUI JS syntax
 ## رفع المشكلات (issues)
 
 افتح مشكلة تصف ما فعلت، وما توقّعت، وما حدث.
-للعلّة (bug)، أدرج معرّف الوحدة، وملف المصدر الشخصي (`hardened` أو `trusted`)،
+للعلّة (bug)، أدرج معرّف الوحدة، وملف تعريف المصدر (`hardened` أو `trusted`)،
 وأمر `update.sh` الذي شغّلته، وملف `journal.json` ذا الصلة (يسجّل
 المرحلة والحالة والخطأ). للميزة، قل أي مكوّن تمسّ (المحرّك،
 المنتِج، أو WebUI) كي يكون أثر الوصلة واضحًا مقدّمًا.

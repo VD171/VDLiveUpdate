@@ -67,7 +67,8 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 `DONE` नहीं)। किसी भी विफलता पर `ERROR`, मॉड्यूल को भ्रष्ट किए बिना (लागू किए गए LIVE फ़ाइलें `rollback/<v>/` से वापस लौटा दी
 जाती हैं, कुछ भी "आधा-लागू और इसके बारे में झूठ बोलता हुआ" नहीं)। `fetch` चरण का सौम्य निकास **`DEFERRED`** है:
 डाउनलोड `net_policy` द्वारा स्थगित किया गया (नेटवर्क अनुमत नहीं), plan/target बने रहते हैं और यह अगले check/boot पर पुनः आरंभ होता है
-(WebUI एक नीला info toast "X नेटवर्क की प्रतीक्षा में" दिखाता है, कोई त्रुटि नहीं)।
+(WebUI एक नीला info toast "X नेटवर्क की प्रतीक्षा में" दिखाता है, कोई त्रुटि नहीं)। reboot की प्रतीक्षा कर रहा मॉड्यूल का `.zip`,
+या व्यस्त मॉड्यूल भी `DEFERRED` में समाप्त होता है।
 
 ## कठोरता की गारंटियाँ
 
@@ -79,7 +80,8 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
   केवल तब `FETCHED` बनता है जब plan के सभी blobs मौजूद+सत्यापित हों। toolchain setup पर यह हल की गई TLS trust (CA path + पठनीयता, bundle size और cert count) log करता है, तो एक boot-time curl `rc 77` `boot.log` में स्वयं-व्याख्यात्मक होता है, यह एक खाली store को एक अपठनीय store से अलग बताता है (boot SELinux-context मामला)।
 - **APPLY** (केवल `FETCHED` से): `live`/`soft` -> `rollback/<v>/` में backup -> `.vdlu-tmp` -> `chmod` -> verify ->
   atomic `rename`। `reboot` -> `staged/<path>.vdlu-new` में materialize करता है (live inode को स्पर्श नहीं करता)।
-  `delete[]` -> backup -> हटाता है। Idempotent (पहले से लक्ष्य हैश पर एक फ़ाइल छोड़ दी जाती है)।
+  `delete[]` -> backup -> हटाता है (फ़ाइलें और links, कभी कोई directory नहीं)। Idempotent (पहले से लक्ष्य हैश पर एक फ़ाइल छोड़ दी जाती है,
+  केवल उसका mode सेट होता है जब संस्करण ने उसे बदला हो)। विफलता पर जो लागू हो चुका था वह वापस किया जाता है, हर फ़ाइल copy और rename से।
 - **COMMIT:** प्रत्येक `live`/`soft` का पुनः-हैश, तभी यह `current.json` लिखता है। stage की गई फ़ाइलों के साथ ⇒
   `PENDING_REBOOT`। `boot` `mv -f staged/....vdlu-new $MODULE_DIR/<path>` (pre-zygote) करता है + पुनः-सत्यापित करता है +
   `DONE`।
@@ -88,13 +90,16 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 - **mkdir-lock `$VDLU_DIR/lock.d`** क्रमबद्ध करता है (toybox पर flock अव्यवहार्य, PID द्वारा stale-recovery)।
   धैर्यवान boot-retry प्रतीक्षा के दौरान न lock पकड़े रहता है (`acquire_lock_try`+release प्रयासों के बीच) न ही एक
   wakelock, तो बैटरी-सुरक्षित। बीच में एक crash/network/reboot -> `resume`/`boot` जारी रखता है।
-- `boot` post-fs-data में **synchronously** चलता है (pre-zygote, जो ज़रूरी है ताकि किसी process के `.so` को map करने से पहले उसका swap हो जाए)। धैर्यवान boot-retry केवल तभी सक्रिय होता है जब source फ़ाइल न हो (http) और साथ ही `boot_retry_minutes>0` हो। boot के अटकने की संभावना केवल इसी config में है।
+- `boot` को post-fs-data, pre-zygote में शुरू करता है। जब फ़ाइलें stage की गई हों तो hook उसकी प्रतीक्षा करता है, अधिकतम 6 सेकंड, ताकि किसी process के `.so` को map करने से पहले उसका swap हो जाए। कुछ भी stage न होने पर यह background में चलता है। धैर्यवान boot-retry केवल तभी सक्रिय होता है जब source फ़ाइल न हो (http) और साथ ही `boot_retry_minutes>0` हो, और वह background में चलता है।
 - **profile=hardened** ⇒ उपयोग से पहले manifest पर `vdlu-verify` अनिवार्य, विफलता = abort, downgrade अवरुद्ध
   (monotonic संस्करण)। **trusted** ⇒ verify best-effort है, लेकिन हर blob का हैश हमेशा जाँचा जाता है।
   यहाँ भी downgrade अवरुद्ध है: वापस जाने के लिए पुराना `.zip` इंस्टॉल करें।
 - **module-update कुंजी allowlist (दोनों profiles):** `verify_manifest`, pubkey चुने जाने से पहले, किसी भी ऐसे manifest को fail-closed अस्वीकार करता है जिसका `key_id` कॉन्फ़िगर की गई `key_id` allowlist (देखें INTERFACES §5/§6) में नहीं है, ताकि केवल keyring में पड़ी एक कम-भरोसे वाली कुंजी (जैसे एक fingerprint-feed कुंजी) कभी भी flashless root अपडेट पर हस्ताक्षर न कर सके। अनसेट होने पर डिफ़ॉल्ट-सुरक्षित: एकल-कुंजी keyring = केवल वही एक कुंजी, बहु-कुंजी keyring = `key_id` पिन होने तक अस्वीकृत।
 - **Trust-anchor exclusion (VDLU#2):** engine एक fetch किए गए plan में हर `vdlu/` path (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config) को अनदेखा करता है। यह उन्हें कभी fetch, apply, या delete नहीं करता, भले ही एक signed feed उन्हें ढोए। एक feed कभी on-device verifier या signing key को swap नहीं कर सकता, trust anchor सिर्फ एक पूर्ण signed re-flash से बदलता है, तो एक अकेली leak हुई signing key wire पर root बनाए नहीं रख सकती।
 - **Busy-defer (opt-in `apply_busy_file`):** `apply_busy_file` सेट होने पर (एक absolute path जिसे host module अपने खुद के operations के दौरान touch करता है, उदा. एक चल रहा backup), जब तक वह path मौजूद है तब तक APPLY स्थगित रहता है, ताकि एक update कभी किसी operation के बीच में module files swap न करे। blobs पहले से fetch किए जा चुके होते हैं, तो अगला trigger बिना re-download के apply करता है।
+- **Reboot की प्रतीक्षा कर रहा `.zip`:** मैनेजर इंस्टॉल किए गए `.zip` को `modules_update/<id>` में रखता है और अगले boot पर, संस्करणों की तुलना किए बिना, उसे मॉड्यूल की जगह रख देता है। `run` सबसे पहले इसे देखता है। live मॉड्यूल के समान (installer ने उसे तुरंत सक्रिय कर दिया) ⇒ उसे हटा दिया जाता है, वरना वह अपडेट को पूर्ववत कर देता। अलग ⇒ `DEFERRED`, और अपडेट reboot के बाद जारी रहता है।
+- **पुराने `.zip` पर वापसी:** जो फ़ाइल अनुपस्थित है, `current.json` के बाद से अपरिवर्तित है और `vdlu/baseline.json` में सूचीबद्ध नहीं है, वह feed से आई थी और flash के साथ खो गई, इसलिए उसे फिर से fetch किया जाता है। जो फ़ाइल baseline में सूचीबद्ध है उसे installer ने हटाया था और वह बाहर ही रहती है।
+- **Lite इंस्टॉल:** `vdlu/omit` बताता है कि यह `.zip` क्या छोड़ता है, देखें INTERFACES §3।
 - **Size ceilings:** 128 MiB प्रति file (`MAX_FILE_BYTES`) और 2 MiB प्रति manifest (`MAX_MANIFEST_BYTES`), दोनों `update.sh` और `vdlu-verify` में पढ़े जाने से पहले लागू (anti decompression-bomb / anti-OOM)।
 - सुंदरता से घटता है: गायब बाइनरी / नेटवर्क डाउन / डिस्क भरी -> stderr पर एक स्पष्ट त्रुटि + journal में `state:ERROR`,
   मॉड्यूल को भ्रष्ट किए बिना।
@@ -116,10 +121,11 @@ locals) manifest को char-by-char टोकनाइज़ करता ह�
 | `target.json` | in-flight ट्रांज़ैक्शन का pinned manifest (उपस्थिति = सक्रिय ट्रांज़ैक्शन), `DONE` पर `current.json` बन जाता है |
 | `plan.tsv` / `plan.del` | plan + प्रति-फ़ाइल प्रगति (st) / हटाने के लिए paths |
 | `journal.json` | WebUI के लिए प्रगति (हर transition पर पुनः उत्पन्न) |
-| `blobs/<sha256>` | सत्यापित मूल सामग्री का cache |
+| `blobs/<sha256>` | सत्यापित मूल सामग्री का cache, transaction के `DONE` होने पर खाली कर दिया जाता है |
 | `rollback/<version>/<path>` | अधिलेखित फ़ाइलों का backup (undo, अंतिम 3 रखता है) |
 | `staged/<path>.vdlu-new` | REBOOT-hard boot पर swap की प्रतीक्षा में |
 | `lock.d/` | mkdir-lock (toybox पर flock अव्यवहार्य, PID द्वारा stale-recovery) |
+| `prop.kept` | जब `vdlu/omit` उसका `updateJson` बनाए रखता है, तब इंस्टॉल किया गया `module.prop` किस प्रकाशित `module.prop` के बराबर है |
 | `tools/<abi>/curl` | fetch किया गया static curl (slim bootstrap), अपडेट के पार बना रहता है |
 | `cancel` | cancel अनुरोध |
 

@@ -46,7 +46,7 @@ Tuân theo [`INTERFACES.md`](INTERFACES.md) §3/§6/§7.
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -57,7 +57,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 ```
 
 `vdlu-pack` là content-addressed và khử trùng lặp: một blob có `<sha256>` đã tồn tại không được
-ghi lại, nên việc xuất bản là tăng tiến và nội dung không đổi / đã hoàn nguyên không bao giờ được push lại.
+ghi lại trừ khi nó bị hỏng, nên việc xuất bản là tăng tiến và nội dung không đổi / đã hoàn nguyên không bao giờ được push lại.
 
 ### Quyết định `enc` (vdlu-pack)
 
@@ -82,7 +82,12 @@ Suy ra từ path (INTERFACES §3). Chỉ là mặc định, một quy tắc path
 
 Symlink **không được theo** (không bao giờ rò rỉ nội dung từ bên ngoài cây, ví dụ một liên kết tới
 `/etc/shadow`) và bị bỏ qua với một cảnh báo, vì schema manifest không có kiểu symlink.
-Các tệp không-thường (thư mục, fifo, thiết bị) bị bỏ qua. `built` tôn trọng `SOURCE_DATE_EPOCH` cho
+Các tệp không-thường (thư mục, fifo, thiết bị) bị bỏ qua. Bit ghi dành cho nhóm hoặc người dùng khác được loại khỏi `mode`, nên
+umask của máy build không lan tới các thiết bị.
+Một script (`#!`) hoặc chương trình ELF luôn nhận bit thực thi, dù chế độ trên đĩa là gì: sau khi cập nhật không có trình cài đặt nào chạy để đặt bit này.
+
+`vdlu-pack` từ chối những gì không thiết bị nào có thể áp dụng: một tệp trên 128 MiB (nó cảnh báo từ 90%), và, với `--prev`,
+một tệp đã thành thư mục, một thư mục đã thành tệp, hoặc một tệp đã thành liên kết. `built` tôn trọng `SOURCE_DATE_EPOCH` cho
 các manifest tái lập được.
 
 ### Baseline (hạt giống cài đặt): chưa ký, không khóa
@@ -158,7 +163,7 @@ ghi đè nó bằng `.pub` PEM phía PC.
 
 **Keyring nhiều khóa BẮT BUỘC phải ghim khóa module.** Engine giới hạn `key_id` nào có thể ký một MODULE-UPDATE vào allowlist `key_id` của config (INTERFACES §5/§6), được kiểm tra fail-closed trước khi pubkey được chọn. Một keyring một khóa là an toàn mặc định (khóa duy nhất đó được chấp nhận). Nhưng một module mà keyring CŨNG mang một khóa tin cậy thấp hơn (ví dụ một khóa fingerprint-feed bên cạnh khóa release) sẽ bị từ chối cho đến khi `config` của nó khai báo khóa module, ví dụ `key_id=vd-2026` (phân tách bằng dấu phẩy để luân chuyển, ví dụ `key_id=vd-2026,vd-2027`). Điều này ngăn một khóa tin cậy thấp hơn bị rò rỉ ký một bản cập nhật flashless root.
 
-`vdlu-pack` **loại trừ keyring và các nhị phân `verify/` khỏi feed** (gốc tin cậy chỉ có trong flash, không bao giờ được phục vụ qua mạng), cùng với `baseline.json`, giàn giáo trình cài đặt (`META-INF/`, `customize.sh`), cổng flash `.vd/`, `update.json`/`update-mmrl.json` do CI điền, và các tệp bạn đồng hành `.sha256` theo từng tệp. Chỉ nội dung của riêng module mới cập nhật được qua feed, nên một manifest không bao giờ có thể ghi đè neo tin cậy trên thiết bị.
+`vdlu-pack` **loại trừ keyring và các nhị phân `verify/` khỏi feed** (gốc tin cậy chỉ có trong flash, không bao giờ được phục vụ qua mạng), cùng với `baseline.json`, giàn giáo trình cài đặt (`META-INF/`, `customize.sh`), `vdlu/omit`, cổng flash `.vd/`, `update.json`/`update-mmrl.json` do CI điền, và các tệp bạn đồng hành `.sha256` theo từng tệp. Chỉ nội dung của riêng module mới cập nhật được qua feed, nên một manifest không bao giờ có thể ghi đè neo tin cậy trên thiết bị.
 
 <!-- doc-footer -->
 

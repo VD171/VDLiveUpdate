@@ -70,7 +70,7 @@ ABI(`arm64-v8a`、`armeabi-v7a`、`x86_64`、`x86`)に、`<module>` をあなた
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh   <module>/vdlu/update.sh
 cp engine/vdlu-verify <module>/vdlu/vdlu-verify
-cp -r verify/<abi>    <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
 ```
 
 あなたがサポートする ABI だけを配布してください。`customize.sh` は、インストール時に `verify/` を
@@ -114,7 +114,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 ```
@@ -126,7 +127,7 @@ verify はベストエフォートですが、すべての blob の sha256 は�
 
 ## 5. トリガーを組み込む
 
-**On reboot**(`auto_on_reboot`): `post-fs-data.sh` からプリzygote でエンジンを呼び出すので、
+**再起動時**(`auto_on_reboot`): `post-fs-data.sh` からプリzygote でエンジンを呼び出すので、
 ステージングされた再起動クラスのファイル(`.so`、`/system` オーバーレイ、`sepolicy.rule`)が
 追加の再起動なしに入れ替わります:
 
@@ -134,7 +135,7 @@ verify はベストエフォートですが、すべての blob の sha256 は�
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -149,7 +150,7 @@ if [ "$pending" = 1 ] || grep -q '^auto_on_reboot=1' "$VDLU_DIR/config" 2>/dev/n
 fi
 ```
 
-**On WebUI open**(`auto_on_webui_open`): `webroot/index.html` でドロップイン型の Updates パネルを
+**WebUI を開いたとき**(`auto_on_webui_open`): `webroot/index.html` でドロップイン型の Updates パネルを
 組み込みます:
 
 ```html
@@ -177,7 +178,7 @@ fi
 
 ```sh
 producer/vdlu-pack  <module>  ./out  <module> <versionCode> \
-                    --version-name v<versionCode> --channel stable \
+                    --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -194,7 +195,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 CI は署名鍵に一切触れることなくそれをビルドできます:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 

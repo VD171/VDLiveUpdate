@@ -115,6 +115,8 @@ toast 显示**一个进度条 + `phase done/total · current · bytes`**。终�
 - **`ERROR`** → 带原因的红色 toast（`journal.error`/stderr）。绝不伪造成功。
 - **Cancelled** → `已取消 · N/M 已应用 · 可恢复` + 一个 **Resume** 按钮。
 
+当已安装的引擎比界面旧时，面板也会发出警告。界面可以经 feed 到达，但引擎以及 `vdlu/` 下的其他所有内容只随 `.zip` 提供，因此会请用户安装一次当前的 `.zip`。
+
 ## 运行 demo
 
 在浏览器中打开 `demo.html`（`xdg-open webui/demo.html`）。被 mock 的 `ksu.exec` 模拟 `update.sh` 和

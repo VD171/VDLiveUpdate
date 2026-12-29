@@ -77,9 +77,9 @@ Việc fetch được kiểm soát bởi chính sách mạng: một feed có th�
 
 **APPLY.** Chỉ được vào từ `FETCHED`. Với mỗi tệp, engine hành động theo lớp:
 
-- tệp `live` và `soft`: sao lưu tệp hiện tại vào `rollback/<version>/<path>`, ghi nội dung mới vào một tệp anh em `.vdlu-tmp`, `chmod` nó, xác minh hash của nó, rồi `rename` nó một cách nguyên tử đè lên đích. Một tệp đã ở đúng hash đích sẽ bị bỏ qua.
+- tệp `live` và `soft`: sao lưu tệp hiện tại vào `rollback/<version>/<path>`, ghi nội dung mới vào một tệp anh em `.vdlu-tmp`, `chmod` nó, xác minh hash của nó, rồi `rename` nó một cách nguyên tử đè lên đích. Một tệp đã ở đúng hash đích sẽ bị bỏ qua, chỉ đặt mode của nó khi phiên bản đã thay đổi mode.
 - tệp `reboot` (một `.so`, một overlay `/system`, một `sepolicy.rule`): hiện thực hóa vào `staged/<path>.vdlu-new`. Inode đang sống không bao giờ bị chạm vào ở đây. Xem [[Reboot Handling]].
-- các lần xóa: sao lưu, rồi gỡ bỏ. Các lần xóa chỉ được áp dụng ở cuối cùng, trên một `DONE` sạch, không bao giờ trong khi một lần khởi động lại vẫn đang chờ.
+- các lần xóa: sao lưu, rồi gỡ bỏ. Chỉ tệp và liên kết: thư mục được giữ lại, vì nó có thể chứa tệp của người dùng. Các lần xóa chỉ được áp dụng ở cuối cùng, trên một `DONE` sạch, không bao giờ trong khi một lần khởi động lại vẫn đang chờ.
 
 **COMMIT.** Engine băm lại mọi tệp live và soft mà nó đã chạm vào. Chỉ khi tất cả đều khớp thì nó mới ghi `current.json`, biến phiên bản mới thành cơ sở để diff. Nếu bất kỳ tệp thuộc lớp reboot nào đã được staged, trạng thái trở thành `PENDING_REBOOT` thay vì `DONE`, còn việc hoán đổi và lần xác minh lại cuối cùng diễn ra sau, dưới lệnh `boot`.
 
@@ -95,6 +95,9 @@ Những bảo đảm khiến việc chạy không giám sát này an toàn:
 - **Suy giảm một cách gọn gàng.** Một nhị phân thiếu, một mạng bị sập, hay một đĩa đầy sẽ tạo ra một lỗi rõ ràng trên stderr và `state:ERROR` trong nhật ký, mà không làm hỏng module.
 - **Mỏ neo tin cậy bị loại trừ (`ENGINE_VERSION` 5).** Engine bỏ qua mọi path `vdlu/` trong một kế hoạch được tải về (chính các `update.sh`, `vdlu-verify`, các nhị phân `verify/`, keyring và config của nó), nên một feed không bao giờ có thể hoán đổi bộ xác minh hay khóa ký qua mạng. Mỏ neo chỉ thay đổi qua một lần re-flash có ký đầy đủ. Xem [[Security and Trust Model]].
 - **Một bản cập nhật hoãn lại trong khi module bận.** Với `apply_busy_file` tùy chọn được đặt thành một path tuyệt đối mà module chủ chạm vào trong các thao tác của chính nó (ví dụ một backup đang chạy), APPLY chờ trong khi path đó tồn tại, nên các tệp không bao giờ bị hoán đổi giữa thao tác. Các blob đã được tải, nên lần kích hoạt kế tiếp apply mà không tải lại.
+- **Một `.zip` đang chờ khởi động lại được tôn trọng (`ENGINE_VERSION` 14).** Trình quản lý đặt `.zip` đã cài thay cho module ở lần khởi động kế tiếp, không so sánh phiên bản. Nếu nó giống hệt module đang sống, nó bị xóa, nếu không nó sẽ hoàn tác bản cập nhật. Nếu khác, lần chạy kết thúc ở `DEFERRED` và bản cập nhật tiếp tục sau khi khởi động lại.
+- **Quay về `.zip` cũ hơn không làm mất gì (`ENGINE_VERSION` 14).** Một tệp chỉ có ở phiên bản mới hơn được fetch lại ở lần cập nhật kế tiếp.
+- **Bản cài lite vẫn là lite (`ENGINE_VERSION` 14).** Một `.zip` cố ý bỏ ra một số tệp sẽ liệt kê chúng trong `vdlu/omit`. Bản cập nhật bỏ qua những tệp không có trên thiết bị và giữ `updateJson` đã cài.
 - **Giới hạn kích thước.** Một tệp bị giới hạn ở **128 MiB** và manifest ở **2 MiB**, được thực thi trước khi đọc bất kỳ cái nào trong cả `update.sh` lẫn `vdlu-verify` (chống bom giải nén / chống OOM).
 - **Một module vượt trước feed không bao giờ bị hoàn nguyên (`ENGINE_VERSION` 7).** `versionCode` được cài đặt trực tiếp, đọc từ chính `module.prop` của module, làm sàn cho phiên bản "from", nên một thiết bị được cập nhật thủ công vượt qua một feed cũ sẽ được đọc là *vượt trước*: bộ bảo vệ downgrade trả về lành tính, không có plan và không hoàn nguyên. `boot` cũng tự chữa lành một bản cài đặt hiện có: một plan đã lưu có target thấp hơn phiên bản đã cài, hoặc một journal cũ với `target <= 0` (`ENGINE_VERSION` 6), được xóa trước bất kỳ resume nào.
 

@@ -44,7 +44,8 @@ engine zostaną **ponownie wendorowane**, aby pobrać poprawkę, a nie załatane
 
 | ENGINE_VERSION | status |
 |---|---|
-| 13 (bieżący) | wspierany: każdy `run`/`resume` kończy się stanem końcowym dziennika (`ERROR` z powodem, `DONE` lub `DEFERRED`), żądanie anulowania wygasa wraz ze swoją transakcją, a ochrona przed tą samą wersją i downgrade'em działa nawet bez `current.json` |
+| 14 (bieżący) | wspierany: plik dodany przez nowszą wersję jest instalowany ponownie po powrocie do starszego `.zip`, `.zip` czekający na ponowne uruchomienie jest respektowany, a ten już aktywny nie może cofnąć aktualizacji, pełny dysk ani zanik zasilania nie powodują utraty oczekującej aktualizacji ani nie zostawiają uciętego pliku, `delete[]` nigdy nie usuwa katalogu, a instalacja lite pozostaje lite (`vdlu/omit`) |
+| 13 | zastąpiony: każdy `run`/`resume` kończy się stanem końcowym dziennika (`ERROR` z powodem, `DONE` lub `DEFERRED`), żądanie anulowania wygasa wraz ze swoją transakcją, a ochrona przed tą samą wersją i downgrade'em działa nawet bez `current.json` |
 | 12 | zastąpiony: `run` lub `boot`, który nie ma nic do zastosowania, nie zostawia już dziennika w stanie `DIFFING`, a blokada właśnie przejmowana przez inny proces nigdy nie jest brana za nieaktualną |
 | 11 | zastąpiony: feed, którego `version` równa się zainstalowanemu `versionCode`, nigdy nie jest ponownie stosowany na żywym drzewie (`validate_meta` zwraca aktualny, dla obu profiles trusted i hardened), więc feed tej samej wersji nie może ponownie zahashować i nadpisać zmiany na urządzeniu, release'y są niezmienne i zawsze podbijają versionCode, więc feed tej samej wersji nigdy nie jest prawowitą aktualizacją w przód |
 | 10 | zastąpiony: `clear_stale_journal` działa teraz także na początku run/resume (nie tylko przy boot), więc moduł przeflashowany na wyższy `versionCode` nie wznawia nieaktualnego planu downgrade przed restartem (zamyka okno cofania przed feedem przed restartem) |
@@ -121,7 +122,7 @@ fi
 
 Więc **cokolwiek** innego niż dosłowne `trusted` rozwiązuje się do zachowania hardened:
 
-- linia brakuje całkowicie -> hardened
+- linii brakuje całkowicie -> hardened
 - literówka jak `hardend` -> hardened
 - `trusted ` z końcową spacją lub `\r` z CRLF -> hardened
 - `Trusted` ze złą wielkością liter -> hardened
@@ -147,7 +148,7 @@ Weryfikacja na urządzeniu używa **ed25519-mini**, maleńkiego weryfikatora tyl
 
 - Wpis keyringa to **surowy 32-bajtowy klucz publiczny**, przechowywany jako `keyring/<key_id>.pub`. (Klucz publiczny PEM jest artefaktem tylko po stronie PC. Skopiowanie PEM do keyringa na urządzeniu łamie weryfikację, ponieważ weryfikator oczekuje dokładnie 32 surowych bajtów.)
 - `vdlu-verify <manifest.json> <keyring_dir>` rekonstruuje formę kanoniczną (tekst manifestu z usuniętym polem `sig`, kompaktowy, posortowane klucze), haszuje ją do 64-znakowej szesnastkowej wiadomości, którą obejmuje podpis, dekoduje podpis base64, sprawdza, że ma 64 bajty, i pyta `ed25519-mini <pub32> <msg> <sig64>` o werdykt. rc 0 = ważny, cokolwiek innego = odrzucenie.
-- Plik binarny jest statyczny per ABI (arm64-v8a, armeabi-v7a, x86, x86_64), z `PROVENANCE.json` przypinającym dokładne źródła TweetNaCl, skrót wrappera i flagi budowania, więc rzecz działająca jako root jest audytowalna.
+- Dla każdego ABI jest jeden plik binarny (arm64-v8a, armeabi-v7a, x86, x86_64), zlinkowany tylko z bionic, z `PROVENANCE.json` przypinającym dokładne źródła TweetNaCl, skrót wrappera i flagi budowania, więc rzecz działająca jako root jest audytowalna.
 - `key_id` z manifestu jest sam sanityzowany (bez `/`, bez `..`, bez cudzysłowu), zanim zostanie użyty do wyboru pliku keyringa, więc nie może uciec z katalogu keyringa.
 
 ### Keyring jest tylko-z-flasha, weryfikuj-nie-kopiuj, stabilny

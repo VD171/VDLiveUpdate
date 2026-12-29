@@ -63,6 +63,7 @@ while [ "$(date +%s)" -lt $end ]; do n=$((n+1)); s0=$seed
 		for x in 1 2; do next; r=$(( seed % 9 )); f=$(echo "target.json target.bak plan.tsv plan.del plan.count journal.json plan.settled none none" | cut -d' ' -f$((r+1)))
 			if [ -f "$V/$f" ]; then z=$(wc -c <"$V/$f"); next; q=$(( seed % (z + 1) )); [ $((seed / 7 % 2)) = 0 ] && q=0; head -c $q "$V/$f" >"$W/h"; cp "$W/h" "$V/$f"; log="$log $c@$d:$f=$q/$z"; fi; done
 		[ -d "$V/lock.d" ] && echo other-boot >"$V/lock.d/boot"
+		for x in "$V"/lock.d/taken.*; do [ -d "$x" ] && mv "$x" "$V/lock.d/taken.other-boot"; done
 	done
 	run run; run boot; run run; run boot
 	r="$(cat "$M/a.txt")/$(cat "$M/z.so")/$(grep -c versionCode=2 "$M/module.prop")"

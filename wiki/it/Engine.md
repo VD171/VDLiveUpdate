@@ -77,9 +77,9 @@ Il fetch è gestito dalla network policy: un feed può essere ristretto a solo W
 
 **APPLY.** Si entra sempre e solo da `FETCHED`. Per ogni file l'engine agisce secondo la classe:
 
-- file `live` e `soft`: backup del file corrente in `rollback/<version>/<path>`, scrittura del nuovo contenuto in un fratello `.vdlu-tmp`, `chmod`, verifica del suo hash, poi `rename` atomico sopra il target. Un file già all'hash target viene saltato.
+- file `live` e `soft`: backup del file corrente in `rollback/<version>/<path>`, scrittura del nuovo contenuto in un fratello `.vdlu-tmp`, `chmod`, verifica del suo hash, poi `rename` atomico sopra il target. Un file già all'hash target viene saltato, solo il suo modo viene impostato quando la versione lo ha cambiato.
 - file `reboot` (un `.so`, un overlay `/system`, una `sepolicy.rule`): materializzati in `staged/<path>.vdlu-new`. L'inode live non viene mai toccato qui. Vedi [[Reboot Handling]].
-- cancellazioni: backup, poi rimozione. Le cancellazioni vengono applicate solo alla fine, su un `DONE` pulito, mai mentre un riavvio è ancora pendente.
+- cancellazioni: backup, poi rimozione. Solo file e link: una directory viene mantenuta, può contenere file dell'utente. Le cancellazioni vengono applicate solo alla fine, su un `DONE` pulito, mai mentre un riavvio è ancora pendente.
 
 **COMMIT.** L'engine ri-hasha ogni file live e soft che ha toccato. Solo quando tutti corrispondono scrive `current.json`, rendendo la nuova versione la base del diff. Se un qualunque file di classe reboot è stato messo in staging, lo stato diventa `PENDING_REBOOT` invece di `DONE`, e lo swap e la ri-verifica finale avvengono più tardi sotto il comando `boot`.
 
@@ -93,8 +93,11 @@ Le garanzie che rendono sicuro eseguirlo senza supervisione:
 - **Riprendibile dopo un crash o un kill.** Un crash, una rete persa o un riavvio a metà lasciano un journal valido, e `resume` (o `boot`) continua dalla fase registrata. Il design presume che verrà interrotto.
 - **Ciò che accade prima del riavvio viene rispettato.** Se un file cambia dopo essere stato applicato, perché lo hai modificato o perché il modulo ha riscritto il proprio `module.prop`, viene mantenuto e l'aggiornamento si completa comunque. Un file perso o azzerato viene ripristinato. Il manifesto fissato ha una copia, `target.bak`, e se entrambi sono danneggiati la stessa versione viene scaricata di nuovo dal feed firmato e completata, invece di essere segnalata come aggiornata.
 - **Degrada in modo pulito.** Un binario mancante, una rete down o un disco pieno producono un errore chiaro su stderr e `state:ERROR` nel journal, senza corrompere il modulo.
-- **L'ancora di fiducia è esclusa (`ENGINE_VERSION` 5).** L'engine ignora ogni path `vdlu/` in un piano recuperato (il proprio `update.sh`, `vdlu-verify`, i binari `verify/`, il keyring e la config), così un feed non può mai scambiare il verificatore o la chiave di firma via cavo. L'ancora cambia solo tramite un re-flash firmato completo. Vedi [[Security and Trust Model]].
+- **L'ancora di fiducia è esclusa (`ENGINE_VERSION` 5).** L'engine ignora ogni path `vdlu/` in un piano recuperato (il proprio `update.sh`, `vdlu-verify`, i binari `verify/`, il keyring e la config), così un feed non può mai scambiare il verificatore o la chiave di firma via rete. L'ancora cambia solo tramite un re-flash firmato completo. Vedi [[Security and Trust Model]].
 - **Un aggiornamento rinvia mentre il modulo è occupato.** Con l'opt-in `apply_busy_file` impostato su un path assoluto che il modulo host tocca durante le proprie operazioni (per esempio un backup in corso), l'APPLY attende finché quel path esiste, così i file non vengono mai scambiati a metà operazione. I blob sono già recuperati, così il prossimo trigger applica senza ri-download.
+- **Uno `.zip` in attesa del riavvio viene rispettato (`ENGINE_VERSION` 14).** Il manager mette uno `.zip` installato al posto del modulo al prossimo avvio, senza confrontare le versioni. Se è identico al modulo live, viene rimosso, altrimenti annullerebbe l'aggiornamento. Se non lo è, il run termina in `DEFERRED` e l'aggiornamento prosegue dopo il riavvio.
+- **Tornare a uno `.zip` più vecchio non perde nulla (`ENGINE_VERSION` 14).** Un file che solo la versione più recente possiede viene recuperato di nuovo al prossimo aggiornamento.
+- **Un'installazione ridotta (lite) resta lite (`ENGINE_VERSION` 14).** Uno `.zip` che lascia fuori dei file di proposito li elenca in `vdlu/omit`. Un aggiornamento salta quelli che non sono sul dispositivo e mantiene l'`updateJson` installato.
 - **Soglie di dimensione.** Un file è limitato a **128 MiB** e il manifest a **2 MiB**, imposte prima che l'uno o l'altro venga letto sia in `update.sh` che in `vdlu-verify` (anti decompression-bomb / anti-OOM).
 - **Un modulo più avanti del feed non viene mai riportato indietro (`ENGINE_VERSION` 7).** Il `versionCode` installato dal vivo, letto dal `module.prop` del modulo stesso, fa da base alla versione "from", quindi un dispositivo aggiornato manualmente oltre un feed obsoleto è letto come *più avanti*: la guardia di downgrade ritorna benigna, senza plan e senza ripristino. `boot` auto-ripara anche un'installazione esistente: un plan persistito il cui target è sotto la versione installata, o un journal obsoleto con `target <= 0` (`ENGINE_VERSION` 6), viene ripulito prima di qualsiasi resume.
 
@@ -118,7 +121,7 @@ Ciò che lo rende leggero è che usa **nessun `openssl` sul dispositivo**. Legge
 
 Prima ancora di selezionare una chiave, l'engine applica una **allowlist di `key_id`**: il `key_id` del manifest deve essere una chiave che la config autorizza a firmare un *aggiornamento di modulo*, e una chiave meramente presente nel keyring ma non in allowlist viene rifiutata prima che la sua pubkey venga mai caricata. Un keyring a chiave singola vincola automaticamente quell'unica chiave senza config. Un keyring a più chiavi deve vincolare `key_id` oppure l'engine fallisce in modo chiuso. L'insieme autorizzato viene passato a `vdlu-verify` come `VDLU_KEYID_ALLOW`, e si applica in entrambi i profili. Questo impedisce a una chiave a minore fiducia, come una chiave di feed di fingerprint che condivide il keyring, di firmare un aggiornamento root completo. Il feed di fingerprint separato mantiene la propria chiave vincolata, `FEED_KEY_ID`. La storia completa è in [[Security and Trust Model]].
 
-La canonicalizzazione è byte-per-byte identica a quella del signer del producer, il che è ciò che fa verificare una firma attraverso i tool. La chiave privata corrispondente non tocca mai un dispositivo o la CI. Solo la chiave pubblica raw e embedded. La storia completa della fiducia, i due profili e il perché `hardened` è fail-closed per inversione sono in [[Security and Trust Model]].
+La canonicalizzazione è byte-per-byte identica a quella del signer del producer, il che è ciò che fa verificare una firma attraverso i tool. La chiave privata corrispondente non tocca mai un dispositivo o la CI. Solo la chiave pubblica raw è embedded. La storia completa della fiducia, i due profili e il perché `hardened` è fail-closed per inversione sono in [[Security and Trust Model]].
 
 L'engine chiama `vdlu-verify` durante la fase di diff. Sotto il profilo `hardened` una verifica fallita aborta l'intero aggiornamento. Sotto `trusted` la verifica è best-effort, ma l'hash di ogni blob viene comunque sempre controllato, così il contenuto corrotto viene colto indipendentemente dal profilo.
 
@@ -138,7 +141,7 @@ Tutto lo stato dell'engine vive in `$VDLU_DIR` (fuori dalla directory del modulo
 | `staged/<path>.vdlu-new` | un file di classe reboot in attesa dello swap al boot |
 | `lock.d/` | il lock mkdir |
 | `tools/<abi>/curl` | il curl statico scaricato e verificato, persiste fra gli aggiornamenti |
-| `cancel` | una richiesta di cancellazione |
+| `cancel` | una richiesta di annullamento |
 
 ## Vedi anche
 

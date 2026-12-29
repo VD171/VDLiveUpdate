@@ -46,7 +46,7 @@ Przepływ wydania to trzy kroki, wykonywane raz na wydanie: **pack, następnie s
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 Zapisuje dwie rzeczy do `<out_dir>`:
@@ -87,7 +87,7 @@ Kilka rzeczy, których `vdlu-pack` celowo **nie** robi:
 
 ### Lista `delete[]`
 
-Przekaż `--prev <previous manifest.json>`, a `vdlu-pack` obliczy `delete[]`: ścieżki, które istniały w poprzednim wydaniu, ale zniknęły w tym, aby urządzenie je usunęło, zamiast pozostawiać sieroty. Wykluczone ścieżki nigdy nie są emitowane jako usunięcia, nawet gdy pojawiają się w poprzednim manifeście (zobacz [[Feed Format]], aby poznać dokładną semantykę).
+Przekaż `--prev <previous manifest.json>`, a `vdlu-pack` obliczy `delete[]`: ścieżki, które istniały w poprzednim wydaniu, ale zniknęły w tym, aby urządzenie je usunęło, zamiast pozostawiać sieroty. Plik, który stał się katalogiem, katalog, który stał się plikiem, i plik, który stał się dowiązaniem, są odrzucane, bo żadne urządzenie nie mogłoby ich zastosować. Wykluczone ścieżki nigdy nie są emitowane jako usunięcia, nawet gdy pojawiają się w poprzednim manifeście (zobacz [[Feed Format]], aby poznać dokładną semantykę).
 
 ---
 
@@ -103,7 +103,7 @@ Zapisuje trzy pliki:
 
 | Plik | Co to jest | Dokąd trafia |
 |---|---|---|
-| `<id>.pem` | **Prywatny** klucz podpisujący (tryb `0600`) | Pozostaje na Twojej maszynie wydawniczej. Nigdy. |
+| `<id>.pem` | **Prywatny** klucz podpisujący (tryb `0600`) | Pozostaje na Twojej maszynie wydawniczej. Nigdy nigdzie indziej. |
 | `<id>.pub` | Klucz publiczny jako PEM | Tylko narzędzia po stronie PC |
 | `<id>.pub.raw` | Klucz publiczny jako **surowe 32 bajty** | Dostarczany jako wpis keyringa modułu na urządzeniu |
 
@@ -162,7 +162,7 @@ Typowe wydanie, od początku do końca:
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

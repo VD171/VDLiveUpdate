@@ -3,41 +3,41 @@
   "note": "runs as root after verify-before-exec: the SIGNED tools-manifest + binary sha256 are checked by ed25519-mini before first exec. TLS cert verify on-device via --capath /system/etc/security/cacerts (tested http=200).",
   "sources": {
     "mbedtls": {
-      "version": "3.6.7 (LTS)",
-      "url": "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.7/mbedtls-3.6.7.tar.bz2",
-      "sha256_tarball": "a7e8bcbec0e6f761b4af24f25677626b35f762f68eef79c08677a363212d11f6"
+      "version": "3.6.8 (LTS)",
+      "url": "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2",
+      "sha256_tarball": "bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b"
     },
     "curl": {
-      "version": "8.11.1",
-      "url": "https://curl.se/download/curl-8.11.1.tar.xz",
-      "sha256_tarball": "c7ca7db48b0909743eaef34250da02c19bc61d4f1dcedd6603f109409536ab56",
-      "sha256_source": "official curl.se over HTTPS"
+      "version": "8.24.0",
+      "url": "https://curl.se/download/curl-8.24.0.tar.xz",
+      "sha256_tarball": "fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174",
+      "sha256_source": "official curl.se over HTTPS, PGP signature checked against the release key 27EDEAF22F3ABCEB50DB9A125CC908FDB71E12C2"
     }
   },
   "build": {
-    "toolchain": "Android NDK r29 clang, api 28, cmake",
-    "tls": "mbedTLS 3.6.7 linked STATICALLY into curl",
+    "toolchain": "Android NDK r29 clang, api 26, cmake",
+    "tls": "mbedTLS 3.6.8 linked STATICALLY into curl",
     "linkage": "DYNAMIC against bionic libc.so/libm.so/libdl.so only (no third-party .so, no closure)",
     "curl_flags": "HTTP_ONLY, mbedTLS backend, no http2/3/ssh/ldap/psl/idn2/zlib/brotli/zstd, MinSizeRel, stripped",
     "script": "build.sh"
   },
   "binaries": {
     "arm64-v8a": {
-      "sha256": "c0b0721287ef3bd56c6b76f2f257a505434a498cccab502cf7f9ce79750486b8",
-      "bytes": 1113688
+      "sha256": "fcf38d881641c0ba8bc7375f41c3df39d690a1cde1946f6a01817a86fa2afcc6",
+      "bytes": 1488496
     },
     "armeabi-v7a": {
-      "sha256": "1f7c2c88274e8d0e09edb673fcd189fb21b844f55723ff634766161b7e20158c",
-      "bytes": 805576
+      "sha256": "e08385862166a2772b3788d2f25d3ded277a395edf90b4d913cb3a221469e8f8",
+      "bytes": 1032696
     },
     "x86_64": {
-      "sha256": "0330fcb6c1e7dfb3f87b2ad13a7f17da1b5a57c794152bd36f45dea7497b6f1f",
-      "bytes": 1135912
+      "sha256": "cfa025366eccbec2b3d99c5017d44821ef7b8211442ff5cb151811bbc2ade880",
+      "bytes": 1501432
     },
     "x86": {
-      "sha256": "c03ff24ead70e2a7d976a2fbcbc70d1ad356c28cd23433326988f224b7309765",
-      "bytes": 1125988
+      "sha256": "8a16aa477f86fc1dc58b67ac4a907daf373ec585e776afb627b5634c806d842d",
+      "bytes": 1435784
     }
   },
-  "tested_on_device": "an aarch64 device: curl 8.11.1 mbedTLS/3.6.7, https feed http=200 with system capath"
+  "tested_on_device": "arm64 on Android 16 and arm on Android 11: https http=200 with the system capath, a self-signed certificate refused"
 }

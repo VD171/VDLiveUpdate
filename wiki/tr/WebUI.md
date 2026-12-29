@@ -78,7 +78,7 @@ Bir ilerleme çubuğu artı bir `phase done/total · current file · bytes` sat�
 - **DONE** -> yeşil bir bildirim, "vX uygulandı · tümü doğrulandı".
 - **PENDING_REBOOT** -> yeşil bir bildirim artı kalıcı bir yeniden başlatma afişi (aşağıda).
 - **ERROR** -> `journal.error` veya stderr'den gelen nedenle kırmızı bir bildirim, Retry sunar. Asla başarıyı taklit etmez.
-- **Cancelled** -> kehribar bir bildirim, "İptal edildi · N/M uygulandı · devam ettirilebilir", **Resume** sunar.
+- **Cancelled** -> kehribar bir bildirim, "İptal edildi · N/M uygulandı · devam ettirilebilir", **Sürdür** sunar.
 - **DEFERRED** -> yumuşak mavi bir bilgi bildirimi, "İndirme ertelendi · izin verilen ağ bekleniyor, sonraki denetimde sürdürülecek". Bu zararsız bir ağ politikası beklemesidir, bir hata değil. Doğru ağda bir sonraki kontrol veya önyüklemede devam eder.
 
 Yoklama savunmacıdır. Yarı yazılmış bir günlük (motor eşzamanlı yazar), yanlış ayrıştırılmak yerine o tik için göz ardı edilir. Tamamlanmış bir güncelleme her zaman bir DONE günlüğü bırakır, bu yüzden ilerleme görüldükten sonra yok olan bir günlük, motorun işlemi bıraktığı anlamına gelir: widget `check` çalıştırır ve şu anda doğru olanı bildirir, kanıtlayamadığı bir başarıyı asla bildirmez. Günlük baştan 8 tik boyunca yoksa, motor kilidini hâlâ tutmuyorsa "no response" bildirir. Ve günlük 20 tik boyunca aynı değerlerde donarsa, widget motorun `lock.d`'sini ve pid'ini kontrol eder: motor canlıysa bu sadece yavaş bir tek blob alışıdır ve bildirim beklemeye devam eder. Ölüyse çalıştırma ortada ölmüştür, bu yüzden widget "updating"de sonsuza dek dönmek yerine bir Resume düğmesiyle bir hata yüzeye çıkarır.
@@ -87,7 +87,7 @@ Yoklama savunmacıdır. Yarı yazılmış bir günlük (motor eşzamanlı yazar)
 
 ## Yeniden başlatma afişi
 
-Bazı dosyalar canlı bir sistemde değiştirilemez: bir `.so`, bir `/system` katmanı, bir `sepolicy.rule`. Motor bunları aşamalar ve işlemi `PENDING_REBOOT` olarak işaretler. Widget ardından **kalıcı bir üst afiş** gösterir: "Reboot to activate the new `.so` (vX)". Kullanıcı onu "x" ile kapatmadıkça (o sürüm için hatırlanır) veya **Silent update** seçeneğini açmadıkça, aşamalanmış dosyalar bir sonraki önyüklemede değiştirilene kadar kalır. WebUI açılışında afiş günlükten yeniden değerlendirilir, böylece arayüzü kapatıp yeniden açan bir kullanıcı onu yine de görür. Önyüklemede ne olacağı için bkz. [[Reboot Handling]].
+Bazı dosyalar canlı bir sistemde değiştirilemez: bir `.so`, bir `/system` katmanı, bir `sepolicy.rule`. Motor bunları aşamalar ve işlemi `PENDING_REBOOT` olarak işaretler. Widget ardından **kalıcı bir üst afiş** gösterir: "Reboot to activate the new `.so` (vX)". Kullanıcı onu "x" ile kapatmadıkça (o sürüm için hatırlanır) veya **Sessiz güncelleme** seçeneğini açmadıkça, aşamalanmış dosyalar bir sonraki önyüklemede değiştirilene kadar kalır. WebUI açılışında afiş günlükten yeniden değerlendirilir, böylece arayüzü kapatıp yeniden açan bir kullanıcı onu yine de görür. Önyüklemede ne olacağı için bkz. [[Reboot Handling]].
 
 Afişin, (bir `.so` plana girer girmez doğru olan) `reboot_pending` bayrağından değil, son durum `PENDING_REBOOT`'tan tetiklendiğine dikkat edin. Bu, afişin herhangi bir şey gerçekten aşamalanmadan önce çalıştırma ortasında belirmesini önler.
 
@@ -98,19 +98,21 @@ Afişin, (bir `.so` plana girer girmez doğru olan) `reboot_pending` bayrağınd
 `mountUpdatesPanel(el)`, ana bilgisayarın sağladığı boş bir `<div>`'e ayarlar panelini işler. Üç bölümü vardır ve her denetim bağımsızdır ve kendi başına kaydeder:
 
 **Eylemler**
-- **Check for updates** -> `check` çalıştırır, sonucu satır içinde gösterir (güncel / feed'den daha yeni / dosya sayısı ve bir yeniden başlatma etiketi ile güncelleme mevcut).
-- **Update now** -> `run` artı ilerleme bildirimini ateşler.
+- **Güncellemeleri denetle** -> `check` çalıştırır, sonucu satır içinde gösterir (güncel / feed'den daha yeni / dosya sayısı ve bir yeniden başlatma etiketi ile güncelleme mevcut).
+- **Şimdi güncelle** -> `run` artı ilerleme bildirimini ateşler.
 
 **Otomasyon** (bağımsız anahtarlar, her biri çevrildiği anda `config`'e yazılır)
-- **On WebUI open** (`auto_on_webui_open`) -> arayüz açıldığında sessiz bir güncelleme çalıştır.
-- **On reboot** (`auto_on_reboot`) -> önyüklemede zygote öncesinde uygula.
-- **Silent update** (`silent_update`) -> yeniden başlatma çubuğunu göstermeden arka planda uygula.
-- **Boot retry every (s)** ve **Boot retry up to (min)** -> cihaz çevrimdışı önyüklendiğinde bir manifesto alışını yeniden denemek için sayısal alanlar.
+- **WebUI açıldığında** (`auto_on_webui_open`) -> arayüz açıldığında sessiz bir güncelleme çalıştır.
+- **Yeniden başlatmada** (`auto_on_reboot`) -> önyüklemede zygote öncesinde uygula.
+- **Sessiz güncelleme** (`silent_update`) -> yeniden başlatma çubuğunu göstermeden arka planda uygula.
+- **Açılışta yeniden deneme aralığı (sn)** ve **Açılışta yeniden deneme süresi (dk)** -> cihaz çevrimdışı önyüklendiğinde bir manifesto alışını yeniden denemek için sayısal alanlar.
 
 **Kaynak**
-- `source` (feed URL'si), `channel` (stable / canary), `profile` (trusted / hardened) ve `net_policy`'ye eşlenen bir **Network** seçimi (Wi-Fi + mobil / yalnızca Wi-Fi / yalnızca mobil).
+- `source` (feed URL'si), `channel` (stable / canary), `profile` (trusted / hardened) ve `net_policy`'ye eşlenen bir **Ağ** seçimi (Wi-Fi + mobil / yalnızca Wi-Fi / yalnızca mobil).
 
 Anahtarlar ve sayısal alanlar hemen kaydeder ve yazma başarısız olursa görsel olarak geri döner. Kaynak bölümündeki metin ve seçim alanları kendilerini kirli (dirty) olarak işaretler ve açık bir Save düğmesinde birlikte kaydeder. Panel yalnızca kullanıcının dokunduğu anahtarları yeniden yazar, böylece bilinmeyen veya gelecekteki yapılandırma anahtarları korunur.
+
+Panel, kurulu motor ekrandan eski olduğunda da uyarır. Ekran besleme üzerinden gelebilir, ancak motor ve `vdlu/` altındaki diğer her şey yalnızca `.zip` içinde gelir, bu yüzden kullanıcıdan güncel `.zip`'i bir kez kurması istenir.
 
 ### Otomatik açılış davranışı
 

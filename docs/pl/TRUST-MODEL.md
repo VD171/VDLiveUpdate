@@ -46,7 +46,8 @@ engine zostaną **ponownie wendorowane**, aby pobrać poprawkę, a nie załatane
 
 | ENGINE_VERSION | status |
 |---|---|
-| 13 (bieżący) | wspierany: każdy `run`/`resume` kończy się stanem końcowym dziennika (`ERROR` z powodem, `DONE` lub `DEFERRED`), żądanie anulowania wygasa wraz ze swoją transakcją, a ochrona przed tą samą wersją i downgrade'em działa nawet bez `current.json` |
+| 14 (bieżący) | wspierany: plik dodany przez nowszą wersję jest instalowany ponownie po powrocie do starszego `.zip`, `.zip` czekający na ponowne uruchomienie jest respektowany, a ten już aktywny nie może cofnąć aktualizacji, pełny dysk ani zanik zasilania nie powodują utraty oczekującej aktualizacji ani nie zostawiają uciętego pliku, `delete[]` nigdy nie usuwa katalogu, a instalacja lite pozostaje lite (`vdlu/omit`) |
+| 13 | zastąpiony: każdy `run`/`resume` kończy się stanem końcowym dziennika (`ERROR` z powodem, `DONE` lub `DEFERRED`), żądanie anulowania wygasa wraz ze swoją transakcją, a ochrona przed tą samą wersją i downgrade'em działa nawet bez `current.json` |
 | 12 | zastąpiony: `run` lub `boot`, który nie ma nic do zastosowania, nie zostawia już dziennika w stanie `DIFFING`, a blokada właśnie przejmowana przez inny proces nigdy nie jest brana za nieaktualną |
 | 11 | zastąpiony: feed, którego `version` równa się zainstalowanemu `versionCode`, nigdy nie jest ponownie stosowany na żywym drzewie (`validate_meta` zwraca aktualny, dla obu profiles trusted i hardened), więc feed tej samej wersji nie może ponownie zahashować i nadpisać zmiany na urządzeniu, release'y są niezmienne i zawsze podbijają versionCode, więc feed tej samej wersji nigdy nie jest prawowitą aktualizacją w przód |
 | 10 | zastąpiony: `clear_stale_journal` działa teraz także na początku run/resume (nie tylko przy boot), więc moduł przeflashowany na wyższy `versionCode` nie wznawia nieaktualnego planu downgrade przed restartem (zamyka okno cofania przed feedem przed restartem) |

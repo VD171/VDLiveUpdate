@@ -116,6 +116,8 @@ Toast zeigt **einen Balken + `phase done/total · current · bytes`**. Terminale
 - **`ERROR`** → roter Toast mit dem Grund (`journal.error`/stderr). Täuscht nie Erfolg vor.
 - **Cancelled** → `Abgebrochen · N/M angewendet · fortsetzbar` + ein **Resume**-Button.
 
+Das Panel warnt auch, wenn die installierte Engine älter ist als die Oberfläche. Die Oberfläche kann über den Feed kommen, aber die Engine und alles andere unter `vdlu/` kommen nur im `.zip`, daher wird der Nutzer gebeten, das aktuelle `.zip` einmal zu installieren.
+
 ## Die Demo ausführen
 
 Öffne `demo.html` in einem Browser (`xdg-open webui/demo.html`). Das gemockte `ksu.exec` simuliert `update.sh` und
@@ -143,8 +145,8 @@ jeden Schlüssel, indem er eine Map in `init` übergibt:
 Diese `vdlu.js`/`vdlu.css` sind die **kanonische Kopie**. Jedes Modul, das das Widget einbettet,
 **re-vendored** diese Kopie Byte für Byte in sein `webroot/` und **editiert** seine eigene niemals an Ort und Stelle.
 Ein neues Widget-Feature wird hier geboren und fließt per Re-Vendor nach unten, der umgekehrte Weg erzeugt stillen
-Drift (es ist in der Praxis passiert: eine eingebettete Kopie fiel zurück und es fehlten `net_policy`, der `DEFERRED`-
-Toast und die `boot_retry`-Felder).
+Drift (es ist in der Praxis passiert: eine eingebettete Kopie fiel zurück und es fehlten `net_policy`, der
+`DEFERRED`-Toast und die `boot_retry`-Felder).
 
 Wächter: [`../tools/widget-parity.sh`](../../tools/widget-parity.sh) findet jede Kopie im Quellbaum und flaggt
 die, die von der kanonischen abweichen (nur `vdlu.js`/`vdlu.css`, das Keyring ist "verifizieren, nicht kopieren").

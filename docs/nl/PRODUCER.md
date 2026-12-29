@@ -46,7 +46,7 @@ Conformeert zich aan [`INTERFACES.md`](INTERFACES.md) §3/§6/§7.
 producer/vdlu-keygen release-2026 ./keys
 
 # 2. each release: pack the final tree (same tree the .zip ships, post-whitelist).
-producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v106 --channel stable \
+producer/vdlu-pack  ./module_tree  ./out  demo 106 --version-name v1.0.6 --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 
 # 3. sign the manifest in place.
@@ -57,7 +57,7 @@ producer/vdlu-sign  ./out/manifest.json  ./keys/release-2026.pem  release-2026
 ```
 
 `vdlu-pack` is content-addressed en dedupliceert: een blob waarvan de `<sha256>` al bestaat, wordt niet
-herschreven, zodat publiceren incrementeel is en de onveranderde / teruggedraaide inhoud nooit opnieuw wordt gepusht.
+herschreven, tenzij hij beschadigd is, zodat publiceren incrementeel is en de onveranderde / teruggedraaide inhoud nooit opnieuw wordt gepusht.
 
 ### `enc`-beslissing (vdlu-pack)
 
@@ -82,7 +82,12 @@ Afgeleid uit het pad (INTERFACES §3). Alleen standaardwaarden, een padregel dow
 
 Symlinks worden **niet gevolgd** (lekt nooit inhoud van buiten de boom, bijv. een link naar
 `/etc/shadow`) en worden met een waarschuwing overgeslagen, aangezien het manifest-schema geen symlink-type heeft.
-Niet-reguliere bestanden (dirs, fifos, devices) worden overgeslagen. `built` respecteert `SOURCE_DATE_EPOCH` voor
+Niet-reguliere bestanden (dirs, fifos, devices) worden overgeslagen. Een schrijfbit voor groep of anderen wordt uit `mode`
+gehaald, zodat de umask van de buildmachine de toestellen niet bereikt.
+Een script (`#!`) of een ELF-programma krijgt altijd de uitvoerbit, wat de modus op schijf ook is: na een update draait er geen installer die hem zet.
+
+`vdlu-pack` weigert wat geen enkel toestel zou kunnen toepassen: een bestand van meer dan 128 MiB (het waarschuwt vanaf 90%) en,
+met `--prev`, een bestand dat een map werd, een map die een bestand werd of een bestand dat een link werd. `built` respecteert `SOURCE_DATE_EPOCH` voor
 reproduceerbare manifesten.
 
 ### Baseline (de installatie-seed): ongetekend, sleutelloos
@@ -158,7 +163,7 @@ overschrijven met de PC-zijdige `.pub` PEM.
 
 **Keyrings met meerdere sleutels MOETEN de modulesleutel vastpinnen.** De engine beperkt welke `key_id` een MODULE-UPDATE mag tekenen tot de `key_id`-allowlist van de config (INTERFACES §5/§6), fail-closed gecontroleerd voordat de pubkey wordt geselecteerd. Een keyring met één sleutel is standaardveilig (die ene sleutel wordt geaccepteerd). Maar een module waarvan de keyring OOK een sleutel van lager vertrouwen draagt (bijv. een fingerprint-feed-sleutel naast de release-sleutel) wordt geweigerd tot zijn `config` de modulesleutel declareert, bijv. `key_id=vd-2026` (kommagescheiden voor rotatie, bijv. `key_id=vd-2026,vd-2027`). Dit voorkomt dat een gelekte sleutel van lager vertrouwen een flashless root-update tekent.
 
-`vdlu-pack` **sluit de keyring en de `verify/`-binaries uit van de feed** (de vertrouwenswortel is alleen-flash, wordt nooit over de draad geserveerd), naast `baseline.json`, de installer-steiger (`META-INF/`, `customize.sh`), de `.vd/`-flashpoort, de door CI gevulde `update.json`/`update-mmrl.json`, en de `.sha256`-metgezellen per bestand. Alleen de eigen inhoud van de module is via de feed bij te werken, zodat een manifest het vertrouwensanker op het toestel nooit kan herschrijven.
+`vdlu-pack` **sluit de keyring en de `verify/`-binaries uit van de feed** (de vertrouwenswortel is alleen-flash, wordt nooit over de draad geserveerd), naast `baseline.json`, de installer-steiger (`META-INF/`, `customize.sh`), `vdlu/omit`, de `.vd/`-flashpoort, de door CI gevulde `update.json`/`update-mmrl.json`, en de `.sha256`-metgezellen per bestand. Alleen de eigen inhoud van de module is via de feed bij te werken, zodat een manifest het vertrouwensanker op het toestel nooit kan herschrijven.
 
 <!-- doc-footer -->
 

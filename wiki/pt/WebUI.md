@@ -78,7 +78,7 @@ Ele renderiza uma barra de progresso mais uma linha de `phase done/total · curr
 - **DONE** -> um toast verde, "vX aplicado · tudo verificado".
 - **PENDING_REBOOT** -> um toast verde mais um banner de reinício persistente (abaixo).
 - **ERROR** -> um toast vermelho com a razão de `journal.error` ou do stderr, oferecendo Retry. Ele nunca finge sucesso.
-- **Cancelled** -> um toast âmbar, "Cancelado · N/M aplicados · retomável", oferecendo **Resume**.
+- **Cancelled** -> um toast âmbar, "Cancelado · N/M aplicados · retomável", oferecendo **Retomar**.
 - **DEFERRED** -> um toast azul de informação suave, "Download adiado · aguardando a rede permitida, retoma no próximo check". Esta é uma espera benigna de política de rede, não um erro. Ela retoma no próximo check ou boot na rede certa.
 
 O poll é defensivo. Um journal gravado pela metade (o motor grava concorrentemente) é ignorado naquele tick em vez de ser mal parseado. Uma atualização concluída sempre deixa um journal DONE, então um journal que some depois que progresso foi visto significa que o motor descartou a transação: o widget roda `check` e reporta a situação real naquele momento, nunca um sucesso que não pode comprovar. Se o journal está ausente desde o início por 8 ticks, ele reporta "no response", a menos que o motor ainda segure o lock. E se o journal congela nos mesmos valores por 20 ticks, o widget confere o `lock.d` do motor e o pid dele: se o motor está vivo, é apenas um fetch lento de um único blob e o toast continua esperando. Se está morto, a execução morreu no meio, então o widget expõe um erro com um botão Resume em vez de girar em "updating" para sempre.
@@ -87,9 +87,9 @@ O poll é defensivo. Um journal gravado pela metade (o motor grava concorrenteme
 
 ## O banner de reinício
 
-Alguns arquivos não podem ser trocados em um sistema ao vivo: um `.so`, um overlay de `/system`, um `sepolicy.rule`. O motor estagia esses e marca a transação como `PENDING_REBOOT`. O widget então mostra um **banner superior persistente**: "Reboot to activate the new `.so` (vX)". Ele fica até que os arquivos estagiados sejam trocados no próximo boot, a menos que o usuário o dispense no "x" (lembrado para aquela versão) ou ligue o **Silent update**. Na abertura da WebUI o banner é reavaliado a partir do journal, então um usuário que fecha e reabre a UI ainda o vê. Veja [[Reboot Handling]] para o que acontece no boot.
+Alguns arquivos não podem ser trocados em um sistema ao vivo: um `.so`, um overlay de `/system`, um `sepolicy.rule`. O motor prepara esses e marca a transação como `PENDING_REBOOT`. O widget então mostra um **banner superior persistente**: "Reboot to activate the new `.so` (vX)". Ele fica até que os arquivos preparados sejam trocados no próximo boot, a menos que o usuário o dispense no "x" (lembrado para aquela versão) ou ligue o **Atualização silenciosa**. Na abertura da WebUI o banner é reavaliado a partir do journal, então um usuário que fecha e reabre a UI ainda o vê. Veja [[Reboot Handling]] para o que acontece no boot.
 
-Observe que o banner se baseia no estado terminal `PENDING_REBOOT`, não na flag `reboot_pending` (que vira verdadeira assim que qualquer `.so` entra no plano). Isso impede o banner de aparecer no meio da execução antes de qualquer coisa estar de fato estagiada.
+Observe que o banner se baseia no estado terminal `PENDING_REBOOT`, não na flag `reboot_pending` (que vira verdadeira assim que qualquer `.so` entra no plano). Isso impede o banner de aparecer no meio da execução antes de qualquer coisa estar de fato preparada.
 
 ---
 
@@ -98,19 +98,21 @@ Observe que o banner se baseia no estado terminal `PENDING_REBOOT`, não na flag
 `mountUpdatesPanel(el)` renderiza o painel de configurações em um `<div>` vazio que o host fornece. Ele tem três seções, e cada controle é independente e salva por conta própria:
 
 **Actions**
-- **Check for updates** -> roda `check`, mostra o resultado inline (atualizado / mais novo que o feed / atualização disponível com contagem de arquivos e uma tag de reboot).
-- **Update now** -> dispara `run` mais o toast de progresso.
+- **Procurar atualização** -> roda `check`, mostra o resultado inline (atualizado / mais novo que o feed / atualização disponível com contagem de arquivos e uma tag de reboot).
+- **Atualizar agora** -> dispara `run` mais o toast de progresso.
 
 **Automation** (toggles independentes, cada um gravado em `config` no momento em que é acionado)
-- **On WebUI open** (`auto_on_webui_open`) -> roda uma atualização silenciosa quando a UI abre.
-- **On reboot** (`auto_on_reboot`) -> aplica em pré-zygote no boot.
-- **Silent update** (`silent_update`) -> aplica em segundo plano sem mostrar a barra de reboot.
-- **Boot retry every (s)** e **Boot retry up to (min)** -> campos numéricos para retentar um fetch de manifesto quando o dispositivo boota offline.
+- **Ao abrir a WebUI** (`auto_on_webui_open`) -> roda uma atualização silenciosa quando a UI abre.
+- **Ao reiniciar** (`auto_on_reboot`) -> aplica em pré-zygote no boot.
+- **Atualização silenciosa** (`silent_update`) -> aplica em segundo plano sem mostrar a barra de reboot.
+- **Repetir na inicialização a cada (s)** e **Repetir na inicialização até (min)** -> campos numéricos para retentar um fetch de manifesto quando o dispositivo boota offline.
 
 **Source**
-- `source` (a URL do feed), `channel` (stable / canary), `profile` (trusted / hardened) e um select **Network** mapeando para `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
+- `source` (a URL do feed), `channel` (stable / canary), `profile` (trusted / hardened) e um select **Rede** mapeando para `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
 
 Toggles e campos numéricos salvam imediatamente e revertem visualmente se a gravação falha. Os campos de texto e select na seção Source se marcam como dirty e salvam juntos em um botão Save explícito. O painel só reescreve as chaves que o usuário tocou, então quaisquer chaves de config desconhecidas ou futuras são preservadas.
+
+O painel também avisa quando o engine instalado é mais antigo que a tela. A tela pode chegar pelo feed, mas o engine e tudo mais sob `vdlu/` só vêm no `.zip`, então o usuário é convidado a instalar o `.zip` atual uma vez.
 
 ### Comportamento de auto-open
 
@@ -189,7 +191,7 @@ O host só precisa fornecer os caminhos Tier-2 e alocar um `<div>` vazio para o 
 | `check()` | roda `update.sh check`, `Promise<{update, from, to, fetch, reboot}>` |
 | `startUpdate()` | dispara `run` em segundo plano mais o toast de progresso com Cancel |
 | `cancel()` | cria `$VDLU_DIR/cancel` (o motor para em um ponto seguro) |
-| `resume()` | resume a transação atual mais um toast |
+| `resume()` | retoma a transação atual mais um toast |
 | `refreshBanner()` | reavalia o banner persistente de reinício pendente |
 
 ---

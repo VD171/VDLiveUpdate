@@ -47,7 +47,8 @@ qui demande plus que ce qu'il implémente. Les engines vendorisés plus anciens 
 
 | ENGINE_VERSION | statut |
 |---|---|
-| 13 (actuel) | supporté: chaque `run`/`resume` se termine par un état final du journal (`ERROR` avec la raison, `DONE` ou `DEFERRED`), une demande d'annulation expire avec sa propre transaction, et les protections contre la même version et le downgrade tiennent même sans `current.json` |
+| 14 (actuel) | supporté: un fichier apporté par une version plus récente est réinstallé après un retour à un `.zip` plus ancien, un `.zip` en attente du redémarrage est respecté et un `.zip` déjà actif ne peut pas annuler une mise à jour, un disque plein ou une coupure de courant ne peut ni perdre une mise à jour en attente ni laisser un fichier tronqué, `delete[]` ne supprime jamais un répertoire, et une installation allégée (lite) reste lite (`vdlu/omit`) |
+| 13 | dépassé: chaque `run`/`resume` se termine par un état final du journal (`ERROR` avec la raison, `DONE` ou `DEFERRED`), une demande d'annulation expire avec sa propre transaction, et les protections contre la même version et le downgrade tiennent même sans `current.json` |
 | 12 | dépassé: un `run` ou un `boot` sans rien à appliquer ne laisse plus le journal en `DIFFING`, et un verrou qu'un autre processus est en train de prendre n'est jamais pris pour un verrou périmé |
 | 11 | dépassé: un feed dont la `version` est égale au `versionCode` installé n'est jamais réappliqué sur l'arbre en direct (`validate_meta` renvoie à jour, pour les deux profils trusted et hardened), donc un feed de même version ne peut pas re-hacher ni écraser une modification sur l'appareil, les releases sont immuables et incrémentent toujours le versionCode, donc un feed de même version n'est jamais une mise à jour en avant légitime |
 | 10 | dépassé: `clear_stale_journal` s'exécute désormais aussi au début de run/resume (pas seulement au boot), donc un module reflashé vers un `versionCode` supérieur ne reprend pas un plan de downgrade obsolète avant un redémarrage (ferme la fenêtre de retour en arrière devant le feed avant le redémarrage) |
@@ -128,7 +129,7 @@ reproduit le problème. Les correctifs sont publiés comme un nouveau `ENGINE_VE
   `install-tool` vérifie la signature du tools-manifest (ed25519-mini, obligatoire dans **n'importe quel**
   profile) et le hash du curl **avant** qu'il soit installé et exécuté. Sig+hash avant
   l'exec ferme le RCE.
-- **Transaction reprenable et sûre face au pin.** Le manifeste en vol est épinglé dans `target.json` ;
+- **Transaction reprenable et sûre face au pin.** Le manifeste en vol est épinglé dans `target.json`,
   un crash, une perte réseau, ou un reboot reprend depuis le journal sans re-décider le plan.
   Le downgrade est bloqué (`version` monotone), le champ `module` signé doit égaler
   `MODID`, et `delete[]` ne tourne qu'au `finalize_done` (un `PENDING_REBOOT` ne supprime

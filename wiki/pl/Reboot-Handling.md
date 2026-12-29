@@ -65,7 +65,7 @@ Silnik wyprowadza klasę ze ścieżki tak:
 | `service.sh`, `post-fs-data.sh`, `boot-completed.sh` | SOFT | zapisywane na żywo, uruchamiane następnym rozruchem |
 | `webroot/**`, `bin/**`, `lib/**`, konfiguracje, `module.prop`, wszystko inne | LIVE | zapisywane na żywo, skuteczne natychmiast |
 
-Manifest może nieść jawną `class` per plik, ale wyprowadzona klasa działa jako podłoga: jeśli plik wygląda na REBOOT-hard po swojej ścieżce, jest traktowany jako REBOOT-hard, nawet jeśli manifest mówi inaczej. To powstrzymuje błędnie oznaczony kanał od kiedykolwiek próby gorącej podmiany `.so`.
+Manifest może nieść jawną `class` per plik, ale wyprowadzona klasa działa jako podłoga: jeśli plik wygląda na REBOOT-hard po swojej ścieżce, jest traktowany jako REBOOT-hard, nawet jeśli manifest mówi inaczej. To powstrzymuje błędnie oznaczony kanał przed jakąkolwiek próbą gorącej podmiany `.so`.
 
 ## Jak uruchomienie obsługuje obie grupy naraz
 
@@ -86,7 +86,7 @@ Więc po uruchomieniu, które dotknęło `.so`, jesteś już na nowej wersji dla
 
 ## Podmiana przy rozruchu
 
-Zetapowane pliki są stosowane przez polecenie `boot`, które moduł hosta podpina do `post-fs-data.sh`, aby działało synchronicznie i **przed-zygote**, zanim jakikolwiek proces może zmapować nowy `.so`.
+Zetapowane pliki są stosowane przez polecenie `boot`, które moduł hosta podpina do `post-fs-data.sh`, aby podmiana następowała **przed-zygote**, zanim jakikolwiek proces może zmapować nowy `.so`: gdy są zetapowane pliki, hook czeka na nią do 6 s, a gdy ich nie ma, polecenie działa w tle.
 
 `boot` wykonuje `resume` (aby dokończyć dowolną przerwaną fazę), a następnie podmianę. Dla każdego zetapowanego pliku REBOOT-hard:
 
@@ -121,7 +121,7 @@ Czasem `boot` chce sprawdzić kanał, ale urządzenie nie ma jeszcze sieci. VDLU
 - przed każdą próbą sprawdza, czy sieć jest dozwolona, za pomocą wyszukiwania trasy w jądrze, które nie wysyła żadnego pakietu i nie budzi radia;
 - nigdy nie ponawia deterministycznego niepowodzenia, takiego jak zły podpis lub zablokowane cofnięcie wersji, tylko prawdziwy warunek braku sieci.
 
-Samo sprawdzenie manifestu pozostaje darmowe w każdej sieci, więc zawsze dowiadujesz się o istnieniu aktualizacji. Tylko pobieranie czeka na spełnienie polityki sieciowej, odraczając się czysto, zamiast błędem.
+Samo sprawdzenie manifestu nie jest ograniczane polityką sieci, więc zawsze dowiadujesz się o istnieniu aktualizacji. Tylko pobieranie czeka na spełnienie polityki sieciowej, odraczając się czysto, zamiast błędem.
 
 ## Zobacz także
 

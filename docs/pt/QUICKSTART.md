@@ -71,7 +71,7 @@ Copie o engine, o shim de verify e o verificador por-ABI para `<module>/vdlu/`:
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh      <module>/vdlu/update.sh
 cp engine/vdlu-verify    <module>/vdlu/vdlu-verify
-cp -r verify/<abi>       <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>      # ed25519-mini per ABI
 ```
 
 Entregue só as ABIs que você suporta, `customize.sh` pode podar `verify/` para a ABI do
@@ -108,7 +108,8 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 # apply_busy_file=/data/adb/<modid>/.busy   # OPT-IN: defer APPLY while this path exists (e.g. a running backup)
@@ -120,7 +121,7 @@ o sha256 de todo blob ainda é conferido). Qualquer valor que não seja o litera
 
 ## 5. Ligue os gatilhos
 
-**No reboot** (`auto_on_reboot`): chame o engine pre-zygote a partir do `post-fs-data.sh`
+**Ao reiniciar** (`auto_on_reboot`): chame o engine pre-zygote a partir do `post-fs-data.sh`
 para que arquivos staged (uma `.so`, um overlay de `/system`, um `sepolicy.rule`) troquem
 sem reboot extra:
 
@@ -128,7 +129,7 @@ sem reboot extra:
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -170,7 +171,7 @@ A cada release, empacote a árvore final do módulo e assine o manifesto. Manten
 privada na máquina do operador, nunca no CI:
 
 ```sh
-producer/vdlu-pack  <module>  ./out  <module> <versionCode> --version-name v<versionCode> --channel stable \
+producer/vdlu-pack  <module>  ./out  <module> <versionCode> --channel stable \
                     [--prev ./prev/manifest.json]        # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -184,11 +185,13 @@ re-fetch). É uma **semente local confiável**: não-assinada e sem chave, entã
 construí-la sem jamais tocar na chave de assinatura:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
 Não é fatal se ausente (o device só começa de `0` na primeira atualização).
+
+Se você também publica um `.zip` enxuto (lite) ou por ABI, inclua nele `vdlu/omit` com os paths que ele deixa de fora, um por linha, para que uma atualização pelo feed o mantenha lite. Veja [`INTERFACES.md`](INTERFACES.md) seção 3.
 
 ## 8. Limpe na desinstalação
 

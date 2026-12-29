@@ -46,7 +46,7 @@
   <a href="docs/TRUST-MODEL.md">Trust model</a>
 </p>
 
-**VDLU** は、**KernelSU / APatch / Magisk** モジュール向けの、フラッシュ不要で増分的な自己更新エンジンです。インストール済みのモジュールは、**変更されたファイルだけ** (コンテンツアドレス指定のブロブ + 署名付きマニフェスト) を取得して自分自身を更新し、ライブなものを **再起動なしで** 適用し、再起動が必要な少数のファイル (`.so`、`/system` オーバーレイ、`sepolicy.rule`) だけをステージングしてフラグを立てます。root マネージャーも、`.zip` 全体の再ダウンロードも、ステージングされたファイルのための以外の再起動もありません。
+**VDLU** は、**KernelSU / APatch / Magisk** モジュール向けの、フラッシュ不要で増分的な自己更新エンジンです。インストール済みのモジュールは、**変更されたファイルだけ** (コンテンツアドレス指定のブロブ + 署名付きマニフェスト) を取得して自分自身を更新し、ライブなものを **再起動なしで** 適用し、再起動が必要な少数のファイル (`.so`、`/system` オーバーレイ、`sepolicy.rule`) だけをステージングしてフラグを立てます。root マネージャーも、`.zip` 全体の再ダウンロードも、ステージングされたファイルの場合を除き、再起動も不要です。
 
 VDLU は、モジュール自体として動かすのではなく、モジュールに **ベンダリング** (vendor、`<module>/vdlu/` に配置) されるように設計されています。
 
@@ -67,7 +67,7 @@ VDLU は、モジュール自体として動かすのではなく、モジュー
 
 ## 自分のモジュールへ導入する
 
-`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` を `<module>/vdlu/` にベンダリングし、**生の 32 バイト公開鍵** を `vdlu/keyring/<id>.pub` として同梱し、`config` (プロファイル + ソース) を追加し、トリガーを配線し (起動時の自動更新のための `post-fs-data.sh` pre-zygote、WebUI オープン時のトリガー)、リリースに `vdlu-pack` + `vdlu-sign` を追加します。実践的なテンプレートは [`docs/QUICKSTART.md`](docs/QUICKSTART.md) を参照してください。
+`engine/update.sh` + `vdlu-verify` + `verify/<abi>/ed25519-mini` を `<module>/vdlu/` にベンダリングし、**生の 32 バイト公開鍵** を `vdlu/keyring/<id>.pub` として同梱し、`config` (プロファイル + ソース) を追加し、トリガーを配線し (起動時の自動更新のための `post-fs-data.sh` pre-zygote、WebUI オープン時のトリガー)、リリースに `vdlu-pack` + `vdlu-sign` を追加します。実践的なテンプレートは [`docs/QUICKSTART.md`](docs/ja/QUICKSTART.md) を参照してください。
 
 ## セキュリティ
 
@@ -82,7 +82,7 @@ VDLU は、モジュール自体として動かすのではなく、モジュー
 
 ```sh
 producer/vdlu-keygen demo /tmp/k
-producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1
+producer/vdlu-pack /tmp/tree /tmp/feed demo 1 --version-name v1.0
 producer/vdlu-sign /tmp/feed/manifest.json /tmp/k/demo.pem demo
 VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / boot
 ```
@@ -91,15 +91,15 @@ VDLU_DIR=... MODULE_DIR=... MODID=demo sh engine/update.sh check   # then run / 
 
 ## AI エージェント
 
-エンジンは完全にシェルから操作します（`sh engine/update.sh <check|run|resume|boot|status|cancel>` が機械可読のステータスを出力します）。そのため AI エージェントは UI なしで更新の確認・適用・再開ができます。コンポーネント間の継ぎ目の契約は [`docs/INTERFACES.md`](docs/INTERFACES.md) に記載されており、AI からのパッチも他と同じレビュー基準で扱われます。
+エンジンは完全にシェルから操作します（`sh engine/update.sh <check|run|resume|boot|status|cancel>` が機械可読のステータスを出力します）。そのため AI エージェントは UI なしで更新の確認・適用・再開ができます。コンポーネント間の継ぎ目の契約は [`docs/INTERFACES.md`](docs/ja/INTERFACES.md) に記載されており、AI からのパッチも他と同じレビュー基準で扱われます。
 
 ## ドキュメント
 
-- [`INTERFACES.md`](docs/INTERFACES.md): コンポーネント間の接合部の契約 (収束の法則。不変のものとして扱ってください)。
-- [`ENGINE.md`](docs/ENGINE.md): デバイス側エンジン (`update.sh`): 再開可能な DIFF -> FETCH -> APPLY -> COMMIT トランザクション。
-- [`PRODUCER.md`](docs/PRODUCER.md): PC/リリース側: コンテンツアドレス指定フィードのビルドと署名 (`vdlu-pack`、`vdlu-sign`)。
-- [`WEBUI.md`](docs/WEBUI.md): 組み込み型の Updates パネルウィジェット (進捗トースト、キャンセル、再起動バナー)。
-- [`docs/QUICKSTART.md`](docs/QUICKSTART.md): ステップバイステップの導入ガイドと配線スニペット。
+- [`INTERFACES.md`](docs/ja/INTERFACES.md): コンポーネント間の接合部の契約 (収束の法則。不変のものとして扱ってください)。
+- [`ENGINE.md`](docs/ja/ENGINE.md): デバイス側エンジン (`update.sh`): 再開可能な DIFF -> FETCH -> APPLY -> COMMIT トランザクション。
+- [`PRODUCER.md`](docs/ja/PRODUCER.md): PC/リリース側: コンテンツアドレス指定フィードのビルドと署名 (`vdlu-pack`、`vdlu-sign`)。
+- [`WEBUI.md`](docs/ja/WEBUI.md): 組み込み型の Updates パネルウィジェット (進捗トースト、キャンセル、再起動バナー)。
+- [`docs/QUICKSTART.md`](docs/ja/QUICKSTART.md): ステップバイステップの導入ガイドと配線スニペット。
 
 ## 関連項目
 

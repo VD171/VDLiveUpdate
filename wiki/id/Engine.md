@@ -77,9 +77,9 @@ Fetch di-gate oleh kebijakan jaringan: sebuah feed dapat dibatasi ke Wi-Fi saja,
 
 **APPLY.** Hanya pernah dimasuki dari `FETCHED`. Untuk setiap file engine bertindak per class:
 
-- File `live` dan `soft`: backup file saat ini ke `rollback/<version>/<path>`, tulis konten baru ke sebuah sibling `.vdlu-tmp`, `chmod`, verifikasi hash-nya, lalu secara atomik `rename` di atas target. File yang sudah pada hash target dilewati.
+- File `live` dan `soft`: backup file saat ini ke `rollback/<version>/<path>`, tulis konten baru ke sebuah sibling `.vdlu-tmp`, `chmod`, verifikasi hash-nya, lalu secara atomik `rename` di atas target. File yang sudah pada hash target dilewati, hanya mode-nya yang disetel bila versi itu mengubahnya.
 - File `reboot` (sebuah `.so`, sebuah overlay `/system`, sebuah `sepolicy.rule`): dimaterialisasi ke dalam `staged/<path>.vdlu-new`. Inode live tidak pernah disentuh di sini. Lihat [[Reboot Handling]].
-- penghapusan: backup, lalu hapus. Penghapusan hanya diterapkan di paling akhir, pada `DONE` yang bersih, tidak pernah selagi reboot masih tertunda.
+- penghapusan: backup, lalu hapus. Hanya file dan link: direktori dipertahankan, karena mungkin berisi file pengguna. Penghapusan hanya diterapkan di paling akhir, pada `DONE` yang bersih, tidak pernah selagi reboot masih tertunda.
 
 **COMMIT.** Engine me-re-hash setiap file live dan soft yang disentuhnya. Hanya ketika semuanya cocok ia menulis `current.json`, menjadikan versi baru sebagai basis diff. Jika ada file kelas reboot yang di-stage, state menjadi `PENDING_REBOOT` alih-alih `DONE`, dan swap serta re-verify akhir terjadi kemudian di bawah perintah `boot`.
 
@@ -95,6 +95,9 @@ Jaminan yang membuat ini aman dijalankan tanpa pengawasan:
 - **Menurun dengan rapi.** Biner yang hilang, jaringan yang mati, atau disk penuh menghasilkan error yang jelas di stderr dan `state:ERROR` dalam journal, tanpa merusak modul.
 - **Trust anchor dikecualikan (`ENGINE_VERSION` 5).** Engine mengabaikan setiap path `vdlu/` dalam sebuah plan yang diambil (`update.sh`-nya sendiri, `vdlu-verify`, biner `verify/`, keyring dan config) sehingga sebuah feed tidak pernah dapat menukar verifier atau signing key lewat kabel. Anchor hanya berubah melalui re-flash bertanda tangan penuh. Lihat [[Security and Trust Model]].
 - **Sebuah update menunda selagi modul sibuk.** Dengan opt-in `apply_busy_file` disetel ke sebuah path absolut yang disentuh modul host selama operasinya sendiri (misalnya sebuah backup yang berjalan), APPLY menunggu selama path itu ada, sehingga file tidak pernah di-swap di tengah operasi. Blob sudah diambil, sehingga trigger berikutnya menerapkan tanpa unduh ulang.
+- **`.zip` yang menunggu reboot dihormati (`ENGINE_VERSION` 14).** Manajer menaruh `.zip` yang dipasang menggantikan modul pada boot berikutnya, tanpa membandingkan versi. Jika identik dengan modul live, ia dihapus, karena kalau tidak ia akan membatalkan update. Jika tidak, run berakhir di `DEFERRED` dan update berlanjut setelah reboot.
+- **Kembali ke `.zip` yang lebih lama tidak menghilangkan apa pun (`ENGINE_VERSION` 14).** File yang hanya dimiliki versi lebih baru diambil lagi pada update berikutnya.
+- **Instalasi lite tetap lite (`ENGINE_VERSION` 14).** `.zip` yang sengaja tidak menyertakan sebagian file mencantumkannya di `vdlu/omit`. Update melewati yang tidak ada di perangkat dan mempertahankan `updateJson` yang terpasang.
 - **Batas ukuran.** Sebuah file dibatasi pada **128 MiB** dan manifest pada **2 MiB**, ditegakkan sebelum keduanya dibaca di `update.sh` dan `vdlu-verify` (anti decompression-bomb / anti-OOM).
 - **Sebuah modul yang lebih maju dari feed tidak pernah dikembalikan (`ENGINE_VERSION` 7).** `versionCode` yang terpasang langsung, dibaca dari `module.prop` milik modul sendiri, menjadi batas bawah versi "from", sehingga perangkat yang diperbarui manual melampaui feed usang terbaca sebagai *lebih maju*: penjaga downgrade mengembalikan hasil jinak, tanpa plan dan tanpa pengembalian. `boot` juga menyembuhkan sendiri instalasi yang sudah ada: sebuah plan tersimpan yang target-nya di bawah versi terpasang, atau journal usang dengan `target <= 0` (`ENGINE_VERSION` 6), dibersihkan sebelum resume apa pun.
 

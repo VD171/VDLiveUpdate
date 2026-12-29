@@ -78,7 +78,7 @@ Ia merender progress bar ditambah satu baris `phase done/total · current file �
 - **DONE** -> toast hijau, "vX diterapkan · semua terverifikasi".
 - **PENDING_REBOOT** -> toast hijau ditambah banner reboot yang persisten (di bawah).
 - **ERROR** -> toast merah dengan alasan dari `journal.error` atau stderr, menawarkan Retry. Ia tidak pernah memalsukan sukses.
-- **Cancelled** -> toast amber, "Dibatalkan · N/M diterapkan · dapat dilanjutkan", menawarkan **Resume**.
+- **Cancelled** -> toast amber, "Dibatalkan · N/M diterapkan · dapat dilanjutkan", menawarkan **Lanjutkan**.
 - **DEFERRED** -> toast info biru yang lembut, "Unduhan ditunda · menunggu jaringan yang diizinkan, dilanjutkan pada pemeriksaan berikutnya". Ini adalah tunggu kebijakan jaringan yang benign, bukan error. Ia dilanjutkan pada check atau boot berikutnya di jaringan yang tepat.
 
 Poll bersifat defensif. Journal yang tertulis setengah (engine menulis secara bersamaan) diabaikan untuk tick itu alih-alih salah di-parse. Update yang selesai selalu meninggalkan journal DONE, jadi journal yang lenyap setelah progres terlihat berarti engine membatalkan transaksi: widget menjalankan `check` dan melaporkan keadaan sebenarnya saat ini, tidak pernah melaporkan sukses yang tidak dapat dibuktikannya. Jika journal absen dari awal selama 8 tick, ia melaporkan "no response", kecuali engine masih memegang lock-nya. Dan jika journal membeku pada nilai yang sama selama 20 tick, widget memeriksa `lock.d` engine dan pid-nya: jika engine hidup, itu hanyalah fetch single-blob yang lambat dan toast terus menunggu. Jika engine mati, run mati di tengah jalan, jadi widget memunculkan error dengan tombol Resume alih-alih berputar pada "updating" selamanya.
@@ -87,7 +87,7 @@ Poll bersifat defensif. Journal yang tertulis setengah (engine menulis secara be
 
 ## Banner reboot
 
-Beberapa file tidak dapat di-swap pada sistem live: sebuah `.so`, sebuah overlay `/system`, sebuah `sepolicy.rule`. Engine men-stage itu dan menandai transaksi `PENDING_REBOOT`. Widget lalu menampilkan **banner atas yang persisten**: "Reboot to activate the new `.so` (vX)". Ia tetap sampai file yang di-stage di-swap pada boot berikutnya, kecuali pengguna menutupnya dengan "x" (diingat untuk versi itu) atau mengaktifkan **Silent update**. Saat WebUI dibuka banner dievaluasi ulang dari journal, jadi pengguna yang menutup dan membuka kembali UI tetap melihatnya. Lihat [[Reboot Handling]] untuk apa yang terjadi saat boot.
+Beberapa file tidak dapat di-swap pada sistem live: sebuah `.so`, sebuah overlay `/system`, sebuah `sepolicy.rule`. Engine men-stage itu dan menandai transaksi `PENDING_REBOOT`. Widget lalu menampilkan **banner atas yang persisten**: "Reboot to activate the new `.so` (vX)". Ia tetap sampai file yang di-stage di-swap pada boot berikutnya, kecuali pengguna menutupnya dengan "x" (diingat untuk versi itu) atau mengaktifkan **Pembaruan senyap**. Saat WebUI dibuka banner dievaluasi ulang dari journal, jadi pengguna yang menutup dan membuka kembali UI tetap melihatnya. Lihat [[Reboot Handling]] untuk apa yang terjadi saat boot.
 
 Perhatikan banner bertumpu pada state terminal `PENDING_REBOOT`, bukan pada flag `reboot_pending` (yang menjadi true segera setelah `.so` mana pun memasuki plan). Itu menjaga banner agar tidak muncul di tengah run sebelum apa pun benar-benar di-stage.
 
@@ -98,19 +98,21 @@ Perhatikan banner bertumpu pada state terminal `PENDING_REBOOT`, bukan pada flag
 `mountUpdatesPanel(el)` merender panel settings ke dalam `<div>` kosong yang disediakan host. Ia memiliki tiga seksi, dan setiap kontrol independen dan menyimpan sendiri-sendiri:
 
 **Actions**
-- **Check for updates** -> menjalankan `check`, menampilkan hasil inline (up to date / lebih baru dari feed / update tersedia dengan jumlah file dan tag reboot).
-- **Update now** -> memicu `run` ditambah toast progres.
+- **Periksa pembaruan** -> menjalankan `check`, menampilkan hasil inline (up to date / lebih baru dari feed / update tersedia dengan jumlah file dan tag reboot).
+- **Perbarui sekarang** -> memicu `run` ditambah toast progres.
 
 **Automation** (toggle independen, masing-masing ditulis ke `config` saat ia dibalik)
-- **On WebUI open** (`auto_on_webui_open`) -> menjalankan update senyap ketika UI dibuka.
-- **On reboot** (`auto_on_reboot`) -> menerapkan di pre-zygote saat boot.
-- **Silent update** (`silent_update`) -> menerapkan di latar belakang tanpa menampilkan bilah reboot.
-- **Boot retry every (s)** dan **Boot retry up to (min)** -> field numerik untuk mencoba ulang fetch manifest ketika perangkat boot offline.
+- **Saat WebUI dibuka** (`auto_on_webui_open`) -> menjalankan update senyap ketika UI dibuka.
+- **Saat mulai ulang** (`auto_on_reboot`) -> menerapkan di pre-zygote saat boot.
+- **Pembaruan senyap** (`silent_update`) -> menerapkan di latar belakang tanpa menampilkan bilah reboot.
+- **Coba ulang saat boot setiap (dtk)** dan **Coba ulang saat boot hingga (mnt)** -> field numerik untuk mencoba ulang fetch manifest ketika perangkat boot offline.
 
 **Source**
-- `source` (URL feed), `channel` (stable / canary), `profile` (trusted / hardened), dan sebuah pilihan **Network** yang memetakan ke `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
+- `source` (URL feed), `channel` (stable / canary), `profile` (trusted / hardened), dan sebuah pilihan **Jaringan** yang memetakan ke `net_policy` (Wi-Fi + mobile / Wi-Fi only / mobile only).
 
 Toggle dan field numerik menyimpan segera dan kembali secara visual jika penulisan gagal. Field teks dan select di seksi Source menandai dirinya dirty dan menyimpan bersama pada tombol Save eksplisit. Panel hanya pernah menulis ulang key yang disentuh pengguna, jadi key config tak dikenal atau masa depan apa pun dipertahankan.
+
+Panel juga memperingatkan ketika engine yang terpasang lebih lama daripada layarnya. Layar dapat datang lewat feed, tetapi engine dan semua hal lain di bawah `vdlu/` hanya datang di dalam `.zip`, jadi pengguna diminta memasang `.zip` terkini satu kali.
 
 ### Perilaku auto-open
 

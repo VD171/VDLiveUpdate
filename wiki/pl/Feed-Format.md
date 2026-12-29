@@ -47,7 +47,7 @@ Manifest to kompletny opis jednego wydania: każdy plik w docelowym drzewie, co 
   "schema": 1,
   "module": "demo",
   "version": 106,
-  "version_name": "v106",
+  "version_name": "v1.0.6",
   "built": "2026-11-19T12:00:00Z",
   "engine_min": 5,
   "channel": "stable",
@@ -74,7 +74,7 @@ Manifest to kompletny opis jednego wydania: każdy plik w docelowym drzewie, co 
 | `schema` | Wersja formatu samego manifestu (obecnie `1`). |
 | `module` | Id modułu. Urządzenie odrzuca manifest, jeśli nie pasuje do jego własnego id modułu, więc ważnie podpisany kanał dla innego modułu nie może być podany w jego miejscu. |
 | `version` | Całkowita wersja. Silnik aktualizuje tylko do przodu, kanał starszy niż urządzenie to łagodny stan "ahead", a nie błąd. |
-| `version_name` | Czytelny dla człowieka ciąg wersji (na przykład `v106`). |
+| `version_name` | Czytelny dla człowieka ciąg wersji (na przykład `v1.0.6`). |
 | `built` | Znacznik czasu budowania ISO 8601. Honoruje `SOURCE_DATE_EPOCH` dla reprodukowalności. |
 | `engine_min` | Minimalna wersja silnika wymagana do zastosowania tego manifestu. |
 | `channel` | Kanał wydania (na przykład `stable`). |
@@ -158,7 +158,8 @@ Kanał niesie **tylko własną treść modułu**. Ustalony zestaw ścieżek jest
 | Wykluczone | Dlaczego |
 |---|---|
 | `vdlu/keyring/`, `vdlu/verify/` (korzeń zaufania: surowe klucze publiczne + plik binarny weryfikatora) | **To jest podstawowy powód bezpieczeństwa.** Kotwica zaufania jest **tylko-z-flasha**. Gdyby keyring lub weryfikator były dostarczalne przez kanał, manifest mógłby nadpisać samą rzecz, która go waliduje. Trzymanie ich poza łączem oznacza, że manifest nigdy nie może przepisać kotwicy zaufania na urządzeniu. Jako druga, niezależna straż (`ENGINE_VERSION` 5), engine także **ignoruje** każdą ścieżkę `vdlu/` w pobranym planie, więc nawet feed, który je niesie, nie może dotknąć kotwicy. |
-| `vdlu/baseline.json` | To kopia podpisanego manifestu (zalążek instalacji), spakowanie go byłoby pętlą samoodwołania. |
+| `vdlu/omit` | To, co pomija `.zip` lite lub per ABI. Dotyczy wyłącznie tego `.zip`. |
+| `vdlu/baseline.json` | To kopia manifestu własnej wersji (zalążek instalacji), spakowanie go byłoby pętlą samoodwołania. |
 | `.vd/` infrastruktura flasha | Rusztowanie bramy flasha, które dostarczane jest w zipie, nigdy stosowane na żywo. |
 | `update.json`, `update-mmrl.json` | Ich rozmiar/sha są wypełniane przez CI *po* zbudowaniu zipów, więc dostarczona kopia różni się od każdej kopii z kanału. Podanie ich powodowałoby fantomowe pobranie pojedynczego pliku przy pierwszej samoaktualizacji każdej instalacji, a i tak są szczątkowe na urządzeniu (menedżer czyta zdalny surowy update JSON). |
 | `META-INF/`, `customize.sh` (rusztowanie instalatora) | Konsumowane przez menedżera w czasie **flasha** i nie zachowywane w zainstalowanym module. Nie są treścią VDLU, serwowanie ich marnuje bloby i, gdyby jeden kiedykolwiek zmienił się między wersjami, zostałby zapisany jako plik instalatora do żywego katalogu modułu. |
@@ -173,4 +174,4 @@ Rozumowanie stojące za wykluczeniem korzenia zaufania jest rozwinięte w [[Secu
 
 `delete[]` mówi urządzeniu, które ścieżki usunąć, aby plik upuszczony między wydaniami nie trwał na urządzeniu jako sierota. Jest obliczany przez przekazanie `--prev <previous manifest.json>` do `vdlu-pack`: ścieżka, która była w poprzednim wydaniu i nie jest w bieżącym, staje się wpisem usunięcia.
 
-Ważna reguła: **wykluczone ścieżki nigdy nie są emitowane jako usunięcia, nawet z `--prev`.** Każda poprzednia ścieżka jest przepuszczana przez ten sam predykat wykluczenia, który jest używany przy przechodzeniu drzewa. Jeśli `--prev` wskazuje na starszy manifest, który wciąż wymieniał teraz-wykluczone ścieżki (błądzący `baseline.json`, `META-INF/*`, wpis keyringa itd.), te ścieżki **nie** są zamieniane we wpisy usunięcia. Wykluczona ścieżka nigdy nie była treścią kanału, więc nie jest rzeczą VDLU do usuwania, a urządzeniu nigdy nie jest nakazane usunąć pliku, który nie był serwowany przez kanał. To właśnie powstrzymuje listę wykluczeń od kiedykolwiek zawrócenia jako niszcząca instrukcja.
+Ważna reguła: **wykluczone ścieżki nigdy nie są emitowane jako usunięcia, nawet z `--prev`.** Każda poprzednia ścieżka jest przepuszczana przez ten sam predykat wykluczenia, który jest używany przy przechodzeniu drzewa. Jeśli `--prev` wskazuje na starszy manifest, który wciąż wymieniał teraz-wykluczone ścieżki (błądzący `baseline.json`, `META-INF/*`, wpis keyringa itd.), te ścieżki **nie** są zamieniane we wpisy usunięcia. Wykluczona ścieżka nigdy nie była treścią kanału, więc nie jest rzeczą VDLU do usuwania, a urządzeniu nigdy nie jest nakazane usunąć pliku, który nie był serwowany przez kanał. To właśnie powstrzymuje listę wykluczeń przed powrotem kiedykolwiek jako niszcząca instrukcja.

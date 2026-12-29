@@ -72,7 +72,7 @@ Sao chép engine, shim verify và nhị phân bộ xác minh theo từng ABI và
 mkdir -p <module>/vdlu/verify
 cp engine/update.sh   <module>/vdlu/update.sh
 cp engine/vdlu-verify <module>/vdlu/vdlu-verify
-cp -r verify/<abi>    <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
+cp -r verify/ed25519-mini/<abi> <module>/vdlu/verify/<abi>    # ed25519-mini per ABI
 ```
 
 Chỉ ship các ABI mà bạn hỗ trợ. `customize.sh` của bạn có thể cắt `verify/` xuống còn
@@ -116,14 +116,15 @@ auto_on_reboot=1
 auto_on_webui_open=1
 source=https://<user>.github.io/<repo>/<module>
 channel=stable
-profile=hardened        # public feed: signature mandatory, downgrade blocked
+# public feed: signature mandatory, downgrade blocked
+profile=hardened
 net_policy=any
 pubkey_dir=keyring
 ```
 
 Chỉ dùng `profile=trusted` cho một nguồn `file://` riêng tư hoặc SSH (verify là
 best-effort ở đó, nhưng sha256 của mọi blob vẫn được kiểm tra). Bất kỳ giá trị nào khác
-với `trusted` theo nghĩa đen đều được coi là `hardened`, fail-closed. Xem
+với đúng chuỗi `trusted` đều được coi là `hardened`, fail-closed. Xem
 [[Security and Trust Model]] để biết ngữ nghĩa profile đầy đủ.
 
 ## 5. Nối các trigger
@@ -136,7 +137,7 @@ một `sepolicy.rule`) hoán đổi vào mà không cần một lần khởi đ�
 # <module>/post-fs-data.sh
 MODDIR=${0%/*}
 export MODID=<module> MODULE_DIR="$MODDIR" VDLU_DIR=/data/adb/<module>/vdlu
-[ -f "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
+[ -s "$VDLU_DIR/config" ] || { mkdir -p "$VDLU_DIR" && cp "$MODDIR/vdlu/config.default" "$VDLU_DIR/config"; } 2>/dev/null
 # auto_on_reboot=0 means "do not look for updates at boot". Files already staged by an update the user asked for are
 # always swapped in, or they would wait forever. A failed update waits for the user.
 pending=0
@@ -179,7 +180,7 @@ trên máy người vận hành, không bao giờ trong CI:
 
 ```sh
 producer/vdlu-pack  <module>  ./out  <module> <versionCode> \
-                    --version-name v<versionCode> --channel stable \
+                    --channel stable \
                     [--prev ./prev/manifest.json]      # delete[] = paths gone since prev
 producer/vdlu-sign  ./out/manifest.json  ./keys/<id>.pem  <id>
 # publish ./out/{manifest.json,blobs/} to <source>
@@ -197,11 +198,11 @@ một **mầm tin cậy cục bộ**: chưa ký và không khóa, nên CI có th
 chạm vào khóa ký:
 
 ```sh
-producer/vdlu-pack  <module>  ./seed  <module> <versionCode> --version-name v<versionCode>
+producer/vdlu-pack  <module>  ./seed  <module> <versionCode>
 cp ./seed/manifest.json <module>/vdlu/baseline.json
 ```
 
-Nó không gây tử vong nếu vắng mặt: thiết bị đơn giản bắt đầu từ phiên bản `0` ở lần
+Nó không nghiêm trọng nếu vắng mặt: thiết bị đơn giản bắt đầu từ phiên bản `0` ở lần
 cập nhật đầu tiên.
 
 ## 8. Dọn dẹp khi gỡ cài đặt

@@ -46,7 +46,7 @@
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 `<out_dir>` に二つのものを書き込みます:
@@ -87,7 +87,7 @@ vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
 
 ### `delete[]` リスト
 
-`--prev <previous manifest.json>` を渡すと、`vdlu-pack` は `delete[]` を計算します。前のリリースには存在したが今回のリリースでは消えたパスで、端末がそれらを削除して孤立物を残さないようにするためのものです。除外されたパスは、前のマニフェストに現れていたとしても、決して削除として出力されません(正確な意味論は [[Feed Format]] を参照)。
+`--prev <previous manifest.json>` を渡すと、`vdlu-pack` は `delete[]` を計算します。前のリリースには存在したが今回のリリースでは消えたパスで、端末がそれらを削除して孤立物を残さないようにするためのものです。フォルダになったファイル、ファイルになったフォルダ、リンクになったファイルは、どの端末も適用できないため拒否されます。除外されたパスは、前のマニフェストに現れていたとしても、決して削除として出力されません(正確な意味論は [[Feed Format]] を参照)。
 
 ---
 
@@ -162,7 +162,7 @@ vdlu-gc <feed_dir> [--keep-last N] [--keep extra.json ...] [--apply]
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

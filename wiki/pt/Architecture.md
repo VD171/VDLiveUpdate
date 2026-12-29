@@ -70,7 +70,7 @@ Toda atualização é uma transação, executada em ordem fixa:
 - **DIFF** (`update.sh check` é esta fase, somente leitura). O motor baixa apenas o manifesto, roda `validate_plan()` sobre cada campo **antes** de tocar em qualquer coisa, depois compara o feed contra `current.json` para montar um plano por arquivo. Não altera nada no disco. Um dispositivo adiante do feed é um resultado benigno de "ahead", não um erro.
 - **FETCH.** Baixa apenas os blobs que faltam no plano, para `<sha>.part`, descomprime `gz`, confere `sha256sum` contra o manifesto e `mv` atomicamente cada blob verificado para o cache. Um blob já em cache (ou semeado a partir de um arquivo local inalterado) é pulado, então uma reversão ou um arquivo compartilhado não custa nada. Três falhas em um blob abortam a fase sem aplicar nada. Um download bloqueado pela política de rede sai como `DEFERRED` (resumível), não um erro.
 - **APPLY.** Arquivos comuns (`live` / `soft`) são gravados agora: backup para `rollback/<v>/`, grava um `.vdlu-tmp`, `chmod`, verifica e então faz `rename` atômico sobre o alvo. Arquivos de classe reboot são materializados em `staged/<path>.vdlu-new` e o inode ao vivo fica intocado. Uma entrada de `delete[]` é primeiro salva em backup, depois removida. Cada passo é idempotente: um arquivo já no hash alvo é pulado.
-- **COMMIT.** Re-hasha todo arquivo ao vivo. Apenas se tudo bater o motor promove `target.json` a `current.json`. Se algo foi estagiado, a transação termina em `PENDING_REBOOT`, caso contrário `DONE`.
+- **COMMIT.** Re-hasha todo arquivo ao vivo. Apenas se tudo bater o motor promove `target.json` a `current.json`. Se algo foi preparado, a transação termina em `PENDING_REBOOT`, caso contrário `DONE`.
 
 ## Manifesto e blobs endereçados por conteúdo
 
@@ -96,10 +96,10 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> ( PENDI
 | `PLANNED` | Plano montado, nada buscado ainda |
 | `FETCHING` / `FETCHED` | Baixando blobs / todos os blobs presentes e verificados |
 | `APPLYING` / `APPLIED_LIVE` | Gravando arquivos / todos os arquivos ao vivo gravados |
-| `PENDING_REBOOT` | Um arquivo de classe reboot está estagiado, aguardando a troca no boot |
+| `PENDING_REBOOT` | Um arquivo de classe reboot está preparado, aguardando a troca no boot |
 | `DONE` | Re-hash de tudo bateu; `current.json` promovido |
 | `ERROR` | Falha grave, módulo deixado sem corrupção, arquivos ao vivo revertidos de `rollback/` |
-| `DEFERRED` | Download retido pela política de rede, o plano persiste, resume depois |
+| `DEFERRED` | Download retido pela política de rede, o plano persiste, retoma depois |
 
 `DONE` só é alcançado **após** um re-hash de tudo bater, então o journal nunca afirma que uma atualização meio aplicada está completa. Um crash, uma rede caída ou um reinício no meio deixam um journal resumível, e `update.sh resume` (ou `boot`) retoma a partir da fase atual. Veja [[Engine]] para o conjunto de comandos e os arquivos de estado no dispositivo.
 
@@ -113,7 +113,7 @@ Nada é sobrescrito no lugar e nada é perdido:
 
 ## O princípio sem reinício
 
-A maioria dos arquivos pode ser trocada enquanto o módulo está ao vivo, então o VDLU os aplica imediatamente. Apenas três classes precisam de um reinício, porque um processo ao vivo já as mapeou: um `.so` (carregado pelo Zygisk), um overlay de `/system` e um `sepolicy.rule`. Essas são **estagiadas, nunca gravadas sobre um inode ao vivo**, e trocadas em um único passo pré-zygote no próximo boot. A taxonomia completa e o fluxo de boot estão em [[Reboot Handling]].
+A maioria dos arquivos pode ser trocada enquanto o módulo está ao vivo, então o VDLU os aplica imediatamente. Apenas três classes precisam de um reinício, porque um processo ao vivo já as mapeou: um `.so` (carregado pelo Zygisk), um overlay de `/system` e um `sepolicy.rule`. Essas são **preparadas, nunca gravadas sobre um inode ao vivo**, e trocadas em um único passo pré-zygote no próximo boot. A taxonomia completa e o fluxo de boot estão em [[Reboot Handling]].
 
 ## A postura de confiança fail-closed
 

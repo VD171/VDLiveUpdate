@@ -117,6 +117,6 @@ Bkz. [[Architecture]] ve [[WebUI]].
 
 Küçük. Motor betiklerdir. Tek ikililer, ABI başına `ed25519-mini`
 doğrulayıcısı (küçücük) ve bir `https` kaynağı için, bir kez alınan ve önbelleğe alınan
-statik bir `curl` (~1MB). Zaten kendi `curl`'ünü paketleyen bir modül onu yeniden kullanır
-ve hiç indirme eklemez. Tier-2 blob önbelleği, doğrulanmış içeriği artı son 3 geri alma
-sürümünü tutar. Bkz. [[Engine]] ve [[Architecture]].
+statik bir `curl` (~1.5MB). Zaten kendi `curl`'ünü paketleyen bir modül onu yeniden kullanır
+ve hiç indirme eklemez. Tier-2 blob önbelleği güncelleme bitince boşaltılır
+ve son 3 sürümün yedekleri kalır. Bkz. [[Engine]] ve [[Architecture]].

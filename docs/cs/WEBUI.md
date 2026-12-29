@@ -72,7 +72,7 @@ Konvergence: `INTERFACES.md` §9 (WEBUI<->ENGINE), §4 (journal.json), §5 (conf
   `cancel`).
 - **`modid`** = id modulu.
 
-Widget sestavi prikaz enginu uz nesouci env kontraktu (§1):
+Widget sestaví příkaz enginu, který už nese env kontraktu (§1):
 `VDLU_DIR=… MODULE_DIR=… MODID=… sh $MODULE_DIR/vdlu/update.sh <cmd>`. `run`/`resume` jdou na
 **pozadí** (`(… &)`) a průběh se čte lehkým pollem (~1s) `cat $VDLU_DIR/journal.json`.
 
@@ -94,7 +94,7 @@ WebUI.
 | Funkce | Dělá |
 |---|---|
 | `init(opts)` | konfiguruje (viz výše). Vrací `window.VDLU`. |
-| `onWebUIOpen()` | volej při načtení: zobrazí banner pokud `reboot_pending`, nabídne **Resume** pokud existuje nefinální transakce, s `auto_on_webui_open=1` spustí **TICHÝ auto-update** (nejprve tichý `check()`; `run`+trvalý toast spustí jen pokud `update && fetch>0`, jinak aktuální/napřed = inline výsledek v panelu, žádný toast). |
+| `onWebUIOpen()` | volej při načtení: zobrazí banner pokud `reboot_pending`, nabídne **Resume** pokud existuje nefinální transakce, s `auto_on_webui_open=1` spustí **TICHÝ auto-update** (nejprve tichý `check()`, `run`+trvalý toast spustí jen pokud `update && fetch>0`, jinak aktuální/napřed = inline výsledek v panelu, žádný toast). |
 | `mountUpdatesPanel(el)` | renderuje záložku "Updates" uvnitř `el` (string id nebo element): **Check for update**, **Update now**, toggly `auto_on_webui_open`/`auto_on_reboot`/`silent_update`, pole boot-retry, select **Network** (`net_policy`: Wi-Fi+mobile / Wi-Fi-only / mobile-only) a pole `source`/`channel`/`profile`. |
 | `check()` | spustí `update.sh check`, `Promise<{update,from,to,fetch,reboot}>`. |
 | `startUpdate()` | spustí `run` na pozadí + progress toast s **Cancel**. |
@@ -115,6 +115,8 @@ Toast zobrazuje **lištu + `phase done/total · current · bytes`**. Finály:
   activate the new `.so` (vX)". Tlačítko "x" ho pro danou verzi zavře a se `silent_update=1` se nezobrazí nikdy.
 - **`ERROR`** → červený toast s důvodem (`journal.error`/stderr). Nikdy nepředstírá úspěch.
 - **Cancelled** → `Zrušeno · N/M použito · lze obnovit` + tlačítko **Resume**.
+
+Panel také upozorní, když je nainstalovaný engine starší než obrazovka. Obrazovka může přijít přes feed, ale engine a vše ostatní ve `vdlu/` přichází jen v `.zip`, takže je uživatel vyzván, aby jednou nainstaloval aktuální `.zip`.
 
 ## Spuštění demo
 

@@ -44,7 +44,7 @@ O VDLU foi pensado para ser **vendorizado** dentro de um módulo, colocado em `<
 O que torna o VDLU diferente de um cliente OTA típico:
 
 - **Flashless e incremental.** Diff / fetch / apply endereçado por conteúdo com dedup: o dispositivo computa o delta contra o feed assinado e puxa apenas os blobs faltantes.
-- **Sem reinício quando possível.** Arquivos comuns aplicam ao vivo. Apenas arquivos `.so`, overlays de `/system` e `sepolicy.rule` são estagiados e trocados em um único reinício. Veja [[Reboot Handling]].
+- **Sem reinício quando possível.** Arquivos comuns aplicam ao vivo. Apenas arquivos `.so`, overlays de `/system` e `sepolicy.rule` são preparados e trocados em um único reinício. Veja [[Reboot Handling]].
 - **`sh` POSIX no dispositivo.** Roda sob toybox / busybox / mksh. Sem `jq` (um flattener `awk` estilo `gron` parseia o JSON), sem `bash`ismos, sem runtime pesado.
 - **Verificação enxuta.** Um `ed25519-mini` embarcado verifica assinaturas. **Não há `openssl` no dispositivo**. A chave privada nunca toca um dispositivo ou CI.
 - **Segurança fail-closed.** O `validate_plan()` rejeita o manifesto **inteiro** em qualquer campo inválido (caminho absoluto ou `..`, um `sha256` que não tem 64 caracteres hex, um mode / class / encoding inválido). Dois perfis, `trusted` e `hardened`, com o `hardened` fail-closed por inversão. Veja [[Security and Trust Model]].

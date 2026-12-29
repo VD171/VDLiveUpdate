@@ -44,7 +44,8 @@ qui demande plus que ce qu'il implémente. Les engines vendorisés plus anciens 
 
 | ENGINE_VERSION | statut |
 |---|---|
-| 13 (actuel) | supporté: chaque `run`/`resume` se termine par un état final du journal (`ERROR` avec la raison, `DONE` ou `DEFERRED`), une demande d'annulation expire avec sa propre transaction, et les protections contre la même version et le downgrade tiennent même sans `current.json` |
+| 14 (actuel) | supporté: un fichier apporté par une version plus récente est réinstallé après un retour à un `.zip` plus ancien, un `.zip` en attente du redémarrage est respecté et un `.zip` déjà actif ne peut pas annuler une mise à jour, un disque plein ou une coupure de courant ne peut ni perdre une mise à jour en attente ni laisser un fichier tronqué, `delete[]` ne supprime jamais un répertoire, et une installation allégée (lite) reste lite (`vdlu/omit`) |
+| 13 | dépassé: chaque `run`/`resume` se termine par un état final du journal (`ERROR` avec la raison, `DONE` ou `DEFERRED`), une demande d'annulation expire avec sa propre transaction, et les protections contre la même version et le downgrade tiennent même sans `current.json` |
 | 12 | dépassé: un `run` ou un `boot` sans rien à appliquer ne laisse plus le journal en `DIFFING`, et un verrou qu'un autre processus est en train de prendre n'est jamais pris pour un verrou périmé |
 | 11 | dépassé: un feed dont la `version` est égale au `versionCode` installé n'est jamais réappliqué sur l'arbre en direct (`validate_meta` renvoie à jour, pour les deux profils trusted et hardened), donc un feed de même version ne peut pas re-hacher ni écraser une modification sur l'appareil, les releases sont immuables et incrémentent toujours le versionCode, donc un feed de même version n'est jamais une mise à jour en avant légitime |
 | 10 | dépassé: `clear_stale_journal` s'exécute désormais aussi au début de run/resume (pas seulement au boot), donc un module reflashé vers un `versionCode` supérieur ne reprend pas un plan de downgrade obsolète avant un redémarrage (ferme la fenêtre de retour en arrière devant le feed avant le redémarrage) |
@@ -68,13 +69,13 @@ Un manifeste n'est accepté que si **toutes** ces conditions sont vraies pour **
 
 | Champ | Règle | Pourquoi |
 |---|---|---|
-| `path` | non absolu, aucun composant `..`, aucun composant `.`, aucun `./` initial, aucun `/./` incorporé, aucun slash final, aucun caractère de contrôle (tab / newline) | un chemin doit rester à l'intérieur de `MODULE_DIR` , un chemin absolu ou `..` est écrire-n'importe-où |
-| `sha256` | correspond exactement à `^[0-9a-f]{64}$` | un sha non hex serait sinon interpolé dans un chemin shell , c'est l'adresse de contenu, donc ce doit être un condensé hex pur et rien d'autre |
+| `path` | non absolu, aucun composant `..`, aucun composant `.`, aucun `./` initial, aucun `/./` incorporé, aucun slash final, aucun caractère de contrôle (tab / newline) | un chemin doit rester à l'intérieur de `MODULE_DIR`, un chemin absolu ou `..` est écrire-n'importe-où |
+| `sha256` | correspond exactement à `^[0-9a-f]{64}$` | un sha non hex serait sinon interpolé dans un chemin shell, c'est l'adresse de contenu, donc ce doit être un condensé hex pur et rien d'autre |
 | `mode` | octal uniquement (`[0-7]`) | une chaîne de mode devient un argument de `chmod` |
 | `size` | chiffres uniquement, et `<=` au plafond de taille du moteur | borne le téléchargement et la décompression |
-| `class` | exactement `live`, `soft` ou `reboot` | la classe décide si un fichier s'applique en direct ou est échelonné pour redémarrage |
+| `class` | exactement `live`, `soft` ou `reboot` | la classe décide si un fichier s'applique en direct ou est préparé pour redémarrage |
 | `enc` | exactement `raw` ou `gz` | l'encodage décide si le blob est décompressé en gunzip |
-| entrées de `delete[]` | les mêmes règles de chemin que ci-dessus | une entrée de `delete[]` pilote une suppression , un `..` non vérifié ferait un `rm` hors de l'arborescence |
+| entrées de `delete[]` | les mêmes règles de chemin que ci-dessus | une entrée de `delete[]` pilote une suppression, un `..` non vérifié ferait un `rm` hors de l'arborescence |
 
 Parce que cela s'exécute en premier, un manifeste empoisonné ne peut jamais écrire hors du module, jamais supprimer hors du module, et jamais injecter un token non hex dans une ligne de commande.
 
@@ -147,7 +148,7 @@ La vérification sur l'appareil utilise **ed25519-mini**, un minuscule vérifica
 
 - L'entrée du keyring est la **clé publique de 32 octets bruts**, stockée comme `keyring/<key_id>.pub`. (La clé publique PEM est un artefact côté PC uniquement. Copier un PEM dans le keyring de l'appareil casse la vérification, car le vérificateur attend exactement 32 octets bruts.)
 - `vdlu-verify <manifest.json> <keyring_dir>` reconstruit la forme canonique (le texte du manifeste avec le champ `sig` retiré, compact, clés triées), le hache vers le message hex de 64 caractères que la signature couvre, décode la signature base64, vérifie qu'elle fait 64 octets, et demande à `ed25519-mini <pub32> <msg> <sig64>` un verdict. rc 0 = valide, tout autre = rejet.
-- Le binaire est statique par ABI (arm64-v8a, armeabi-v7a, x86, x86_64), avec un `PROVENANCE.json` qui épingle les sources TweetNaCl exactes, le hachage du wrapper et les drapeaux de build, de sorte que ce qui s'exécute en tant que root est auditable.
+- Il y a un binaire par ABI (arm64-v8a, armeabi-v7a, x86, x86_64), lié uniquement à bionic, avec un `PROVENANCE.json` qui épingle les sources TweetNaCl exactes, le hachage du wrapper et les drapeaux de build, de sorte que ce qui s'exécute en tant que root est auditable.
 - Le `key_id` du manifeste est lui-même assaini (pas de `/`, pas de `..`, pas de guillemet) avant d'être utilisé pour choisir un fichier de keyring, de sorte qu'il ne peut pas s'échapper du répertoire du keyring.
 
 ### Le keyring est flash-only, vérifier-ne-pas-copier, stable

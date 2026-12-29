@@ -44,7 +44,8 @@ který žádá víc, než implementuje. Od starších vendorovaných enginů se 
 
 | ENGINE_VERSION | stav |
 |---|---|
-| 13 (aktuální) | podporováno: každý `run`/`resume` končí v koncovém stavu žurnálu (`ERROR` s důvodem, `DONE` nebo `DEFERRED`), požadavek na zrušení zaniká se svou transakcí a ochrany proti stejné verzi a downgradu platí i bez `current.json` |
+| 14 (aktuální) | podporováno: soubor, který přinesla novější verze, se po návratu ke staršímu `.zip` nainstaluje znovu, `.zip` čekající na restart se respektuje a ten, který už je živý, nemůže aktualizaci vrátit zpět, plný disk ani výpadek napájení nezpůsobí ztrátu čekající aktualizace ani useknutý soubor, `delete[]` nikdy neodstraní adresář a lite instalace zůstává lite (`vdlu/omit`) |
+| 13 | nahrazeno: každý `run`/`resume` končí v koncovém stavu žurnálu (`ERROR` s důvodem, `DONE` nebo `DEFERRED`), požadavek na zrušení zaniká se svou transakcí a ochrany proti stejné verzi a downgradu platí i bez `current.json` |
 | 12 | nahrazeno: `run` nebo `boot`, který nemá co použít, už nenechává žurnál ve stavu `DIFFING` a zámek, který právě získává jiný proces, se nikdy nepovažuje za zastaralý |
 | 11 | nahrazeno: feed, jehož `version` se rovná nainstalovanému `versionCode`, se nikdy znovu neaplikuje na živý strom (`validate_meta` vrací aktuální, pro profily trusted i hardened), takže feed se stejnou verzí nemůže znovu zhašovat a přepsat změnu v zařízení, vydání jsou neměnná a vždy zvyšují versionCode, takže feed se stejnou verzí nikdy není legitimní dopředná aktualizace |
 | 10 | nahrazeno: `clear_stale_journal` nyní běží i na začátku run/resume (nejen při bootu), takže modul přeflashovaný na vyšší `versionCode` neobnoví zastaralý downgrade plán před restartem (uzavírá okno vrácení před feedem před restartem) |
@@ -129,7 +130,7 @@ Takže **cokoli** jiného než doslovné `trusted` se vyřeší na chování har
 
 Dřívější verze nastavovala *chybějící* řádek na hardened jako výchozí, což stále nechávalo poškozenou *hodnotu* propadnout na otevřenou cestu. To bylo fail-open: zkomolený řetězec profilu mohl tiše přijmout nepodepsaný manifest, a nepodepsaný manifest znamená `.so` dodanou útočníkem vyměněnou pod MITM, což je vzdálené spuštění kódu na úrovni root. Inverze to uzavírá. Jediný způsob, jak získat uvolněné ověření, je napsat `trusted` přesně, a i tehdy se hashe blobů kontrolují. Engine nikdy není jeden překlep od přijetí nepodepsaného kódu. (`tr -d` odstraní zbloudilé bílé znaky, takže legitimní `trusted` s nedbalými mezerami není nesprávně zamítnuto, aniž by se znovu otevřela ta díra.)
 
-**Tento test je nosný. Musí zůstat `!= trusted` a nikdy se stát `== hardened`.**
+**Tento test je nosný. Musí zůstat `!= trusted` a nikdy se nesmí stát `== hardened`.**
 
 ---
 
@@ -147,7 +148,7 @@ Ověření na zařízení používá **ed25519-mini**, nepatrný kontrolér jen 
 
 - Záznam keyringu je **syrový 32-bajtový veřejný klíč**, uložený jako `keyring/<key_id>.pub`. (PEM veřejný klíč je artefakt jen na straně PC. Kopírování PEM do keyringu zařízení rozbije ověření, protože ověřovač očekává přesně 32 syrových bajtů.)
 - `vdlu-verify <manifest.json> <keyring_dir>` rekonstruuje kanonickou formu (text manifestu s odstraněným polem `sig`, kompaktní, seřazené klíče), zahashuje ji na 64-znakovou hex zprávu, kterou podpis pokrývá, dekóduje base64 podpis, zkontroluje, že má 64 bajtů, a požádá `ed25519-mini <pub32> <msg> <sig64>` o verdikt. rc 0 = platný, cokoli jiného = zamítnutí.
-- Binární soubor je statický na ABI (arm64-v8a, armeabi-v7a, x86, x86_64), s `PROVENANCE.json` připínajícím přesně zdroje TweetNaCl, hash wrapperu a build flagy, takže věc běžící jako root je auditovatelná.
+- Pro každé ABI existuje jeden binární soubor (arm64-v8a, armeabi-v7a, x86, x86_64), linkovaný jen proti bionic, s `PROVENANCE.json` připínajícím přesně zdroje TweetNaCl, hash wrapperu a build flagy, takže věc běžící jako root je auditovatelná.
 - `key_id` z manifestu je sám sanitizován (žádné `/`, žádné `..`, žádné uvozovky) dříve, než se použije k výběru souboru keyringu, takže nemůže uniknout z adresáře keyringu.
 
 ### Keyring je flash-only, verify-not-copy, stabilní

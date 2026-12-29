@@ -86,7 +86,7 @@ So after a run that touched a `.so`, you are already on the new version for ever
 
 ## The swap at boot
 
-The staged files are applied by the `boot` command, which the host module wires into `post-fs-data.sh` so it runs synchronously and **pre-zygote**, before any process can map the new `.so`.
+The staged files are applied by the `boot` command, which the host module wires into `post-fs-data.sh` so the swap lands **pre-zygote**, before any process can map the new `.so`: with files staged the hook waits for it, up to 6 s, and with none it runs in the background.
 
 `boot` does a `resume` (to finish any interrupted phase) and then the swap. For each staged REBOOT-hard file it:
 
@@ -121,7 +121,7 @@ Sometimes `boot` wants to check the feed but the device has no network yet. VDLU
 - before each attempt it checks whether the network is allowed with a kernel route lookup that sends no packet and does not wake the radio;
 - it never retries a deterministic failure such as a bad signature or a blocked downgrade, only a genuine network-absent condition.
 
-The manifest check itself stays free on any network, so you always learn an update exists. Only the download waits for the network policy to be satisfied, deferring cleanly rather than erroring.
+The manifest check itself is not limited by the network policy, so you always learn an update exists. Only the download waits for the network policy to be satisfied, deferring cleanly rather than erroring.
 
 ## See also
 

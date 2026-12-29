@@ -77,9 +77,9 @@ The fetch is gated by network policy: a feed may be restricted to Wi-Fi only, mo
 
 **APPLY.** Only ever entered from `FETCHED`. For each file the engine acts by class:
 
-- `live` and `soft` files: back up the current file to `rollback/<version>/<path>`, write the new content to a `.vdlu-tmp` sibling, `chmod` it, verify its hash, then atomically `rename` it over the target. A file already at the target hash is skipped.
+- `live` and `soft` files: back up the current file to `rollback/<version>/<path>`, write the new content to a `.vdlu-tmp` sibling, `chmod` it, verify its hash, then atomically `rename` it over the target. A file already at the target hash is skipped, only its mode is set when the version changed it.
 - `reboot` files (a `.so`, a `/system` overlay, an `sepolicy.rule`): materialize into `staged/<path>.vdlu-new`. The live inode is never touched here. See [[Reboot Handling]].
-- deletions: back up, then remove. Deletions are applied only at the very end, on a clean `DONE`, never while a reboot is still pending.
+- deletions: back up, then remove. Only files and links: a directory is kept, it may hold the user's files. Deletions are applied only at the very end, on a clean `DONE`, never while a reboot is still pending.
 
 **COMMIT.** The engine re-hashes every live and soft file it touched. Only when all of them match does it write `current.json`, making the new version the diff base. If any reboot-class file was staged, the state becomes `PENDING_REBOOT` instead of `DONE`, and the swap and the final re-verify happen later under the `boot` command.
 
@@ -95,6 +95,9 @@ The guarantees that make this safe to run unattended:
 - **Degrades cleanly.** A missing binary, a down network, or a full disk produces a clear error on stderr and `state:ERROR` in the journal, without corrupting the module.
 - **The trust anchor is excluded (`ENGINE_VERSION` 5).** The engine ignores every `vdlu/` path in a fetched plan (its own `update.sh`, `vdlu-verify`, the `verify/` binaries, the keyring and the config), so a feed can never swap the verifier or the signing key over the wire. The anchor changes only by a full signed re-flash. See [[Security and Trust Model]].
 - **An update defers while the module is busy.** With the opt-in `apply_busy_file` set to an absolute path the host module touches during its own operations (for example a running backup), APPLY waits while that path exists, so files are never swapped mid-operation. The blobs are already fetched, so the next trigger applies with no re-download.
+- **A `.zip` waiting for the reboot is respected (`ENGINE_VERSION` 14).** The manager puts an installed `.zip` in place of the module at the next boot, without comparing versions. If it is identical to the live module, it is removed, or it would undo the update. If it is not, the run ends in `DEFERRED` and the update goes on after the reboot.
+- **Going back to an older `.zip` loses nothing (`ENGINE_VERSION` 14).** A file that only the newer version has is fetched again on the next update.
+- **A lite install stays lite (`ENGINE_VERSION` 14).** A `.zip` that leaves files out on purpose lists them in `vdlu/omit`. An update skips the ones that are not on the device and keeps the installed `updateJson`.
 - **Size ceilings.** A file is capped at **128 MiB** and the manifest at **2 MiB**, enforced before either is read in both `update.sh` and `vdlu-verify` (anti decompression-bomb / anti-OOM).
 - **A module ahead of the feed is never reverted (`ENGINE_VERSION` 7).** The live installed `versionCode`, read from the module's own `module.prop`, floors the "from" version, so a device manually updated past a stale feed reads as *ahead*: the downgrade guard returns benign, with no plan and no revert. `boot` also self-heals an existing install: a persisted plan whose target is below the installed version, or a stale `target <= 0` journal (`ENGINE_VERSION` 6), is cleared before any resume.
 

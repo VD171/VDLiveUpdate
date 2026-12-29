@@ -43,9 +43,15 @@ VDLU는 KernelSU/APatch/Magisk 모듈에 벤더링되는, flashless하고 증분
 
 ## 연락처
 
-- Telegram: @VD_Priv8 https://t.me/VD_Priv8
-- Channel: @Priv8_VD https://t.me/Priv8_VD
-- E-mail: vd.priv8@pm.me
+- **Site:** https://vd171.ru
+- **Site:** https://vd.priv8.ru
+- **Site:** https://vd171.github.io/VD-Modules/
+- **GitHub:** [@VD171](https://github.com/VD171)
+- **XDA-Developers:** [@VD171](https://xdaforums.com/m/vd171.4699873/)
+- **Telegram:** [@VD_Priv8](https://t.me/VD_Priv8)
+- **Channel:** [@Priv8_VD](https://t.me/Priv8_VD)
+- **Discord:** [@VD.Priv8](https://discord.com/users/1296831918989639721)
+- **E-mail:** vd.priv8@pm.me
 
 <!-- doc-footer -->
 

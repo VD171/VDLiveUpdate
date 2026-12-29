@@ -46,7 +46,7 @@ Yayın akışı, yayın başına bir kez yapılan üç adımdır: **paketle, son
 
 ```sh
 vdlu-pack <module_tree_dir> <out_dir> <module_id> <version> \
-          [--version-name v106] [--channel stable] [--prev ./prev/manifest.json]
+          [--version-name v1.0.6] [--channel stable] [--prev ./prev/manifest.json]
 ```
 
 `<out_dir>` içine iki şey yazar:
@@ -87,7 +87,7 @@ Manifestodaki `sha256` **her zaman** orijinal içeriğe aittir. `enc` yalnızca 
 
 ### `delete[]` listesi
 
-`--prev <previous manifest.json>`'u geçin ve `vdlu-pack` `delete[]`'i hesaplar: önceki yayında var olan ancak bunda gitmiş olan yollar, böylece cihaz arkasında yetimler bırakmak yerine onları kaldırır. Hariç tutulan yollar, önceki manifestoda görünseler bile asla silme olarak yayılmaz (tam semantik için bkz. [[Feed Format]]).
+`--prev <previous manifest.json>`'u geçin ve `vdlu-pack` `delete[]`'i hesaplar: önceki yayında var olan ancak bunda gitmiş olan yollar, böylece cihaz arkasında yetimler bırakmak yerine onları kaldırır. Dizine dönüşen bir dosya, dosyaya dönüşen bir dizin ve bağlantıya dönüşen bir dosya reddedilir, çünkü hiçbir cihaz bunları uygulayamaz. Hariç tutulan yollar, önceki manifestoda görünseler bile asla silme olarak yayılmaz (tam semantik için bkz. [[Feed Format]]).
 
 ---
 
@@ -103,7 +103,7 @@ vdlu-keygen <id> <out_dir>
 
 | Dosya | Nedir | Nereye gider |
 |---|---|---|
-| `<id>.pem` | **Özel** imzalama anahtarı (mod `0600`) | Yayın makinenizde kalır. Asla. |
+| `<id>.pem` | **Özel** imzalama anahtarı (mod `0600`) | Yayın makinenizde kalır. Asla başka bir yerde bulunmaz. |
 | `<id>.pub` | PEM olarak açık anahtar | Yalnızca PC tarafı araçlar |
 | `<id>.pub.raw` | **Ham 32 bayt** olarak açık anahtar | Modülün cihaz üzerindeki keyring girdisi olarak gönderilir |
 
@@ -162,7 +162,7 @@ Tipik bir yayın, baştan sona:
 vdlu-keygen release-2026 ./keys
 
 # each release: pack the final shipped tree (post-whitelist, same tree the .zip ships)
-vdlu-pack ./module_tree ./out demo 106 --version-name v106 --channel stable \
+vdlu-pack ./module_tree ./out demo 106 --version-name v1.0.6 --channel stable \
           --prev ./prev/manifest.json
 
 # sign the manifest in place (local, private key never leaves your machine)

@@ -67,7 +67,8 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 `DONE` falso). `ERROR` em qualquer falha, sem corromper o módulo (os arquivos LIVE aplicados são revertidos
 de `rollback/<v>/`, nada "meio-aplicado mentindo sobre isso"). A fase `fetch` tem ainda uma saída benigna, **`DEFERRED`**:
 o download foi adiado pelo `net_policy` (rede não permitida), plan/target persistem e retoma no próximo
-check/boot (a WebUI mostra um toast info azul "aguardando rede X", não um erro).
+check/boot (a WebUI mostra um toast info azul "aguardando rede X", não um erro). Um `.zip` do módulo à espera
+do reinício, ou um módulo ocupado, também termina em `DEFERRED`.
 
 ## Garantias de rigor
 
@@ -82,7 +83,8 @@ check/boot (a WebUI mostra um toast info azul "aguardando rede X", não um erro)
   distinguindo um store vazio de um ilegível (o caso de contexto SELinux no boot).
 - **APPLY** (só a partir de `FETCHED`): `live`/`soft` → backup para `rollback/<v>/` → `.vdlu-tmp` → `chmod` → verify →
   `rename` atômico. `reboot` → materializa em `staged/<path>.vdlu-new` (NÃO toca no inode vivo).
-  `delete[]` → backup → remove. Idempotente (um arquivo já no hash-alvo é pulado).
+  `delete[]` → backup → remove (arquivos e links, nunca um diretório). Idempotente (um arquivo já no hash-alvo é pulado, só o
+  modo é ajustado quando a versão o mudou). Uma falha reverte o que já foi aplicado, cada arquivo por cópia e rename.
 - **COMMIT:** re-hash de todo `live`/`soft`, só então escreve `current.json`. Com arquivos preparados ⇒
   `PENDING_REBOOT`. `boot` faz `mv -f staged/....vdlu-new $MODULE_DIR/<path>` (pré-zygote) + re-verifica +
   `DONE`.
@@ -91,15 +93,18 @@ check/boot (a WebUI mostra um toast info azul "aguardando rede X", não um erro)
 - **mkdir-lock `$VDLU_DIR/lock.d`** serializa (flock é inviável no toybox, recuperação de stale por PID). O
   boot-retry PACIENTE não segura o lock enquanto espera (`acquire_lock_try`+release entre tentativas) nem um
   wakelock, portanto é seguro para a bateria. Um crash/rede/reboot no meio → `resume`/`boot` continua.
-- O `boot` roda de forma **síncrona** no post-fs-data (pré-zygote, necessário para que o swap da `.so` aconteça antes
-  de qualquer processo mapeá-la). O boot-retry paciente só entra em ação com uma fonte que não seja file (http) E
-  `boot_retry_minutes>0`. Só nessa configuração existe a possibilidade latente de o boot travar.
+- O `boot` é iniciado pelo post-fs-data, pré-zygote. Quando há arquivos preparados, o hook espera por ele, até 6 s, para que
+  o swap da `.so` aconteça antes de qualquer processo mapeá-la. Sem nada preparado, ele roda em segundo plano. O boot-retry
+  paciente só entra em ação com uma fonte que não seja file (http) E `boot_retry_minutes>0`, e roda em segundo plano.
 - **profile=hardened** ⇒ `vdlu-verify` obrigatório no manifesto ANTES de usar, falha = aborta, downgrade bloqueado
   (versão monotônica). **trusted** ⇒ verify é best-effort, mas o hash de todo blob é SEMPRE conferido.
   Downgrade também é bloqueado aqui: para voltar de versão, instale o `.zip` antigo.
 - **Allowlist de chave de module-update (ambos os profiles):** o `verify_manifest` rejeita, fail-closed, qualquer manifesto cujo `key_id` não esteja na allowlist `key_id` configurada (ver INTERFACES §5/§6) ANTES de a pubkey ser selecionada, então uma chave de menor confiança que apenas reside no keyring (ex.: uma chave de fingerprint-feed) nunca pode assinar uma atualização root flashless. Seguro por padrão quando não-definido: keyring de chave única = só aquela chave, keyring multi-chave = rejeitado até `key_id` ser fixado.
 - **Exclusão da âncora de confiança (VDLU#2):** o engine IGNORA todo path `vdlu/` em um plano buscado (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Nunca são buscados, aplicados ou deletados, mesmo se um feed assinado os carrega. Um feed nunca pode trocar o verificador on-device ou a chave de assinatura, a âncora de confiança muda apenas por um re-flash assinado completo, então uma única chave de assinatura vazada não pode persistir root pela rede.
 - **Adiamento por ocupado (opt-in `apply_busy_file`):** com `apply_busy_file` definido (um path absoluto que o módulo host toca durante suas próprias operações, ex. um backup em andamento), o APPLY é adiado enquanto esse path existe, de modo que uma atualização nunca troca arquivos do módulo no meio de uma operação. Os blobs já estão buscados, então o próximo trigger aplica sem re-download.
+- **Um `.zip` à espera do reinício:** o gerenciador guarda um `.zip` instalado em `modules_update/<id>` e o põe no lugar do módulo no próximo boot, sem comparar versões. O `run` olha isso primeiro. Idêntico ao módulo vivo (o instalador o ativou na hora) ⇒ é removido, senão desfaria a atualização. Diferente ⇒ `DEFERRED`, e a atualização segue depois do reinício.
+- **Volta a um `.zip` antigo:** um arquivo ausente, sem mudança desde o `current.json` e que não está em `vdlu/baseline.json` veio pelo feed e se perdeu com o flash, então é buscado de novo. Um arquivo que o baseline lista foi removido pelo instalador e continua fora.
+- **Instalações enxutas (lite):** `vdlu/omit` lista o que este `.zip` deixa de fora, ver INTERFACES §3.
 - **Tetos de tamanho:** 128 MiB por arquivo (`MAX_FILE_BYTES`) e 2 MiB por manifesto (`MAX_MANIFEST_BYTES`), impostos antes da leitura tanto em `update.sh` quanto em `vdlu-verify` (anti bomba-de-descompressão / anti-OOM).
 - Degrada graciosamente: binário faltando / rede caída / disco cheio → um erro claro no stderr + `state:ERROR` no
   journal, sem corromper o módulo.
@@ -121,10 +126,11 @@ pretty-printed. O `sh` o consome com `grep`/`cut`, o plano por arquivo é remont
 | `target.json` | manifesto fixado da transação em voo (presença = transação ativa), vira `current.json` no `DONE` |
 | `plan.tsv` / `plan.del` | plano + progresso por arquivo (st) / paths a deletar |
 | `journal.json` | progresso para a WebUI (regenerado a cada transição) |
-| `blobs/<sha256>` | cache de conteúdo original verificado |
+| `blobs/<sha256>` | cache de conteúdo original verificado, esvaziado quando a transação chega a `DONE` |
 | `rollback/<version>/<path>` | backup de arquivos sobrescritos (undo, mantém os últimos 3) |
 | `staged/<path>.vdlu-new` | REBOOT-hard aguardando swap no boot |
 | `lock.d/` | mkdir-lock (flock inviável no toybox, recuperação de stale por PID) |
+| `prop.kept` | a qual `module.prop` publicado o instalado corresponde, quando `vdlu/omit` mantém o `updateJson` dele |
 | `tools/<abi>/curl` | curl estático buscado (bootstrap enxuto), persiste entre atualizações |
 | `cancel` | pedido de cancelamento |
 

@@ -48,7 +48,7 @@ VDLU_DIR=/data/adb/<mod>/vdlu MODULE_DIR=/data/adb/modules/<mod> MODID=<mod> \
 `rc 0` = ok, `rc != 0` = chyba (důvod na stderr). `vdlu-verify` dodává jiná komponenta
 (podpis v `INTERFACES.md §6`), engine ho jen volá.
 
-| cmd | dela |
+| cmd | dělá |
 |---|---|
 | `check` | read-only DIFF, vypíše `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`, nic nemění |
 | `run` | plný LIVE cyklus + stageuje REBOOT-hard, respektuje `cancel`, průběh v `journal.json` |
@@ -67,7 +67,8 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 falešné `DONE`). `ERROR` při jakémkoli selhání, bez poškození modulu (aplikované LIVE soubory se vrátí
 z `rollback/<v>/`, nic "napůl aplikovaného, co o tom lze"). Neškodným výstupem fáze `fetch` je **`DEFERRED`**,
 kdy stahování bylo odloženo `net_policy` (síť nepovolena), plan/target zůstávají a obnoví se při dalším
-checku/bootu (WebUI zobrazí modrý info toast "waiting for X network", ne chybu).
+checku/bootu (WebUI zobrazí modrý info toast "waiting for X network", ne chybu). Když `.zip` modulu čeká
+na restart nebo je modul zaneprázdněný, běh také končí v `DEFERRED`.
 
 ## Záruky přísnosti
 
@@ -82,7 +83,8 @@ checku/bootu (WebUI zobrazí modrý info toast "waiting for X network", ne chybu
   nečitelného (případ SELinux kontextu při bootu).
 - **APPLY** (jen z `FETCHED`): `live`/`soft` -> záloha do `rollback/<v>/` -> `.vdlu-tmp` -> `chmod` -> verify ->
   atomické `rename`. `reboot` -> materializuje do `staged/<path>.vdlu-new` (NEDOTÝKÁ se živého inode).
-  `delete[]` -> záloha -> odstranit. Idempotentní (soubor už na cílovém hashi se přeskočí).
+  `delete[]` -> záloha -> odstranit (soubory a odkazy, nikdy adresář). Idempotentní (soubor už na cílovém hashi se přeskočí, nastaví se jen jeho
+  režim, pokud ho verze změnila). Selhání vrátí to, co bylo aplikováno, každý soubor přes kopii a `rename`.
 - **COMMIT:** přehašování každého `live`/`soft`, teprve pak zapíše `current.json`. Se stageovanými soubory =>
   `PENDING_REBOOT`. `boot` provede `mv -f staged/....vdlu-new $MODULE_DIR/<path>` (pre-zygote) + znovu ověří +
   `DONE`.
@@ -91,13 +93,16 @@ checku/bootu (WebUI zobrazí modrý info toast "waiting for X network", ne chybu
 - **mkdir-lock `$VDLU_DIR/lock.d`** serializuje (flock je na toyboxu nepoužitelný, stale-recovery podle PID).
   TRPĚLIVÝ boot-retry nedrží zámek během čekání (`acquire_lock_try`+release mezi pokusy) ani
   wakelock, takže je šetrný k baterii. Pád/síť/reboot uprostřed -> `resume`/`boot` pokračuje.
-- `boot` běží **synchronně** v post-fs-data (pre-zygote, což je nutné, aby výměna `.so` proběhla dřív, než ho jakýkoli proces namapuje). Trpělivý boot-retry se zapojí jen se zdrojem, který není soubor (http), A ZÁROVEŇ při `boot_retry_minutes>0`. Riziko zdržení bootu existuje jen v této konfiguraci.
+- `boot` spouští post-fs-data, pre-zygote. Když jsou stageované soubory, hook na něj čeká až 6 s, aby výměna `.so` proběhla dřív, než ho jakýkoli proces namapuje. Když není nic stageováno, běží na pozadí. Trpělivý boot-retry se zapojí jen se zdrojem, který není soubor (http), A ZÁROVEŇ při `boot_retry_minutes>0`, a běží na pozadí.
 - **profile=hardened** => `vdlu-verify` povinné na manifestu PŘED použitím, selhání = abort, downgrade zablokován
   (monotónní verze). **trusted** => verify je best-effort, ale hash každého blobu se VŽDY kontroluje.
   Downgrade je zablokován i zde: pro návrat nainstalujte starší `.zip`.
 - **Allowlist klíče pro module-update (oba profiles):** `verify_manifest` odmítá, fail-closed, jakýkoli manifest, jehož `key_id` není v nakonfigurované `key_id` allowlistu (viz INTERFACES §5/§6), NEŽ se vybere pubkey, takže klíč nižší důvěry, který jen leží v keyringu (např. klíč fingerprint-feedu), nikdy nemůže podepsat flashless root aktualizaci. Bezpečné ve výchozím stavu, když nenastaveno: keyring s jedním klíčem = jen ten jeden klíč, víceklíčový keyring = odmítnuto, dokud není `key_id` připnuto.
 - **Vyloučení kotvy důvěry (VDLU#2):** engine IGNORUJE každou cestu `vdlu/` ve staženém plánu (`update.sh`, `vdlu-verify`, `verify/*`, `keyring/*`, config). Ty se nikdy nestahují, neaplikují ani nemažou, i když je podepsaný feed nese. Feed nikdy nemůže vyměnit verifier ani podepisovací klíč na zařízení, kotva důvěry se mění jen úplným podepsaným re-flashem, takže jediný uniklý podepisovací klíč nemůže přetrvat root po síti.
 - **Odklad kvůli zaneprázdnění (opt-in `apply_busy_file`):** s nastaveným `apply_busy_file` (absolutní cesta, které se hostitelský modul dotýká během svých vlastních operací, např. běžící záloha) je APPLY odložen, dokud ta cesta existuje, takže update nikdy nevymění soubory modulu uprostřed operace. Bloby jsou již stažené, takže další spoušť aplikuje bez opětovného stahování.
+- **`.zip` čekající na restart:** správce drží nainstalovaný `.zip` v `modules_update/<id>` a při dalším bootu ho dosadí na místo modulu, bez porovnání verzí. `run` ho kontroluje jako první. Shodný s živým modulem (instalátor ho aktivoval hned) => odstraní se, jinak by aktualizaci vrátil zpět. Odlišný => `DEFERRED` a aktualizace pokračuje po restartu.
+- **Návrat ke staršímu `.zip`:** soubor, který chybí, od `current.json` se nezměnil a není uveden v `vdlu/baseline.json`, přišel přes feed a při flashi se ztratil, takže se stáhne znovu. Soubor uvedený v baseline odstranil instalátor a nevrací se.
+- **Lite instalace:** `vdlu/omit` uvádí, co tento `.zip` vynechává, viz INTERFACES §3.
 - **Stropy velikosti:** 128 MiB na soubor (`MAX_FILE_BYTES`) a 2 MiB na manifest (`MAX_MANIFEST_BYTES`), vynucené před čtením v `update.sh` i `vdlu-verify` (anti dekompresní bomba / anti-OOM).
 - Degraduje elegantně: chybějící binary / síť dole / plný disk -> jasná chyba na stderr + `state:ERROR` v
   journalu, bez poškození modulu.
@@ -119,10 +124,11 @@ JSON. `sh` ho konzumuje přes `grep`/`cut`, plán po souborech se znovu sestaví
 | `target.json` | připnutý manifest rozpracované transakce (přítomnost = aktivní transakce), stane se `current.json` při `DONE` |
 | `plan.tsv` / `plan.del` | plán + průběh po souborech (st) / cesty ke smazání |
 | `journal.json` | průběh pro WebUI (regenerováno při každém přechodu) |
-| `blobs/<sha256>` | cache ověřeného původního obsahu |
+| `blobs/<sha256>` | cache ověřeného původního obsahu, vyprázdní se, když transakce dosáhne `DONE` |
 | `rollback/<version>/<path>` | záloha přepsaných souborů (undo, drží posledních 3) |
 | `staged/<path>.vdlu-new` | REBOOT-hard čekající na swap při bootu |
 | `lock.d/` | mkdir-lock (flock na toyboxu nepoužitelný, stale-recovery podle PID) |
+| `prop.kept` | kterému publikovanému `module.prop` odpovídá ten nainstalovaný, když `vdlu/omit` zachovává jeho `updateJson` |
 | `tools/<abi>/curl` | stažené statické curl (štíhlý bootstrap), persistuje napříč updaty |
 | `cancel` | požadavek na zrušení |
 

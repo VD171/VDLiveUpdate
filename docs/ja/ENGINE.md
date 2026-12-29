@@ -68,10 +68,11 @@ DIFFING -> PLANNED -> FETCHING -> FETCHED -> APPLYING -> APPLIED_LIVE -> (PENDIN
 `rollback/<v>/` から戻される。「半分適用して嘘をつく」ものはない)。`fetch` フェーズには良性な出口 **`DEFERRED`** もある。
 `net_policy` によってダウンロードが延期された (ネットワークが許可されていない)。plan/target は保持され、次の
 check/boot で再開する (WebUI はエラーではなく青い情報トースト「waiting for X network」を表示する)。
+モジュールの `.zip` が再起動を待っている場合や、モジュールがビジーの場合も `DEFERRED` で終わる。
 
 ## 厳格性の保証
 
-- **FETCH:** `net_policy` でゲートされる (any/wifi/mobile。http/https のみ、`file://` は決して対象外)。許可されていない
+- **FETCH:** `net_policy` でゲートされる (any/wifi/mobile。http/https のみ、`file://` は常に対象外)。許可されていない
   ネットワーク ⇒ データを消費せずに `DEFERRED` (再開可能)。欠けているものだけを `<sha>.part` にダウンロードし (curl は
   `--connect-timeout` + `--speed-time` 付きで、決してハングしない)、`gz` を展開し (toybox `gunzip`)、`sha256sum` ==
   manifest をチェックし、アトミックに `blobs/<sha>` へ `mv`。キャッシュ済み+ok の blob はスキップされる。変更のない
@@ -82,7 +83,8 @@ check/boot で再開する (WebUI はエラーではなく青い情報トース�
   ケース) を区別する。
 - **APPLY** (`FETCHED` からのみ): `live`/`soft` → `rollback/<v>/` にバックアップ → `.vdlu-tmp` → `chmod` → 検証 →
   アトミックな `rename`。`reboot` → `staged/<path>.vdlu-new` に実体化する (ライブの inode には触れない)。
-  `delete[]` → バックアップ → 削除。冪等 (既にターゲットのハッシュであるファイルはスキップされる)。
+  `delete[]` → バックアップ → 削除 (ファイルとリンクのみ。ディレクトリは決して削除しない)。冪等 (既にターゲットのハッシュであるファイルはスキップされ、
+  バージョンがモードを変更した場合にモードだけが設定される)。失敗時は適用済みのものを、ファイルごとにコピーと rename で元に戻す。
 - **COMMIT:** すべての `live`/`soft` の再ハッシュ。それからのみ `current.json` を書く。ステージされたファイルがあれば ⇒
   `PENDING_REBOOT`。`boot` は `mv -f staged/....vdlu-new $MODULE_DIR/<path>` (pre-zygote) + 再検証 +
   `DONE` を行う。
@@ -91,15 +93,18 @@ check/boot で再開する (WebUI はエラーではなく青い情報トース�
 - **mkdir-lock `$VDLU_DIR/lock.d`** が直列化する (flock は toybox で動かない。stale 回復は PID による)。
   忍耐強い boot-retry は待機中にロックを保持せず (`acquire_lock_try`+release を試行の間に行う)、wakelock も持たないため、
   バッテリーに優しい。途中でのクラッシュ/ネットワーク/reboot → `resume`/`boot` が続行する。
-- `boot` は post-fs-data で**同期的に**実行される (pre-zygote。どのプロセスにもマップされる前に `.so` の swap を終えるために必須)。
-  忍耐強い boot-retry が働くのは、file 以外 (http) のソースで、**かつ** `boot_retry_minutes>0` の場合だけである。
-  boot が停滞する潜在的な可能性は、その設定にしか存在しない。
+- `boot` は post-fs-data から pre-zygote で起動される。ステージされたファイルがあるときは、フックが最大 6 秒待つため、
+  どのプロセスにもマップされる前に `.so` の swap が終わる。ステージされたものがなければバックグラウンドで実行される。
+  忍耐強い boot-retry が働くのは、file 以外 (http) のソースで、**かつ** `boot_retry_minutes>0` の場合だけで、バックグラウンドで実行される。
 - **profile=hardened** ⇒ 使用**前に** manifest に対する `vdlu-verify` が必須。失敗 = 中止。ダウングレードはブロック
   (単調なバージョン)。**trusted** ⇒ 検証はベストエフォートだが、すべての blob のハッシュは**常に**チェックされる。
   ここでもダウングレードはブロックされます。戻すには古い `.zip` をインストールします。
 - **module-update 鍵の allowlist (両方の profiles):** `verify_manifest` は、`key_id` が設定済みの `key_id` allowlist (INTERFACES §5/§6 参照) にない manifest を、pubkey が選択される前に fail-closed で拒否する。そのため、単に keyring に置かれているだけの信頼の低い鍵 (例: fingerprint-feed の鍵) が flashless root 更新に署名することは決してできない。未設定時はデフォルトで安全: 単一鍵の keyring = その 1 つの鍵のみ。複数鍵の keyring = `key_id` が固定されるまで拒否。
-- **信頼アンカー除外 (VDLU#2):** エンジンは取得された plan 内のすべての `vdlu/` パス (`update.sh`、`vdlu-verify`、`verify/*`、`keyring/*`、config) を**無視する**。署名されたフィードがそれらを運んでも、決して取得・適用・削除しない。フィードがデバイス上の検証器や署名鍵をすり替えることは決してできず、信頼アンカーはフルの署名付き再フラッシュによってのみ変わるため、漏洩した単一の署名鍵がワイヤ越しに root を永続化することはできない。
+- **信頼アンカー除外 (VDLU#2):** エンジンは取得された plan 内のすべての `vdlu/` パス (`update.sh`、`vdlu-verify`、`verify/*`、`keyring/*`、config) を**無視する**。署名されたフィードがそれらを運んでも、決して取得・適用・削除しない。フィードがデバイス上の検証器や署名鍵をすり替えることは決してできず、信頼アンカーはフルの署名付き再フラッシュによってのみ変わるため、漏洩した単一の署名鍵がネットワーク経由で root を永続化することはできない。
 - **ビジー時の延期 (オプトインの `apply_busy_file`):** `apply_busy_file` が設定されていると (ホストモジュールが自身の操作中に touch する絶対パス。例えば実行中のバックアップ)、そのパスが存在する間は APPLY が延期されるため、更新が操作の途中でモジュールファイルをすり替えることは決してない。blob は既に取得済みなので、次のトリガーは再ダウンロードなしに適用する。
+- **再起動を待つ `.zip`:** マネージャーはインストールされた `.zip` を `modules_update/<id>` に保持し、次の起動時にバージョンを比較せずにモジュールと置き換える。`run` は最初にこれを確認する。ライブのモジュールと同一 (インストーラがその場で有効化した) ⇒ 削除する。残しておくと更新が取り消されてしまうためである。異なる ⇒ `DEFERRED` となり、更新は再起動後に続行される。
+- **古い `.zip` に戻した場合:** 存在せず、`current.json` 以降変更がなく、`vdlu/baseline.json` にも載っていないファイルは、フィード経由で届き、フラッシュで失われたものなので、再び取得される。baseline に載っているファイルはインストーラが削除したものであり、削除されたままになる。
+- **lite インストール:** `vdlu/omit` は、その `.zip` が省いているものを列挙する。INTERFACES §3 を参照。
 - **サイズ上限:** ファイルあたり 128 MiB (`MAX_FILE_BYTES`) と manifest あたり 2 MiB (`MAX_MANIFEST_BYTES`) で、`update.sh` と `vdlu-verify` の両方で読み込み前に強制される (anti 展開爆弾 / anti-OOM)。
 - 優雅に劣化する: バイナリ欠落 / ネットワーク不通 / ディスクフル → stderr に明確なエラー + journal の `state:ERROR`。
   モジュールは壊さない。
@@ -121,10 +126,11 @@ JSON に対して堅牢。`sh` は `grep`/`cut` でそれを消費する。フ�
 | `target.json` | 進行中トランザクションのピン留め manifest (存在 = アクティブなトランザクション)。`DONE` で `current.json` になる |
 | `plan.tsv` / `plan.del` | plan + ファイルごとの進捗 (st) / 削除するパス |
 | `journal.json` | WebUI 向けの進捗 (各遷移で再生成される) |
-| `blobs/<sha256>` | 検証済みオリジナル内容のキャッシュ |
+| `blobs/<sha256>` | 検証済みオリジナル内容のキャッシュ。トランザクションが `DONE` になると空にされる |
 | `rollback/<version>/<path>` | 上書きされたファイルのバックアップ (undo。最後の 3 つを保持する) |
 | `staged/<path>.vdlu-new` | boot での swap を待つ REBOOT-hard |
 | `lock.d/` | mkdir-lock (flock は toybox で動かない。stale 回復は PID による) |
+| `prop.kept` | `vdlu/omit` が `updateJson` を維持している場合に、インストール済みの `module.prop` が公開されたどの `module.prop` に対応するか |
 | `tools/<abi>/curl` | 取得された静的 curl (スリムなブートストラップ)。更新をまたいで永続化する |
 | `cancel` | キャンセル要求 |
 

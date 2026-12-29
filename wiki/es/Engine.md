@@ -53,9 +53,9 @@ El código de salida `0` significa éxito. Cualquier otro código significa un e
 | Comando | Qué hace |
 |---|---|
 | `check` | Diff de solo lectura. Descarga el manifiesto, lo compara con lo instalado, e imprime un resumen JSON de una línea: `{"update":bool,"from":N,"to":M,"fetch":K,"reboot":bool}`. No cambia nada en el disco. Si el dispositivo es más nuevo que el feed (un downgrade bloqueado) reporta `{"update":false,"ahead":true,...}` con salida `0`, no un error. |
-| `run` | El ciclo en vivo completo: DIFF, FETCH, APPLY, COMMIT. Aplica cada archivo en vivo de inmediato y prepara por etapas los pocos archivos de clase reboot. Respeta `cancel`. Escribe el progreso en `journal.json`. |
-| `resume` | Continúa una transacción que fue interrumpida, empezando desde la fase en que estuviera. Idempotente. **No** intercambia un `.so` por etapas (eso queda reservado para `boot`). |
-| `boot` | La ruta pre-zygote. Hace un `resume` y luego intercambia cualquier archivo `*.vdlu-new` por etapas en su sitio, cerrando `PENDING_REBOOT` a `DONE`. Si no hay transacción pendiente, ejecuta un ciclo nuevo y aplica todo, incluido el `.so`, en ese único arranque. |
+| `run` | El ciclo en vivo completo: DIFF, FETCH, APPLY, COMMIT. Aplica cada archivo en vivo de inmediato y prepara los pocos archivos de clase reboot. Respeta `cancel`. Escribe el progreso en `journal.json`. |
+| `resume` | Continúa una transacción que fue interrumpida, empezando desde la fase en que estuviera. Idempotente. **No** intercambia un `.so` preparado (eso queda reservado para `boot`). |
+| `boot` | La ruta pre-zygote. Hace un `resume` y luego intercambia cualquier archivo `*.vdlu-new` preparado en su sitio, cerrando `PENDING_REBOOT` a `DONE`. Si no hay transacción pendiente, ejecuta un ciclo nuevo y aplica todo, incluido el `.so`, en ese único arranque. |
 | `status` | Imprime `journal.json`, o `{"state":"idle"}` cuando no hay nada en curso. |
 | `cancel` | Crea un marcador `cancel`. Un `run` en curso se detiene limpiamente en el siguiente punto seguro. |
 
@@ -77,17 +77,17 @@ El fetch se gestiona por la política de red: un feed puede restringirse a solo 
 
 **APPLY.** Solo se entra desde `FETCHED`. Por cada archivo el motor actúa según la clase:
 
-- Archivos `live` y `soft`: respaldar el archivo actual a `rollback/<version>/<path>`, escribir el nuevo contenido en un hermano `.vdlu-tmp`, hacerle `chmod`, verificar su hash, luego hacer `rename` atómico sobre el destino. Un archivo que ya está en el hash de destino se omite.
+- Archivos `live` y `soft`: respaldar el archivo actual a `rollback/<version>/<path>`, escribir el nuevo contenido en un hermano `.vdlu-tmp`, hacerle `chmod`, verificar su hash, luego hacer `rename` atómico sobre el destino. Un archivo que ya está en el hash de destino se omite, solo se ajusta su modo cuando la versión lo cambió.
 - Archivos `reboot` (un `.so`, un overlay de `/system`, un `sepolicy.rule`): materializar en `staged/<path>.vdlu-new`. El inode en vivo nunca se toca aquí. Ver [[Reboot Handling]].
-- eliminaciones: respaldar, luego eliminar. Las eliminaciones se aplican solo al final del todo, en un `DONE` limpio, nunca mientras un reinicio siga pendiente.
+- eliminaciones: respaldar, luego eliminar. Solo archivos y enlaces: un directorio se conserva, puede contener archivos del usuario. Las eliminaciones se aplican solo al final del todo, en un `DONE` limpio, nunca mientras un reinicio siga pendiente.
 
-**COMMIT.** El motor vuelve a hashear cada archivo `live` y `soft` que tocó. Solo cuando todos coinciden escribe `current.json`, haciendo de la nueva versión la base del diff. Si algún archivo de clase reboot quedó por etapas, el estado pasa a `PENDING_REBOOT` en vez de `DONE`, y el intercambio y la reverificación final ocurren más tarde bajo el comando `boot`.
+**COMMIT.** El motor vuelve a hashear cada archivo `live` y `soft` que tocó. Solo cuando todos coinciden escribe `current.json`, haciendo de la nueva versión la base del diff. Si algún archivo de clase reboot quedó preparado, el estado pasa a `PENDING_REBOOT` en vez de `DONE`, y el intercambio y la reverificación final ocurren más tarde bajo el comando `boot`.
 
 ## A prueba de fallos por construcción
 
 Las garantías que hacen seguro ejecutarlo sin supervisión:
 
-- **Nada se marca `DONE` sin un re-hash coincidente.** `DONE` se alcanza solo después de que cada archivo aplicado se vuelva a leer y su SHA-256 se compare con el manifiesto. Un archivo reboot por etapas fuerza `PENDING_REBOOT`, nunca un `DONE` falso.
+- **Nada se marca `DONE` sin un re-hash coincidente.** `DONE` se alcanza solo después de que cada archivo aplicado se vuelva a leer y su SHA-256 se compare con el manifiesto. Un archivo reboot preparado fuerza `PENDING_REBOOT`, nunca un `DONE` falso.
 - **Nada se pierde.** Cada archivo se respalda a `rollback/<version>/` antes de ser sobrescrito, y se conservan las últimas tres versiones. Si un apply falla, los archivos en vivo se revierten desde el respaldo, y el módulo nunca queda aplicado a medias mintiendo al respecto. `apply_live` aborta de plano si el paso de respaldo falla, en vez de sobrescribir sin vuelta atrás.
 - **Todo es atómico.** El contenido nuevo aterriza vía `rename`/`mv` sobre el destino, de modo que un lector siempre ve o el archivo viejo o el nuevo, nunca una escritura truncada.
 - **Reanudable tras una caída o un kill.** Una caída, una red perdida o un reinicio a mitad de camino deja un diario válido, y `resume` (o `boot`) continúa desde la fase registrada. El diseño asume que será interrumpido.
@@ -95,6 +95,9 @@ Las garantías que hacen seguro ejecutarlo sin supervisión:
 - **Se degrada limpiamente.** Un binario ausente, una red caída o un disco lleno produce un error claro en stderr y `state:ERROR` en el diario, sin corromper el módulo.
 - **El ancla de confianza está excluida (`ENGINE_VERSION` 5).** El motor ignora cada ruta `vdlu/` en un plan obtenido (su propio `update.sh`, `vdlu-verify`, los binarios de `verify/`, el keyring y la config), así que un feed nunca puede intercambiar el verificador o la clave de firma por la red. El ancla cambia solo con un re-flash firmado completo. Ver [[Security and Trust Model]].
 - **Una actualización se posterga mientras el módulo está ocupado.** Con el opt-in `apply_busy_file` fijado a una ruta absoluta que el módulo anfitrión toca durante sus propias operaciones (por ejemplo un backup en curso), APPLY espera mientras esa ruta exista, así los archivos nunca se intercambian a mitad de una operación. Los blobs ya están obtenidos, así que el próximo trigger aplica sin re-descarga.
+- **Un `.zip` a la espera del reinicio se respeta (`ENGINE_VERSION` 14).** El gestor pone un `.zip` instalado en el lugar del módulo en el siguiente arranque, sin comparar versiones. Si es idéntico al módulo en vivo, se elimina, o desharía la actualización. Si no lo es, el run termina en `DEFERRED` y la actualización sigue tras el reinicio.
+- **Volver a un `.zip` anterior no pierde nada (`ENGINE_VERSION` 14).** Un archivo que solo tiene la versión más nueva se vuelve a obtener en la próxima actualización.
+- **Una instalación reducida (lite) sigue siendo lite (`ENGINE_VERSION` 14).** Un `.zip` que deja archivos fuera a propósito los lista en `vdlu/omit`. Una actualización omite los que no están en el dispositivo y conserva el `updateJson` instalado.
 - **Topes de tamaño.** Un archivo se acota a **128 MiB** y el manifiesto a **2 MiB**, impuestos antes de leer cualquiera en ambos `update.sh` y `vdlu-verify` (anti decompression-bomb / anti-OOM).
 - **Un módulo por delante del feed nunca se revierte (`ENGINE_VERSION` 7).** El `versionCode` instalado en vivo, leído del propio `module.prop` del módulo, fija el piso de la versión "from", así que un dispositivo actualizado manualmente más allá de un feed obsoleto se lee como *por delante*: la guarda de downgrade retorna benigna, sin plan y sin reversión. `boot` también auto-repara una instalación existente: un plan persistido cuyo target está por debajo de la versión instalada, o un journal obsoleto con `target <= 0` (`ENGINE_VERSION` 6), se limpia antes de cualquier resume.
 
@@ -116,9 +119,9 @@ La salida `0` significa que la firma del manifiesto es válida contra la clave p
 
 Lo que lo hace delgado es que usa **ningún `openssl` en el dispositivo**. Lee la clave pública del keyring como un archivo de **32 bytes en crudo**, canonicaliza el manifiesto (el texto del manifiesto con el campo `sig` eliminado), lo hashea con el `sha256sum` de toybox, decodifica en base64 la firma, y entrega la clave en crudo, el mensaje y la firma de 64 bytes al binario `ed25519-mini` embebido. El comprobador también rechaza cualquier cosa malformada antes de verificar: un `key_id` o `sig` ausente o vacío, un `key_id` que contenga separadores de ruta, una clave pública que no sea exactamente 32 bytes, o una firma que no sea exactamente 64 bytes.
 
-Antes de seleccionar una clave siquiera, el motor aplica una **allowlist de `key_id`**: el `key_id` del manifiesto debe ser uno que la configuración permita firmar una *actualización de módulo*, y una clave que esté meramente presente en el keyring pero no en la allowlist se rechaza antes de que su pubkey llegue a cargarse. Un keyring de una sola clave fija automáticamente esa única clave sin configuración. Un keyring de varias claves debe fijar `key_id` o el motor falla a prueba de fallos. El conjunto permitido se pasa a `vdlu-verify` como `VDLU_KEYID_ALLOW`, y se aplica en ambos perfiles. Esto impide que una clave de menor confianza, como una clave de feed de fingerprint que comparte el keyring, firme una actualización de root completa. El feed de fingerprint separado conserva su propia clave fijada, `FEED_KEY_ID`. La historia completa está en [[Security and Trust Model]].
+Antes de seleccionar una clave siquiera, el motor aplica una **allowlist de `key_id`**: el `key_id` del manifiesto debe ser uno que la configuración permita firmar una *actualización de módulo*, y una clave que esté meramente presente en el keyring pero no en la allowlist se rechaza antes de que su pubkey llegue a cargarse. Un keyring de una sola clave fija automáticamente esa única clave sin configuración. Un keyring de varias claves debe fijar `key_id` o el motor falla en modo cerrado (fail-closed). El conjunto permitido se pasa a `vdlu-verify` como `VDLU_KEYID_ALLOW`, y se aplica en ambos perfiles. Esto impide que una clave de menor confianza, como una clave de feed de fingerprint que comparte el keyring, firme una actualización de root completa. El feed de fingerprint separado conserva su propia clave fijada, `FEED_KEY_ID`. La historia completa está en [[Security and Trust Model]].
 
-La canonicalización es idéntica byte a byte a la del firmador del productor, que es lo que hace que una firma verifique a través de las herramientas. La clave privada correspondiente nunca toca un dispositivo ni CI, y solo la clave pública en crudo está embebida. La historia completa de confianza, los dos perfiles y por qué `hardened` es a prueba de fallos por inversión están en [[Security and Trust Model]].
+La canonicalización es idéntica byte a byte a la del firmador del productor, que es lo que hace que una firma verifique a través de las herramientas. La clave privada correspondiente nunca toca un dispositivo ni CI, y solo la clave pública en crudo está embebida. La historia completa de confianza, los dos perfiles y por qué `hardened` es fail-closed por inversión están en [[Security and Trust Model]].
 
 El motor llama a `vdlu-verify` durante la fase de diff. Bajo el perfil `hardened` una verificación fallida aborta toda la actualización. Bajo `trusted` la verificación es de mejor esfuerzo, pero el hash de cada blob siempre se comprueba de todos modos, de modo que el contenido corrompido se detecta sin importar el perfil.
 
@@ -142,7 +145,7 @@ Todo el estado del motor vive en `$VDLU_DIR` (fuera del directorio del módulo),
 
 ## Ver también
 
-- [[Reboot Handling]]: cómo el sistema de clases mantiene la mayoría de las actualizaciones sin reinicio, y cómo un `.so` por etapas se intercambia pre-zygote.
-- [[Security and Trust Model]]: los dos perfiles, la validación a prueba de fallos y la cadena ed25519 de clave en crudo.
+- [[Reboot Handling]]: cómo el sistema de clases mantiene la mayoría de las actualizaciones sin reinicio, y cómo un `.so` preparado se intercambia pre-zygote.
+- [[Security and Trust Model]]: los dos perfiles, la validación fail-closed y la cadena ed25519 de clave en crudo.
 - [[Feed Format]]: el manifiesto y los blobs direccionados por contenido que el motor consume.
 - [[Architecture]]: cómo encajan el motor, el productor y la WebUI.

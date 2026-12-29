@@ -33,7 +33,7 @@ Für die Engine-Mechanik darunter siehe [[Engine]]. Für das große Bild siehe [
 
 ## Warum nicht einfach jedes Mal neu starten
 
-Ein Neustart ist das Teuerste, das ein Update von jemandem verlangen kann. Er unterbricht, was auch immer sie tun, er dauert eine Minute oder mehr, und er traniert Menschen, Updates zu fürchten. Ein guter inkrementeller Updater sollte sich unsichtbar anfühlen: du tippst auf Update, ein paar Dateien ändern sich unter dem laufenden System, und du bist bereits auf der neuen Version.
+Ein Neustart ist das Teuerste, das ein Update von jemandem verlangen kann. Er unterbricht, was auch immer sie tun, er dauert eine Minute oder mehr, und er trainiert Menschen, Updates zu fürchten. Ein guter inkrementeller Updater sollte sich unsichtbar anfühlen: du tippst auf Update, ein paar Dateien ändern sich unter dem laufenden System, und du bist bereits auf der neuen Version.
 
 Also kehrt VDLU die übliche Annahme um. Der Standard ist live. Eine Datei wird nur dann auf einen Neustart verschoben, wenn sie nachweislich eine der kernel- oder zygote-gebundenen Arten ist, und selbst dann wartet nur diese Datei. Alles um sie herum aktualisiert sich weiterhin sofort.
 
@@ -86,7 +86,7 @@ Also bist du nach einem Lauf, der eine `.so` berührt hat, bereits auf der neuen
 
 ## Der Tausch beim Boot
 
-Die bereitgestellten Dateien werden vom `boot`-Befehl angewendet, den das Host-Modul in `post-fs-data.sh` verdrahtet, sodass er synchron und **pre-zygote** läuft, bevor irgendein Prozess die neue `.so` mappen kann.
+Die bereitgestellten Dateien werden vom `boot`-Befehl angewendet, den das Host-Modul in `post-fs-data.sh` verdrahtet, sodass der Tausch **pre-zygote** erfolgt, bevor irgendein Prozess die neue `.so` mappen kann: Mit bereitgestellten Dateien wartet der Hook auf ihn, bis zu 6 s, und ohne läuft er im Hintergrund.
 
 `boot` führt ein `resume` (um jede unterbrochene Phase abzuschließen) und dann den Tausch aus. Für jede bereitgestellte REBOOT-hard-Datei:
 
@@ -121,7 +121,7 @@ Manchmal will `boot` den Feed prüfen, aber das Gerät hat noch kein Netz. VDLU 
 - vor jedem Versuch prüft es, ob das Netzwerk erlaubt ist, mit einer Kernel-Route-Abfrage, die kein Paket sendet und das Funkmodul nicht weckt;
 - es versucht nie einen deterministischen Fehler erneut, wie eine schlechte Signatur oder ein blockiertes Downgrade, nur einen echten Netzwerk-abwesend-Zustand.
 
-Die Manifest-Prüfung selbst bleibt in jedem Netzwerk gratis, sodass du immer erfährst, dass ein Update existiert. Nur der Download wartet darauf, dass die Netzwerkrichtlinie erfüllt ist, und verschiebt sauber, statt zu fehlern.
+Die Manifest-Prüfung selbst wird von der Netzwerkrichtlinie nicht eingeschränkt, sodass du immer erfährst, dass ein Update existiert. Nur der Download wartet darauf, dass die Netzwerkrichtlinie erfüllt ist, und verschiebt sauber, statt zu fehlern.
 
 ## Siehe auch
 

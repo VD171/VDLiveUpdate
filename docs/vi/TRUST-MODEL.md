@@ -46,7 +46,8 @@ chỗ.
 
 | ENGINE_VERSION | trạng thái |
 |---|---|
-| 13 (hiện tại) | được hỗ trợ: mọi `run`/`resume` đều kết thúc ở một trạng thái cuối của nhật ký (`ERROR` kèm lý do, `DONE` hoặc `DEFERRED`), yêu cầu hủy hết hiệu lực cùng với giao dịch của chính nó, và các lớp bảo vệ chống cùng phiên bản và hạ cấp vẫn hoạt động khi không có `current.json` |
+| 14 (hiện tại) | được hỗ trợ: một tệp do phiên bản mới hơn mang đến được cài lại sau khi quay về `.zip` cũ hơn, một `.zip` đang chờ khởi động lại được tôn trọng và một `.zip` đã live không thể hoàn tác bản cập nhật, đĩa đầy hay mất điện không làm mất bản cập nhật đang chờ và cũng không để lại tệp bị cắt cụt, `delete[]` không bao giờ xóa thư mục, và bản cài lite vẫn là lite (`vdlu/omit`) |
+| 13 | đã bị thay thế: mọi `run`/`resume` đều kết thúc ở một trạng thái cuối của nhật ký (`ERROR` kèm lý do, `DONE` hoặc `DEFERRED`), yêu cầu hủy hết hiệu lực cùng với giao dịch của chính nó, và các lớp bảo vệ chống cùng phiên bản và hạ cấp vẫn hoạt động khi không có `current.json` |
 | 12 | đã bị thay thế: một `run` hoặc `boot` không có gì để áp dụng không còn để nhật ký kẹt ở `DIFFING`, và một khóa mà tiến trình khác đang chiếm lấy không bao giờ bị nhầm là khóa cũ |
 | 11 | đã bị thay thế: một feed có `version` bằng `versionCode` đã cài đặt không bao giờ được áp dụng lại lên cây đang chạy (`validate_meta` trả về "đã cập nhật" cho cả profile trusted và hardened), nên một feed cùng phiên bản không thể băm lại và ghi đè một thay đổi trên thiết bị, các bản phát hành là bất biến và luôn tăng `versionCode`, nên một feed cùng phiên bản không bao giờ là một bản cập nhật tiến tới hợp lệ |
 | 10 | đã bị thay thế: `clear_stale_journal` giờ cũng chạy ở đầu run/resume (không chỉ khi boot), nên một module được reflash lên `versionCode` cao hơn không tiếp tục một plan downgrade cũ trước khi reboot (đóng cửa sổ hoàn nguyên đi trước feed trước khi reboot) |

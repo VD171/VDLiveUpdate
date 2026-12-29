@@ -77,9 +77,9 @@ fetch 受网络策略控制：一个 feed 可以被限制为仅 Wi-Fi、仅移�
 
 **APPLY。**只会从 `FETCHED` 进入。对每个文件，引擎按 class 行事：
 
-- `live` 和 `soft` 文件：把当前文件备份到 `rollback/<version>/<path>`，把新内容写入一个同级的 `.vdlu-tmp`，`chmod` 它，校验其哈希，然后原子地 `rename` 它覆盖目标。已处于目标哈希的文件会被跳过。
+- `live` 和 `soft` 文件：把当前文件备份到 `rollback/<version>/<path>`，把新内容写入一个同级的 `.vdlu-tmp`，`chmod` 它，校验其哈希，然后原子地 `rename` 它覆盖目标。已处于目标哈希的文件会被跳过，仅当该版本更改了其 mode 时才设置 mode。
 - `reboot` 文件（一个 `.so`、一个 `/system` overlay、一个 `sepolicy.rule`）：物化到 `staged/<path>.vdlu-new`。此处绝不触碰在用的 inode。参见 [[Reboot Handling]]。
-- 删除：先备份，再移除。删除只在最后、在一个干净的 `DONE` 上应用，绝不会在重启仍在待处理时进行。
+- 删除：先备份，再移除。仅限文件和链接：目录会被保留，因为其中可能有用户的文件。删除只在最后、在一个干净的 `DONE` 上应用，绝不会在重启仍在待处理时进行。
 
 **COMMIT。**引擎对它触碰过的每个 live 和 soft 文件重新哈希。只有当它们全部匹配时，它才写入 `current.json`，使新版本成为 diff 的基准。如果有任何 reboot 类文件被 staged，状态会变成 `PENDING_REBOOT` 而不是 `DONE`，交换与最终的重新验证稍后在 `boot` 命令下进行。
 
@@ -93,8 +93,11 @@ fetch 受网络策略控制：一个 feed 可以被限制为仅 Wi-Fi、仅移�
 - **崩溃或被杀后可续传。**一次崩溃、一次掉线或中途重启会留下一个有效的日志，`resume`（或 `boot`）会从记录的阶段续接。该设计假定它会被中断。
 - **重启前发生的事会被尊重。** 如果文件在应用之后发生变化，因为你编辑了它，或模块重写了自己的 `module.prop`，该文件会被保留，更新仍会完成。丢失或被清零的文件会被恢复。固定的清单有一份副本 `target.bak`，如果两份都损坏，会从已签名的 feed 重新获取同一版本并完成，而不是报告为已是最新。
 - **干净地降级。**缺失的二进制、掉线的网络或满了的磁盘，会在 stderr 上产生一个清晰的错误，并在日志中产生 `state:ERROR`，而不会损坏模块。
-- **信任锚被排除（`ENGINE_VERSION` 5）。**引擎会忽略一个被抓取计划中的每一个 `vdlu/` path（它自己的 `update.sh`、`vdlu-verify`、`verify/` 二进制、keyring 和 config），因此一个 feed 绝不能通过网络交换校验器或签名密钥。信任锚只通过一次完整的已签名 re-flash 才改变。参见 [[Security and Trust Model]]。
+- **信任锚被排除（`ENGINE_VERSION` 5）。**引擎会忽略一个被抓取计划中的每一个 `vdlu/` path（它自己的 `update.sh`、`vdlu-verify`、`verify/` 二进制、keyring 和 config），因此一个 feed 绝无可能通过网络交换校验器或签名密钥。信任锚只通过一次完整的已签名 re-flash 才改变。参见 [[Security and Trust Model]]。
 - **当模块繁忙时更新会延迟。**当可选的 `apply_busy_file` 被设置为一个宿主模块在其自身操作期间触碰的绝对 path（例如一个正在运行的 backup），只要该 path 存在，APPLY 就会等待，因此文件绝不会在操作中途被交换。blob 已被抓取，因此下一次触发时应用而无需重新下载。
+- **等待重启的 `.zip` 会得到尊重（`ENGINE_VERSION` 14）。**管理器会在下次启动时用已安装的 `.zip` 替换模块，不比较版本。如果它与在用的模块相同，就会被移除，否则它会撤销更新。如果不同，本次运行以 `DEFERRED` 结束，更新在重启后继续。
+- **退回到旧的 `.zip` 不会丢失任何东西（`ENGINE_VERSION` 14）。**只有较新版本才有的文件会在下次更新时重新抓取。
+- **lite 安装保持 lite（`ENGINE_VERSION` 14）。**有意省略文件的 `.zip` 会在 `vdlu/omit` 中列出它们。更新会跳过设备上不存在的那些文件，并保留已安装的 `updateJson`。
 - **大小上限。**一个文件被限制为 **128 MiB**，清单被限制为 **2 MiB**，在 `update.sh` 和 `vdlu-verify` 中都于读取任一者之前强制执行（anti decompression-bomb / anti-OOM）。
 - **领先于 feed 的模块绝不会被回退（`ENGINE_VERSION` 7）。** 从模块自身 `module.prop` 读取的实时安装 `versionCode` 作为 "from" 版本的下限，因此一台手动更新到超过陈旧 feed 的设备被读作*领先*：downgrade 守卫返回无害，没有计划也没有回退。`boot` 还会自愈已有安装：target 低于已安装版本的持久化计划，或 `target <= 0` 的陈旧 journal（`ENGINE_VERSION` 6），会在任何 resume 之前被清除。
 
