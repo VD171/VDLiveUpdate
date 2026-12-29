@@ -233,7 +233,7 @@ def main():
         # An update applies this mode as it is, and no installer runs after it: a script or a program that lost its execute
         # bit on the way here (a checkout, an unzip, a copy) would stop running on every device.
         if raw[:2] == b"#!" or raw[:4] == b"\x7fELF":
-            mode |= 0o111
+            mode |= (mode & 0o444) >> 2    # for whoever may read it, so a private 0600 or 0700 stays private
         mode = format(mode, "04o")
         enc, blob_bytes, suffix = decide_blob(raw, gzip_ok)
         blob_path = os.path.join(blobs_dir, sha + suffix)

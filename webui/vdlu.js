@@ -74,7 +74,7 @@
   };
   var I = {};
   for (var _k in DEFAULT_I18N) I[_k] = DEFAULT_I18N[_k];
-  var ENGINE = 14, engineSeen = 0;   // the engine this widget ships with (tools/doc-version-check.sh keeps the two equal)
+  var ENGINE = 16, engineSeen = 0;   // the engine this widget ships with (tools/doc-version-check.sh keeps the two equal)
   function T(k) { return I[k] != null ? I[k] : (DEFAULT_I18N[k] != null ? DEFAULT_I18N[k] : k); }
   function phaseLabel(p) { return I['ph_' + p] || DEFAULT_I18N['ph_' + p]; }
   function stateLabel(s) { return I['st_' + s] || DEFAULT_I18N['st_' + s]; }

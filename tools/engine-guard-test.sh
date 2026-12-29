@@ -96,15 +96,32 @@ run run; ck "in the next version too" "$(state)/$(url)/$(grep -c 'versionCode=3'
 setup 1 2; full_prop 2; printf 'id=m\nversionCode=1\nupdateJson=https://h/old.json\n' >"$M/module.prop"; run run; ck "a full install follows the feed" "$(url)" "updateJson=https://h/full.json"
 
 # ---- a .zip in modules_update
-zip_of() { mkdir -p "$U"; cp -a "$M/." "$U/"; }
+zip_of() { # the .zip as extracted, with the list of what it ships
+	printf '{"files":[%s],"module":"m","version":1}' "$(cd "$M" && find . -type f | sed 's|^\./||; s|.*|{"path":"&","sha256":"0"}|' | tr '\n' ',' | sed 's/,$//')" >"$M/vdlu/baseline.json"
+	mkdir -p "$U"; cp -a "$M/." "$U/"
+}
 setup 1 2; prop 2; zip_of; : >"$U/update"; run run; ck "a .zip live already: updated, and it cannot undo it" "$(state)/$(got "$M/a.txt")/$(there "$U")" DONE/new/no
 setup 1 2; prop 2; zip_of; echo other >"$U/a.txt"; run run; ck "a .zip waiting for the reboot: the run waits" "$(state)/$(got "$M/a.txt")/$(there "$U")" DEFERRED/old/yes
 setup 1 2; prop 2; zip_of; echo more >"$U/extra"; run run; ck "a .zip only partly live is waiting too" "$(state)/$(there "$U")" DEFERRED/yes
 rm -rf "$U"; run run; ck "after the reboot the update goes on" "$(state)/$(got "$M/a.txt")" DONE/new
+setup 1 2; prop 2; zip_of; rm "$U/a.txt"; run run; ck "a .zip still being extracted is left alone" "$(state)/$(there "$U")" DEFERRED/yes
+setup 1 2; prop 2; zip_of; rm "$U/vdlu/baseline.json"; run run; ck "and so is one with no list yet" "$(state)/$(there "$U")" DEFERRED/yes
+run status; ck "status says why it waits" "$(grep -c DEFERRED "$W/out")" 1
 
 # ---- power cuts and a full disk
 two_so() { setup 1 2; echo A >"$W/x"; echo B >"$W/y"; add zygisk/a.so "$W/x"; add zygisk/b.so "$W/y"; prop 2; run run; }
 two_so; mkdir -p "$M/zygisk"; mv "$V/staged/zygisk/a.so.vdlu-new" "$M/zygisk/a.so"; run boot; ck "cut between two swaps: the boot goes on" "$(state)/$(got "$M/zygisk/a.so")$(got "$M/zygisk/b.so")" DONE/AB
+two_so; zip_of; echo other >"$U/a.txt"; run run; ck "a .zip does not hide the update that waits for the reboot" "$(state)/$(grep -c '"target":2' "$V/journal.json")" PENDING_REBOOT/1
+rm -rf "$U"
+old_so() { setup 1 2; mkdir -p "$M/zygisk"; echo a >"$M/zygisk/a.so"; echo b >"$M/zygisk/b.so"; echo A >"$W/x"; echo B >"$W/y"; add zygisk/a.so "$W/x"; add zygisk/b.so "$W/y"; prop 2; run run; }
+sos() { printf '%s' "$(got "$M/zygisk/a.so")$(got "$M/zygisk/b.so")"; }
+no_room() { rm -rf "$V/rollback/2/zygisk"; mkdir -p "$V/rollback/2"; echo f >"$V/rollback/2/zygisk"; }    # no copy can be made there
+old_so; no_room; run boot; ck "no room for the copies: nothing is swapped" "$(state)/$(sos)" ERROR/ab
+rm -f "$V/rollback/2/zygisk"; run boot; ck "and the next boot finishes" "$(state)/$(sos)" DONE/AB
+old_so; no_room; echo bad >"$V/staged/zygisk/b.so.vdlu-new"; run boot; rm -rf "$V/staged/zygisk" "$V/blobs"; : >"$V/staged/zygisk"; run run
+ck "a library is never lost to a rollback" "$(there "$M/zygisk/a.so")$(there "$M/zygisk/b.so")" yesyes
+setup 1 2; echo n >"$W/x"; add new.txt "$W/x"; echo so >"$W/y"; add zygisk/a.so "$W/y"; mkdir -p "$V/staged"; echo f >"$V/staged/zygisk"; run run
+ck "a rollback takes away what the update created" "$(state)/$(there "$M/new.txt")$(got "$M/a.txt")" ERROR/noold
 two_so; echo B3 >"$W/y"; ed "s|\"version\":2|\"version\":3|"; mkdir "$V/plan.tsv.tmp"; run run; ck "the plan of a newer version cannot be written: the pending one stays" "$(there "$V/target.json")" yes; rmdir "$V/plan.tsv.tmp" 2>/dev/null; run boot; ck "and finishes at the boot" "$(state)/$(got "$M/zygisk/b.so")" DONE/B
 two_so; rm -f "$V/plan.count"; run boot; ck "cut while the plan was changing: rebuilt from the target" "$(state)/$(got "$M/zygisk/a.so")$(got "$M/zygisk/b.so")" DONE/AB
 setup 1 2; mkdir -p "$V/lock.d"; : >"$V/lock.d/pid"; : >"$V/lock.d/boot"; touch -d "@$(($(date +%s) + 259200))" "$V/lock.d" 2>/dev/null; run run; ck "an empty lock from the future is nobody's" "$(state)/$(got "$M/a.txt")" DONE/new
@@ -113,6 +130,16 @@ stale other-boot; run run; ck "a takeover cut by a power loss blocks nobody afte
 stale "$(cat /proc/sys/kernel/random/boot_id)"; touch -d "@$(($(date +%s) + 259200))" "$V"/lock.d/taken.* 2>/dev/null; run run; ck "nor one dated in the future" "$(state)/$(got "$M/a.txt")" DONE/new
 stale "$(cat /proc/sys/kernel/random/boot_id)"; run run; ck "a takeover going on now is respected" "$(grep -c busy "$W/err")/$(got "$M/a.txt")" 1/old
 setup 1 2; cp "$V/config" "$M/vdlu/config.default"; : >"$V/config"; run run; ck "an empty config is seeded again" "$(state)/$(got "$M/a.txt")" DONE/new
+
+# ---- a device with no curl: the wget of busybox, which takes short options only and always fails with 1
+nocurl() { # what wget does
+	setup 1 2; sed -i "s|^source=.*|source=https://h/m|" "$V/config"; mkdir -p "$W/bin"
+	{ echo '#!/bin/sh'; echo 'for a; do case "$a" in --*) echo "wget: unrecognized option" >&2; exit 1 ;; esac; u=$a; done'; echo "$1"; } >"$W/bin/wget"; chmod 755 "$W/bin/wget"
+	awk '{print} /^init_paths$/{print "CURL=; WGET=$FAKE_WGET"}' "$engine" >"$M/vdlu/update.sh"; export FAKE_WGET="$W/bin/wget"
+}
+nocurl "cat \"$F\${u#https://h/m}\""; run run; ck "no curl: updated through wget" "$(state)/$(got "$M/a.txt")" DONE/new
+nocurl "echo \"wget: bad address 'h'\" >&2; exit 1"; run check; ck "no curl and no network: offline" "$(grep -o '"error":"[a-z_]*"' "$W/out")" '"error":"offline"'
+nocurl 'echo "wget: server returned error: HTTP/1.1 404 Not Found" >&2; exit 1'; run check; ck "no curl, refused by the server: not offline, and it says why" "$(grep -o '"error":"[a-z_]*"' "$W/out")/$(grep -c 404 "$W/err")" '"error":"check_failed"/1'
 
 # ---- the fetched curl
 tool() { setup 1 2; signed_ok; mkdir -p "$V/.work"; printf '%s\n' "$1" >"$V/.work/tool.x86"; printf '{"files":[{"path":"x86/curl","sha256":"%s","size":5}],"key_id":"k"}' "$(sha "$V/.work/tool.x86")" >"$V/.work/tools-manifest.json"; }

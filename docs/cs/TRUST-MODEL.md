@@ -47,7 +47,9 @@ který žádá víc, než implementuje. Od starších vendorovaných enginů se 
 
 | ENGINE_VERSION | stav |
 |---|---|
-| 14 (aktuální) | podporováno: soubor, který přinesla novější verze, se po návratu ke staršímu `.zip` nainstaluje znovu, `.zip` čekající na restart se respektuje a ten, který už je živý, nemůže aktualizaci vrátit zpět, plný disk ani výpadek napájení nezpůsobí ztrátu čekající aktualizace ani useknutý soubor, `delete[]` nikdy neodstraní adresář a lite instalace zůstává lite (`vdlu/omit`) |
+| 16 (aktuální) | podporováno: zařízení bez `curl` stahuje přes `wget` z busyboxu a bez sítě to oznámí |
+| 15 | nahrazeno: když není místo na záložní kopie, nic se nevymění, vrácení zpět odstraní jen to, co vytvořila sama aktualizace, a `.zip`, který se ještě rozbaluje, zůstane nedotčen |
+| 14 | nahrazeno: soubor, který přinesla novější verze, se po návratu ke staršímu `.zip` nainstaluje znovu, `.zip` čekající na restart se respektuje a ten, který už je živý, nemůže aktualizaci vrátit zpět, plný disk ani výpadek napájení nezpůsobí ztrátu čekající aktualizace ani useknutý soubor, `delete[]` nikdy neodstraní adresář a lite instalace zůstává lite (`vdlu/omit`) |
 | 13 | nahrazeno: každý `run`/`resume` končí v koncovém stavu žurnálu (`ERROR` s důvodem, `DONE` nebo `DEFERRED`), požadavek na zrušení zaniká se svou transakcí a ochrany proti stejné verzi a downgradu platí i bez `current.json` |
 | 12 | nahrazeno: `run` nebo `boot`, který nemá co použít, už nenechává žurnál ve stavu `DIFFING` a zámek, který právě získává jiný proces, se nikdy nepovažuje za zastaralý |
 | 11 | nahrazeno: feed, jehož `version` se rovná nainstalovanému `versionCode`, se nikdy znovu neaplikuje na živý strom (`validate_meta` vrací aktuální, pro profily trusted i hardened), takže feed se stejnou verzí nemůže znovu zhašovat a přepsat změnu v zařízení, vydání jsou neměnná a vždy zvyšují versionCode, takže feed se stejnou verzí nikdy není legitimní dopředná aktualizace |

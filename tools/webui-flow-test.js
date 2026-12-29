@@ -130,7 +130,7 @@ const cases = {
     return /verified/.test(w.line() || '') || 'user saw: ' + w.line();
   },
   'the panel says when the engine is older than the screen, and only then': async () => {
-    const seen = []; for (const v of ['13', '14', '15', '']) { const w = world(), p = new El('div'); w.st.engine = v; await w.V.mountUpdatesPanel(p); await sleep(20); seen.push(p.querySelector('[data-a=old]').textContent ? 1 : 0); }
+    const own = +/var ENGINE = (\d+)/.exec(SRC)[1], seen = []; for (const v of [own - 1, own, own + 1, ''].map(String)) { const w = world(), p = new El('div'); w.st.engine = v; await w.V.mountUpdatesPanel(p); await sleep(20); seen.push(p.querySelector('[data-a=old]').textContent ? 1 : 0); }
     return seen.join('') === '1000' || 'shown for: ' + seen.join('');
   },
   'a .zip waiting for the reboot says so in the user\'s language': async () => {

@@ -98,6 +98,8 @@ fetch 受网络策略控制：一个 feed 可以被限制为仅 Wi-Fi、仅移�
 - **等待重启的 `.zip` 会得到尊重（`ENGINE_VERSION` 14）。**管理器会在下次启动时用已安装的 `.zip` 替换模块，不比较版本。如果它与在用的模块相同，就会被移除，否则它会撤销更新。如果不同，本次运行以 `DEFERRED` 结束，更新在重启后继续。
 - **退回到旧的 `.zip` 不会丢失任何东西（`ENGINE_VERSION` 14）。**只有较新版本才有的文件会在下次更新时重新抓取。
 - **lite 安装保持 lite（`ENGINE_VERSION` 14）。**有意省略文件的 `.zip` 会在 `vdlu/omit` 中列出它们。更新会跳过设备上不存在的那些文件，并保留已安装的 `updateJson`。
+- **回滚绝不会丢失文件（`ENGINE_VERSION` 15）。**没有空间存放备份副本时不会替换任何文件，回滚只删除更新自身创建的内容，仍在解压的 `.zip` 不会被改动。
+- **没有 `curl` 的设备也能更新（`ENGINE_VERSION` 16）。**没有 `curl` 的设备通过 busybox 的 `wget` 下载，没有网络时会如实说明。
 - **大小上限。**一个文件被限制为 **128 MiB**，清单被限制为 **2 MiB**，在 `update.sh` 和 `vdlu-verify` 中都于读取任一者之前强制执行（anti decompression-bomb / anti-OOM）。
 - **领先于 feed 的模块绝不会被回退（`ENGINE_VERSION` 7）。** 从模块自身 `module.prop` 读取的实时安装 `versionCode` 作为 "from" 版本的下限，因此一台手动更新到超过陈旧 feed 的设备被读作*领先*：downgrade 守卫返回无害，没有计划也没有回退。`boot` 还会自愈已有安装：target 低于已安装版本的持久化计划，或 `target <= 0` 的陈旧 journal（`ENGINE_VERSION` 6），会在任何 resume 之前被清除。
 

@@ -44,7 +44,9 @@ antigos sejam **re-vendorizados** para pegar uma correção, não corrigidos no 
 
 | ENGINE_VERSION | status |
 |---|---|
-| 14 (atual) | suportado: um arquivo trazido por uma versão mais nova é instalado de novo depois da volta a um `.zip` antigo, um `.zip` à espera do reinício é respeitado e um que já está ativo não pode desfazer uma atualização, disco cheio ou queda de energia não perde uma atualização pendente nem deixa um arquivo cortado, `delete[]` nunca remove um diretório, e uma instalação enxuta (lite) continua lite (`vdlu/omit`) |
+| 16 (atual) | suportado: um aparelho sem `curl` baixa pelo `wget` do busybox, e sem rede ele avisa |
+| 15 | substituído: sem espaço para as cópias de segurança nada é trocado, um rollback só remove o que a própria atualização criou, e um `.zip` ainda em extração não é tocado |
+| 14 | substituído: um arquivo trazido por uma versão mais nova é instalado de novo depois da volta a um `.zip` antigo, um `.zip` à espera do reinício é respeitado e um que já está ativo não pode desfazer uma atualização, disco cheio ou queda de energia não perde uma atualização pendente nem deixa um arquivo cortado, `delete[]` nunca remove um diretório, e uma instalação enxuta (lite) continua lite (`vdlu/omit`) |
 | 13 | substituído: todo `run`/`resume` termina em um estado final do journal (`ERROR` com o motivo, `DONE` ou `DEFERRED`), um pedido de cancelamento expira junto com a própria transação, e as proteções de mesma versão e de downgrade valem mesmo sem `current.json` |
 | 12 | substituído: um `run` ou `boot` sem nada a aplicar não deixa mais o journal em `DIFFING`, e um lock que outro processo está acabando de pegar nunca é confundido com um obsoleto |
 | 11 | substituído: um feed cujo `version` é igual ao `versionCode` instalado nunca é reaplicado sobre a árvore viva (`validate_meta` retorna atualizado, para ambos os profiles trusted e hardened), então um feed de mesma versão não pode re-hashear e sobrescrever uma mudança on-device, os releases são imutáveis e sempre incrementam o versionCode, então um feed de mesma versão nunca é uma atualização legítima para frente |

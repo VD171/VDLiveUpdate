@@ -46,7 +46,9 @@ that asks for more than it implements. Older vendored engines are expected to
 
 | ENGINE_VERSION | status |
 |---|---|
-| 14 (current) | supported: a file that a newer version brought is installed again after going back to an older `.zip`, a `.zip` waiting for the reboot is respected and one already live cannot undo an update, a full disk or a power cut can neither lose a pending update nor leave a file cut short, `delete[]` never removes a directory, and a lite install stays lite (`vdlu/omit`) |
+| 16 (current) | supported: a device with no `curl` downloads through the `wget` of busybox, and with no network it says so |
+| 15 | superseded: with no room for the backup copies nothing is swapped, a rollback removes only what the update itself created, and a `.zip` still being extracted is left alone |
+| 14 | superseded: a file that a newer version brought is installed again after going back to an older `.zip`, a `.zip` waiting for the reboot is respected and one already live cannot undo an update, a full disk or a power cut can neither lose a pending update nor leave a file cut short, `delete[]` never removes a directory, and a lite install stays lite (`vdlu/omit`) |
 | 13 | superseded: every `run`/`resume` ends in a terminal journal state (`ERROR` with the reason, `DONE` or `DEFERRED`), a cancel request expires with its own transaction, and the same-version and downgrade guards hold even without a `current.json` |
 | 12 | superseded: a `run` or `boot` with nothing to apply no longer leaves the journal in `DIFFING`, and a lock another process is just taking is never mistaken for a stale one |
 | 11 | superseded: a feed whose `version` equals the installed `versionCode` is never re-applied over the live tree (`validate_meta` returns "up to date", both profiles), so a same-version feed cannot re-hash and overwrite an on-device change. Releases are immutable and always bump the versionCode, so same-version is never a legitimate forward update |

@@ -21,7 +21,7 @@
 # POSIX sh (mksh/busybox/toybox). Env in: VDLU_DIR, MODULE_DIR, MODID.
 # Contract: docs/INTERFACES.md (CLI/layout/JSON keys = immutable).
 
-ENGINE_VERSION=14            # 13->14: a file a newer version brought is installed again after going back to an older .zip, a .zip still waiting for the reboot is respected and one already live no longer undoes the update, a full disk can neither lose a pending update nor cut a file short, `vdlu/omit` keeps a lite install lite
+ENGINE_VERSION=16            # 15->16: a device with no curl downloads through the wget of busybox, and with no network it says so. 14->15: with no room for the backup copies nothing is swapped, a rollback removes only what the update created, a .zip still being extracted is left alone, and a run that waits for a .zip keeps the pending update in the journal. 13->14: a file a newer version brought is installed again after going back to an older .zip, a .zip still waiting for the reboot is respected and one already live no longer undoes the update, a full disk can neither lose a pending update nor cut a file short, `vdlu/omit` keeps a lite install lite
 MAX_FILE_BYTES=134217728     # 128 MiB per-file ceiling: anti decompression-bomb / disk DoS
 MAX_MANIFEST_BYTES=2097152   # 2 MiB manifest ceiling: anti OOM
 TAB=$(printf '\t')
@@ -341,10 +341,17 @@ fetch_url() { # url dest -> sets FETCH_RC (transport exit code) and returns it
 					# branch's cap equivalent): a hostile/oversized body can never disk-fill a curl-less device.
 					# wget's OWN exit (for fetch_offline classification) is preserved via a side rc file, which is
 					# NOT in the pipe, so `head` closing the pipe early on an oversized body cannot clobber it.
+					# Short options only: the wget of busybox refuses the long timeouts of the GNU one.
 					_wrc="$dest.wrc"; rm -f "$_wrc" 2>/dev/null
-					( "$WGET" -q --connect-timeout=15 --read-timeout=60 -O - "$url" 2>/dev/null; echo $? >"$_wrc" ) | head -c "${FETCH_MAXBYTES:-$MAX_FILE_BYTES}" >"$dest"
-					FETCH_RC=$(cat "$_wrc" 2>/dev/null); rm -f "$_wrc" 2>/dev/null
+					( "$WGET" -q -T "${FETCH_MAXTIME:-60}" -O - "$url" 2>"$_wrc.err"; echo $? >"$_wrc" ) | head -c "${FETCH_MAXBYTES:-$MAX_FILE_BYTES}" >"$dest"
+					FETCH_RC=$(cat "$_wrc" 2>/dev/null)
 					case "$FETCH_RC" in ''|*[!0-9]*) FETCH_RC=1 ;; esac
+					# busybox ends with 1 whatever went wrong: its message tells "no network" (4 in the GNU one) from a refusal
+					if [ "$FETCH_RC" != 0 ]; then
+						grep -v ' note: ' "$_wrc.err" 2>/dev/null | tail -n 1 >&2
+						grep -qE "bad address|can't connect|timed out|unreachable" "$_wrc.err" 2>/dev/null && FETCH_RC=4
+					fi
+					rm -f "$_wrc" "$_wrc.err" 2>/dev/null
 			else echo "VDLU: no curl/wget available" >&2; FETCH_RC=1; return 1; fi ;;
 		*) echo "VDLU: unsupported source url: $url" >&2; FETCH_RC=1; return 1 ;;
 	esac
@@ -789,7 +796,7 @@ dl_blob() { # sha enc size
 # ---- apply primitives -----------------------------------------------------
 # SECURITY: validate_plan already blocks '..' lexically, but a pre-existing symlink inside the tree
 # could still redirect a write outside. Resolve the target and confine it to its base. Fail CLOSED:
-# if realpath is missing or cannot resolve, refuse rather than assume contained, a write/delete/swap
+# if the path cannot be resolved, refuse rather than assume contained, a write/delete/swap
 # must not proceed on a path that cannot be verified. The lexical path_unsafe() already ran as first defense.
 # The real place of a path that may not exist yet: links resolved in the part that does. Only the shell and readlink,
 # because the realpath of Android 11 and older has no -m.
@@ -810,11 +817,12 @@ contained() { # target base
 	case "$rp/" in "$mp"/*) return 0 ;; *) return 1 ;; esac
 }
 
+# The state before the update: a copy of the file, or a mark that there was none. Only the mark lets a rollback delete.
 backup_live() { # path
 	local live="$MODULE_DIR/$1" rb="$ROLLBACK/$TGTVER/$1"
-	[ -e "$live" ] || return 0
+	if [ -e "$rb" ] || [ -e "$rb.vdlu-none" ]; then return 0; fi
 	mkdir -p "$(dirname "$rb")" 2>/dev/null
-	[ -e "$rb" ] && return 0
+	[ -e "$live" ] || { touch "$rb.vdlu-none" 2>/dev/null; return $?; }
 	cp -af "$live" "$rb.tmp" 2>/dev/null && mv -f "$rb.tmp" "$rb" 2>/dev/null    # whole or absent: a half-written backup would be restored as if good
 }
 
@@ -870,7 +878,8 @@ rollback_tx() {
 		if [ -e "$rb" ]; then    # beside it and renamed: a full disk must not cut the live file short. It stays applied then
 			cp -af "$rb" "$live.vdlu-tmp" 2>/dev/null && relabel_as "$live.vdlu-tmp" "$live" && mv -f "$live.vdlu-tmp" "$live" 2>/dev/null \
 				|| { rm -f "$live.vdlu-tmp"; echo "VDLU: could not restore $path (no space left?)" >&2; continue; }
-		else rm -f "$live"; fi
+		elif [ -e "$rb.vdlu-none" ]; then rm -f "$live"
+		else echo "VDLU: no copy of $path, kept as it is" >&2; continue; fi
 		set_st "$path" pending
 	done <"$PLAN"
 }
@@ -980,6 +989,11 @@ relabel_as() { # file livepath
 swap_staged() {
 	sync 2>/dev/null
 	local class st mode enc sha size path sf live
+	# every copy first: a full disk stops here, with the libraries of one version still together
+	while IFS="$TAB" read -r class st mode enc sha size path; do
+		[ "$class/$st" = reboot/staged ] && [ -e "$STAGED/$path.vdlu-new" ] || continue
+		backup_live "$path" || { echo "VDLU: backup failed, nothing swapped: $path" >&2; return 1; }
+	done <"$PLAN"
 	while IFS="$TAB" read -r class st mode enc sha size path; do
 		[ "$class" = reboot ] || continue
 		[ "$st" = staged ] || continue
@@ -988,7 +1002,6 @@ swap_staged() {
 		# swapped already, and the power went before the plan was marked
 		[ ! -e "$sf" ] && [ -f "$live" ] && [ "$(sha256f "$live")" = "$sha" ] && { set_st "$path" applied; continue; }
 		[ "$(sha256f "$sf")" = "$sha" ] || { rm -f "$sf"; set_st "$path" pending; echo "VDLU: staged verify failed, will fetch again: $path" >&2; return 1; }
-		backup_live "$path"
 		mkdir -p "$(dirname "$live")" 2>/dev/null
 		chmod "$mode" "$sf" 2>/dev/null
 		relabel_as "$sf" "$live"      # before the rename: the file is never live with the wrong mode or label
@@ -1358,7 +1371,8 @@ close_perms() {
 # The manager keeps an installed .zip in modules_update/<id> until the reboot, then puts it in place of the module
 # without comparing versions. Two cases while it is there:
 #   the module made it live at install time: every file of it is in place already, and left there it would undo this
-#   update at the boot. It is removed. Anything short of a full match counts as the other case.
+#   update at the boot. It is removed. Anything short of a full match counts as the other case, and so does a .zip
+#   still being extracted: a file of its baseline that the live module has and the folder does not have yet.
 #   it is waiting for the reboot: that is the user's choice, and the only way a new engine arrives. Updating the module
 #   it is about to replace is wasted, so the run waits (0 = wait).
 zip_waiting() {
@@ -1372,6 +1386,11 @@ zip_waiting() {
 		case "$rel" in update|disable|remove|*.sha256) continue ;; esac
 		cmp -s "$f" "$MODULE_DIR/$rel" 2>/dev/null || return 0
 	done <"$WORK/zip.lst"
+	json_flatten "$up/vdlu/baseline.json" 2>/dev/null | awk -F'\t' '$1 ~ /^files\/[0-9]+\/path$/ {print $2}' >"$WORK/zip.lst"
+	[ -s "$WORK/zip.lst" ] || return 0
+	while IFS= read -r rel; do
+		[ ! -e "$MODULE_DIR/$rel" ] || [ -e "$up/$rel" ] || return 0
+	done <"$WORK/zip.lst"
 	rm -rf "$up"; [ ! -e "$up" ] || return 0
 	echo "VDLU: the installed .zip is live already, its waiting copy is gone" >&2
 	return 1
@@ -1381,7 +1400,9 @@ run_locked() {
 	close_perms
 	if zip_waiting; then
 		echo "VDLU: a .zip of this module is waiting for the reboot" >&2
-		write_journal apply DEFERRED "zip waiting for the reboot"
+		# an update that waits for the same reboot keeps its own answer
+		if [ -f "$TARGET" ]; then load_target; fi
+		[ -f "$TARGET" ] && [ "$(journal_state)" = PENDING_REBOOT ] || write_journal apply DEFERRED "zip waiting for the reboot"
 		release_lock; return 0
 	fi
 	clear_stale_journal || { release_lock; return 1; }    # self-heal a stale target<=0 / downgrade plan before resuming it (not only at boot)
@@ -1496,7 +1517,7 @@ cmd_status() {
 	if [ -f "$JOURNAL" ] && [ ! -f "$TARGET" ]; then
 		t=$(journal_target)
 		case "$t" in ''|-|*[!0-9-]*) : ;; *)
-			case "$(journal_state)" in ERROR|DONE) : ;; *)
+			case "$(journal_state)" in ERROR|DONE|DEFERRED) : ;; *)
 				if [ "$t" -le 0 ] && ! lock_held; then echo '{"state":"idle"}'; return 0; fi ;;
 			esac ;;
 		esac

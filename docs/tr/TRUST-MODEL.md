@@ -46,7 +46,9 @@ değil, **yeniden-vendor** edilmesi beklenir.
 
 | ENGINE_VERSION | durum |
 |---|---|
-| 14 (güncel) | destekleniyor: daha yeni bir sürümün getirdiği dosya, eski bir `.zip` dosyasına dönüldükten sonra yeniden kurulur, yeniden başlatmayı bekleyen `.zip` dikkate alınır ve zaten canlı olan bir `.zip` güncellemeyi geri alamaz, dolu disk veya elektrik kesintisi ne bekleyen bir güncellemeyi kaybettirir ne de yarım kalmış bir dosya bırakır, `delete[]` asla bir dizini kaldırmaz ve lite kurulum lite kalır (`vdlu/omit`) |
+| 16 (güncel) | destekleniyor: `curl` olmayan bir cihaz busybox `wget` ile indirir ve ağ yoksa bunu bildirir |
+| 15 | yerini aldı: yedek kopyalar için yer yoksa hiçbir şey değiştirilmez, geri alma yalnızca güncellemenin kendi oluşturduğunu kaldırır ve hâlâ çıkarılmakta olan bir `.zip` dosyasına dokunulmaz |
+| 14 | yerini aldı: daha yeni bir sürümün getirdiği dosya, eski bir `.zip` dosyasına dönüldükten sonra yeniden kurulur, yeniden başlatmayı bekleyen `.zip` dikkate alınır ve zaten canlı olan bir `.zip` güncellemeyi geri alamaz, dolu disk veya elektrik kesintisi ne bekleyen bir güncellemeyi kaybettirir ne de yarım kalmış bir dosya bırakır, `delete[]` asla bir dizini kaldırmaz ve lite kurulum lite kalır (`vdlu/omit`) |
 | 13 | yerini aldı: her `run`/`resume` günlüğün bir bitiş durumunda sona erer (nedeniyle birlikte `ERROR`, `DONE` veya `DEFERRED`), iptal isteği kendi işlemiyle birlikte geçerliliğini yitirir, aynı sürüm ve sürüm düşürme korumaları `current.json` olmadan da geçerlidir |
 | 12 | yerini aldı: uygulanacak bir şeyi olmayan `run` veya `boot` artık günlüğü `DIFFING` durumunda bırakmaz ve başka bir sürecin o anda aldığı kilit asla eski kilit sanılmaz |
 | 11 | yerini aldı: `version`'ı yüklü `versionCode` ile eşit olan bir besleme, canlı ağacın üzerine asla yeniden uygulanmaz (`validate_meta` hem trusted hem hardened profili için "güncel" döndürür), bu yüzden aynı sürümlü bir besleme yeniden hash alıp cihazdaki bir değişikliğin üzerine yazamaz, sürümler değişmezdir ve her zaman `versionCode`'u artırır, bu yüzden aynı sürümlü bir besleme asla meşru bir ileri güncelleme değildir |

@@ -44,7 +44,9 @@ plocka upp en fix, inte efterlappade på plats.
 
 | ENGINE_VERSION | status |
 |---|---|
-| 14 (aktuell) | stöds: en fil som en nyare version förde med sig installeras igen efter återgång till en äldre `.zip`, en `.zip` som väntar på omstarten respekteras och en som redan är aktiv kan inte ångra en uppdatering, en full disk eller ett strömavbrott kan varken förlora en väntande uppdatering eller lämna en avklippt fil, `delete[]` tar aldrig bort en katalog, och en avskalad installation (lite) förblir lite (`vdlu/omit`) |
+| 16 (aktuell) | stöds: en enhet utan `curl` laddar ner med `wget` från busybox, och utan nätverk meddelas det |
+| 15 | ersatt: utan plats för säkerhetskopiorna byts ingenting ut, en återställning tar bara bort det som uppdateringen själv skapade, och en `.zip` som fortfarande packas upp lämnas orörd |
+| 14 | ersatt: en fil som en nyare version förde med sig installeras igen efter återgång till en äldre `.zip`, en `.zip` som väntar på omstarten respekteras och en som redan är aktiv kan inte ångra en uppdatering, en full disk eller ett strömavbrott kan varken förlora en väntande uppdatering eller lämna en avklippt fil, `delete[]` tar aldrig bort en katalog, och en avskalad installation (lite) förblir lite (`vdlu/omit`) |
 | 13 | ersatt: varje `run`/`resume` slutar i ett sluttillstånd i journalen (`ERROR` med orsaken, `DONE` eller `DEFERRED`), en avbrottsbegäran upphör med sin egen transaktion, och skydden mot samma version och nedgradering gäller även utan `current.json` |
 | 12 | ersatt: en `run` eller `boot` utan något att tillämpa lämnar inte längre journalen i `DIFFING`, och ett lås som en annan process just håller på att ta misstas aldrig för ett inaktuellt |
 | 11 | ersatt: ett flöde vars `version` är lika med det installerade `versionCode` återappliceras aldrig över det levande trädet (`validate_meta` returnerar "aktuell" för både profilen trusted och hardened), så ett flöde med samma version kan inte omhasha och skriva över en ändring på enheten, releaser är oföränderliga och höjer alltid `versionCode`, så ett flöde med samma version är aldrig en legitim framåtuppdatering |

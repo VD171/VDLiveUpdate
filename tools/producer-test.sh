@@ -86,7 +86,7 @@ h=$(python3 -c 'import json,sys; print([f["sha256"] for f in json.load(open(sys.
 SOURCE_DATE_EPOCH=0 python3 "$pack" "$T" "$F" m 1 2>/dev/null; ck "packed again: same manifest, a damaged blob is written again" "$(cmp -s "$F/manifest.json" "$W/one.json" && echo same)/$(cat "$F/blobs/$h")" same/c
 mkdir "$W/x"; printf '#!/system/bin/sh\n' >"$W/x/a.sh"; printf '\177ELFx' >"$W/x/b"; echo t >"$W/x/c.txt"; printf '#!/bin/sh\n' >"$W/x/d.sh"
 chmod 644 "$W"/x/*; chmod 700 "$W/x/d.sh"; python3 "$pack" "$W/x" "$W/xo" x 1 --version-name 1.0 >/dev/null 2>&1
-ck "scripts and programs are executable whatever the mode on disk, the rest is left alone" "$(python3 -c 'import json,sys; print(*(f["path"]+f["mode"] for f in json.load(open(sys.argv[1]))["files"]))' "$W/xo/manifest.json")" "a.sh0755 b0755 c.txt0644 d.sh0711"
+ck "scripts and programs are executable whatever the mode on disk, the rest is left alone" "$(python3 -c 'import json,sys; print(*(f["path"]+f["mode"] for f in json.load(open(sys.argv[1]))["files"]))' "$W/xo/manifest.json")" "a.sh0755 b0755 c.txt0644 d.sh0700"
 rm "$T/empty" "$T/vdlu/omit"; python3 "$pack" "$T" "$F" m 2 --version-name 2.0 --prev "$W/one.json" 2>/dev/null; ck "delete[]: the file that left, never what is only of the .zip" "$(grep -o '"delete":\[[^]]*\]' "$F/manifest.json")" '"delete":["empty"]'
 mkdir "$T/empty"; echo z >"$T/empty/z"; python3 "$pack" "$T" "$F" m 2 --version-name 2.0 --prev "$W/one.json" 2>/dev/null; ck "a file that became a folder is refused" $? 2
 rm -r "$T/empty" "$T/bin"; echo z >"$T/bin"; python3 "$pack" "$T" "$F" m 2 --version-name 2.0 --prev "$W/one.json" 2>/dev/null; ck "a folder that became a file is refused" $? 2

@@ -28,6 +28,21 @@
 Notable changes to the VDLU engine. Entries track ENGINE_VERSION, the on-device compatibility gate a
 signed manifest declares via `engine_min`.
 
+## ENGINE_VERSION 16 (2026-12-29)
+- Engine (no `curl`): the `wget` of busybox refuses the long timeout options of the GNU one, so a device without `curl`
+  could not download anything and only reported a failed check. The short option both of them have is used now.
+- Engine (no `curl`, no network): busybox ends with the same code for every failure. Its message now tells a missing
+  network from an answer of the server, so the run says `offline`, the boot retry works, and the reason is on stderr.
+
+## ENGINE_VERSION 15 (2026-12-29)
+- Engine (full disk): the backup copies of every library are made before the first one is swapped at the boot. With no
+  room for them nothing is swapped, and the next boot tries again. ENGINE 14 went on without a copy, and undoing a
+  later failure could then remove the library.
+- Engine (rollback): a file is removed only when the update itself created it. One without a backup is kept.
+- Engine (`.zip` waiting for the reboot): one still being extracted is no longer taken for a copy that is live already.
+  A run that waits for it keeps an update pending the same reboot in the journal, and `status` gives the reason.
+- Producer: the execute bit goes to whoever may read the file, so a private `0600` becomes `0700`, not `0711`.
+
 ## ENGINE_VERSION 14 (2026-12-29)
 - Engine (older `.zip`, then forward again): a file that only the newer version has was taken as "removed by the
   installer" and never came back, while the update ended in `DONE`. Absent files are now compared with
